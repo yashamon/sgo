@@ -1,5 +1,5 @@
 // Games against the bots: turns, the count, records, resignation, the clock, the page-thread fallback.
-const { ok, has, until, sleep, open, msg, rows, play, newBot, record, clockOf } = require('./lib.cjs');
+const { ok, has, until, sleep, open, msg, rows, click, play, newBot, record, clockOf } = require('./lib.cjs');
 module.exports = {
   'a game, the count, the record and its reload': async (t) => {
     const p = await open(t); await newBot(p, { size: 5 });
@@ -55,22 +55,28 @@ module.exports = {
     await click(p, i); await until(async () => (await rows(p)) > r0, 'the second click plays');
     await p.reload(); await until(async () => /Turn \d/.test(await msg(p)), 'the page back'); has(await msg(p), /choose a point/, 'the choice kept');
   },
-  'zen mode: a click on the board plays and leaves only the game, fitted to the window; Esc, the button and the end of the game bring the rest back': async (t) => {
+  'zen mode: a click on the board plays and leaves the board alone, fitted to the window, with two buttons; R shows what the rules did, Esc brings the page back': async (t) => {
     const p = await open(t, { zen: true }); await p.setViewportSize({ width: 1000, height: 900 }); await newBot(p, { size: 5 });
     const side = async () => Math.round((await p.locator('#board').boundingBox()).width), zen = () => p.evaluate(() => document.body.classList.contains('zen'));
     const w0 = await side(); ok(!(await zen()) && (await p.locator('#new-open').isVisible()), 'the whole page at first');
     await play(p, [12]);
     ok(await zen(), 'zen mode after the click'); ok((await rows(p)) === 1, 'and the click played its move');
-    ok(!(await p.locator('#new-open').isVisible()) && !(await p.locator('#opt-open').isVisible()) && !(await p.locator('#turns').isVisible()) && !(await p.locator('.foot').isVisible()), 'the rest of the page is gone');
-    const w1 = await side(), bottom = async () => { const b = await p.locator('.bar.bottom').boundingBox(); return Math.round(b.y + b.height); }; // (the rules banner, when a turn has one, comes under these bars)
-    ok(w1 > w0 + 100, 'the board grew: ' + w0 + ' -> ' + w1); ok((await bottom()) <= 900, 'and the board with its bars fits the window: ' + (await bottom()));
-    ok((await p.locator('#pass').isVisible()) && (await p.locator('#msg').isVisible()), 'the game\'s own bars stay');
-    await p.keyboard.press('Escape'); ok(!(await zen()) && (await p.locator('#new-open').isVisible()) && (await side()) === w0, 'Esc: the page is back as it was');
-    await play(p, [6]); ok(await zen(), 'the next click: zen mode again'); await p.setViewportSize({ width: 1000, height: 700 });
-    await until(async () => (await side()) < w1 && (await bottom()) <= 700, 'a smaller window: the board follows (' + (await side()) + ', ' + (await bottom()) + ')');
-    await p.locator('#zen-exit').click(); ok(!(await zen()), 'the button under the game');
-    await play(p, [7]); ok(await zen(), 'zen mode'); await p.locator('#resign').click(); await p.locator('#resign').click();
-    await until(async () => /Game over/.test(await msg(p)), 'the resignation'); ok(!(await zen()) && (await p.locator('#new-open').isVisible()), 'the end of the game brings the page back');
+    for (const id of ['#new-open', '#opt-open', '#turns', '.foot', '#msg', '#pass', '#pl-b', '#score', '#replaybar', '#fired']) ok(!(await p.locator(id).isVisible()), 'gone: ' + id);
+    ok((await p.locator('#zen-rules').isVisible()) && (await p.locator('#zen-exit').isVisible()), 'the two buttons');
+    const box = async () => p.locator('#board').boundingBox(), w1 = await side(), b1 = await box(), x1 = await p.locator('#zen-exit').boundingBox();
+    ok(w1 > w0 + 200, 'the board grew: ' + w0 + ' -> ' + w1); ok(b1.y >= 0 && b1.y + b1.height <= 900 && b1.x >= 0 && b1.x + b1.width <= 1000, 'and fits the window');
+    ok(x1.x + x1.width <= 1000 && x1.y < 20 && x1.x > 850, 'the buttons in the upper right corner'); ok(x1.x >= b1.x + b1.width || x1.y + x1.height <= b1.y, 'clear of the board');
+    await p.keyboard.press('r'); ok(await p.locator('#fired').isVisible(), 'R: the banner'); has(await p.locator('#fired').innerText(), /TURN 1 · WHAT THE RULES DID/i, 'of the last turn');
+    const f = await p.locator('#fired').boundingBox(); ok(f.x + f.width > 950 && f.y > x1.y + x1.height - 2, 'on the right, under the buttons');
+    await p.keyboard.press('r'); ok(!(await p.locator('#fired').isVisible()), 'R again: gone'); await p.locator('#zen-rules').click(); ok(await p.locator('#fired').isVisible(), 'the button does the same');
+    await play(p, [6]); ok((await zen()) && !(await p.locator('#fired').isVisible()) && (await rows(p)) === 2, 'the next click plays, and the banner goes');
+    await p.setViewportSize({ width: 500, height: 800 });
+    await until(async () => { const b = await box(), x = await p.locator('#zen-exit').boundingBox(); return b.width <= 500 && b.y >= x.y + x.height && b.y + b.height <= 800; }, 'a narrow window: the board under the buttons, within the window');
+    await p.keyboard.press('Escape'); ok(!(await zen()) && (await p.locator('#new-open').isVisible()) && (await p.locator('#pass').isVisible()), 'Esc: the page is back');
+    await p.setViewportSize({ width: 1000, height: 900 }); await play(p, [7]); ok(await zen(), 'zen mode again'); await p.locator('#zen-exit').click(); ok(!(await zen()) && (await side()) === w0, 'the Exit button; the board as it was');
+    await play(p, [8]); ok(await zen(), 'zen mode'); await p.keyboard.press('Escape'); await p.locator('#endbtn').click();
+    await until(async () => /Click a group/.test(await p.locator('#sc-body').innerText()), 'the count'); await click(p, 12); await sleep(200);
+    ok(!(await zen()) && (await p.locator('#scorebox').isVisible()), 'no zen mode during a count: its clicks mark stones');
     await p.locator('#opt-open').click(); await p.locator('#optdlg .tog[data-pref="zen"]').click(); await p.locator('#optdlg-close').click();
     await newBot(p, { size: 5 }); await play(p, [12]); ok(!(await zen()), 'the option off: no zen mode');
   },

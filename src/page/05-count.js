@@ -10,23 +10,26 @@
   }
   function areaWith(k, dead) { var K = Array.from(k); (dead || []).forEach(function (p) { K[p] = 0; }); return areaOf(K); }
   function marginWith(k, dead) { var a = areaWith(k, dead); return a.b - a.w; }
-  function deadFromOwn(k, own) {
+  function deadFromOwn(k, own, tb, tw) { // the chains whose points went to the other side: a black chain where the mean owner is under -tb, a white one where it is over tw (0.4 each, unless given)
+    tb = tb === undefined ? 0.4 : tb; tw = tw === undefined ? 0.4 : tw;
     var dead = [], seen = new Uint8Array(N);
     for (var i = 0; i < N; i++) {
       if ((k[i] !== 1 && k[i] !== 2) || seen[i]) continue;
       var ch = chainOf(k, i), m = 0; ch.forEach(function (p) { seen[p] = 1; m += own[p]; }); m /= ch.length;
-      if ((k[i] === 1 && m < -0.4) || (k[i] === 2 && m > 0.4)) dead = dead.concat(ch);
+      if ((k[i] === 1 && m < -tb) || (k[i] === 2 && m > tw)) dead = dead.concat(ch);
     }
     return dead.sort(function (a, b) { return a - b; });
   }
-  // The estimate of the dead stones: then(dead, by). Random playouts always judge (the game server's worker: the mean
-  // owner of each point over 64 to 256 playouts). On 9x9 under rule D the net g48 judges too (the coach's worker,
-  // coach.js): once by playing the position out with search, as g48+ plays, at up to a quarter of a second a turn
-  // on this device and less on an emptier board, to be done in about eight seconds; and once by twelve playouts of
-  // its policy alone. A group is then marked dead when two of the three judges find it dead (by: 'net'). On 22
-  // positions from games of g48 against a weak side, measured against two longer searches that agreed, no judge
-  // alone did as well. Where the net is not there within twelve seconds, fails, or has no answer twenty seconds
-  // after it was asked, the playouts decide alone (by: 'playouts').
+  // The estimate of the dead stones: then(dead, by, give). On 9x9 under rule D the net g48 judges (the coach's
+  // worker, coach.js): it plays the position out up to fifty times, twice with search, as g48+ plays (at up to an
+  // eighth of a second a turn on this device), and 48 times by its policy alone (fewer on an emptier board where
+  // there is no GPU: a count late in a game has them all). A group is marked dead where its points
+  // went to the other side in at least 98% of these playouts (SURE: the mean owner at 0.96 or beyond). In them no
+  // player fills its own single eye, so a group with one eye dies (coach.js, countMoves). give: what a bot agrees
+  // to at the count: its own groups dead where they died in more than half of the playouts, the user's only where
+  // they are marked. Elsewhere, and where the net is not there within twelve seconds, fails, or has no answer forty
+  // seconds after it was asked, random playouts judge (the game server's worker: the mean owner of each point over
+  // 64 to 256 playouts; dead at 0.4; by: 'playouts').
   // Online both players start from the same seed (the game's code, turn and count). Each player is Black on its own
   // board, so the two boards are mirror images in the colors: the guest judges the host's board (the moves swapped)
   // and turns the answer back. Where the two estimates still differ, the host's stands (netScoreSync).
@@ -36,14 +39,13 @@
     var flip = !!(g.online && net.g && net.g.role === 'guest' && net.g.myColor === S.B);
     var msg = { type: 'judge', req: req, rule: g.rule, size: g.size, history: flip ? g.history.map(function (t) { return [t[1], t[0]]; }) : g.history, resumes: g.resumes || [], n: g.size <= 9 ? 256 : g.size <= 13 ? 128 : 64, seed: seed };
     var useNet = g.size === 9 && g.rule === 'D', rnd = null, nets = null, asked = false;
-    function deadOf(own) { return deadFromOwn(k, flip ? Array.prototype.map.call(own, function (x) { return -x; }) : own); }
+    function deadOf(own, tb, tw) { return deadFromOwn(k, flip ? Array.prototype.map.call(own, function (x) { return -x; }) : own, tb, tw); }
     function finish() {
       if (!judgeWait[req] || !rnd || (useNet && !nets)) return;
       delete judgeWait[req]; delete judgeFall[req];
-      var dr = deadOf(rnd);
-      if (!useNet || nets === 'none') { then(dr, 'playouts'); return; }
-      var votes = {}; [dr, deadOf(nets.own), deadOf(nets.own2)].forEach(function (d) { d.forEach(function (p) { votes[p] = (votes[p] || 0) + 1; }); });
-      then(Object.keys(votes).filter(function (p) { return votes[p] >= 2; }).map(Number).sort(function (a, b) { return a - b; }), 'net');
+      if (!useNet || nets === 'none') { var dr = deadOf(rnd); then(dr, 'playouts', dr); return; }
+      var bot = g.online ? 0 : g.aiColor; // (a person agrees or not by its own eyes)
+      then(deadOf(nets.own, SURE, SURE), 'net', deadOf(nets.own, bot === S.B ? 0 : SURE, bot === S.W ? 0 : SURE), nets.n || 0);
     }
     judgeWait[req] = function (m) { if (m.by === 'net') nets = m; else rnd = m.own; finish(); };
     judgeFall[req] = function () { if (!nets) { nets = 'none'; finish(); } }; // the net cannot judge: the playouts alone
@@ -55,15 +57,17 @@
     var ready; try { ready = coachReady(); } catch (e) { ready = Promise.reject(e); } // no worker in this browser
     ready.then(function () {
       if (!judgeWait[req] || nets) return;
-      asked = true; coach.w.postMessage({ type: 'judge', req: req, place: placeOf('D'), history: msg.history, resumes: msg.resumes, seed: seed, n: 12, sims: GPU.ok ? 64 : 32, ms: perTurn, max: GPU.ok ? 200 : 96 });
-      setTimeout(function () { if (judgeFall[req]) judgeFall[req](); }, 20000);
+      // the playouts by the policy: 48, or fewer on an emptier board without a GPU (about 800 positions to evaluate in all)
+      var nPol = GPU.ok ? 48 : Math.max(12, Math.min(48, Math.round(800 / Math.max(12, empty / 1.6))));
+      asked = true; coach.w.postMessage({ type: 'judge', req: req, place: placeOf('D'), history: msg.history, resumes: msg.resumes, seed: seed, n: nPol, k: 2, sims: GPU.ok ? 64 : 32, ms: Math.round(perTurn * 0.45), max: GPU.ok ? 200 : 96 });
+      setTimeout(function () { if (judgeFall[req]) judgeFall[req](); }, 40000);
     }, function () { if (judgeFall[req]) judgeFall[req](); });
   }
-  var judgeFall = {};
+  var judgeFall = {}, SURE = 0.96; // SURE: a group's points went to the other side in 98% of the playouts
   function onJudged(m) {
     if (m.type === 'judging') { // the net is at work: the turn of its playout
       if (!judgeWait[m.req]) return;
-      var gj = st.game; if (gj && gj.scoring && gj.scoring.state === 'judging' && m.turns) { gj.scoring.turns = m.turns; renderScore(); }
+      var gj = st.game; if (gj && gj.scoring && gj.scoring.state === 'judging' && m.turns) { gj.scoring.turns = m.turns; gj.scoring.playout = m.playout || 0; renderScore(); }
       return;
     }
     if (m.type === 'judgefail') { if (judgeFall[m.req]) judgeFall[m.req](); return; }
@@ -76,9 +80,9 @@
     st.committed = null; st.sel = -1; st.aiReady = false; st.aiFrac = 0; st.coach = null;
     var sc = g.scoring = { k: g.history.length, from: from, by: by || 'you', state: 'judging', dead: [], suggest: null, ok: false, oppOk: false };
     if (g.online) netScoreEnter();
-    judge(g, function (dead, by) {
+    judge(g, function (dead, by, give, n) {
       if (st.game !== g || g.scoring !== sc) return;
-      sc.suggest = dead; sc.state = 'marking'; sc.how = by;
+      sc.suggest = dead; sc.give = give || dead; sc.state = 'marking'; sc.how = by; sc.n = n || 0;
       if (g.online) netScoreSuggest(sc.suggest); else sc.dead = sc.suggest.slice();
       render();
     });
@@ -106,7 +110,7 @@
   function scAgree() {
     var g = st.game, sc = g && g.scoring; if (!sc || sc.state !== 'marking') return;
     if (g.online) { sc.ok = true; netScoreOk(); render(); return; }
-    var sign = g.aiColor === S.B ? 1 : -1, mine = marginWith(g.view.k, sc.dead), its = marginWith(g.view.k, sc.suggest || []);
+    var sign = g.aiColor === S.B ? 1 : -1, mine = marginWith(g.view.k, sc.dead), its = marginWith(g.view.k, sc.give || sc.suggest || []);
     if (sign * mine >= sign * its) finishAgreed(sc.dead);
     else { toast(oppName(g) + ' does not agree: by its marking the count is ' + leadText(its) + '. Play resumes.'); resumePlay(); }
   }
@@ -146,11 +150,11 @@
     $('sc-agree').parentNode.hidden = !!g.watch; if (g.watch) { watchScore(g); return; } // a spectator reads the count
     var opp = oppName(g), a = areaWith(g.view.k, sc.dead), body;
     $('sc-head').textContent = 'Counting · ' + (sc.from === 'pass' ? 'both passed' : sc.by === 'you' ? 'you offered to end the game' : opp + ' offered to end the game');
-    if (sc.state === 'judging') body = '<p>Estimating which stones are dead…' + (sc.turns ? ' The net g48 plays the position out: turn ' + sc.turns + '.' : '') + '</p>';
+    if (sc.state === 'judging') body = '<p>Estimating which stones are dead…' + (sc.turns ? ' The net g48 plays the position out' + (sc.playout ? ' with search, ' + (sc.playout === 1 ? 'once' : 'a second time') : ', many times by its policy') + ': turn ' + sc.turns + '.' : '') + '</p>';
     else {
-      body = '<p>' + (sc.how === 'net' ? 'A group is marked dead where two of three judges agree: the net g48 playing the position out with search, as g48+ plays; its policy alone; and random playouts.' : 'The dead stones are marked as random playouts judge them.') + ' Click a group to change its mark. Dead stones come off, and their points count for the side around them. q-stones stay.</p>' +
+      body = '<p>' + (sc.how === 'net' ? 'The net g48 played the position out ' + (sc.n || 50) + ' times, twice with search, as g48+ plays. A group is marked dead where it died in at least 98% of them. One eye does not save a group there.' : 'The dead stones are marked as random playouts judge them.') + ' Click a group to change its mark. Dead stones come off, and their points count for the side around them. q-stones stay.</p>' +
         '<p><b>Black ' + a.b + ' : White ' + a.w + '</b> · ' + leadText(a.b - a.w) + '</p>';
-      if (!g.online) body += '<p class="sub">' + countText(sc.suggest) + ' judged dead. ' + esc(opp) + ' agrees to any marking that counts no better for you than that one.</p>';
+      if (!g.online) body += '<p class="sub">' + countText(sc.suggest) + ' judged dead. ' + esc(opp) + ' agrees to any marking that counts no better for you than ' + (sc.how === 'net' ? 'that one with, besides, its own groups that died in more than half of the playouts.' : 'that one.') + '</p>';
       else body += '<p class="sub">' + (sc.ok ? 'You agree. Waiting for ' + esc(opp) + '.' : sc.oppOk ? esc(opp) + ' agrees to this marking.' : 'Both players must agree to the same marking.') + '</p>';
     }
     $('sc-body').innerHTML = body;

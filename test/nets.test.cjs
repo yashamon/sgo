@@ -12,7 +12,7 @@ module.exports = {
     const r0 = await rows(p); await click(p, i); await until(async () => (await rows(p)) > r0, 'the turn against the net', 180000);
     for (const j of [22, 58]) { const r = await rows(p), k = await free(p, [j]); await click(p, k); await click(p, k); await until(async () => (await rows(p)) > r, 'a turn', 180000); }
     await p.locator('#endbtn').click(); await until(async () => /Click a group/.test(await p.locator('#sc-body').innerText()), 'the count', 120000);
-    has(await p.locator('#sc-body').innerText(), /two of three judges agree: the net g48|marked as random playouts judge them/, 'the count says who judged (the net, or the playouts alone when the net took over twenty seconds)');
+    has(await p.locator('#sc-body').innerText(), /The net g48 played the position out \d+ times|marked as random playouts judge them/, 'the count says who judged (the net, or the playouts alone when the net took over twenty seconds)');
     await p.locator('#sc-agree').click(); await sleep(800);
     if (!/Game over/.test(await msg(p))) return; // the net did not agree to the count: nothing more to check here
     await p.locator('#reviewbtn').click(); await sleep(1000);

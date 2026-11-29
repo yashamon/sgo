@@ -3,20 +3,27 @@
 // this turn, and what the rules would do to each pair.  After a game it reviews every turn.  Its net (g48) runs here
 // in WebAssembly, or on the page's GPU ('geval' messages, as the game server's).
 // The end-game judgment by the net: the position is played on to its end by the net with search, as its agents play
-// (g48+ is this net with more search). Neither side passes while it has a move of the playout policy (not into its
-// own single eye, not suicide), so dead stones do get taken. A side's move is the most visited of those moves; where
+// (g48+ is this net with more search). Neither side passes while it has a move of the count (countMoves: the playout
+// policy's moves, never into a player's own single eye), so dead stones do get taken. A side's move is the most visited of those moves; where
 // the search visited none of them (the net would pass), the one its policy rates highest; after a turn that changed
 // nothing the moves are drawn by the visits, so that the two sides do not meet on one point for ever.
 // Returns the final owner of each point (Black +1, White -1, nobody 0), in the form of the engine's ownership().
 //   net.search(g, sims) -> Promise of { polB, polW } (visit shares over the points and the pass), or null when stopped
 //   net.logits(g) -> Promise of the policy logits (Black's N + 1, then White's)
 //   opt: sims (a turn, at the start), ms (when given, the simulations follow this device: about ms a turn, between
-//   min and max), progress(turns played)
+//   min and max), progress(turns played), draw (one move in four is drawn by the visits: a second playout differs)
+// The moves of the count's playouts. The playout policy lets a group fill its own single eye when that is its last
+// liberty: played on the very turn the opponent takes it, the two stones make a q-stone, which blocks the capture for
+// good. A count does not credit a group with that guess: one eye is no life (two are: the genus two condition), so
+// in these playouts no player plays a point whose neighbors are all its own stones.
+function countMoves(S, k, c) {
+  return S.policyMoves(k, c).filter(function (p) { var nb = S.NBR[p]; for (var i = 0; i < nb.length; i++) if (k[nb[i]] !== c) return true; return false; });
+}
 async function netJudge(S, net, g0, place, rng, opt) {
   var N = S.N, NA = N + 1, h = S.copyGame(g0), sims = opt.sims || 32, turns = 0;
   h.ended = h.next > S.CAP; h.streak = 0;
   while (!h.ended) {
-    var cand = [S.policyMoves(h.k, S.B), S.policyMoves(h.k, S.W)], mv = [-1, -1];
+    var cand = [countMoves(S, h.k, S.B), countMoves(S, h.k, S.W)], mv = [-1, -1];
     if (cand[0].length || cand[1].length) {
       var t0 = Date.now(), r = await net.search(h, sims), lg = null, ci;
       if (!r) return null;
@@ -27,7 +34,7 @@ async function netJudge(S, net, g0, place, rng, opt) {
         if (!(tot > 0)) { // no visit on a move: the policy's choice
           if (!lg) lg = await net.logits(h);
           for (best = c[0], j = 1; j < c.length; j++) if (lg[ci * NA + c[j]] > lg[ci * NA + best]) best = c[j];
-        } else if (h.streak > 0) { var u = rng.unit() * tot; for (j = 0; j < c.length; j++) { u -= pol[c[j]]; if (u < 0) { best = c[j]; break; } } }
+        } else if (h.streak > 0 || (opt.draw && rng.below(4) === 0)) { var u = rng.unit() * tot; for (j = 0; j < c.length; j++) { u -= pol[c[j]]; if (u < 0) { best = c[j]; break; } } }
         mv[ci] = best;
       }
       if (opt.ms) sims = Math.max(opt.min || 16, Math.min(opt.max || 160, Math.round(opt.ms / Math.max((Date.now() - t0) / sims, 0.05))));
@@ -52,7 +59,7 @@ async function policyJudge(S, ZS, evaluate, g0, place, rng, n) {
     var ev = await evaluate(xs, live.length);
     live.forEach(function (h, i) {
       var first = h === games[0], stuck = h.streak > 0, mv = [S.B, S.W].map(function (c, ci) {
-        var cand = S.policyMoves(h.k, c); if (!cand.length) return -1;
+        var cand = countMoves(S, h.k, c); if (!cand.length) return -1;
         var base = i * 2 * NA + ci * NA, best = -1, second = -1;
         cand.forEach(function (a) { var l = ev.logits[base + a];
           if (best < 0 || l > ev.logits[base + best]) { second = best; best = a; } else if (second < 0 || l > ev.logits[base + second]) second = a; });
@@ -163,20 +170,27 @@ function makeCoach(post) {
       Promise.resolve(Z.ready).then(function () { return analyse(msg); })
         .then(function (r) { post({ type: 'analyse', id: msg.id, result: r }); },
               function (e) { post({ type: 'error', id: msg.id, message: String(e && e.message || e) }); });
-    } else if (msg.type === 'judge') { // the count: the net's two judgments of the position (own2: by its policy, own: with search)
-      var own2 = null;
+    } else if (msg.type === 'judge') { // the count: the net plays the position out msg.n times by its policy and msg.k times with search; own: the mean owner of each point over them all
+      var own2 = null, nP = msg.n || 48, nS = msg.k || 2, sum = null;
       Promise.resolve(Z.ready).then(function () {
         var g = S.newGame(), rs = msg.resumes || [], rng = new S.Rng(msg.seed >>> 0), last = 0;
         (msg.history || []).forEach(function (t, u) { S.turn(g, t[0], t[1], msg.place); if (rs.indexOf(u + 1) >= 0) { g.ended = false; g.streak = 0; } });
         post({ type: 'judging', req: msg.req, turns: 0 });
-        return policyJudge(S, ZS, function (x, k) { post({ type: 'judging', req: msg.req, turns: 0 }); return evaluate(x, k); }, g, msg.place, new S.Rng((msg.seed ^ 0x5bd1e995) >>> 0), msg.n || 12).then(function (o2) { own2 = o2;
-        return netJudge(S, { search: function (h, sims) { return search(h, sims, msg.place, rng); },
-          logits: function (h) { var x = new Float32Array(F); ZS.features(S, h, x, 0); return evaluate(x, 1).then(function (r) { return r.logits; }); } },
-          g, msg.place, rng, { sims: msg.sims || 32, ms: msg.ms, min: 16, max: msg.max || 160,
-            progress: function (n) { if (Date.now() - last > 300) { last = Date.now(); post({ type: 'judging', req: msg.req, turns: n }); } } }); });
-      }).then(function (own) { post({ type: 'judged', req: msg.req, own: Array.from(own), own2: Array.from(own2), by: 'net' }); },
+        var pt = 0;
+        return policyJudge(S, ZS, function (x, k) { post({ type: 'judging', req: msg.req, turns: ++pt }); return evaluate(x, k); }, g, msg.place, new S.Rng((msg.seed ^ 0x5bd1e995) >>> 0), nP).then(function (o2) { own2 = o2;
+          var one = function (j) { // the playouts with search, one after another: the first as the net plays, the others with a move in four drawn
+            if (j >= nS) return Promise.resolve(sum);
+            return netJudge(S, { search: function (h, sims) { return search(h, sims, msg.place, rng); },
+              logits: function (h) { var x = new Float32Array(F); ZS.features(S, h, x, 0); return evaluate(x, 1).then(function (r) { return r.logits; }); } },
+              g, msg.place, rng, { sims: msg.sims || 32, ms: msg.ms, min: 16, max: msg.max || 160, draw: j > 0,
+                progress: function (n) { if (Date.now() - last > 300) { last = Date.now(); post({ type: 'judging', req: msg.req, turns: n, playout: j + 1, of: nS }); } } })
+              .then(function (o) { if (!o) return null; if (!sum) sum = new Float32Array(o.length); for (var p = 0; p < o.length; p++) sum[p] += o[p]; return one(j + 1); });
+          };
+          return one(0); });
+      }).then(function (s) { if (!s) return; var own = new Array(s.length); for (var p = 0; p < s.length; p++) own[p] = (s[p] + nP * own2[p]) / (nS + nP);
+        post({ type: 'judged', req: msg.req, own: own, n: nS + nP, searched: nS, by: 'net' }); },
               function (e) { post({ type: 'judgefail', req: msg.req, message: String(e && e.message || e) }); });
     } else if (msg.type === 'stop') { cur = 0; }
   } };
 }
-if (typeof module !== 'undefined' && module.exports) module.exports = { makeCoach: makeCoach, netJudge: netJudge, policyJudge: policyJudge };
+if (typeof module !== 'undefined' && module.exports) module.exports = { makeCoach: makeCoach, netJudge: netJudge, policyJudge: policyJudge, countMoves: countMoves };

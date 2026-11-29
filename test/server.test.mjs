@@ -11,7 +11,7 @@ import { newAttachment, admits, opened, handle, closed, alarmed, liveOf, LIMITS 
 import SGOW from '../worker/src/engine_gen.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const E = SGOW.createSync(fs.readFileSync(path.join(HERE, '..', 'worker', 'src', 'engine.wasm'))).SGO;
+const ENG = SGOW.createSync(fs.readFileSync(path.join(HERE, '..', 'worker', 'src', 'engine.wasm'))), E = ENG.SGO;
 let failed = 0, ran = 0;
 const ok = (c, what) => { if (!c) throw new Error('expected: ' + what); };
 async function test(name, f) { ran++; try { await f(); console.log('PASS  ' + name); } catch (e) { failed++; console.log('FAIL  ' + name + '\n      ' + (e.message || e)); } }
@@ -318,6 +318,28 @@ await test('room and accounts: the games in progress are listed while they last,
   ok(L.map((x) => x.code).join(' ') === 'cccccc dddddd bbbbbb aaaaaa', 'the highest rated first, the unrated last: ' + L.map((x) => x.code).join(' '));
   await acc.live({ code: 'bbbbbb', info: null });
   ok((await list(t0 + 10)).length === 3 && (await list(t0 + LIVE.ms + 6)).length === 0 && ![...st.m.keys()].some((k) => k.startsWith('v:')), 'an entry goes when its room says so, or after ' + LIVE.ms / 3600000 + ' hours');
+});
+
+// ---------- the count's playouts (src/coach.js): one eye is no life ----------
+await test('the count: in its playouts no player fills its own single eye, so a group with one eye dies', async () => {
+  const C = new Function(fs.readFileSync(path.join(HERE, '..', 'src', 'coach.js'), 'utf8') + '\nreturn { netJudge: netJudge, policyJudge: policyJudge, countMoves: countMoves };')();
+  const COLS = 'ABCDEFGHJ', at = (s) => (s === 'pass' ? -1 : (parseInt(s.slice(1), 10) - 1) * 9 + COLS.indexOf(s[0]));
+  // a game after 39 turns: Black's wall on the third line holds the bottom; White has six stones inside it, C1 D1 and F1 G1 E2 F2, around their one eye E1
+  const rec = 'G3 H7,C7 F7,C3 E7,H6 E8,G8 A2,C2 F6,G2 G4,C6 F4,D4 J6,H5 F5,H4 H2,H3 B8,G7 C4,C5 D5,D3 B4,B3 D7,C8 C8,B7 E4,E3 E2,F3 F2,A3 D6,A7 G6,H8 H9,B9 B9,C9 E9,A8 D9,J7 A9,pass A4,B5 pass,A5 F9,G9 G9,J9 G1,J2 G5,F8 C1,B1 D1,B2 F1,D2 J3,H1 J1,J4 E6';
+  const S = ENG.SGO, ZS = ENG.ZS, g = S.newGame(), e1 = at('E1'), inside = ['C1', 'D1', 'F1', 'G1', 'E2', 'F2'].map(at);
+  rec.split(',').forEach((t) => { const [b, w] = t.split(' '); S.turn(g, at(b), at(w), 20); });
+  ok(inside.every((p) => g.k[p] === S.W) && g.k[e1] === 0, 'the position');
+  ok(S.policyMoves(g.k, S.W).indexOf(e1) >= 0 && C.countMoves(S, g.k, S.W).indexOf(e1) < 0, 'White may not fill its own eye in a count');
+  ok(C.countMoves(S, g.k, S.B).indexOf(e1) >= 0, 'Black may take it');
+  const both = S.copyGame(g); S.turn(both, e1, e1, 20); ok(both.k[e1] === 3 && inside.every((p) => both.k[p] === S.W), 'played by both on one turn it is a q-stone, and the white stones stand: the guess the count does not credit');
+  // a net that wants E1 above all for both colors: by its policy alone, and with a search that visits only E1
+  const N = 81, NA = 82, evaluate = (x, k) => { const L = new Float32Array(k * 2 * NA); for (let i = 0; i < k; i++) { L[i * 2 * NA + e1] = 9; L[i * 2 * NA + NA + e1] = 9; } return Promise.resolve({ logits: L, value: new Float32Array(k) }); };
+  const own = await C.policyJudge(S, ZS, evaluate, g, 20, new S.Rng(1), 8);
+  ok(inside.every((p) => own[p] === 1), 'the policy playouts: the six stones die in all eight: ' + inside.map((p) => own[p]).join(' '));
+  const pol = () => { const a = new Float32Array(NA); a[e1] = 1; return a; };
+  const own1 = await C.netJudge(S, { search: async () => ({ polB: pol(), polW: pol() }), logits: async () => new Float32Array(2 * NA) }, g, 20, new S.Rng(2), { sims: 8 });
+  ok(inside.every((p) => own1[p] === 1), 'the playout with search: they die');
+  ok([at('B1'), at('C3'), at('H1')].every((p) => own[p] === 1 && own1[p] === 1), 'and Black\'s wall lives');
 });
 
 console.log(failed ? failed + ' of ' + ran + ' failed' : 'all ' + ran + ' passed');

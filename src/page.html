@@ -88,12 +88,16 @@ button { font: inherit; color: inherit; }
   .table { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 16px); }
 }
 
-/* zen mode (an option): a click on the board hides everything but the game, and the board fits the window (--bw is then set by the page, fitZen) */
+/* zen mode (an option): a click on the board leaves the board alone, as large as the window allows (--bw and --zen-top are then
+   set by the page, fitZen), with two small buttons in the window's upper right corner; Rules shows the banner under them */
 body.zen { padding-block: 8px; }
 body.zen .arena { display: block; max-width: none; }
-body.zen .head, body.zen .play, body.zen .log, body.zen .games, body.zen .foot, body.zen #replaybar { display: none; }
-body.zen .table { position: static; }
-.zenbar { width: min(100%, var(--bw)); margin: 0; text-align: right; } .zenbar[hidden] { display: none; }
+body.zen .head, body.zen .play, body.zen .log, body.zen .games, body.zen .foot, body.zen .table > .bar, body.zen #coach, body.zen #ana, body.zen #scorebox { display: none; }
+body.zen .table { position: static; margin-top: var(--zen-top, 0px); }
+body.zen #board:focus-visible { outline: none; }
+.zenbar { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 8px); right: calc(env(safe-area-inset-right, 0px) + 10px); z-index: 7; display: flex; gap: 6px; margin: 0; } .zenbar[hidden] { display: none; }
+.btn.zenbtn { min-height: 30px; padding: 3px 10px; font-size: 13px; } .btn.zenbtn[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+body.zen #fired { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 46px); right: calc(env(safe-area-inset-right, 0px) + 10px); width: min(340px, calc(100vw - 20px)); max-height: calc(100vh - 60px); overflow: auto; z-index: 6; box-shadow: 0 16px 40px -18px var(--shadow); }
 
 /* the title */
 .brand { display: flex; align-items: center; gap: 12px; }
@@ -496,7 +500,7 @@ body.allrules .donly { display: none !important; }
       <span id="lg-left"><i class="st lo"></i>left over from a standoff (rule D captures these)</span>
       <span id="lg-cy" hidden><i class="st cy"></i>a q-stone that blocks a capture (rules 4.2, 4.4)</span>
     </div>
-    <p class="zenbar" id="zenbar" hidden><button type="button" id="zen-exit" class="ghostbtn" title="Show the rest of the page again (Esc)">Exit zen mode</button></p>
+    <div class="zenbar" id="zenbar" hidden><button type="button" id="zen-rules" class="btn zenbtn" aria-pressed="false" title="What the rules did on the last turn (R)">Rules</button><button type="button" id="zen-exit" class="btn zenbtn" title="Leave zen mode (Esc)">Exit</button></div>
   </section>
 
   <section class="play" aria-label="Play">
@@ -631,7 +635,7 @@ body.allrules .donly { display: none !important; }
       <div class="optrow"><div><span class="optname" id="opt-anim">Animation</span><p class="hint">Show the stones landing, then the captures. <b class="warn">Slower: every turn then takes about half a second longer, a full second with captures.</b> Off: the turn appears at once.</p></div><button type="button" class="tog" data-pref="anim" aria-pressed="false" aria-labelledby="opt-anim">Off</button></div>
       <div class="optrow"><div><span class="optname" id="opt-sound">Sound</span><p class="hint">A knock when the stones land, and a lower one for a capture.</p></div><button type="button" class="tog" data-pref="sound" aria-pressed="false" aria-labelledby="opt-sound">Off</button></div>
       <div class="optrow"><div><span class="optname" id="opt-banner">Rules banner</span><p class="hint">Under the board, say which rules acted on the turn.</p></div><button type="button" class="tog" data-pref="banner" aria-pressed="false" aria-labelledby="opt-banner">Off</button></div>
-      <div class="optrow"><div><span class="optname" id="opt-zen">Zen mode</span><p class="hint">A click on the board of a game in play hides everything but the game and fits the board to the window. Esc brings the rest back, and so does the end of the game.</p></div><button type="button" class="tog" data-pref="zen" aria-pressed="false" aria-labelledby="opt-zen">Off</button></div>
+      <div class="optrow"><div><span class="optname" id="opt-zen">Zen mode</span><p class="hint">A click on the board of a game in play leaves the board alone, as large as the window allows, with two small buttons: Rules (or R) shows what the rules did on the last turn, Exit (or Esc) brings the page back. A count and the end of the game bring it back too.</p></div><button type="button" class="tog" data-pref="zen" aria-pressed="false" aria-labelledby="opt-zen">Off</button></div>
     </div>
     <div class="field" id="on-name-row" hidden>
       <label class="label" for="on-name">Your name online</label>

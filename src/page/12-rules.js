@@ -47,9 +47,11 @@
   function renderFired() {
     var g = st.game, el = $('fired'); if (!g || !el) return;
     var rec = st.rv === null ? g.records[g.records.length - 1] : (st.rv ? g.records[st.rv - 1] : null);
+    if (st.zen && st.animating) return; // (in zen mode the banner is shown when asked for: it keeps what it says while a turn lands)
     var lines = rec && !st.animating ? firedLines(rec.fired, g.size, rec.after) : [];
-    el.hidden = !lines.length || !st.prefs.banner;
+    el.hidden = st.zen ? !st.zenRules : (!lines.length || !st.prefs.banner);
     if (lines.length) { $('fired-head').textContent = 'Turn ' + rec.t + ' · what the rules did'; $('fired-list').innerHTML = firedHtml(lines); }
+    else if (st.zen) { $('fired-head').textContent = rec ? 'Turn ' + rec.t + ' · what the rules did' : 'What the rules did'; $('fired-list').innerHTML = '<li>' + (rec ? 'The stones were placed. No other rule acted.' : 'No turn has been played yet.') + '</li>'; }
   }
 
   // ---------- the rules sheet: its examples are played on the page's engine, and their captions are the banner's lines ----------

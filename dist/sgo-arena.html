@@ -88,12 +88,16 @@ button { font: inherit; color: inherit; }
   .table { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 16px); }
 }
 
-/* zen mode (an option): a click on the board hides everything but the game, and the board fits the window (--bw is then set by the page, fitZen) */
+/* zen mode (an option): a click on the board leaves the board alone, as large as the window allows (--bw and --zen-top are then
+   set by the page, fitZen), with two small buttons in the window's upper right corner; Rules shows the banner under them */
 body.zen { padding-block: 8px; }
 body.zen .arena { display: block; max-width: none; }
-body.zen .head, body.zen .play, body.zen .log, body.zen .games, body.zen .foot, body.zen #replaybar { display: none; }
-body.zen .table { position: static; }
-.zenbar { width: min(100%, var(--bw)); margin: 0; text-align: right; } .zenbar[hidden] { display: none; }
+body.zen .head, body.zen .play, body.zen .log, body.zen .games, body.zen .foot, body.zen .table > .bar, body.zen #coach, body.zen #ana, body.zen #scorebox { display: none; }
+body.zen .table { position: static; margin-top: var(--zen-top, 0px); }
+body.zen #board:focus-visible { outline: none; }
+.zenbar { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 8px); right: calc(env(safe-area-inset-right, 0px) + 10px); z-index: 7; display: flex; gap: 6px; margin: 0; } .zenbar[hidden] { display: none; }
+.btn.zenbtn { min-height: 30px; padding: 3px 10px; font-size: 13px; } .btn.zenbtn[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+body.zen #fired { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 46px); right: calc(env(safe-area-inset-right, 0px) + 10px); width: min(340px, calc(100vw - 20px)); max-height: calc(100vh - 60px); overflow: auto; z-index: 6; box-shadow: 0 16px 40px -18px var(--shadow); }
 
 /* the title */
 .brand { display: flex; align-items: center; gap: 12px; }
@@ -496,7 +500,7 @@ body.allrules .donly { display: none !important; }
       <span id="lg-left"><i class="st lo"></i>left over from a standoff (rule D captures these)</span>
       <span id="lg-cy" hidden><i class="st cy"></i>a q-stone that blocks a capture (rules 4.2, 4.4)</span>
     </div>
-    <p class="zenbar" id="zenbar" hidden><button type="button" id="zen-exit" class="ghostbtn" title="Show the rest of the page again (Esc)">Exit zen mode</button></p>
+    <div class="zenbar" id="zenbar" hidden><button type="button" id="zen-rules" class="btn zenbtn" aria-pressed="false" title="What the rules did on the last turn (R)">Rules</button><button type="button" id="zen-exit" class="btn zenbtn" title="Leave zen mode (Esc)">Exit</button></div>
   </section>
 
   <section class="play" aria-label="Play">
@@ -631,7 +635,7 @@ body.allrules .donly { display: none !important; }
       <div class="optrow"><div><span class="optname" id="opt-anim">Animation</span><p class="hint">Show the stones landing, then the captures. <b class="warn">Slower: every turn then takes about half a second longer, a full second with captures.</b> Off: the turn appears at once.</p></div><button type="button" class="tog" data-pref="anim" aria-pressed="false" aria-labelledby="opt-anim">Off</button></div>
       <div class="optrow"><div><span class="optname" id="opt-sound">Sound</span><p class="hint">A knock when the stones land, and a lower one for a capture.</p></div><button type="button" class="tog" data-pref="sound" aria-pressed="false" aria-labelledby="opt-sound">Off</button></div>
       <div class="optrow"><div><span class="optname" id="opt-banner">Rules banner</span><p class="hint">Under the board, say which rules acted on the turn.</p></div><button type="button" class="tog" data-pref="banner" aria-pressed="false" aria-labelledby="opt-banner">Off</button></div>
-      <div class="optrow"><div><span class="optname" id="opt-zen">Zen mode</span><p class="hint">A click on the board of a game in play hides everything but the game and fits the board to the window. Esc brings the rest back, and so does the end of the game.</p></div><button type="button" class="tog" data-pref="zen" aria-pressed="false" aria-labelledby="opt-zen">Off</button></div>
+      <div class="optrow"><div><span class="optname" id="opt-zen">Zen mode</span><p class="hint">A click on the board of a game in play leaves the board alone, as large as the window allows, with two small buttons: Rules (or R) shows what the rules did on the last turn, Exit (or Esc) brings the page back. A count and the end of the game bring it back too.</p></div><button type="button" class="tog" data-pref="zen" aria-pressed="false" aria-labelledby="opt-zen">Off</button></div>
     </div>
     <div class="field" id="on-name-row" hidden>
       <label class="label" for="on-name">Your name online</label>
@@ -1209,20 +1213,27 @@ if (typeof module !== 'undefined' && module.exports) module.exports = ZGpu;
 // this turn, and what the rules would do to each pair.  After a game it reviews every turn.  Its net (g48) runs here
 // in WebAssembly, or on the page's GPU ('geval' messages, as the game server's).
 // The end-game judgment by the net: the position is played on to its end by the net with search, as its agents play
-// (g48+ is this net with more search). Neither side passes while it has a move of the playout policy (not into its
-// own single eye, not suicide), so dead stones do get taken. A side's move is the most visited of those moves; where
+// (g48+ is this net with more search). Neither side passes while it has a move of the count (countMoves: the playout
+// policy's moves, never into a player's own single eye), so dead stones do get taken. A side's move is the most visited of those moves; where
 // the search visited none of them (the net would pass), the one its policy rates highest; after a turn that changed
 // nothing the moves are drawn by the visits, so that the two sides do not meet on one point for ever.
 // Returns the final owner of each point (Black +1, White -1, nobody 0), in the form of the engine's ownership().
 //   net.search(g, sims) -> Promise of { polB, polW } (visit shares over the points and the pass), or null when stopped
 //   net.logits(g) -> Promise of the policy logits (Black's N + 1, then White's)
 //   opt: sims (a turn, at the start), ms (when given, the simulations follow this device: about ms a turn, between
-//   min and max), progress(turns played)
+//   min and max), progress(turns played), draw (one move in four is drawn by the visits: a second playout differs)
+// The moves of the count's playouts. The playout policy lets a group fill its own single eye when that is its last
+// liberty: played on the very turn the opponent takes it, the two stones make a q-stone, which blocks the capture for
+// good. A count does not credit a group with that guess: one eye is no life (two are: the genus two condition), so
+// in these playouts no player plays a point whose neighbors are all its own stones.
+function countMoves(S, k, c) {
+  return S.policyMoves(k, c).filter(function (p) { var nb = S.NBR[p]; for (var i = 0; i < nb.length; i++) if (k[nb[i]] !== c) return true; return false; });
+}
 async function netJudge(S, net, g0, place, rng, opt) {
   var N = S.N, NA = N + 1, h = S.copyGame(g0), sims = opt.sims || 32, turns = 0;
   h.ended = h.next > S.CAP; h.streak = 0;
   while (!h.ended) {
-    var cand = [S.policyMoves(h.k, S.B), S.policyMoves(h.k, S.W)], mv = [-1, -1];
+    var cand = [countMoves(S, h.k, S.B), countMoves(S, h.k, S.W)], mv = [-1, -1];
     if (cand[0].length || cand[1].length) {
       var t0 = Date.now(), r = await net.search(h, sims), lg = null, ci;
       if (!r) return null;
@@ -1233,7 +1244,7 @@ async function netJudge(S, net, g0, place, rng, opt) {
         if (!(tot > 0)) { // no visit on a move: the policy's choice
           if (!lg) lg = await net.logits(h);
           for (best = c[0], j = 1; j < c.length; j++) if (lg[ci * NA + c[j]] > lg[ci * NA + best]) best = c[j];
-        } else if (h.streak > 0) { var u = rng.unit() * tot; for (j = 0; j < c.length; j++) { u -= pol[c[j]]; if (u < 0) { best = c[j]; break; } } }
+        } else if (h.streak > 0 || (opt.draw && rng.below(4) === 0)) { var u = rng.unit() * tot; for (j = 0; j < c.length; j++) { u -= pol[c[j]]; if (u < 0) { best = c[j]; break; } } }
         mv[ci] = best;
       }
       if (opt.ms) sims = Math.max(opt.min || 16, Math.min(opt.max || 160, Math.round(opt.ms / Math.max((Date.now() - t0) / sims, 0.05))));
@@ -1258,7 +1269,7 @@ async function policyJudge(S, ZS, evaluate, g0, place, rng, n) {
     var ev = await evaluate(xs, live.length);
     live.forEach(function (h, i) {
       var first = h === games[0], stuck = h.streak > 0, mv = [S.B, S.W].map(function (c, ci) {
-        var cand = S.policyMoves(h.k, c); if (!cand.length) return -1;
+        var cand = countMoves(S, h.k, c); if (!cand.length) return -1;
         var base = i * 2 * NA + ci * NA, best = -1, second = -1;
         cand.forEach(function (a) { var l = ev.logits[base + a];
           if (best < 0 || l > ev.logits[base + best]) { second = best; best = a; } else if (second < 0 || l > ev.logits[base + second]) second = a; });
@@ -1369,23 +1380,30 @@ function makeCoach(post) {
       Promise.resolve(Z.ready).then(function () { return analyse(msg); })
         .then(function (r) { post({ type: 'analyse', id: msg.id, result: r }); },
               function (e) { post({ type: 'error', id: msg.id, message: String(e && e.message || e) }); });
-    } else if (msg.type === 'judge') { // the count: the net's two judgments of the position (own2: by its policy, own: with search)
-      var own2 = null;
+    } else if (msg.type === 'judge') { // the count: the net plays the position out msg.n times by its policy and msg.k times with search; own: the mean owner of each point over them all
+      var own2 = null, nP = msg.n || 48, nS = msg.k || 2, sum = null;
       Promise.resolve(Z.ready).then(function () {
         var g = S.newGame(), rs = msg.resumes || [], rng = new S.Rng(msg.seed >>> 0), last = 0;
         (msg.history || []).forEach(function (t, u) { S.turn(g, t[0], t[1], msg.place); if (rs.indexOf(u + 1) >= 0) { g.ended = false; g.streak = 0; } });
         post({ type: 'judging', req: msg.req, turns: 0 });
-        return policyJudge(S, ZS, function (x, k) { post({ type: 'judging', req: msg.req, turns: 0 }); return evaluate(x, k); }, g, msg.place, new S.Rng((msg.seed ^ 0x5bd1e995) >>> 0), msg.n || 12).then(function (o2) { own2 = o2;
-        return netJudge(S, { search: function (h, sims) { return search(h, sims, msg.place, rng); },
-          logits: function (h) { var x = new Float32Array(F); ZS.features(S, h, x, 0); return evaluate(x, 1).then(function (r) { return r.logits; }); } },
-          g, msg.place, rng, { sims: msg.sims || 32, ms: msg.ms, min: 16, max: msg.max || 160,
-            progress: function (n) { if (Date.now() - last > 300) { last = Date.now(); post({ type: 'judging', req: msg.req, turns: n }); } } }); });
-      }).then(function (own) { post({ type: 'judged', req: msg.req, own: Array.from(own), own2: Array.from(own2), by: 'net' }); },
+        var pt = 0;
+        return policyJudge(S, ZS, function (x, k) { post({ type: 'judging', req: msg.req, turns: ++pt }); return evaluate(x, k); }, g, msg.place, new S.Rng((msg.seed ^ 0x5bd1e995) >>> 0), nP).then(function (o2) { own2 = o2;
+          var one = function (j) { // the playouts with search, one after another: the first as the net plays, the others with a move in four drawn
+            if (j >= nS) return Promise.resolve(sum);
+            return netJudge(S, { search: function (h, sims) { return search(h, sims, msg.place, rng); },
+              logits: function (h) { var x = new Float32Array(F); ZS.features(S, h, x, 0); return evaluate(x, 1).then(function (r) { return r.logits; }); } },
+              g, msg.place, rng, { sims: msg.sims || 32, ms: msg.ms, min: 16, max: msg.max || 160, draw: j > 0,
+                progress: function (n) { if (Date.now() - last > 300) { last = Date.now(); post({ type: 'judging', req: msg.req, turns: n, playout: j + 1, of: nS }); } } })
+              .then(function (o) { if (!o) return null; if (!sum) sum = new Float32Array(o.length); for (var p = 0; p < o.length; p++) sum[p] += o[p]; return one(j + 1); });
+          };
+          return one(0); });
+      }).then(function (s) { if (!s) return; var own = new Array(s.length); for (var p = 0; p < s.length; p++) own[p] = (s[p] + nP * own2[p]) / (nS + nP);
+        post({ type: 'judged', req: msg.req, own: own, n: nS + nP, searched: nS, by: 'net' }); },
               function (e) { post({ type: 'judgefail', req: msg.req, message: String(e && e.message || e) }); });
     } else if (msg.type === 'stop') { cur = 0; }
   } };
 }
-if (typeof module !== 'undefined' && module.exports) module.exports = { makeCoach: makeCoach, netJudge: netJudge, policyJudge: policyJudge };
+if (typeof module !== 'undefined' && module.exports) module.exports = { makeCoach: makeCoach, netJudge: netJudge, policyJudge: policyJudge, countMoves: countMoves };
 
 </script>
 <script id="sgo-server">
@@ -1887,23 +1905,26 @@ function sgoMain() {
   }
   function areaWith(k, dead) { var K = Array.from(k); (dead || []).forEach(function (p) { K[p] = 0; }); return areaOf(K); }
   function marginWith(k, dead) { var a = areaWith(k, dead); return a.b - a.w; }
-  function deadFromOwn(k, own) {
+  function deadFromOwn(k, own, tb, tw) { // the chains whose points went to the other side: a black chain where the mean owner is under -tb, a white one where it is over tw (0.4 each, unless given)
+    tb = tb === undefined ? 0.4 : tb; tw = tw === undefined ? 0.4 : tw;
     var dead = [], seen = new Uint8Array(N);
     for (var i = 0; i < N; i++) {
       if ((k[i] !== 1 && k[i] !== 2) || seen[i]) continue;
       var ch = chainOf(k, i), m = 0; ch.forEach(function (p) { seen[p] = 1; m += own[p]; }); m /= ch.length;
-      if ((k[i] === 1 && m < -0.4) || (k[i] === 2 && m > 0.4)) dead = dead.concat(ch);
+      if ((k[i] === 1 && m < -tb) || (k[i] === 2 && m > tw)) dead = dead.concat(ch);
     }
     return dead.sort(function (a, b) { return a - b; });
   }
-  // The estimate of the dead stones: then(dead, by). Random playouts always judge (the game server's worker: the mean
-  // owner of each point over 64 to 256 playouts). On 9x9 under rule D the net g48 judges too (the coach's worker,
-  // coach.js): once by playing the position out with search, as g48+ plays, at up to a quarter of a second a turn
-  // on this device and less on an emptier board, to be done in about eight seconds; and once by twelve playouts of
-  // its policy alone. A group is then marked dead when two of the three judges find it dead (by: 'net'). On 22
-  // positions from games of g48 against a weak side, measured against two longer searches that agreed, no judge
-  // alone did as well. Where the net is not there within twelve seconds, fails, or has no answer twenty seconds
-  // after it was asked, the playouts decide alone (by: 'playouts').
+  // The estimate of the dead stones: then(dead, by, give). On 9x9 under rule D the net g48 judges (the coach's
+  // worker, coach.js): it plays the position out up to fifty times, twice with search, as g48+ plays (at up to an
+  // eighth of a second a turn on this device), and 48 times by its policy alone (fewer on an emptier board where
+  // there is no GPU: a count late in a game has them all). A group is marked dead where its points
+  // went to the other side in at least 98% of these playouts (SURE: the mean owner at 0.96 or beyond). In them no
+  // player fills its own single eye, so a group with one eye dies (coach.js, countMoves). give: what a bot agrees
+  // to at the count: its own groups dead where they died in more than half of the playouts, the user's only where
+  // they are marked. Elsewhere, and where the net is not there within twelve seconds, fails, or has no answer forty
+  // seconds after it was asked, random playouts judge (the game server's worker: the mean owner of each point over
+  // 64 to 256 playouts; dead at 0.4; by: 'playouts').
   // Online both players start from the same seed (the game's code, turn and count). Each player is Black on its own
   // board, so the two boards are mirror images in the colors: the guest judges the host's board (the moves swapped)
   // and turns the answer back. Where the two estimates still differ, the host's stands (netScoreSync).
@@ -1913,14 +1934,13 @@ function sgoMain() {
     var flip = !!(g.online && net.g && net.g.role === 'guest' && net.g.myColor === S.B);
     var msg = { type: 'judge', req: req, rule: g.rule, size: g.size, history: flip ? g.history.map(function (t) { return [t[1], t[0]]; }) : g.history, resumes: g.resumes || [], n: g.size <= 9 ? 256 : g.size <= 13 ? 128 : 64, seed: seed };
     var useNet = g.size === 9 && g.rule === 'D', rnd = null, nets = null, asked = false;
-    function deadOf(own) { return deadFromOwn(k, flip ? Array.prototype.map.call(own, function (x) { return -x; }) : own); }
+    function deadOf(own, tb, tw) { return deadFromOwn(k, flip ? Array.prototype.map.call(own, function (x) { return -x; }) : own, tb, tw); }
     function finish() {
       if (!judgeWait[req] || !rnd || (useNet && !nets)) return;
       delete judgeWait[req]; delete judgeFall[req];
-      var dr = deadOf(rnd);
-      if (!useNet || nets === 'none') { then(dr, 'playouts'); return; }
-      var votes = {}; [dr, deadOf(nets.own), deadOf(nets.own2)].forEach(function (d) { d.forEach(function (p) { votes[p] = (votes[p] || 0) + 1; }); });
-      then(Object.keys(votes).filter(function (p) { return votes[p] >= 2; }).map(Number).sort(function (a, b) { return a - b; }), 'net');
+      if (!useNet || nets === 'none') { var dr = deadOf(rnd); then(dr, 'playouts', dr); return; }
+      var bot = g.online ? 0 : g.aiColor; // (a person agrees or not by its own eyes)
+      then(deadOf(nets.own, SURE, SURE), 'net', deadOf(nets.own, bot === S.B ? 0 : SURE, bot === S.W ? 0 : SURE), nets.n || 0);
     }
     judgeWait[req] = function (m) { if (m.by === 'net') nets = m; else rnd = m.own; finish(); };
     judgeFall[req] = function () { if (!nets) { nets = 'none'; finish(); } }; // the net cannot judge: the playouts alone
@@ -1932,15 +1952,17 @@ function sgoMain() {
     var ready; try { ready = coachReady(); } catch (e) { ready = Promise.reject(e); } // no worker in this browser
     ready.then(function () {
       if (!judgeWait[req] || nets) return;
-      asked = true; coach.w.postMessage({ type: 'judge', req: req, place: placeOf('D'), history: msg.history, resumes: msg.resumes, seed: seed, n: 12, sims: GPU.ok ? 64 : 32, ms: perTurn, max: GPU.ok ? 200 : 96 });
-      setTimeout(function () { if (judgeFall[req]) judgeFall[req](); }, 20000);
+      // the playouts by the policy: 48, or fewer on an emptier board without a GPU (about 800 positions to evaluate in all)
+      var nPol = GPU.ok ? 48 : Math.max(12, Math.min(48, Math.round(800 / Math.max(12, empty / 1.6))));
+      asked = true; coach.w.postMessage({ type: 'judge', req: req, place: placeOf('D'), history: msg.history, resumes: msg.resumes, seed: seed, n: nPol, k: 2, sims: GPU.ok ? 64 : 32, ms: Math.round(perTurn * 0.45), max: GPU.ok ? 200 : 96 });
+      setTimeout(function () { if (judgeFall[req]) judgeFall[req](); }, 40000);
     }, function () { if (judgeFall[req]) judgeFall[req](); });
   }
-  var judgeFall = {};
+  var judgeFall = {}, SURE = 0.96; // SURE: a group's points went to the other side in 98% of the playouts
   function onJudged(m) {
     if (m.type === 'judging') { // the net is at work: the turn of its playout
       if (!judgeWait[m.req]) return;
-      var gj = st.game; if (gj && gj.scoring && gj.scoring.state === 'judging' && m.turns) { gj.scoring.turns = m.turns; renderScore(); }
+      var gj = st.game; if (gj && gj.scoring && gj.scoring.state === 'judging' && m.turns) { gj.scoring.turns = m.turns; gj.scoring.playout = m.playout || 0; renderScore(); }
       return;
     }
     if (m.type === 'judgefail') { if (judgeFall[m.req]) judgeFall[m.req](); return; }
@@ -1953,9 +1975,9 @@ function sgoMain() {
     st.committed = null; st.sel = -1; st.aiReady = false; st.aiFrac = 0; st.coach = null;
     var sc = g.scoring = { k: g.history.length, from: from, by: by || 'you', state: 'judging', dead: [], suggest: null, ok: false, oppOk: false };
     if (g.online) netScoreEnter();
-    judge(g, function (dead, by) {
+    judge(g, function (dead, by, give, n) {
       if (st.game !== g || g.scoring !== sc) return;
-      sc.suggest = dead; sc.state = 'marking'; sc.how = by;
+      sc.suggest = dead; sc.give = give || dead; sc.state = 'marking'; sc.how = by; sc.n = n || 0;
       if (g.online) netScoreSuggest(sc.suggest); else sc.dead = sc.suggest.slice();
       render();
     });
@@ -1983,7 +2005,7 @@ function sgoMain() {
   function scAgree() {
     var g = st.game, sc = g && g.scoring; if (!sc || sc.state !== 'marking') return;
     if (g.online) { sc.ok = true; netScoreOk(); render(); return; }
-    var sign = g.aiColor === S.B ? 1 : -1, mine = marginWith(g.view.k, sc.dead), its = marginWith(g.view.k, sc.suggest || []);
+    var sign = g.aiColor === S.B ? 1 : -1, mine = marginWith(g.view.k, sc.dead), its = marginWith(g.view.k, sc.give || sc.suggest || []);
     if (sign * mine >= sign * its) finishAgreed(sc.dead);
     else { toast(oppName(g) + ' does not agree: by its marking the count is ' + leadText(its) + '. Play resumes.'); resumePlay(); }
   }
@@ -2023,11 +2045,11 @@ function sgoMain() {
     $('sc-agree').parentNode.hidden = !!g.watch; if (g.watch) { watchScore(g); return; } // a spectator reads the count
     var opp = oppName(g), a = areaWith(g.view.k, sc.dead), body;
     $('sc-head').textContent = 'Counting · ' + (sc.from === 'pass' ? 'both passed' : sc.by === 'you' ? 'you offered to end the game' : opp + ' offered to end the game');
-    if (sc.state === 'judging') body = '<p>Estimating which stones are dead…' + (sc.turns ? ' The net g48 plays the position out: turn ' + sc.turns + '.' : '') + '</p>';
+    if (sc.state === 'judging') body = '<p>Estimating which stones are dead…' + (sc.turns ? ' The net g48 plays the position out' + (sc.playout ? ' with search, ' + (sc.playout === 1 ? 'once' : 'a second time') : ', many times by its policy') + ': turn ' + sc.turns + '.' : '') + '</p>';
     else {
-      body = '<p>' + (sc.how === 'net' ? 'A group is marked dead where two of three judges agree: the net g48 playing the position out with search, as g48+ plays; its policy alone; and random playouts.' : 'The dead stones are marked as random playouts judge them.') + ' Click a group to change its mark. Dead stones come off, and their points count for the side around them. q-stones stay.</p>' +
+      body = '<p>' + (sc.how === 'net' ? 'The net g48 played the position out ' + (sc.n || 50) + ' times, twice with search, as g48+ plays. A group is marked dead where it died in at least 98% of them. One eye does not save a group there.' : 'The dead stones are marked as random playouts judge them.') + ' Click a group to change its mark. Dead stones come off, and their points count for the side around them. q-stones stay.</p>' +
         '<p><b>Black ' + a.b + ' : White ' + a.w + '</b> · ' + leadText(a.b - a.w) + '</p>';
-      if (!g.online) body += '<p class="sub">' + countText(sc.suggest) + ' judged dead. ' + esc(opp) + ' agrees to any marking that counts no better for you than that one.</p>';
+      if (!g.online) body += '<p class="sub">' + countText(sc.suggest) + ' judged dead. ' + esc(opp) + ' agrees to any marking that counts no better for you than ' + (sc.how === 'net' ? 'that one with, besides, its own groups that died in more than half of the playouts.' : 'that one.') + '</p>';
       else body += '<p class="sub">' + (sc.ok ? 'You agree. Waiting for ' + esc(opp) + '.' : sc.oppOk ? esc(opp) + ' agrees to this marking.' : 'Both players must agree to the same marking.') + '</p>';
     }
     $('sc-body').innerHTML = body;
@@ -2092,7 +2114,7 @@ function sgoMain() {
   // game: { id, rule, agent, userColor, aiColor, history, records (each with .after, the display after its turn), view,
   //         ended, reason, live }.  live = played against the opponent; a loaded record is not live until "Play from here".
   // rv: null = the live view; k = the replay view, the display after turn k (0 = the empty board).
-  var st = { prefs: { rule: 'D', opp: 'g48', color: 'black', size: 9, stamps: false, area: false, train: false, rated: false, cyan: false, oneclick: true, anim: false, sound: false, banner: true, zen: true, clock: 'none', pv: 2 }, game: null, zen: false, vs: 'bot', pm: 'find', seq: 0, askLeft: 2, coach: null, review: null,
+  var st = { prefs: { rule: 'D', opp: 'g48', color: 'black', size: 9, stamps: false, area: false, train: false, rated: false, cyan: false, oneclick: true, anim: false, sound: false, banner: true, zen: true, clock: 'none', pv: 2 }, game: null, zen: false, zenRules: false, vs: 'bot', pm: 'find', seq: 0, askLeft: 2, coach: null, review: null,
     sel: -1, committed: null, aiReady: false, aiFrac: 0, animating: false, cursor: 40, kbd: false, hover: -1, rv: null, anim: 0 };
   var EMPTY_VIEW = { k: new Array(N).fill(0), s: new Array(N).fill(0), next: 1, ended: false };
   function loadSaved() { try { var raw = localStorage.getItem(KEY); return raw ? JSON.parse(raw) : null; } catch (e) { return null; } }
@@ -2847,7 +2869,7 @@ function sgoMain() {
       (person ? 'The clocks start when the opponent joins.' : 'Only your clock runs, and it starts after the first turn.');
     $('new-open').classList.toggle('nudge', !!g && (g.ended || isStaged()));
   }
-  function renderPanels() { if (st.zen && (!st.prefs.zen || !st.game.live || st.game.ended)) setZen(false); /* zen mode lasts while a game is in play */ renderTop(); renderAI(); renderMsg(); renderReplay(); renderLog(); renderSetup(); renderGames(); renderFired(); renderOnline(); renderCoach(); renderAna(); renderScore(); }
+  function renderPanels() { if (st.zen && (!st.prefs.zen || !st.game.live || st.game.ended || st.game.scoring)) setZen(false); /* zen mode lasts while a game is in play; a count needs the page */ renderTop(); renderAI(); renderMsg(); renderReplay(); renderLog(); renderSetup(); renderGames(); renderFired(); renderOnline(); renderCoach(); renderAna(); renderScore(); }
   function render() { if (!st.game) return; drawCurrent(); drawHover(); renderPanels(); }
 
   function recordText() {
@@ -2936,9 +2958,11 @@ function sgoMain() {
   function renderFired() {
     var g = st.game, el = $('fired'); if (!g || !el) return;
     var rec = st.rv === null ? g.records[g.records.length - 1] : (st.rv ? g.records[st.rv - 1] : null);
+    if (st.zen && st.animating) return; // (in zen mode the banner is shown when asked for: it keeps what it says while a turn lands)
     var lines = rec && !st.animating ? firedLines(rec.fired, g.size, rec.after) : [];
-    el.hidden = !lines.length || !st.prefs.banner;
+    el.hidden = st.zen ? !st.zenRules : (!lines.length || !st.prefs.banner);
     if (lines.length) { $('fired-head').textContent = 'Turn ' + rec.t + ' · what the rules did'; $('fired-list').innerHTML = firedHtml(lines); }
+    else if (st.zen) { $('fired-head').textContent = rec ? 'Turn ' + rec.t + ' · what the rules did' : 'What the rules did'; $('fired-list').innerHTML = '<li>' + (rec ? 'The stones were placed. No other rule acted.' : 'No turn has been played yet.') + '</li>'; }
   }
 
   // ---------- the rules sheet: its examples are played on the page's engine, and their captions are the banner's lines ----------
@@ -3778,28 +3802,35 @@ function sgoMain() {
     if (err) { $('loaderr').textContent = err; return; }
     showLoad(false);
   }
-  // ---------- zen mode (an option, on by default): a click on the board of a game in play hides everything but the
-  // game, and the board takes what the window gives: its height less the bars above and under the board. Esc, the
-  // button under the game and the end of the game bring the rest back (renderPanels). ----------
+  // ---------- zen mode (an option, on by default): a click on the board of a game in play leaves the board alone,
+  // as large as the window allows, and two small buttons in the window's upper right corner: Rules (R) shows what
+  // the rules did on the last turn, in the banner, under the buttons; Exit (Esc) brings the page back. A count and
+  // the end of the game bring it back too (renderPanels). ----------
   function fitZen() {
     if (!st.zen) return;
     var t = document.querySelector('.table'), cs = getComputedStyle(document.body);
-    for (var n = 0; n < 2; n++) { // twice: the bars may wrap otherwise at the new width
-      var bars = t.querySelector('.bar.top').offsetHeight + t.querySelector('.bar.bottom').offsetHeight + $('zenbar').offsetHeight;
-      t.style.setProperty('--bw', Math.max(280, Math.floor(window.innerHeight - bars - 3 * 12 - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 4)) + 'px');
-    }
+    var W = window.innerWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), H = window.innerHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 2;
+    var top = (window.innerWidth - Math.min(W, H)) / 2 < 140 ? 40 : 0; // the two buttons: beside the board where there is room, else above it
+    t.style.setProperty('--zen-top', top + 'px'); t.style.setProperty('--bw', Math.max(240, Math.floor(Math.min(W, H - top))) + 'px');
   }
   function setZen(on) {
     on = !!on; if (st.zen === on) return;
-    st.zen = on; document.body.classList.toggle('zen', on); $('zenbar').hidden = !on;
-    if (on) { fitZen(); window.scrollTo(0, 0); } else document.querySelector('.table').style.removeProperty('--bw');
+    st.zen = on; st.zenRules = false; document.body.classList.toggle('zen', on); $('zenbar').hidden = !on; $('zen-rules').setAttribute('aria-pressed', 'false');
+    var t = document.querySelector('.table');
+    if (on) { fitZen(); window.scrollTo(0, 0); } else { t.style.removeProperty('--bw'); t.style.removeProperty('--zen-top'); }
+    renderFired();
   }
-  function zenEnter() { var g = st.game; if (st.prefs.zen && !st.zen && g && g.live && !g.ended && st.rv === null) setZen(true); }
+  function zenRules(on) { if (!st.zen) return; st.zenRules = on === undefined ? !st.zenRules : !!on; $('zen-rules').setAttribute('aria-pressed', String(st.zenRules)); renderFired(); }
+  function zenEnter() { var g = st.game; if (st.prefs.zen && !st.zen && g && g.live && !g.ended && !g.scoring && st.rv === null) setZen(true); }
   function wire() {
     var board = $('board');
-    board.addEventListener('click', function (e) { st.kbd = false; var i = pointAt(e); zenEnter(); clickPoint(i); drawHover(); }); // (the point is read before the board moves)
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && st.zen && !document.querySelector('dialog[open]')) setZen(false); });
+    board.addEventListener('click', function (e) { st.kbd = false; var i = pointAt(e); if (st.zen) zenRules(false); else zenEnter(); clickPoint(i); drawHover(); }); // (the point is read before the board moves)
+    document.addEventListener('keydown', function (e) {
+      if (!st.zen || document.querySelector('dialog[open]') || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === 'Escape') setZen(false); else if (e.key === 'r' || e.key === 'R') zenRules();
+    });
     $('zen-exit').addEventListener('click', function () { setZen(false); });
+    $('zen-rules').addEventListener('click', function () { zenRules(); });
     window.addEventListener('resize', fitZen);
     board.addEventListener('pointermove', function (e) { if (e.pointerType !== 'mouse') return; var i = pointAt(e); if (i !== st.hover) { st.hover = i; drawHover(); } });
     board.addEventListener('pointerleave', function () { st.hover = -1; drawHover(); });

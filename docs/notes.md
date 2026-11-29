@@ -109,21 +109,25 @@ Every player is Black on its own board, against a bot and against a person. The 
 no color is chosen, and the two boards of an online game are mirror images in the colors.
 
 At the count the site marks the stones it judges dead, and the players may change the marks. On 9×9 under rule D
-three judges vote, and a group is marked dead where two agree. The first is the net g48 playing the position out
-once with search, as g48+ plays: neither side passes while it has a move, and the stones that end as the other
-side's are dead. The second is twelve playouts by the net's policy alone. The third is 256 random playouts. It
-takes up to eight seconds on a laptop without a GPU (measured: 7.8 s at turn 39 with 23 empty points), less late in a game. On the other boards, and where the net cannot be loaded or has no answer
-within twenty seconds, the random playouts judge alone. Online the two pages judge separately; where they differ the host's marks stand.
+the net g48 judges, alone. It plays the position out up to fifty times: twice with search, as g48+ plays, and 48
+times by its policy (fewer on an emptier board where there is no GPU; a count late in a game has them all). Neither
+side passes while it has a move, and a group is marked dead where its points went to the other side in at least 98%
+of the playouts. On the other boards, and where the net cannot be loaded or has no answer within forty seconds,
+random playouts judge. Online the two pages judge separately; where they differ the host's marks stand.
 
-The vote was chosen by measurement: 22 positions from games of g48 against a weak side (turns 30 to 50), each
-judged against two longer searches (48 simulations a turn), counting the 213 chains on which those two agreed.
+In these playouts no player fills its own single eye. The playout policy of the agents allows that move when the
+eye is the group's last liberty: played on the very turn the opponent takes the eye, the two stones make a q-stone,
+which blocks the capture for good. A count does not credit a group with that guess. One eye is no life; two are
+(the genus two condition). Before this rule the judges took a group with one eye inside the opponent's wall for
+alive, and a bot then refused a count that marked it dead. Checked on such a game (three positions, 50 playouts
+each): exactly the stones inside the wall died, in every playout, and no stone of the wall.
 
-| judge | dead chains missed | live chains marked dead |
-|---|---|---|
-| g48 with search, one playout | 10 | 6 |
-| g48's policy, 12 playouts | 13 | 0 |
-| random, 256 playouts | 4 | 10 |
-| two of the three | 6 | 3 |
+A bot agrees to a marking that counts no better for the user than the site's own with, besides, the bot's own
+groups that died in more than half of the playouts: it gives up what is probably dead, and does not ask the user to
+give up more than what is surely dead.
+
+An earlier version let three judges vote (the net with search, its policy, random playouts). The measurement that
+chose it, on 22 positions, predates the rule above and is not repeated for the present method.
 
 Resign gives the game up (two clicks). While the tab is in the background, its title says when the opponent joined
 or chose, or a turn was played; with the Sound option a knock is heard too.
@@ -186,11 +190,14 @@ a casual game are read from `bk` and the server's stamps, as the players' pages 
 
 ## Zen mode
 
-An option, on by default. A click on the board of a game in play (the click still plays its move) hides everything
-but the game: the header, New game, the turns, the saved games and the footer. The board then takes what the window
-gives: the window's height less the bars above and under the board (`fitZen` in `src/page/14-input.js`), or the
-window's width where that is less. Esc brings the rest back, and so do the button under the game and the end of the
-game. The replay bar is hidden with the rest. The browser tests run with the option off, except the test of zen mode.
+An option, on by default. A click on the board of a game in play (the click still plays its move) leaves the board
+alone: the header, the side panel, the players' line with the clocks and the score, the message and the buttons under
+the board all go. The board takes the window: its height or its width, whichever is less (`fitZen` in
+`src/page/14-input.js`). Two small buttons stay in the window's upper right corner, beside the board where there is
+room and above it otherwise. Rules, or the key R, shows what the rules did on the last turn: the banner, on the right
+under the buttons; R again or the next click on the board puts it away. Exit, or Esc, brings the page back. A count
+and the end of the game bring it back too. In zen mode there is no button to pass: the key P passes, as always when
+the board has the keyboard. The browser tests run with the option off, except the test of zen mode.
 
 ## Donations
 

@@ -16,28 +16,35 @@
     if (err) { $('loaderr').textContent = err; return; }
     showLoad(false);
   }
-  // ---------- zen mode (an option, on by default): a click on the board of a game in play hides everything but the
-  // game, and the board takes what the window gives: its height less the bars above and under the board. Esc, the
-  // button under the game and the end of the game bring the rest back (renderPanels). ----------
+  // ---------- zen mode (an option, on by default): a click on the board of a game in play leaves the board alone,
+  // as large as the window allows, and two small buttons in the window's upper right corner: Rules (R) shows what
+  // the rules did on the last turn, in the banner, under the buttons; Exit (Esc) brings the page back. A count and
+  // the end of the game bring it back too (renderPanels). ----------
   function fitZen() {
     if (!st.zen) return;
     var t = document.querySelector('.table'), cs = getComputedStyle(document.body);
-    for (var n = 0; n < 2; n++) { // twice: the bars may wrap otherwise at the new width
-      var bars = t.querySelector('.bar.top').offsetHeight + t.querySelector('.bar.bottom').offsetHeight + $('zenbar').offsetHeight;
-      t.style.setProperty('--bw', Math.max(280, Math.floor(window.innerHeight - bars - 3 * 12 - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 4)) + 'px');
-    }
+    var W = window.innerWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), H = window.innerHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 2;
+    var top = (window.innerWidth - Math.min(W, H)) / 2 < 140 ? 40 : 0; // the two buttons: beside the board where there is room, else above it
+    t.style.setProperty('--zen-top', top + 'px'); t.style.setProperty('--bw', Math.max(240, Math.floor(Math.min(W, H - top))) + 'px');
   }
   function setZen(on) {
     on = !!on; if (st.zen === on) return;
-    st.zen = on; document.body.classList.toggle('zen', on); $('zenbar').hidden = !on;
-    if (on) { fitZen(); window.scrollTo(0, 0); } else document.querySelector('.table').style.removeProperty('--bw');
+    st.zen = on; st.zenRules = false; document.body.classList.toggle('zen', on); $('zenbar').hidden = !on; $('zen-rules').setAttribute('aria-pressed', 'false');
+    var t = document.querySelector('.table');
+    if (on) { fitZen(); window.scrollTo(0, 0); } else { t.style.removeProperty('--bw'); t.style.removeProperty('--zen-top'); }
+    renderFired();
   }
-  function zenEnter() { var g = st.game; if (st.prefs.zen && !st.zen && g && g.live && !g.ended && st.rv === null) setZen(true); }
+  function zenRules(on) { if (!st.zen) return; st.zenRules = on === undefined ? !st.zenRules : !!on; $('zen-rules').setAttribute('aria-pressed', String(st.zenRules)); renderFired(); }
+  function zenEnter() { var g = st.game; if (st.prefs.zen && !st.zen && g && g.live && !g.ended && !g.scoring && st.rv === null) setZen(true); }
   function wire() {
     var board = $('board');
-    board.addEventListener('click', function (e) { st.kbd = false; var i = pointAt(e); zenEnter(); clickPoint(i); drawHover(); }); // (the point is read before the board moves)
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && st.zen && !document.querySelector('dialog[open]')) setZen(false); });
+    board.addEventListener('click', function (e) { st.kbd = false; var i = pointAt(e); if (st.zen) zenRules(false); else zenEnter(); clickPoint(i); drawHover(); }); // (the point is read before the board moves)
+    document.addEventListener('keydown', function (e) {
+      if (!st.zen || document.querySelector('dialog[open]') || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === 'Escape') setZen(false); else if (e.key === 'r' || e.key === 'R') zenRules();
+    });
     $('zen-exit').addEventListener('click', function () { setZen(false); });
+    $('zen-rules').addEventListener('click', function () { zenRules(); });
     window.addEventListener('resize', fitZen);
     board.addEventListener('pointermove', function (e) { if (e.pointerType !== 'mouse') return; var i = pointAt(e); if (i !== st.hover) { st.hover = i; drawHover(); } });
     board.addEventListener('pointerleave', function () { st.hover = -1; drawHover(); });
