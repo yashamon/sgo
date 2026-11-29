@@ -1,239 +1,58 @@
 # SGo
 
-Simultaneous Go: both players choose their move at the same moment, and the stones land together. This is the game
-of the paper *Simultaneous Go via objective quantum reduction*, playable against the paper's self-play nets and
-Monte Carlo agents, or against a person online.
+Simultaneous Go: both players choose a move at the same moment, and the stones land together.
 
-The whole game runs in the browser: the rules engine, the nets (WebAssembly, or the GPU through WebGPU) and their
-search. A small server only connects players for online games.
+**Play: <https://redstonego.org>**
 
-It comes in three forms, built from the same source:
+The game is from the paper [*Simultaneous Go via objective quantum reduction*](https://yashamon.github.io/web2/papers/sgo.pdf).
+You play against the paper's self-play nets and Monte Carlo agents, or against a person online, casual or rated.
 
-| Form | Where | Online play | Saved games |
-|---|---|---|---|
-| Website | Cloudflare: the Worker in `worker/` serves `web/` | this site's game server | in the browser |
-| Android app | a Trusted Web Activity around the website (`android/`) | same | on the phone |
-| claude.ai artifact | `dist/sgo-arena.html`, published on claude.ai | claude.ai rooms | the viewer's claude.ai account |
-
-On an iPhone or a desktop, open the website; it can be added to the home screen and then works offline against the bots.
+The game runs in the browser: the rules engine, the nets and their search. The server connects the players, keeps the
+accounts and referees rated games. One source builds three forms: the website, an Android app that wraps it, and a
+claude.ai artifact.
 
 ## Layout
 
-- `src/`: the page. `page.html` (layout, styles, rules sheet), `page/*.js` (the page code: one function, cut into
-  files by section and joined by the build in the order of their names), `engine_wasm.js` and
-  `wasm/engine.wasm` (the engine, built from `engine/`), `znet.js`, `zgpu.js` and `wasm/net.wasm` (the nets' forward
-  pass on the CPU and the GPU), `server.js` (the bots), `coach.js` (assisted and analysis modes). For the website:
-  `standalone.js` (the link to the game server, identity, offline cache of the nets), `sw.js` (the service worker),
-  `privacy.html`, `_headers`.
-- `engine/`: the engine, in Rust: rules, scoring, random play, the Monte Carlo agents and the search of the nets. See
-  "The Rust engine".
-- `web/`: the built website, with `web/nets/` (the nets' weights, base64) and `web/icons/`.
-- `worker/src/`: the game server. `room.js` is the room logic; `index.js` runs it in a Cloudflare Durable Object, one
-  per room (the lobby, and one per game), with the WebSocket Hibernation API.
-- `tools/`: `build.py` (builds `web/` and `dist/`), `devserver.mjs` (the website and the game server on your own
-  computer, for testing), `make_icons.py`, `znet_pack.py` (packs a trainer checkpoint into a net file), `znet_q8.py`
-  (a net file in 8 bits a weight), `get_fonts.mjs` (the fonts, to be served by the site itself).
-- `test/`: the browser tests.
-- `android/`: how to make and publish the Android app, and the store graphics.
+| Folder | What |
+|---|---|
+| `src/` | the page |
+| `engine/` | the rules engine and the search, in Rust, built to WebAssembly |
+| `worker/` | the server: a Cloudflare Worker with Durable Objects |
+| `web/` | the built website, with the nets |
+| `dist/` | the built claude.ai artifact |
+| `android/` | how to make and publish the Android app |
+| `tools/`, `test/` | the build script, a local server, the tests |
 
-## Build
+## Build and run
 
 ```
-python3 tools/build.py          # web/ and dist/sgo-arena.html
-python3 tools/make_icons.py     # only when the icon changes
+python3 tools/build.py          # builds web/ and dist/
+node tools/devserver.mjs        # the site and its server, at http://localhost:8787
 ```
 
-The build takes the engine as built: `src/wasm/engine.wasm`. It changes only when `engine/` changes ("The Rust engine").
-
-## Test on your own computer
+## Test
 
 ```
-node tools/devserver.mjs        # then open http://localhost:8787 in two browsers (or a normal and a private window)
+node test/server.test.mjs                       # the server; no browser needed
+node test/run.cjs                               # the browser tests; they need Playwright
+sh engine/test/run.sh src/wasm/engine.wasm      # the engine; needs Rust
 ```
 
-The browser tests play through the app: bot games, the count, records, resignation, the clock, options, the rules
-sheet, online play between two to four browsers (find opponent, invite, join, the invite link, the clock by the
-server's stamps, time-outs), accounts with passkeys and rated games (a virtual authenticator),
-a net game and the coach. They need Playwright once (`npm i -D playwright`, `npx playwright install chromium`).
-
-```
-node test/run.cjs               # all; a name selects (node test/run.cjs clock); --slow adds a three-minute test
-node test/server.test.mjs       # the server alone: Glicko-2, passkey checks, the referee (no browser needed)
-sh engine/test/run.sh src/wasm/engine.wasm      # the engine (needs Rust; see "The Rust engine")
-```
-
-## Deploy the website and game server (Cloudflare)
-
-One time:
-
-1. Create a free account at <https://dash.cloudflare.com>.
-2. Install Node.js (LTS) from <https://nodejs.org>.
-3. In this folder: `npx wrangler login` (opens the browser to authorize).
-
-Every time:
+## Deploy
 
 ```
 python3 tools/build.py web
 npx wrangler deploy
 ```
 
-The site's address is `https://redstonego.org`, a domain of the Cloudflare account, set in `wrangler.jsonc` (`routes`
-and `CANONICAL`). The Worker forwards every other address to it (`www`, and its own
-`https://sgo.yashamon.workers.dev`), so that every visitor uses one address: saved games, sessions and passkeys belong
-to an address. `sgoplay.com` (at Namecheap; Cloudflare refuses to host it) is forwarded there by its registrar. The free plan
-covers the static site, the Worker and the Durable Objects of a small game server; idle rooms cost nothing, thanks to
-WebSocket hibernation.
+This needs a Cloudflare account, and `npx wrangler login` once. The address is set in `wrangler.jsonc`.
 
-## Speed
+## More
 
-- The page paints before its fonts arrive: the font stylesheet is added by script, so a slow or blocked
-  `fonts.googleapis.com` does not hold the page back.
-- A net is megabytes of text. It is decoded in a worker, and the board's wood grain is drawn in one, so the page stays
-  responsive while they load.
-- The service worker answers with the cached page when the network takes more than two seconds, and at once when
-  offline; the fresh copy is kept for the next load.
-- The GPU is timed once per browser and the result kept for a week.
-- By default a click plays a move at once and a turn appears without animation. Options (in the page's header)
-  turn the two-click selection and the animation back on; the animation adds about half a second to every turn.
-
-## Online play
-
-New game, Person. Find opponent pairs two players who look for the same board and clock: the first one opens a
-game and waits, the next one joins it, and two who start at the same moment meet in the game whose code comes
-first. There are no ratings and no accounts: the opponent is the next player who comes. Invite opens a game with
-the chosen board and clock and shows its code, and on the website a link (`/?join=CODE`) that opens straight into
-the game. Join takes a code, or an open game from the list; anyone on the site can join one. The page connects to the server only then, or to come back to an online game. Each player has a
-random secret kept in the browser; the server shows the others only a hash of it, so nobody can take another
-player's seat. Moves are sealed: each player first publishes a hash of the move with a random salt, and reveals it
-only when both have sealed. The server relays; it stores nothing once the players disconnect.
-
-Every player is Black on its own board, against a bot and against a person. The rules treat the two colors alike
-(463,502 random turns under rules A, B and D, played with the colors swapped, gave mirror positions every time), so
-no color is chosen, and the two boards of an online game are mirror images in the colors.
-
-At the count the site marks the stones it judges dead, and the players may change the marks. On 9×9 under rule D
-three judges vote, and a group is marked dead where two agree. The first is the net g48 playing the position out
-once with search, as g48+ plays: neither side passes while it has a move, and the stones that end as the other
-side's are dead. The second is twelve playouts by the net's policy alone. The third is 256 random playouts. It
-takes up to eight seconds on a laptop without a GPU (measured: 7.8 s at turn 39 with 23 empty points), less late in a game. On the other boards, and where the net cannot be loaded or has no answer
-within twenty seconds, the random playouts judge alone. Online the two pages judge separately; where they differ the host's marks stand.
-
-The vote was chosen by measurement: 22 positions from games of g48 against a weak side (turns 30 to 50), each
-judged against two longer searches (48 simulations a turn), counting the 213 chains on which those two agreed.
-
-| judge | dead chains missed | live chains marked dead |
-|---|---|---|
-| g48 with search, one playout | 10 | 6 |
-| g48's policy, 12 playouts | 13 | 0 |
-| random, 256 playouts | 4 | 10 |
-| two of the three | 6 | 3 |
-
-Resign gives the game up (two clicks). While the tab is in the background, its title says when the opponent joined
-or chose, or a turn was played; with the Sound option a knock is heard too.
-
-## Accounts and rated games
-
-Website only (the claude.ai artifact has no server of its own, so it stays casual). The Sign in button at the top
-opens the account: a name and a passkey (WebAuthn). Signed in, "Your games" (bot games and online games) is kept with
-the account on the server, up to 500 games, and shows on every device; games played before signing in move to the
-account, and signing out takes the account's games out of the browser. There is no password and no e-mail; the server keeps the passkey's public key and
-checks a signature at every sign-in. Add a passkey on each device. A recovery key (Create recovery key; 64 letters
-and digits, as Signal's, shown once, kept on the server as a hash) opens the account when every passkey is lost. The key alone is
-asked for, no name: it puts a new passkey on the device at hand, removes the old passkeys and sessions, and is
-replaced by a new key. Making one needs the passkey's signature, not just a session.
-Without a recovery key, losing every passkey loses the account. "Add another browser or device" gives a one-time link (a code of 80 bits, good for ten minutes, kept as a
-hash), shown also as a QR code (`src/qr.js`, the site's own generator): opened in a browser that shares no password
-manager with this one (Chrome, for a Google passkey), or scanned by a phone's camera, it lets that browser or phone
-make its own passkey for the account. "Add a phone or security key" asks the browser itself for a passkey that is not
-kept on this computer (its own QR code and Bluetooth, or a USB key); on Windows the system's dialog decides what is
-offered. The account lists its passkeys (where each was made,
-when it was added and last used, whether it is synced), and any one can be removed, with the sessions it opened; the
-last one cannot. Adding or removing a passkey, making or removing the recovery key and deleting the account need a
-passkey's signature from the last ten minutes: a session alone is not enough, and the page asks the passkey to sign.
-A passkey belongs to the site's address: moving the site to another domain later orphans the passkeys, unless the
-old and new addresses are linked (`/.well-known/webauthn`, "related origins").
-
-New game, Person, Rated: needs an account, a clock and rule D. Find opponent then pairs rated seekers, the nearest
-rating first, with a window that widens while you wait (150 points, 60 more a second, anyone after twenty seconds).
-An invited game can be rated too. A player without an account cannot join a rated game.
-
-The server referees a rated game (`worker/src/referee.js`) from the same messages the two pages exchange: it checks
-every reveal against its seal, plays the turns on its own board with the Rust engine, keeps the clock, and decides
-the result: a count both agree to, the rules' own endings, a resignation, time, or a broken protocol. Nothing is rated
-before the first turn is complete: leaving then aborts the game (after twenty seconds away). After that, leaving
-loses: starting a new game resigns the rated one. A player away from a count for two minutes loses.
-
-Ratings are Glicko-2 with Lichess's settings (1500 at the start, deviation 500, a "?" while the deviation is over
-110), one rating per board size (`worker/src/accounts.js`). The leaderboard lists settled ratings with five rated
-games or more and a rated game in the last thirty days. Accounts and ratings live in one Durable Object (`Accounts`).
-Delete account, in the account's dialog, removes the account at once, with its saved games; `/delete-account.html` says how (Google Play asks for it).
-
-## Clock
-
-A new game can have a clock: minutes for the game, plus seconds added after every turn (3+5, 5+5, 10+10, 20+15). Both
-clocks run from the start of a turn until that player's move is played. A player out of time loses. Against a bot
-only the user's clock runs, and it starts after the first turn. A count holds the clocks.
-
-On the website the game server keeps the time (`worker/src/room.js`). It notes when each seal, each reveal, the
-pairing, a resumption and the start of a count reached it, and sends these stamps to both players. Both pages compute
-the clocks from them: a turn's clock starts at the later reveal of the turn before, and a player's time runs to the
-stamp of its seal. So the two pages hold the same times to the millisecond, neither measures the other, and a page
-that slept reads the right times when it wakes. A seal that reaches the server more than a second after its
-player's time is up loses the game. A player who sends nothing is claimed by the other page three seconds after the
-time is up. Limits: a player who reconnects is stamped again (each page keeps the first stamp it saw), and the
-server does not judge the game: a page that was changed can still refuse a result, and then the game stops.
-
-On claude.ai the rooms carry no stamps. There each browser measures its own time and its opponent's: a player
-publishes its time left with each sealed move, and the other side accepts it up to 3 seconds beyond its own measure.
-
-## Fonts and net size
-
-`node tools/get_fonts.mjs`, run once on a computer that reaches Google Fonts, puts the page's fonts into
-`web/fonts/`; from the next build the website serves them itself and asks Google for nothing (the privacy page says
-which of the two holds). The claude.ai artifact keeps Google Fonts.
-
-`python3 tools/znet_q8.py` writes every net of `web/nets/` in 8 bits a weight (`<name>.q8.txt`): a range per output
-channel and one byte per weight, 3.2 MB to download instead of 6.3 MB. The website asks for that file first and
-falls back to the 16-bit one. Measured on 676 positions from g48's own play: the same top move in 98.8% of the
-policies, policy divergence 9e-5 on average, value off by 0.004 on average (0.027 at most). Strength in games was
-not measured. Fewer bits were tried: at 4 bits (1.8 MB) the top move changes in 22% of the policies.
-
-## The Rust engine
-
-`engine/` is a Rust crate without dependencies; the app runs on it. The C++ engine of the paper (`sgo.cpp`) stays as
-it is, for the experiments. Its parts: `rules.rs` (the display calculus, one turn, the record of what the rules did,
-area scoring), `play.rs` (the playout policy, playouts, the dead-stone estimate, the Monte Carlo agents, run in
-steps), `search.rs` (the 22 feature planes, the symmetries, the search of the nets in rounds: collect leaves, the
-page evaluates them with the net, apply; its own exponential, so that results are the same on every platform),
-`abi.rs` (the functions the page calls) and `rng.rs`. The page's side is `src/engine_wasm.js`: a game is copied into
-the module's memory for a call and back after it.
-
-The tests print traces from a fixed random procedure: every state, record and number of 54,840 turns under rules A,
-B and D on sides 3 to 19, of random play, the dead-stone estimate and agent moves, and of 80 searches against a
-stand-in net. `engine/test/golden.txt` holds the hashes of these traces. They were taken when the traces equalled,
-byte for byte, those of the JavaScript engine the app first ran on (a port of `sgo.cpp`, since removed). The Rust
-engine and the built module, through the page's binding, must both reproduce them:
-
-    sh engine/test/run.sh src/wasm/engine.wasm
-
-A change of the rules changes the hashes; they are then taken again (`sgo_lock <part> <scale> hash`) once the new
-behavior is checked against `sgo.cpp` or the Lean test sheets.
-
-To build the module: `rustup target add wasm32-unknown-unknown`, then in `engine/`
-
-    cargo build --profile wasm --target wasm32-unknown-unknown
-    cp target/wasm32-unknown-unknown/wasm/sgo_engine.wasm ../src/wasm/engine.wasm
-
-GitHub Actions can do the same on every push that touches the engine: copy `engine/ci/engine.yml` to
-`.github/workflows/engine.yml`. It builds, runs the tests on the module, and commits `src/wasm/engine.wasm`.
-
-Against the JavaScript engine, in the same browser engine (V8): the Monte Carlo agents and the dead-stone estimate ran
-1.5 to 2 times faster, the search's own bookkeeping 3 times; the nets' forward pass is unchanged.
+[docs/notes.md](docs/notes.md) has the details: online play, the count, accounts and rated games, the clock, the engine
+and its tests, and the measurements.
 
 ## Licence
 
 AGPL-3.0 (see `LICENSE`). Whoever runs a changed version of the site or of its server for others must offer them its
-source. The page links to the source: in Options, and on the privacy page.
-
-`src/qr.js` follows the QR Code generator of Project Nayuki, which is under the MIT licence. Its notice is kept in the
-file.
+source. `src/qr.js` keeps the MIT notice of Project Nayuki's QR Code generator.
