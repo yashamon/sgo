@@ -1,0 +1,292 @@
+  // ---------- input ----------
+  function pointAt(e) {
+    var r = $('board').getBoundingClientRect(), px = (e.clientX - r.left) / r.width * 420, py = (e.clientY - r.top) / r.height * 420;
+    var col = Math.round((px - M0) / DS), row = NS - 1 - Math.round((py - M0) / DS);
+    if (col < 0 || col > NS - 1 || row < 0 || row > NS - 1) return -1;
+    if (Math.abs(px - (M0 + DS * col)) > DS / 2 || Math.abs(py - (M0 + DS * (NS - 1 - row))) > DS / 2) return -1;
+    return row * NS + col;
+  }
+  function showLoad(open) {
+    $('loadpanel').hidden = !open; $('loaderr').textContent = '';
+    $('loadbtn').setAttribute('aria-expanded', String(open));
+    if (open) $('loadtext').focus();
+  }
+  function tryLoad(text) {
+    var err = loadRecord(text);
+    if (err) { $('loaderr').textContent = err; return; }
+    showLoad(false);
+  }
+  function wire() {
+    var board = $('board');
+    board.addEventListener('click', function (e) { st.kbd = false; clickPoint(pointAt(e)); drawHover(); });
+    board.addEventListener('pointermove', function (e) { if (e.pointerType !== 'mouse') return; var i = pointAt(e); if (i !== st.hover) { st.hover = i; drawHover(); } });
+    board.addEventListener('pointerleave', function () { st.hover = -1; drawHover(); });
+    board.addEventListener('blur', function () { st.kbd = false; drawHover(); });
+    board.addEventListener('keydown', function (e) {
+      var g = st.game, n = g.records.length;
+      if (st.rv !== null) { // the replay view: the arrows step through the turns
+        var k = st.rv, used = true;
+        if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') goto(k - 1);
+        else if (e.key === 'ArrowRight' || e.key === 'ArrowUp') goto(k + 1, true);
+        else if (e.key === 'Home') goto(0);
+        else if (e.key === 'End' || (e.key === 'Escape' && g.live)) goto(n);
+        else used = false;
+        if (used) e.preventDefault();
+        return;
+      }
+      var c = st.cursor, row = (c / NS) | 0, col = c % NS; used = true;
+      if (e.key === 'ArrowLeft') col = Math.max(0, col - 1);
+      else if (e.key === 'ArrowRight') col = Math.min(NS - 1, col + 1);
+      else if (e.key === 'ArrowUp') row = Math.min(NS - 1, row + 1);
+      else if (e.key === 'ArrowDown') row = Math.max(0, row - 1);
+      else if (e.key === 'Enter' || e.key === ' ') clickPoint(st.cursor);
+      else if (e.key === 'p' || e.key === 'P') commit(-1);
+      else if (e.key === 'Escape') { st.sel = -1; drawCurrent(); renderMsg(); }
+      else used = false;
+      if (used) { e.preventDefault(); st.kbd = true; st.cursor = row * NS + col; drawHover(); }
+    });
+    $('play').addEventListener('click', function () { if (st.sel >= 0) commit(st.sel); });
+    $('endbtn').addEventListener('click', offerEnd);
+    $('sc-agree').addEventListener('click', scAgree);
+    $('sc-resume').addEventListener('click', function () { resumePlay(); });
+    $('ask').addEventListener('click', askCoach);
+    $('reviewbtn').addEventListener('click', startReview);
+    $('anabtn').addEventListener('click', function () { ana.on = !ana.on; renderAna(); drawCurrent(); });
+    $('ana-body').addEventListener('click', function (e) { var t = e.target.closest('[data-side]'); if (!t) return; ana.side = +t.getAttribute('data-side'); renderAna(); drawCurrent(); });
+    $('t-rated').addEventListener('click', function () { st.prefs.rated = !st.prefs.rated; save(); renderSetup(); renderOnline(); });
+    $('t-train').addEventListener('click', function () { st.prefs.train = !st.prefs.train; save(); if (st.prefs.train) coachReady(); renderSetup(); renderCoach(); });
+    $('pass').addEventListener('click', function () { commit(-1); });
+    $('resign').addEventListener('click', resign);
+    document.addEventListener('visibilitychange', attended); window.addEventListener('focus', attended);
+    $('new').addEventListener('click', function () { closeNew(); startFromPrefs(); });
+    $('vsseg').addEventListener('click', function (e) { var b = e.target.closest('[data-vs]'); if (b) { st.vs = b.getAttribute('data-vs'); if (st.vs === 'person') netNeed(); renderSetup(); renderOnline(); } });
+    $('pmseg').addEventListener('click', function (e) { var b = e.target.closest('[data-pm]'); if (b) { st.pm = b.getAttribute('data-pm'); renderSetup(); renderOnline(); if (st.pm === 'join' && !$('on-code').disabled) $('on-code').focus(); } });
+    $('new-open').addEventListener('click', openNew);
+    $('newdlg-close').addEventListener('click', closeNew);
+    $('rule-A').addEventListener('click', function () { choose({ rule: 'A' }); });
+    $('rule-B').addEventListener('click', function () { choose({ rule: 'B' }); });
+    $('rule-D').addEventListener('click', function () { choose({ rule: 'D' }); });
+    SIZES.forEach(function (n) { $('size-' + n).addEventListener('click', function () { choose({ size: n }); }); });
+    // the rules sheet: the header button, the link in the summary, and the rule numbers of the banner
+    $('rules-open').addEventListener('click', function () { openSheet(); });
+    // the theme: dark by default; the choice is kept in this browser
+    function setTheme(t) {
+      document.documentElement.setAttribute('data-theme', t);
+      try { localStorage.setItem('sgo-theme', t); } catch (e) {}
+      var tc = document.querySelector('meta[name="theme-color"]'); if (tc) tc.setAttribute('content', t === 'light' ? '#E2E7E3' : '#101513');
+      $('th-dark').setAttribute('aria-checked', String(t === 'dark')); $('th-light').setAttribute('aria-checked', String(t === 'light'));
+    }
+    setTheme(document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark');
+    $('th-dark').addEventListener('click', function () { setTheme('dark'); });
+    $('th-light').addEventListener('click', function () { setTheme('light'); });
+    // the options: the theme (kept apart, read before the first paint) and the on/off choices of st.prefs
+    var OPTS = Array.prototype.slice.call($('optdlg').querySelectorAll('.tog[data-pref]'));
+    function renderOpts() { OPTS.forEach(function (b) { var on = !!st.prefs[b.getAttribute('data-pref')]; b.setAttribute('aria-pressed', String(on)); b.textContent = on ? 'On' : 'Off'; }); }
+    function closeOpts() { closeDlg($('optdlg')); }
+    $('opt-open').addEventListener('click', function () { renderOpts(); openDlg($('optdlg')); });
+    $('optdlg-close').addEventListener('click', closeOpts);
+    $('optdlg').addEventListener('click', function (e) { if (e.target === this) closeOpts(); });
+    OPTS.forEach(function (b) { b.addEventListener('click', function () {
+      var k = b.getAttribute('data-pref'); st.prefs[k] = !st.prefs[k]; save(); renderOpts();
+      if (k === 'sound') { if (st.prefs.sound && audioCtx()) knock(0, 1150, 0.25); return; }
+      if (!st.game) return;
+      if (k === 'banner') renderFired();
+      else if (k === 'oneclick') renderMsg();
+      else if (k !== 'anim' && !st.animating) drawCurrent(); // stamps, area, cyan: the board
+      if (k === 'cyan' && sheetDrawn) Array.prototype.forEach.call($('sheet').querySelectorAll('.ex[data-ex]'), renderExample);
+    }); });
+    document.addEventListener('pointerdown', function () { if (st.prefs.sound) audioCtx(); }, { passive: true }); // wakes the sound on phones
+    $('sheet-close').addEventListener('click', closeSheet);
+    $('sheet').addEventListener('click', function (e) { if (e.target === this) closeSheet(); });
+    $('fired-list').addEventListener('click', function (e) { var b = e.target.closest('.rn, .rref'); if (b) openSheet(b.getAttribute('data-rule')); });
+    (function () { // a rule number in a banner (under the board, or under an example of the sheet): the rule itself pops
+      // up on a mouse hover, after a short wait, or on keyboard focus; a click or a tap goes to the rule in the sheet
+      var pop = null, tm = 0, at = null;
+      function shut() { clearTimeout(tm); tm = 0; at = null; if (pop) pop.hidden = true; }
+      function show(el) {
+        var r = document.getElementById('r-' + el.getAttribute('data-rule')); if (!r) return;
+        if (!pop) { pop = document.createElement('div'); pop.className = 'rulepop'; pop.setAttribute('role', 'tooltip'); }
+        var h = r.previousElementSibling; while (h && h.tagName !== 'H3') h = h.previousElementSibling;
+        var lead = h && h.nextElementSibling ? h.nextElementSibling.querySelector('.rlead') : null; // the sentence that says how the section's rules combine
+        pop.innerHTML = (h ? '<p class="sec">' + esc(h.textContent) + '</p>' : '') + (lead && !r.contains(lead) ? '<p class="lead">' + lead.innerHTML + '</p>' : '') + '<p>' + r.innerHTML + '</p><p class="foot">Click the number for the rules sheet.</p>';
+        (el.closest('dialog') || document.body).appendChild(pop); pop.hidden = false; // inside an open dialog, or it would lie under it
+        var b = el.getBoundingClientRect(), w = pop.offsetWidth, hh = pop.offsetHeight, x = Math.max(12, Math.min(b.left, window.innerWidth - w - 12));
+        var y = b.bottom + 6; if (y + hh > window.innerHeight - 8 && b.top - hh - 6 > 8) y = b.top - hh - 6;
+        pop.style.left = x + 'px'; pop.style.top = y + 'px';
+      }
+      var ref = function (e) { var el = e.target && e.target.closest ? e.target.closest('.fired .rn[data-rule], .fired .rref[data-rule]') : null; return el; };
+      document.addEventListener('pointerover', function (e) { var el = ref(e); if (!el || e.pointerType !== 'mouse' || el === at) return; shut(); at = el; tm = setTimeout(function () { tm = 0; var on = false; try { on = el.matches(':hover'); } catch (x) {} if (at === el && on) show(el); }, 220); });
+      document.addEventListener('pointerout', function (e) { var el = ref(e); if (el && !(e.relatedTarget && el.contains(e.relatedTarget))) shut(); });
+      document.addEventListener('focusin', function (e) { var el = ref(e), v = false; if (!el) return; try { v = el.matches(':focus-visible'); } catch (x) {} if (v) { shut(); at = el; show(el); } });
+      document.addEventListener('focusout', function (e) { if (ref(e)) shut(); });
+      var hide = function () { if (pop) pop.hidden = true; }; // the page moved under the popup: away with it (a wait that has begun goes on, and shows it if the pointer is still on the number)
+      document.addEventListener('click', shut, true); window.addEventListener('scroll', hide, true); window.addEventListener('resize', hide);
+    })();
+    $('sheet-body').addEventListener('click', function (e) {
+      var b = e.target.closest('.exboard'); if (b) { runExample(b.closest('.ex')); return; }
+      var r = e.target.closest('.rn[data-rule], .rref[data-rule]'); if (r) { openSheet(r.getAttribute('data-rule')); return; }
+      refJump(e);
+    });
+    function refJump(e) { // a citation mark: to its entry in the reference list
+      var c = e.target.closest('a[data-ref]'); if (!c) return; e.preventDefault();
+      var t = document.getElementById(c.getAttribute('data-ref')); if (t) t.scrollIntoView({ block: 'center', behavior: reduceMotion ? 'auto' : 'smooth' });
+    }
+    (function () { // the citation's popup opens on a mouse hover (after the pointer has moved over it, and a short wait) or on
+      // keyboard focus; never because the sheet opened under a resting pointer or a tap, and never by the focus of opening
+      var c = document.querySelector('#sheet-title .cite'), a = c && c.querySelector('a[data-ref]'); if (!a) return;
+      var x0 = 0, y0 = 0, moved = false, tm = 0;
+      function shut() { clearTimeout(tm); tm = 0; c.classList.remove('open'); }
+      c.addEventListener('pointerenter', function (e) { moved = false; x0 = e.clientX; y0 = e.clientY; });
+      c.addEventListener('pointermove', function (e) {
+        if (e.pointerType !== 'mouse' || c.classList.contains('open') || tm) return;
+        if (!moved && Math.abs(e.clientX - x0) + Math.abs(e.clientY - y0) < 3) return;
+        moved = true; tm = setTimeout(function () { tm = 0; c.classList.add('open'); }, 220);
+      });
+      c.addEventListener('pointerleave', shut);
+      a.addEventListener('focus', function () { var v = false; try { v = a.matches(':focus-visible'); } catch (e) {} if (v) c.classList.add('open'); });
+      a.addEventListener('blur', shut);
+      $('sheet').addEventListener('close', shut);
+    })();
+    $('sheet-title').addEventListener('click', refJump);
+    // online
+    if (HOST) { // the account (rated games) and the leaderboard
+      var A = HOST.account, amsg = function (t) { $('acct-msg').textContent = t || ''; }, busy = false;
+      var act = function (f, done) { if (busy) return; busy = true; amsg('Waiting for the passkey…'); f().then(function () { busy = false; amsg(done || ''); }, function (e) { busy = false; amsg((e && e.message) || 'That did not work.'); }); };
+      A.onChange(function () { renderAccount(); renderSetup(); renderOnline(); renderGames(); $('on-name').value = HOST.name(); });
+      $('acct-create').addEventListener('click', function () { var n = $('acct-name').value.trim(); if (!n) { amsg('Choose a name first.'); return; } act(function () { return A.signUp(n); }, 'Account created. This passkey signs you in from now on. Create a recovery key in case it is lost.'); });
+      $('acct-name').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); $('acct-create').click(); } });
+      $('acct-in').addEventListener('click', function () { act(function () { return A.signIn(); }); });
+      $('acct-add').addEventListener('click', function () { act(function () { return A.addPasskey(); }, 'Passkey added.'); });
+      $('acct-out').addEventListener('click', function () { act(function () { return A.signOut(); }, 'Signed out.'); });
+      // the recovery key: shown once, when it is made (by the passkey's owner, or by a recovery)
+      var showKey = function (key, note, done, scan) { // scan: also as a QR code
+        $('acct-keytext').textContent = key; $('acct-keynote').textContent = note; $('acct-keydone').textContent = done || 'I have written it down';
+        var svg = scan ? HOST.qr(key) : ''; $('acct-qr').innerHTML = svg; $('acct-qr').hidden = !svg; $('acct-keybox').hidden = false; };
+      $('acct-phone').addEventListener('click', function () { act(function () { return A.addPasskey(true); }, 'Passkey added.'); });
+      // a passkey for another browser or device: a one-time link is shown here, and opened there
+      $('acct-link').addEventListener('click', function () { act(function () { return A.linkCode().then(function (code) {
+        showKey(location.origin + '/?link=' + code.replace(/-/g, ''), 'Scan this with the phone\'s camera, or open the link in the other browser, within ten minutes. It works once, and gives that browser or phone its own passkey for this account. For a Google passkey, open it in Chrome. The code can also be typed there (Sign in, Have a code?): ' + code, 'Done', true); }); }, 'The link is ready.'); });
+      $('acct-code').addEventListener('click', function () { $('acct-linkrow').hidden = !$('acct-linkrow').hidden; if (!$('acct-linkrow').hidden) $('acct-linkcode').focus(); });
+      $('acct-linkuse').addEventListener('click', function () { var c = $('acct-linkcode').value.trim(); if (!c) { amsg('Type the code first.'); return; }
+        act(function () { return A.linkUse(c).then(function () { $('acct-linkcode').value = ''; $('acct-linkrow').hidden = true; }); }, 'This browser now has its own passkey for the account.'); });
+      $('acct-linkcode').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); $('acct-linkuse').click(); } });
+      var linked = /[?&]link=([0-9A-Za-z-]{16,30})(&|$)/.exec(location.search); // opened by such a link: the account dialog, with the code in place
+      if (linked) { try { history.replaceState(null, '', location.pathname); } catch (e) {}
+        setTimeout(function () { renderAccount(); openDlg($('acctdlg')); if (A.signedIn()) { amsg('This browser is signed in already. Sign out first to add it to another account.'); return; }
+          $('acct-linkrow').hidden = false; $('acct-linkcode').value = linked[1]; amsg('This link adds a passkey for an account to this browser. Click “Add this browser”.'); }, 0); }
+      $('acct-reckey').addEventListener('click', function () { act(function () { return A.recoveryKey().then(function (k) {
+        showKey(k, 'Your recovery key. Write it down and keep it safe: it is shown only now. It opens the account when every passkey is lost. Anyone who has it can do the same.'); }); }, 'Recovery key created. An older one no longer works.'); });
+      $('acct-keycopy').addEventListener('click', function () { var k = $('acct-keytext').textContent; try { navigator.clipboard.writeText(k).then(function () { amsg('Copied.'); }, function () { amsg('Select the key and copy it.'); }); } catch (e) { amsg('Select the key and copy it.'); } });
+      $('acct-keydone').addEventListener('click', function () { $('acct-keybox').hidden = true; $('acct-keytext').textContent = ''; $('acct-qr').innerHTML = ''; amsg(''); });
+      $('acct-lost').addEventListener('click', function () { $('acct-rec').hidden = !$('acct-rec').hidden; if (!$('acct-rec').hidden) $('acct-key').focus(); });
+      $('acct-recover').addEventListener('click', function () {
+        var k = $('acct-key').value.trim(); if (!k) { amsg('Type the recovery key first.'); return; }
+        act(function () { return A.recover(k).then(function (nk) { $('acct-key').value = ''; $('acct-rec').hidden = true;
+          showKey(nk, 'The account is yours again, with a new passkey on this device. The old passkeys and the old recovery key no longer work. Your new recovery key, shown only now:'); }); }, 'Recovered.');
+      });
+      $('acct-key').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); $('acct-recover').click(); } });
+      var keyArm = '';
+      $('acct-keys').addEventListener('click', function (e) { // remove a passkey: two clicks
+        var b = e.target.closest('button[data-key]'); if (!b) return; var id = b.getAttribute('data-key');
+        if (keyArm !== id) { keyArm = id; renderAccount(); var nb = $('acct-keys').querySelector('button[data-key="' + id + '"]'); if (nb) { nb.classList.add('armed'); nb.textContent = 'Remove for good?'; }
+          amsg('The device or password manager that holds this passkey can then no longer open the account.'); setTimeout(function () { if (keyArm === id) { keyArm = ''; renderAccount(); } }, 5000); return; }
+        keyArm = ''; act(function () { return A.removePasskey(id); }, 'Passkey removed.');
+      });
+      var delArm = 0;
+      $('acct-del').addEventListener('click', function () { // two clicks
+        if (Date.now() - delArm > 5000) { delArm = Date.now(); $('acct-del').classList.add('armed'); $('acct-del').textContent = 'Delete for good?'; amsg('This removes the account, its passkeys and its ratings. It cannot be undone.');
+          setTimeout(function () { if (Date.now() - delArm >= 5000) { $('acct-del').classList.remove('armed'); $('acct-del').textContent = 'Delete account'; } }, 5100); return; }
+        delArm = 0; $('acct-del').classList.remove('armed'); $('acct-del').textContent = 'Delete account';
+        act(function () { return A.remove(); }, 'The account is deleted.');
+      });
+      var bsize = 9, board = function () {
+        $('boardseg').innerHTML = SIZES.map(function (n) { return '<button type="button" role="radio" data-b="' + n + '" aria-checked="' + (n === bsize) + '">' + n + '×' + n + '</button>'; }).join('');
+        $('board-list').innerHTML = '<li class="empty">Loading…</li>'; $('board-note').textContent = '';
+        var want = bsize;
+        A.leaderboard(bsize).then(function (j) {
+          if (want !== bsize) return;
+          $('board-list').innerHTML = j.list.map(function (x, i) { return '<li><span class="rk">' + (i + 1) + '</span><span class="nm">' + esc(x.name) + '</span><span class="rt">' + x.r + '</span><span class="gm">' + x.n + ' games</span></li>'; }).join('') || '<li class="empty">Nobody yet.</li>';
+          $('board-note').textContent = 'Glicko-2 ratings, as on Lichess. Listed: ' + j.rules.minGames + ' rated games or more on this board, a settled rating (no “?”), and a rated game in the last ' + j.rules.days + ' days.';
+        }, function (e) { $('board-list').innerHTML = '<li class="empty">' + esc((e && e.message) || 'Not available.') + '</li>'; });
+      };
+      $('board-open').addEventListener('click', function () { bsize = st.prefs.size; board(); openDlg($('boarddlg')); });
+      $('boardseg').addEventListener('click', function (e) { var b = e.target.closest('button[data-b]'); if (b) { bsize = +b.getAttribute('data-b'); board(); } });
+      $('boarddlg-close').addEventListener('click', function () { closeDlg($('boarddlg')); });
+      $('boarddlg').addEventListener('click', function (e) { if (e.target === this) closeDlg($('boarddlg')); });
+      $('acct-open').hidden = false;
+      $('acct-open').addEventListener('click', function () { renderAccount(); openDlg($('acctdlg')); A.refresh(); }); // (another device may have changed the account)
+      $('acctdlg-close').addEventListener('click', function () { closeDlg($('acctdlg')); });
+      $('acctdlg').addEventListener('click', function (e) { if (e.target === this) closeDlg($('acctdlg')); });
+      $('on-name').value = HOST.name(); renderAccount();
+      $('on-name').addEventListener('change', function () { $('on-name').value = HOST.setName($('on-name').value); net.names = {}; renderOnline(); if (st.game && st.game.online) { syncOppName(); render(); } });
+    }
+    $('on-create').addEventListener('click', function () { closeNew(); net.seek = null; netHost(); });
+    $('on-seek').addEventListener('click', function () { closeNew(); netSeek(); });
+    $('on-join').addEventListener('click', function () { netJoin($('on-code').value); });
+    $('on-code').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); netJoin(this.value); } });
+    $('on-list').addEventListener('click', function (e) { var b = e.target.closest('button[data-join]'); if (b) netJoin(b.getAttribute('data-join')); });
+    ['on-status', 'on-status2'].forEach(function (id) { $(id).addEventListener('click', function (e) {
+      if (e.target.closest('.on-cancel')) { seekStop(); return; }
+      if (e.target.closest('.on-link') && net.g) { copyText(inviteLink(net.g.code), 'Invite link copied'); return; }
+      if (e.target.closest('.on-here')) { net.away = null; if (!netResume()) net.msg = 'That game is over or no longer saved in this browser.'; renderOnline(); } }); });
+    $('clockseg').addEventListener('click', function (e) { var b = e.target.closest('[data-clock]'); if (b) choose({ clock: b.getAttribute('data-clock') }); });
+    setInterval(tickClock, 200);
+    $('ladder').addEventListener('click', function (e) { var b = e.target.closest('.rung'); if (b) choose({ opp: b.getAttribute('data-id') }); });
+    // replay
+    $('rp-first').addEventListener('click', function () { goto(0); });
+    $('rp-prev').addEventListener('click', function () { goto((st.rv === null ? st.game.records.length : st.rv) - 1); });
+    $('rp-next').addEventListener('click', function () { if (st.rv !== null) goto(st.rv + 1, true); });
+    $('rp-last').addEventListener('click', function () { goto(st.game.records.length); });
+    $('rp-slider').addEventListener('input', function () { goto(+this.value); });
+    $('rp-play').addEventListener('click', playFromHere);
+    $('rp-live').addEventListener('click', function () { goto(st.game.records.length); });
+    $('turns').addEventListener('click', function (e) { var b = e.target.closest('.row'); if (b) goto(+b.getAttribute('data-t')); });
+    // records
+    $('copy').addEventListener('click', function () {
+      var text = recordText(), btn = this;
+      function done(msg) { btn.textContent = msg; setTimeout(function () { btn.textContent = 'Copy record'; }, 1800); }
+      function fallback() { var ta = $('record'); ta.hidden = false; ta.value = text; ta.focus(); ta.select(); done('Select and copy the text'); }
+      try { navigator.clipboard.writeText(text).then(function () { done('Copied'); }, fallback); } catch (e) { fallback(); }
+    });
+    $('glist').addEventListener('click', function (e) {
+      var b = e.target.closest('button[data-act]'); if (!b) return;
+      var id = b.getAttribute('data-id'), act = b.getAttribute('data-act');
+      if (act === 'del') {
+        if (confirmDel === id) { confirmDel = null; deleteSaved(id); return; }
+        confirmDel = id; renderGames();
+        setTimeout(function () { if (confirmDel === id) { confirmDel = null; renderGames(); } }, 3000);
+        return;
+      }
+      confirmDel = null; openSaved(id, act);
+    });
+    window.addEventListener('storage', function (e) { if (e.key === LKEY || e.key === null) { localList = null; renderGames(); } });
+    $('loadbtn').addEventListener('click', function () { showLoad($('loadpanel').hidden); });
+    $('loadcancel').addEventListener('click', function () { showLoad(false); });
+    $('loadgo').addEventListener('click', function () { tryLoad($('loadtext').value); });
+    $('loadfile').addEventListener('change', function () {
+      var f = this.files && this.files[0], input = this; if (!f) return;
+      if (f.size > 200000) { $('loaderr').textContent = 'That file is too large for a game record.'; input.value = ''; return; }
+      var rd = new FileReader();
+      rd.onload = function () { $('loadtext').value = String(rd.result); tryLoad($('loadtext').value); input.value = ''; };
+      rd.onerror = function () { $('loaderr').textContent = 'The file could not be read.'; input.value = ''; };
+      rd.readAsText(f);
+    });
+  }
+
+  // ---------- rules A and B behind the flag ----------
+  function applyRulesFlag() { document.body.classList.toggle('allrules', allRules); }
+  var toastTimer = 0;
+  function inviteLink(code) { return location.origin + '/?join=' + code; }
+  function copyText(text, msg) { // to the clipboard; where the browser refuses, the text is shown selected instead
+    function fallback() { var ta = $('record'); ta.hidden = false; ta.value = text; ta.focus(); ta.select(); toast('Select and copy the text'); }
+    try { navigator.clipboard.writeText(text).then(function () { toast(msg); }, fallback); } catch (e) { fallback(); }
+  }
+  function toast(msg) { var el = $('toast'); el.textContent = msg; el.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(function () { el.hidden = true; }, 2600); }
+  function setAllRules(on) {
+    allRules = on; try { localStorage.setItem(FLAG_KEY, on ? '1' : '0'); } catch (e) {}
+    applyRulesFlag(); sheetDrawn = false; if (!on) setPrefsFor(st.prefs.rule, st.prefs.size, st.prefs.opp);
+    toast(on ? 'Rules A and B are shown.' : 'Rule D only.'); save(); renderSetup();
+  }
+  var titleClicks = [];
+  function titleClick() { var t = Date.now(); titleClicks = titleClicks.filter(function (x) { return t - x < 3000; }); titleClicks.push(t); if (titleClicks.length >= 5) { titleClicks = []; setAllRules(!allRules); } }
+

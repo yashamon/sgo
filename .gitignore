@@ -1,0 +1,6 @@
+node_modules/
+.wrangler/
+*.keystore
+signing-key-info.txt
+.dev.vars
+_to_delete/

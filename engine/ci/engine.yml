@@ -1,0 +1,38 @@
+# Builds the Rust engine (engine/) to WebAssembly, tests it against the stored hashes of its test traces
+# (engine/test/golden.txt), and keeps the built module in the repository as src/wasm/engine.wasm.
+name: engine
+on:
+  push:
+    paths: ['engine/**', 'src/engine_wasm.js', '.github/workflows/engine.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Rust with the WebAssembly target
+        run: rustup toolchain install stable --profile minimal && rustup default stable && rustup target add wasm32-unknown-unknown
+      - name: Build engine.wasm
+        run: cd engine && cargo build --profile wasm --target wasm32-unknown-unknown --locked
+      - name: Rust = WebAssembly = the stored traces
+        run: sh engine/test/run.sh "$PWD/engine/target/wasm32-unknown-unknown/wasm/sgo_engine.wasm"
+      - name: Keep the built engine in the repository
+        run: |
+          mkdir -p src/wasm
+          cp engine/target/wasm32-unknown-unknown/wasm/sgo_engine.wasm src/wasm/engine.wasm
+          if [ -n "$(git status --porcelain src/wasm/engine.wasm)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add src/wasm/engine.wasm
+            git commit -m "engine.wasm built from engine/ [skip ci]"
+            git push
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: engine-wasm
+          path: src/wasm/engine.wasm

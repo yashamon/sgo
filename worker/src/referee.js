@@ -1,0 +1,120 @@
+// The referee of a rated game, independent of the platform (the Durable Object of the game's room and the local test
+// server both drive it). The pages of a casual game judge it themselves and the server only relays. A rated game is
+// judged here as well, from the same presence objects the two pages publish (src/page/13-online.js), and what the
+// referee finds is what is rated:
+//   - a seal (ck) of the current turn is noted with the server's time; a reveal (rv) must match its seal;
+//   - when both reveals are in, the turn is played on the referee's own board by the engine;
+//   - the clock is the pages' clock by the server's stamps, computed here: a turn's clock starts at the second reveal
+//     of the turn before (at the pairing, for the first turn; at the resumption, after a count); a player's time on a
+//     turn runs from there to its seal; the increment is added after every turn; a count holds the clocks; a seal
+//     more than LATE after its player's time ran out, or no seal by then, loses;
+//   - the game ends by the rules (the board unchanged twice, full, or the turn cap: counted as it stands), by a count
+//     both players agree to (the same dead stones, both ok), by resignation, on time, or by a move that breaks the
+//     protocol (a reveal that does not match its seal, a changed seal, an occupied point);
+//   - before the first turn is complete nothing is rated: a resignation, a time-out or a player away for ABORT_MS
+//     aborts the game;
+//   - a count holds the clocks, so a player who stays away from a count for AWAY_MS loses on time.
+// The referee's board has the host as Black. A side is 0 (the host) or 1 (the guest).
+export const LATE = 1000, ABORT_MS = 20000, AWAY_MS = 120000, KEEP_MS = 3600000, PLACE = 20; // KEEP_MS: how long the room keeps a finished game; // PLACE: rule D, the rule of rated games
+const HEX32 = /^[0-9a-f]{32}$/, MV = /^([0-9a-z]{2}|--)$/, SALT = /^[0-9a-f]{16}$/, TC = /^(\d{1,3})\+(\d{1,3})$/;
+const dec = (s) => (s === '--' ? -1 : parseInt(s, 36));
+async function digest(str) { // as the pages seal: SHA-256, the first 128 bits in hex
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+  return Array.from(new Uint8Array(d).slice(0, 16), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+const commitText = (code, k, role, mv, salt, ep) => 'sgo|' + code + '|' + k + '|' + role + '|' + mv + '|' + salt + (ep ? '|e' + ep : '');
+
+export function validClock(tc) { const m = TC.exec(tc || ''); return !!m && +m[1] > 0; }
+export function newRef(o) { // { code, size, tc, uid: [host, guest], name: [..], rt: [[rating, deviation], ..], now }
+  const m = TC.exec(o.tc), base = +m[1] * 60000;
+  return { v: 1, code: o.code, size: o.size, tc: o.tc, inc: +m[2] * 1000, uid: o.uid, name: o.name, rt: o.rt, start: o.now, k: 0, ep: 0, ms: ['', ''], resumes: [],
+    seal: [null, null], rev: [null, null], t0: o.now, bank: [base, base], count: null, passed: false, here: [true, true], gone: [0, 0], result: null, change: null };
+}
+function board(ref, E) { // the position after the turns played
+  const g = E.newGame();
+  for (let u = 0; u < ref.k; u++) { E.turn(g, dec(ref.ms[0].substr(2 * u, 2)), dec(ref.ms[1].substr(2 * u, 2)), PLACE); if (ref.resumes.indexOf(u + 1) >= 0) { g.ended = false; g.streak = 0; } }
+  return g;
+}
+// w: the winner's side, -1 a draw, null nothing rated (an abort)
+function finish(ref, w, why, margin, now) { if (!ref.result) ref.result = { w, why, margin: margin || 0, at: now }; return true; }
+function lose(ref, i, why, now) { return ref.k === 0 && why !== 'illegal' ? finish(ref, null, 'abort', 0, now) : finish(ref, 1 - i, why, 0, now); }
+
+// the clock and the absences: true when the game ended by them
+export function tick(ref, now) {
+  if (ref.result) return false;
+  if (ref.k === 0) for (let i = 0; i < 2; i++) if (!ref.here[i] && ref.gone[i] && now - ref.gone[i] >= ABORT_MS) return finish(ref, null, 'abort', 0, now);
+  if (ref.count) { // no clock runs: whoever left the count first, and stayed away, loses
+    const away = [0, 1].filter((i) => !ref.here[i] && ref.gone[i] && now - ref.gone[i] >= AWAY_MS).sort((a, b) => ref.gone[a] - ref.gone[b]);
+    return away.length ? lose(ref, away[0], 'time', now) : false;
+  }
+  const over = [0, 1].map((i) => (ref.seal[i] ? ref.seal[i].t : now) - ref.t0 > ref.bank[i] + LATE);
+  if (!over[0] && !over[1]) return false;
+  return lose(ref, over[0] && over[1] ? (ref.bank[0] <= ref.bank[1] ? 0 : 1) : over[0] ? 0 : 1, 'time', now); // both: the one whose time ended first
+}
+// when tick should next be asked (null: never)
+export function deadline(ref) {
+  if (ref.result) return ref.result.at + KEEP_MS; // then the room forgets the game
+  let t = Infinity;
+  if (ref.k === 0) for (let i = 0; i < 2; i++) if (!ref.here[i] && ref.gone[i]) t = Math.min(t, ref.gone[i] + ABORT_MS);
+  if (!ref.count) for (let i = 0; i < 2; i++) { if (!ref.seal[i]) t = Math.min(t, ref.t0 + ref.bank[i] + LATE + 20); }
+  else for (let i = 0; i < 2; i++) if (!ref.here[i] && ref.gone[i]) t = Math.min(t, ref.gone[i] + AWAY_MS);
+  return t === Infinity ? null : t;
+}
+export function present(ref, i, here, now) { if (ref.here[i] === here) return false; ref.here[i] = here; ref.gone[i] = here ? 0 : now; return true; }
+
+// a presence object p published by side i at time now; E: the engine of the board (SGO.make(size)). Returns true when
+// the referee's state changed
+export async function step(ref, i, p, now, E) {
+  if (ref.result || !p || typeof p !== 'object' || p.code !== ref.code || p.role !== (i ? 'guest' : 'host')) return false;
+  if (tick(ref, now)) return true;
+  if (p.rs === true) return lose(ref, i, 'resign', now);
+  if (p.tl && p.tl.k === ref.k && !ref.count) return lose(ref, i, 'time', now); // "I ran out of time" is believed
+  let changed = false;
+  if (ref.count && p.ep === ref.ep + 1) { // play resumes from the same turn; the seals are made again
+    ref.ep++; ref.count = null; if (ref.passed) { ref.resumes.push(ref.k); ref.passed = false; }
+    ref.t0 = now; ref.seal = [null, null]; ref.rev = [null, null]; changed = true;
+  }
+  if ((p.ep || 0) !== ref.ep) return changed; // a page that has not heard of the resumption yet
+  if (p.sc && p.sc.k === ref.k && Number.isInteger(p.sc.v) && typeof p.sc.d === 'string' && typeof p.sc.ok === 'boolean') {
+    if (!ref.count) { // the count begins: the clocks stop here
+      for (let j = 0; j < 2; j++) ref.bank[j] = Math.max(0, ref.bank[j] - Math.max(0, (ref.seal[j] ? Math.min(ref.seal[j].t, now) : now) - ref.t0));
+      ref.seal = [null, null]; ref.rev = [null, null]; ref.count = { t: now, sc: [null, null] };
+    }
+    ref.count.sc[i] = { v: p.sc.v, d: p.sc.d, ok: p.sc.ok }; changed = true;
+    const a = ref.count.sc[0], b = ref.count.sc[1];
+    if (a && b && a.ok && b.ok && a.v === b.v && a.d === b.d) { // agreed: the dead stones come off, the area is counted
+      const g = board(ref, E), K = g.k;
+      for (let u = 0; u + 1 < a.d.length; u += 2) { const q = dec(a.d.substr(u, 2)); if (q >= 0 && q < E.N && (K[q] === 1 || K[q] === 2)) K[q] = 0; }
+      const mg = E.margin(K); return finish(ref, mg > 0 ? 0 : mg < 0 ? 1 : -1, 'count', mg, now);
+    }
+    return changed;
+  }
+  if (ref.count) return changed;
+  if (p.ck && p.ck.k === ref.k && HEX32.test(p.ck.h || '')) {
+    if (!ref.seal[i]) { ref.seal[i] = { h: p.ck.h, t: now }; changed = true; if (tick(ref, now)) return true; }
+    else if (ref.seal[i].h !== p.ck.h) return lose(ref, i, 'illegal', now); // a sealed move was changed
+  }
+  if (p.rv && p.rv.k === ref.k && ref.seal[0] && ref.seal[1] && !ref.rev[i] && MV.test(p.rv.m || '') && SALT.test(p.rv.s || '')) {
+    const h = await digest(commitText(ref.code, ref.k, p.role, p.rv.m, p.rv.s, ref.ep));
+    if (ref.result || ref.rev[i] || !ref.seal[i]) return changed; // (the state moved on while the hash was computed)
+    if (h !== ref.seal[i].h) return lose(ref, i, 'illegal', now); // the move does not match its seal
+    ref.rev[i] = { m: p.rv.m, t: now }; changed = true;
+    if (ref.rev[0] && ref.rev[1]) {
+      const g = board(ref, E), mv = [dec(ref.rev[0].m), dec(ref.rev[1].m)], bad = mv.map((m) => !(m === -1 || (m >= 0 && m < E.N && g.k[m] === 0)));
+      if (bad[0] || bad[1]) return bad[0] && bad[1] ? finish(ref, null, 'abort', 0, now) : lose(ref, bad[0] ? 0 : 1, 'illegal', now); // an occupied point
+      E.turn(g, mv[0], mv[1], PLACE);
+      ref.ms[0] += ref.rev[0].m; ref.ms[1] += ref.rev[1].m; ref.k++;
+      for (let j = 0; j < 2; j++) ref.bank[j] = Math.max(0, ref.bank[j] - Math.max(0, ref.seal[j].t - ref.t0)) + ref.inc;
+      ref.t0 = now; ref.seal = [null, null]; ref.rev = [null, null];
+      if (g.ended) {
+        if (mv[0] === -1 && mv[1] === -1) { ref.passed = true; ref.count = { t: now, sc: [null, null] }; } // both passed: the count opens
+        else { const mg = E.margin(g.k); return finish(ref, mg > 0 ? 0 : mg < 0 ? 1 : -1, 'rules', mg, now); }
+      }
+    }
+  }
+  return changed;
+}
+// what the pages are told
+export function view(ref) {
+  return { uid: ref.uid, name: ref.name, rt: ref.rt, size: ref.size, tc: ref.tc, k: ref.k, ep: ref.ep, count: !!ref.count, bank: ref.bank.map(Math.round), t0: ref.t0, result: ref.result, change: ref.change };
+}

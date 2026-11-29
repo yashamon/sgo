@@ -1,0 +1,268 @@
+// The game server's own logic, without a browser:   node test/server.test.mjs
+// Glicko-2 against Glickman's worked example; accounts with a passkey made here (an ECDSA key, as an authenticator
+// holds); the referee of rated games, driven as the two pages drive it; a whole rated game through the room logic.
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { glicko2, makeAccounts, b64u, RATING } from '../worker/src/accounts.js';
+import { newRef, step, tick, deadline, present, LATE, ABORT_MS, AWAY_MS, KEEP_MS } from '../worker/src/referee.js';
+import { newAttachment, handle, closed, alarmed } from '../worker/src/room.js';
+import SGOW from '../worker/src/engine_gen.js';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const E = SGOW.createSync(fs.readFileSync(path.join(HERE, '..', 'worker', 'src', 'engine.wasm'))).SGO;
+let failed = 0, ran = 0;
+const ok = (c, what) => { if (!c) throw new Error('expected: ' + what); };
+async function test(name, f) { ran++; try { await f(); console.log('PASS  ' + name); } catch (e) { failed++; console.log('FAIL  ' + name + '\n      ' + (e.message || e)); } }
+const memStore = () => { const m = new Map(); return { m, get: async (k) => (m.has(k) ? structuredClone(m.get(k)) : undefined), put: async (k, v) => { m.set(k, structuredClone(v)); }, delete: async (k) => { m.delete(k); },
+  list: async (p) => new Map([...m].filter(([k]) => k.startsWith(p))) }; };
+
+// ---------- a passkey, as an authenticator would make and use it ----------
+const ORIGIN = 'https://sgo.example';
+function passkey() {
+  const { publicKey, privateKey } = crypto.generateKeyPairSync('ec', { namedCurve: 'P-256' }), id = b64u(crypto.randomBytes(16));
+  const authData = (flags = 5) => Buffer.concat([crypto.createHash('sha256').update('sgo.example').digest(), Buffer.from([flags, 0, 0, 0, 1])]);
+  return { id,
+    create: (challenge, origin = ORIGIN, flags) => ({ challenge, credId: id, spki: b64u(publicKey.export({ type: 'spki', format: 'der' })), alg: -7,
+      clientData: b64u(Buffer.from(JSON.stringify({ type: 'webauthn.create', challenge, origin }))), authData: b64u(authData(flags)) }),
+    get: (challenge, o = {}) => { const cd = Buffer.from(JSON.stringify({ type: 'webauthn.get', challenge: o.challenge || challenge, origin: o.origin || ORIGIN })), ad = authData(o.flags);
+      const sig = crypto.sign('sha256', Buffer.concat([ad, crypto.createHash('sha256').update(cd).digest()]), { key: o.key || privateKey, dsaEncoding: 'der' });
+      return { challenge, credId: id, clientData: b64u(cd), authData: b64u(ad), sig: b64u(sig) }; } };
+}
+const post = (acc, p, body, token) => acc.api({ method: 'POST', path: p, body, token, origin: ORIGIN, query: {} });
+async function signUp(acc, name, key = passkey()) {
+  const b = await post(acc, '/api/register/begin', { name }); ok(b.status === 200, 'begin ' + JSON.stringify(b.json));
+  const f = await post(acc, '/api/register/finish', key.create(b.json.challenge)); ok(f.status === 200, 'finish ' + JSON.stringify(f.json));
+  return { key, token: f.json.token, me: f.json.me };
+}
+
+await test('Glicko-2: Glickman\'s example (1500, 200, 0.06 against three opponents, tau 0.5)', async () => {
+  const q = glicko2({ r: 1500, rd: 200, vol: 0.06 }, [{ r: 1400, rd: 30, s: 1 }, { r: 1550, rd: 100, s: 0 }, { r: 1700, rd: 300, s: 0 }], 0.5, 1);
+  ok(Math.abs(q.r - 1464.06) < 0.01 && Math.abs(q.rd - 151.52) < 0.01 && Math.abs(q.vol - 0.05999) < 0.00001, 'r 1464.06, RD 151.52, vol 0.05999; got ' + JSON.stringify(q));
+});
+
+await test('accounts: sign up with a passkey, sign in, a second passkey, sign out, delete', async () => {
+  const st = memStore(), acc = makeAccounts(st), a = await signUp(acc, 'Alice');
+  ok(a.me.name === 'Alice' && a.me.passkeys === 1, 'the account');
+  ok((await post(acc, '/api/register/begin', { name: 'alice' })).status === 409, 'the name is taken, whatever the case');
+  ok((await post(acc, '/api/register/begin', { name: 'a b' })).status === 400, 'a bad name is refused');
+  ok((await acc.api({ method: 'GET', path: '/api/me', token: a.token, query: {} })).json.me.uid === a.me.uid, 'the session');
+  const lb = await post(acc, '/api/login/begin', {}), li = await post(acc, '/api/login/finish', a.key.get(lb.json.challenge));
+  ok(li.status === 200 && li.json.me.name === 'Alice', 'sign in: ' + JSON.stringify(li.json));
+  ok((await post(acc, '/api/login/finish', a.key.get(lb.json.challenge))).status === 400, 'a challenge works once');
+  const bad = async (o, what) => { const c = await post(acc, '/api/login/begin', {}), r = await post(acc, '/api/login/finish', a.key.get(c.json.challenge, o)); ok(r.status >= 400, what + ' is refused'); };
+  await bad({ key: crypto.generateKeyPairSync('ec', { namedCurve: 'P-256' }).privateKey }, 'another key\'s signature');
+  await bad({ origin: 'https://evil.example' }, 'another address');
+  await bad({ challenge: 'x'.repeat(43) }, 'another challenge');
+  await bad({ flags: 4 }, 'no user present');
+  const k2 = passkey(), pb = await post(acc, '/api/passkey/begin', {}, a.token), pf = await post(acc, '/api/passkey/finish', k2.create(pb.json.challenge), a.token);
+  ok(pf.status === 200 && pf.json.me.passkeys === 2, 'a second passkey');
+  const l2 = await post(acc, '/api/login/begin', {}); ok((await post(acc, '/api/login/finish', k2.get(l2.json.challenge))).json.me.uid === a.me.uid, 'sign in with the second passkey');
+  ok((await post(acc, '/api/logout', {}, a.token)).status === 200 && (await acc.session(a.token)) === null, 'signed out');
+  ok((await post(acc, '/api/delete', {}, li.json.token)).status === 200, 'deleted');
+  ok(![...st.m.keys()].some((k) => /^(u|n|c|s):/.test(k)), 'nothing of the account is left: ' + [...st.m.keys()].join(' '));
+  ok((await post(acc, '/api/register/begin', { name: 'Alice' })).status === 200, 'the name is free again');
+});
+
+await test('accounts: a recovery key opens the account when the passkey is lost, once', async () => {
+  const st = memStore(), acc = makeAccounts(st), a = await signUp(acc, 'Rae'), other = await signUp(acc, 'Sam');
+  // eleven minutes after signing in, the session alone is not enough: the passkey must sign again
+  const late = Date.now() + 11 * 60000, at = (p, body, token) => acc.api({ method: 'POST', path: p, body, token, origin: ORIGIN, query: {}, now: late });
+  const stale = await at('/api/recovery/new', {}, a.token); ok(stale.status === 401 && stale.json.code === 'fresh', 'an old sign-in is asked for the passkey: ' + JSON.stringify(stale.json));
+  for (const p of ['/api/passkey/begin', '/api/passkey/remove', '/api/recovery/remove', '/api/delete']) ok((await at(p, {}, a.token)).json.code === 'fresh', p + ' asks for it too');
+  const fb = await at('/api/fresh/begin', {}, a.token); ok((await at('/api/fresh/finish', other.key.get(fb.json.challenge), a.token)).status === 401, 'another account\'s passkey does not confirm');
+  const fb2 = await at('/api/fresh/begin', {}, a.token); ok((await at('/api/fresh/finish', a.key.get(fb2.json.challenge), a.token)).status === 200, 'my passkey confirms');
+  const made = await at('/api/recovery/new', {}, a.token);
+  ok(made.status === 200 && /^([0-9A-HJKMNP-TV-Z]{4}-){15}[0-9A-HJKMNP-TV-Z]{4}$/.test(made.json.key) && made.json.me.recovery === true, 'the key: ' + JSON.stringify(made.json));
+  ok(![...st.m.values()].some((v) => JSON.stringify(v).includes(made.json.key)), 'the server does not keep the key itself');
+  const key = made.json.key, typed = key.toLowerCase().replace(/-/g, ' ');
+  ok((await post(acc, '/api/recover/begin', { key: 'AAAA-AAAA-AAAA-AAAA-AAAA-AAAA' })).status === 401 && (await post(acc, '/api/recover/begin', {})).status === 401, 'a wrong key, or none');
+  const k2 = passkey(), rb = await post(acc, '/api/recover/begin', { key: typed }); ok(rb.status === 200 && rb.json.name === 'Rae', 'the key alone finds the account, as typed in any case and spacing: ' + JSON.stringify(rb.json).slice(0, 90));
+  const rf = await post(acc, '/api/recover/finish', k2.create(rb.json.challenge)); ok(rf.status === 200 && rf.json.me.uid === a.me.uid && rf.json.me.passkeys === 1 && rf.json.key !== key, 'recovered, with a new passkey and a new key');
+  ok((await acc.session(a.token)) === null, 'the old sessions are gone');
+  const lb = await post(acc, '/api/login/begin', {}); ok((await post(acc, '/api/login/finish', a.key.get(lb.json.challenge))).status === 401, 'the old passkey opens nothing');
+  const l2 = await post(acc, '/api/login/begin', {}); ok((await post(acc, '/api/login/finish', k2.get(l2.json.challenge))).status === 200, 'the new passkey signs in');
+  ok((await post(acc, '/api/recover/begin', { key })).status === 401, 'the used key is spent');
+  ok((await post(acc, '/api/recover/begin', { key: rf.json.key })).status === 200, 'the new key works');
+  ok([...st.m.keys()].filter((k) => k.startsWith('r:')).length === 1, 'one key is on record, as a hash');
+  ok((await post(acc, '/api/recovery/remove', {}, rf.json.token)).json.me.recovery === false && (await post(acc, '/api/recover/begin', { key: rf.json.key })).status === 401 && ![...st.m.keys()].some((k) => k.startsWith('r:')), 'a removed key opens nothing');
+});
+
+await test('accounts: the list of passkeys; one can be removed, with the sessions it opened; never the last', async () => {
+  const st = memStore(), acc = makeAccounts(st), a = await signUp(acc, 'Lee'), k2 = passkey(), k3 = passkey();
+  ok(a.me.keys.length === 1 && a.me.keys[0].here && a.me.keys[0].id === a.key.id && a.me.keys[0].created > 0 && !a.me.keys[0].sync, 'one passkey, the one of this sign-in: ' + JSON.stringify(a.me.keys));
+  ok((await post(acc, '/api/passkey/remove', { target: a.key.id }, a.token)).status === 400, 'the only passkey stays');
+  const pb = await post(acc, '/api/passkey/begin', {}, a.token), pf = await post(acc, '/api/passkey/finish', Object.assign(k2.create(pb.json.challenge, ORIGIN, 29), { label: ' Phone <b>or</b>  tablet ' }), a.token);
+  ok(pf.json.me.keys.length === 2 && pf.json.me.keys[1].label === 'Phone bor/b tablet' && pf.json.me.keys[1].sync && !pf.json.me.keys[1].here, 'the second one, with a cleaned label and its backup flag: ' + JSON.stringify(pf.json.me.keys[1]));
+  const lb = await post(acc, '/api/login/begin', {}), li = await post(acc, '/api/login/finish', k2.get(lb.json.challenge)), t2 = li.json.token;
+  ok(li.json.me.keys[1].here && !li.json.me.keys[0].here && li.json.me.keys[1].used >= li.json.me.keys[1].created, 'signed in with the second: it is marked');
+  ok((await post(acc, '/api/passkey/remove', { target: 'nope' }, t2)).status === 404, 'an unknown passkey');
+  const rm = await post(acc, '/api/passkey/remove', { target: a.key.id }, t2); ok(rm.status === 200 && rm.json.me.keys.length === 1 && rm.json.out === false, 'the first passkey is removed');
+  ok((await acc.session(a.token)) === null && (await acc.session(t2)) !== null, 'the sessions it opened are gone; mine stays');
+  const l1 = await post(acc, '/api/login/begin', {}); ok((await post(acc, '/api/login/finish', a.key.get(l1.json.challenge))).status === 401, 'the removed passkey opens nothing');
+  const p3 = await post(acc, '/api/passkey/begin', {}, t2); await post(acc, '/api/passkey/finish', k3.create(p3.json.challenge), t2);
+  const own = await post(acc, '/api/passkey/remove', { target: k2.id }, t2); ok(own.status === 200 && own.json.out === true && (await acc.session(t2)) === null, 'removing the passkey of this sign-in signs out');
+});
+
+await test('accounts: a link code lets another browser make its own passkey, once, within ten minutes', async () => {
+  const st = memStore(), acc = makeAccounts(st), a = await signUp(acc, 'Pia'), k2 = passkey(), k3 = passkey();
+  const at = (p, body, token, now) => acc.api({ method: 'POST', path: p, body, token, origin: ORIGIN, query: {}, now });
+  ok((await at('/api/link/new', {}, a.token, Date.now() + 11 * 60000)).json.code === 'fresh', 'an old sign-in is asked for the passkey first');
+  const c1 = (await post(acc, '/api/link/new', {}, a.token)).json.code, c2 = (await post(acc, '/api/link/new', {}, a.token)).json.code;
+  ok(/^([0-9A-HJKMNP-TV-Z]{4}-){3}[0-9A-HJKMNP-TV-Z]{4}$/.test(c2) && ![...st.m.values()].some((v) => JSON.stringify(v).includes(c2)), 'the code; the server keeps only its hash: ' + c2);
+  ok((await post(acc, '/api/link/begin', { code: c1 })).status === 401, 'a newer code replaces the older');
+  ok((await post(acc, '/api/link/begin', { code: 'AAAA-AAAA-AAAA-AAAA' })).status === 401, 'a wrong code');
+  ok((await at('/api/link/begin', { code: c2 }, null, Date.now() + 11 * 60000)).status === 401, 'too old after ten minutes');
+  const b = await post(acc, '/api/link/begin', { code: c2.toLowerCase().replace(/-/g, '') }); ok(b.status === 200 && b.json.name === 'Pia' && b.json.exclude.length === 1, 'the code as typed: ' + JSON.stringify(b.json).slice(0, 80));
+  const f = await post(acc, '/api/link/finish', Object.assign(k2.create(b.json.challenge), { label: 'Windows, Chrome' }));
+  ok(f.status === 200 && f.json.me.uid === a.me.uid && f.json.me.passkeys === 2 && f.json.me.keys[1].here && f.json.me.keys[1].label === 'Windows, Chrome', 'the other browser has its passkey and is signed in');
+  ok((await acc.session(a.token)) !== null && (await acc.session(f.json.token)) !== null, 'both sessions hold');
+  ok((await post(acc, '/api/link/begin', { code: c2 })).status === 401, 'the code is spent');
+  const b3 = await post(acc, '/api/link/new', {}, a.token), s3 = await post(acc, '/api/link/begin', { code: b3.json.code }); await post(acc, '/api/link/finish', k3.create(s3.json.challenge));
+  ok((await post(acc, '/api/link/finish', passkey().create(s3.json.challenge))).status === 400, 'a challenge of a code works once too');
+  ok((await post(acc, '/api/delete', {}, a.token)).status === 200 && ![...st.m.keys()].some((k) => k.startsWith('l:')), 'no code is left behind');
+});
+
+await test('accounts: saved games are kept per account, checked, capped, and deleted with the account', async () => {
+  const st = memStore(), acc = makeAccounts(st), a = await signUp(acc, 'Mia'), b = await signUp(acc, 'Ned');
+  const get = async (t) => (await acc.api({ method: 'GET', path: '/api/games', token: t, query: {} })).json.games;
+  const game = (id, o = {}) => Object.assign({ id, v: 1, rule: 'D', size: 9, opp: 'mc205', userColor: 1, moves: [40, 22, -1, 58], turns: 2, ended: false, reason: '', margin: 0, created: Date.now() - 5000, updated: Date.now() - 1000 }, o);
+  ok((await acc.api({ method: 'GET', path: '/api/games', token: 'x'.repeat(30), query: {} })).status === 401, 'not without a session');
+  ok((await post(acc, '/api/games/save', { game: game('game0001') }, a.token)).status === 200 && (await get(a.token)).length === 1, 'a game is kept');
+  ok((await get(b.token)).length === 0, 'another account does not see it');
+  await post(acc, '/api/games/save', { game: game('game0001', { moves: [40, 22, -1, 58, 3, 4], ended: true, reason: 'resign', tl: 2, oppName: '<b>x</b>', junk: 'y'.repeat(999), updated: Date.now() }) }, a.token);
+  const g = (await get(a.token))[0]; ok((await get(a.token)).length === 1 && g.turns === 3 && g.ended && g.tl === 2 && g.oppName === 'bx/b' && !('junk' in g), 'the same game is replaced; only known fields are kept, cleaned: ' + JSON.stringify(g));
+  for (const bad of [{ id: 'x' }, game('game0002', { moves: [1, 2, 3] }), game('game0002', { moves: [999, 1] }), game('game0002', { size: 8 }), game('game0002', { rule: 'Z' }), game('../etc')])
+    ok((await post(acc, '/api/games/save', { game: bad }, a.token)).status === 400, 'refused: ' + JSON.stringify(bad).slice(0, 50));
+  await post(acc, '/api/games/save', { game: game('game0003', { updated: Date.now() - 500 }) }, a.token);
+  ok((await get(a.token)).map((x) => x.id).join() === 'game0001,game0003', 'the latest first');
+  ok((await post(acc, '/api/games/delete', { id: 'game0003' }, b.token)).status === 200 && (await get(a.token)).length === 2, 'another account cannot delete it');
+  ok((await post(acc, '/api/games/delete', { id: 'game0003' }, a.token)).status === 200 && (await get(a.token)).length === 1, 'its owner can');
+  for (let i = 0; i < 502; i++) st.m.set('k:' + b.me.uid + ':old' + String(i).padStart(5, '0'), game('old' + String(i).padStart(5, '0'), { updated: 1000 + i }));
+  const ub = st.m.get('u:' + b.me.uid); ub.gn = 502; st.m.set('u:' + b.me.uid, ub);
+  await post(acc, '/api/games/save', { game: game('newest01') }, b.token);
+  const keys = [...st.m.keys()].filter((k) => k.startsWith('k:' + b.me.uid + ':')); ok(keys.length === 500 && keys.includes('k:' + b.me.uid + ':newest01') && !keys.includes('k:' + b.me.uid + ':old00000'), 'at most 500: the oldest go (' + keys.length + ')');
+  ok((await post(acc, '/api/delete', {}, b.token)).status === 200 && ![...st.m.keys()].some((k) => k.startsWith('k:' + b.me.uid + ':')), 'deleting the account deletes its games');
+  ok((await get(a.token)).length === 1, 'and nobody else\'s');
+});
+
+await test('QR codes: the site\'s generator (checked once against an independent reader; here against its recorded output)', async () => {
+  const Q = new Function(fs.readFileSync(path.join(HERE, '..', 'src', 'qr.js'), 'utf8') + '\nreturn SGOQR;')();
+  const hash = (t) => { const m = Q.matrix(t); let s = ''; for (let r = 0; r < m.n; r++) for (let c = 0; c < m.n; c++) s += m.at(r, c) ? '1' : '0'; return m.n + ':' + crypto.createHash('sha256').update(s).digest('hex').slice(0, 12); };
+  // these three decoded to their texts with OpenCV's QR reader (versions 1, 4 and 6) when the generator was written
+  ok(hash('A') === '21:2092585037e9', 'a one-letter code: ' + hash('A'));
+  ok(hash('https://redstonego.org/?link=ABCDEFGHJKMNPQRS') === '33:d96f03e49483', 'a link: ' + hash('https://redstonego.org/?link=ABCDEFGHJKMNPQRS'));
+  ok(hash('u'.repeat(106)) === '41:ad2c21ab2357', 'the longest text: ' + hash('u'.repeat(106)));
+  ok(Q.matrix('v'.repeat(107)) === null && Q.svg('v'.repeat(107)) === '', 'a longer text is refused');
+  const m = Q.matrix('A'); ok([[0, 0], [0, 6], [6, 6], [3, 3], [0, 14], [14, 0]].every(([r, c]) => m.at(r, c)) && !m.at(1, 1) && !m.at(7, 7), 'the corner patterns are in place');
+  ok(/^<svg [^>]*viewBox="0 0 41 41"/.test(Q.svg('https://redstonego.org/?link=ABCDEFGHJKMNPQRS')), 'the picture has four quiet modules on each side');
+});
+
+// ---------- the referee, driven as the pages drive it ----------
+const digest = (s) => crypto.createHash('sha256').update(s).digest('hex').slice(0, 32);
+const enc = (m) => (m < 0 ? '--' : (m < 36 ? '0' : '') + m.toString(36));
+function players(ref) { // the two pages: what each would publish
+  const P = [0, 1].map((i) => ({ v: 1, role: i ? 'guest' : 'host', code: ref.code, ms: '', ck: null, rv: null, ep: 0, sc: null }));
+  const seal = (i, m, salt = crypto.randomBytes(8).toString('hex')) => { const p = P[i], k = ref.k; p.ck = { k, h: digest('sgo|' + ref.code + '|' + k + '|' + p.role + '|' + enc(m) + '|' + salt + (p.ep ? '|e' + p.ep : '')) }; p.pending = { k, m: enc(m), s: salt }; };
+  const reveal = (i) => { const p = P[i]; p.rv = p.pending; };
+  return { P, seal, reveal,
+    async turn(m0, m1, t, o = {}) { // a whole turn at time t (seals at t, or o.s0/o.s1)
+      seal(0, m0); await step(ref, 0, P[0], o.s0 || t, E.make(ref.size)); seal(1, m1); await step(ref, 1, P[1], o.s1 || t, E.make(ref.size));
+      reveal(0); await step(ref, 0, P[0], o.r || t, E.make(ref.size)); reveal(1); await step(ref, 1, P[1], o.r || t, E.make(ref.size));
+      P.forEach((p) => { p.ck = null; });
+    } };
+}
+const fresh = (o = {}) => newRef(Object.assign({ code: 'abc123', size: 5, tc: '3+5', uid: ['A', 'B'], name: ['Ann', 'Bob'], rt: [[1500, 500], [1500, 500]], now: 1000 }, o));
+
+await test('referee: turns, the clock, a count both agree to', async () => {
+  const ref = fresh(), pl = players(ref);
+  await pl.turn(12, 7, 5000, { s0: 3000, s1: 5000, r: 6000 });
+  ok(ref.k === 1 && ref.ms[0] === '0c' && ref.ms[1] === '07', 'turn 1 is played');
+  ok(ref.bank[0] === 180000 - 2000 + 5000 && ref.bank[1] === 180000 - 4000 + 5000 && ref.t0 === 6000, 'the clocks: time used off, increment on, the next turn from the second reveal: ' + JSON.stringify(ref.bank));
+  await pl.turn(6, 8, 9000); await pl.turn(-1, -1, 12000);
+  ok(ref.k === 3 && ref.count && ref.passed && !ref.result, 'both passed: the count opens');
+  ok(deadline(ref) === null, 'no clock runs in a count');
+  pl.P[0].sc = { k: 3, v: 0, d: '', ok: true }; await step(ref, 0, pl.P[0], 20000, E.make(5)); ok(!ref.result, 'one ok is not enough');
+  pl.P[1].sc = { k: 3, v: 0, d: '07', ok: true }; await step(ref, 1, pl.P[1], 21000, E.make(5)); ok(!ref.result, 'different marks are not an agreement');
+  pl.P[0].sc = { k: 3, v: 0, d: '07', ok: true }; await step(ref, 0, pl.P[0], 22000, E.make(5));
+  ok(ref.result && ref.result.why === 'count' && ref.result.w === 0 && ref.result.margin === 1, 'agreed with the white stone at 7 dead: two black stones against one white: ' + JSON.stringify(ref.result));
+});
+await test('referee: a count, then play resumes; seals carry the count\'s number', async () => {
+  const ref = fresh(), pl = players(ref);
+  await pl.turn(12, 7, 5000); await pl.turn(-1, -1, 8000);
+  pl.P[1].sc = { k: 2, v: 0, d: '', ok: false }; await step(ref, 1, pl.P[1], 9000, E.make(5));
+  pl.P[0].ep = 1; pl.P[0].sc = null; await step(ref, 0, pl.P[0], 30000, E.make(5));
+  ok(ref.ep === 1 && !ref.count && ref.t0 === 30000 && ref.resumes[0] === 2, 'resumed: the clock restarts');
+  await step(ref, 1, pl.P[1], 30500, E.make(5)); ok(ref.ep === 1 && !ref.count, 'the other page still on the old count changes nothing');
+  pl.P[1].ep = 1; pl.P[1].sc = null; await pl.turn(6, 8, 33000);
+  ok(ref.k === 3 && !ref.result, 'a turn after the resumption');
+});
+await test('referee: breaking the protocol loses', async () => {
+  let ref = fresh(), pl = players(ref); await pl.turn(12, 7, 5000);
+  pl.seal(0, 6); await step(ref, 0, pl.P[0], 6000, E.make(5)); pl.seal(1, 8); await step(ref, 1, pl.P[1], 6000, E.make(5));
+  pl.P[0].rv = { k: 1, m: '0b', s: pl.P[0].pending.s }; await step(ref, 0, pl.P[0], 7000, E.make(5));
+  ok(ref.result && ref.result.why === 'illegal' && ref.result.w === 1, 'a reveal that does not match its seal');
+  ref = fresh(); pl = players(ref); await pl.turn(12, 7, 5000); await pl.turn(6, 12, 8000);
+  ok(ref.result && ref.result.why === 'illegal' && ref.result.w === 0, 'an occupied point');
+  ref = fresh(); pl = players(ref); await pl.turn(12, 7, 5000);
+  pl.seal(1, 3); await step(ref, 1, pl.P[1], 6000, E.make(5)); pl.seal(1, 4); await step(ref, 1, pl.P[1], 6500, E.make(5));
+  ok(ref.result && ref.result.why === 'illegal' && ref.result.w === 0, 'a changed seal');
+});
+await test('referee: resignation, time, and nothing rated before the first turn', async () => {
+  let ref = fresh(), pl = players(ref);
+  pl.P[0].rs = true; await step(ref, 0, pl.P[0], 2000, E.make(5)); ok(ref.result.why === 'abort' && ref.result.w === null, 'a resignation before the first turn aborts');
+  ref = fresh(); pl = players(ref); await pl.turn(12, 7, 5000);
+  pl.P[1].rs = true; await step(ref, 1, pl.P[1], 6000, E.make(5)); ok(ref.result.why === 'resign' && ref.result.w === 0, 'a resignation');
+  ref = fresh(); pl = players(ref); await pl.turn(12, 7, 5000);
+  const dl = deadline(ref); ok(ref.bank[0] === 181000 && dl === 5000 + 181000 + LATE + 20, 'the alarm is set for the end of the time: ' + dl);
+  ok(!tick(ref, dl - 100) && !ref.result, 'not before');
+  pl.seal(0, 6); await step(ref, 0, pl.P[0], 10000, E.make(5));
+  ok(tick(ref, dl) && ref.result.why === 'time' && ref.result.w === 0, 'the player who did not seal in time loses');
+  ref = fresh(); pl = players(ref); await pl.turn(12, 7, 5000);
+  pl.seal(1, 6); await step(ref, 1, pl.P[1], 5000 + 181000 + LATE + 1, E.make(5)); ok(ref.result && ref.result.why === 'time' && ref.result.w === 1, 'a late seal loses (both late: the host, on equal time)');
+  ref = fresh(); tick(ref, 1000 + 180000 + LATE + 1); ok(ref.result.why === 'abort', 'out of time before the first turn: aborted');
+  ref = fresh(); present(ref, 1, false, 4000); ok(deadline(ref) === 4000 + ABORT_MS && !tick(ref, 4000 + ABORT_MS - 1), 'away before the first turn: an alarm');
+  ok(tick(ref, 4000 + ABORT_MS) && ref.result.why === 'abort', 'away for too long before the first turn: aborted');
+  ref = fresh(); present(ref, 1, false, 4000); present(ref, 1, true, 9000); ok(!tick(ref, 4000 + ABORT_MS), 'back in time: the game goes on');
+  ref = fresh(); pl = players(ref); await pl.turn(12, 7, 5000); await pl.turn(-1, -1, 8000); ok(ref.count && deadline(ref) === null, 'a count: no clock');
+  present(ref, 0, false, 10000); ok(deadline(ref) === 10000 + AWAY_MS && !tick(ref, 10000 + AWAY_MS - 1), 'away from a count: an alarm');
+  ok(tick(ref, 10000 + AWAY_MS) && ref.result.why === 'time' && ref.result.w === 1, 'away from a count for too long: lost');
+  ok(deadline(ref) === ref.result.at + KEEP_MS, 'a finished game is kept for an hour');
+});
+
+// ---------- a rated game through the room logic: two connections, as the platform holds them ----------
+await test('room: a rated game from pairing to the new ratings; a casual game has no referee', async () => {
+  const st = memStore(), acc = makeAccounts(st), A = await signUp(acc, 'Ann'), B = await signUp(acc, 'Bob');
+  const set = [], sent = [], conn = (room) => { const c = { att: newAttachment(room, 'x', 'n'), send: (t) => sent.push([c, JSON.parse(t)]), save: (a) => { c.att = a; } }; set.push(c); return c; };
+  let ref = null, alarm = null;
+  const env = { code: 'abc123', accounts: acc, engine: (n) => E.make(n), ref: { get: async () => ref, put: async (r) => { ref = r; }, del: async () => { ref = null; } }, alarm: (t) => { alarm = t; } };
+  const h = conn('sgo-abc123'), g = conn('sgo-abc123'), say = (c, m) => handle(c, JSON.stringify(m), () => set, env);
+  await say(h, { t: 'a', a: A.token }); await say(g, { t: 'a', a: B.token });
+  ok(h.att.acct.name === 'Ann' && h.att.name === 'Ann' && g.att.acct.uid === B.me.uid, 'the connections carry the accounts');
+  const P = [{ v: 1, role: 'host', code: 'abc123', ms: '', ck: null, rv: null, ep: 0, sc: null, rule: 'D', size: 5, tc: '3+5', pair: null }, { v: 1, role: 'guest', code: 'abc123', ms: '', ck: null, rv: null, ep: 0, sc: null }];
+  await say(g, { t: 'p', p: P[1] }); await say(h, { t: 'p', p: Object.assign(P[0], { pair: g.att.peer }) });
+  ok(ref === null, 'not rated unless the host says so');
+  await say(h, { t: 'p', p: Object.assign(P[0], { rt: 1 }) });
+  ok(ref === null, 'nor unless the guest joined it as rated');
+  await say(g, { t: 'p', p: Object.assign(P[1], { rt: 1 }) });
+  ok(ref && ref.uid[0] === A.me.uid && ref.uid[1] === B.me.uid && alarm > 0, 'the referee takes the game');
+  ok(sent[sent.length - 1][1].ref && sent[sent.length - 1][1].ref.name[1] === 'Bob', 'the pages are told');
+  const pl = players(ref); pl.P[0] = Object.assign(P[0], {}); pl.P[1] = P[1];
+  const mv = async (i, f) => { f(); await say(i ? g : h, { t: 'p', p: pl.P[i] }); };
+  await mv(0, () => pl.seal(0, 12)); await mv(1, () => pl.seal(1, 7)); await mv(0, () => pl.reveal(0)); await mv(1, () => pl.reveal(1));
+  ok(ref.k === 1, 'a turn through the room');
+  await mv(1, () => { pl.P[1].rs = true; });
+  ok(ref.result.why === 'resign' && ref.result.w === 0 && ref.change && ref.change[0].after.r > 1500 && ref.change[1].after.r < 1500, 'Bob resigned: ' + JSON.stringify(ref.change));
+  const me = (await acc.api({ method: 'GET', path: '/api/me', token: A.token, query: {} })).json.me;
+  ok(me.ratings['5'].n === 1 && me.ratings['5'].w === 1 && me.ratings['5'].prov === true && me.ratings['5'].r === ref.change[0].after.r, 'the account holds the new rating: ' + JSON.stringify(me.ratings));
+  ok(alarm === ref.result.at + KEEP_MS, 'the alarm left is the one that forgets the game');
+  const before = JSON.stringify(ref); await mv(0, () => { pl.P[0].rs = true; }); ok(JSON.stringify(ref) === before, 'a finished game does not change');
+  ok((await acc.rate({ id: ref.code + '-' + ref.start, size: 5, a: A.me.uid, b: B.me.uid, score: 0 }))[0].after.r === ref.change[0].after.r, 'a game is rated once');
+  // an account cannot be put on by a page: acct in a presence object is just data
+  const x = conn('sgo-abc123'); await say(x, { t: 'p', p: { v: 1, role: 'host', code: 'abc123', ms: '', acct: { uid: A.me.uid } } }); ok(!x.att.acct, 'only the server sets acct');
+  set.splice(set.indexOf(g), 1); await closed(() => set, env);
+});
+
+console.log(failed ? failed + ' of ' + ran + ' failed' : 'all ' + ran + ' passed');
+process.exit(failed ? 1 : 0);

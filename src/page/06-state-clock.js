@@ -1,0 +1,88 @@
+  // ---------- state ----------
+  // game: { id, rule, agent, userColor, aiColor, history, records (each with .after, the display after its turn), view,
+  //         ended, reason, live }.  live = played against the opponent; a loaded record is not live until "Play from here".
+  // rv: null = the live view; k = the replay view, the display after turn k (0 = the empty board).
+  var st = { prefs: { rule: 'D', opp: 'g48', color: 'black', size: 9, stamps: false, area: false, train: false, rated: false, cyan: false, oneclick: true, anim: false, sound: false, banner: true, clock: 'none', pv: 2 }, game: null, vs: 'bot', pm: 'find', seq: 0, askLeft: 2, coach: null, review: null,
+    sel: -1, committed: null, aiReady: false, aiFrac: 0, animating: false, cursor: 40, kbd: false, hover: -1, rv: null, anim: 0 };
+  var EMPTY_VIEW = { k: new Array(N).fill(0), s: new Array(N).fill(0), next: 1, ended: false };
+  function loadSaved() { try { var raw = localStorage.getItem(KEY); return raw ? JSON.parse(raw) : null; } catch (e) { return null; } }
+  function snapGame() { var g = st.game; return g && !g.online ? { rule: g.rule, opp: g.agent.id, userColor: g.userColor, history: g.history.slice(), ended: g.ended, live: g.live, rv: st.rv, sid: g.sid || null, size: g.size,
+    resumes: (g.resumes || []).slice(), agreed: g.agreed || null, clock: g.clk ? { key: g.clk.key, my: Math.round(g.clk.my) } : null, time: g.reason === 'time' ? g.tloser : 0, resign: g.reason === 'resign' ? g.tloser : 0 } : null; }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify({ prefs: st.prefs, game: snapGame() })); } catch (e) {} }
+
+  // ---------- the clock (a choice of a new game): each player has a bank of time and gains an increment with every
+  // turn, as in online chess. Both clocks run from the start of a turn until that player's move is played (sealed,
+  // online); a player out of time loses. Against a bot only the user's clock runs. Online each browser measures its own
+  // time and its opponent's (the online section). A clock: { key: 'minutes+seconds', base, inc (ms), my, op: the time
+  // left at the start of the turn (op null against a bot), ts: when the turn started (0: not running yet), mine, theirs:
+  // the time left after this turn's move (null: not played yet), held: 0 while a count or the end of the game holds both clocks (null: running),
+  // blind: this page slept or was off the network during the turn, so its measure of the opponent's time is not used }
+  var CLOCKS = ['none', '3+5', '5+5', '10+10', '20+15'], GRACE = 3000; // GRACE: what the network may add to an opponent's time
+  function newClock(key, online) {
+    var m = /^(\d{1,3})\+(\d{1,3})$/.exec(key || ''); if (!m || !(+m[1] > 0)) return null;
+    var base = +m[1] * 60000; return { key: key, base: base, inc: +m[2] * 1000, my: base, op: online ? base : null, ts: 0, mine: null, theirs: null, held: null };
+  }
+  function clockStart(c) { c.ts = Date.now(); c.mine = null; c.theirs = null; c.held = null; c.blind = false; }
+  function clockUsed(c) { return !c.ts ? 0 : c.held !== null ? c.held : Date.now() - c.ts; }
+  function clockMine(c) { return c.mine !== null ? c.mine : c.my - clockUsed(c); }
+  function clockTheirs(c) { return c.op === null ? null : c.theirs !== null ? c.theirs : c.op - clockUsed(c); }
+  function clockMove(c) { if (c.ts && c.mine === null) c.mine = Math.max(0, c.my - clockUsed(c)); } // my move is played: my clock stops
+  function clockTurn(c) { // the turn is resolved: the increments, and the next turn starts
+    if (!c.ts) return;
+    c.my = Math.max(0, clockMine(c)) + c.inc; if (c.op !== null) c.op = Math.max(0, clockTheirs(c)) + c.inc;
+    clockStart(c);
+  }
+  function clockHold(c) { // a count begins, or the game ends: both clocks are banked as they stand
+    if (!c.ts || c.held !== null) return;
+    c.hb = { my: c.my, op: c.op }; // the banks at the start of the turn (the server's stamps may correct the hold: netStamps)
+    c.my = Math.max(0, clockMine(c)); if (c.op !== null) c.op = Math.max(0, clockTheirs(c)); c.mine = null; c.theirs = null; c.held = 0;
+  }
+  function clockGo(c) { if (c.held !== null) { c.ts = Date.now(); c.held = null; c.hb = null; } } // play resumes: the turn is timed afresh
+  function clockText(ms) {
+    if (ms === null) return ''; ms = Math.max(0, ms);
+    if (ms < 10000) return '0:0' + (Math.floor(ms / 100) / 10).toFixed(1);
+    var sec = Math.ceil(ms / 1000); return Math.floor(sec / 60) + ':' + ('0' + (sec % 60)).slice(-2);
+  }
+  function renderClocks() {
+    var g = st.game, c = g && g.clk, eb = $('clk-b'), ew = $('clk-w'); if (!eb || !ew) return;
+    var mine = g.userColor === S.B ? eb : ew, theirs = g.userColor === S.B ? ew : eb;
+    function put(el, ms, moved) {
+      var t = c && ms !== null ? clockText(ms) : ''; if (el.textContent !== t) el.textContent = t;
+      el.hidden = !t; el.className = 'clk' + (t && ms < 20000 ? ' low' : '') + (t && c.ts && c.held === null && !moved && g.live && !g.ended ? ' run' : '');
+    }
+    put(mine, c ? clockMine(c) : null, c && c.mine !== null); put(theirs, c ? clockTheirs(c) : null, c && c.theirs !== null);
+  }
+  // a game lost on time ('time') or given up ('resign'): g.tloser is the losing color. Online the loss or the claim
+  // is published by the caller's fields (net.g.tl, net.g.tw, net.g.rs)
+  function timeOver(loser) { lostBy('time', loser); }
+  function lostBy(why, loser) {
+    var g = st.game; if (!g || g.ended) return;
+    var c = g.clk; if (c) { clockHold(c); if (why === 'time') { if (loser === g.userColor) c.my = 0; else if (c.op !== null) c.op = 0; } }
+    g.scoring = null; g.ended = true; g.reason = why; g.tloser = loser; st.resignArm = 0;
+    st.committed = null; st.sel = -1; st.aiReady = false; st.coach = null;
+    if (g.online) { if (net.g) { net.g.finished = true; netPublish(); netSave(); } } else send({ type: 'stop' });
+    save(); persist(g); render(); if (g.online) renderOnline();
+  }
+  function abortGame() { // a rated game given up before its first turn was complete: no result (the referee's call)
+    var g = st.game; if (!g || g.ended) return;
+    if (g.clk) clockHold(g.clk);
+    g.scoring = null; g.ended = true; g.reason = 'abort'; st.resignArm = 0; st.committed = null; st.sel = -1; st.aiReady = false; st.coach = null;
+    if (g.online && net.g) { net.g.finished = true; netPublish(); netSave(); }
+    render(); if (g.online) renderOnline();
+  }
+  var tickAt = 0, wokeAt = 0, offAt = 0; // the last tick; when this page last woke (a hidden tab, a locked phone, a room rejoined); when it was last off the network
+  function tickClock() { // five times a second: the clocks' text, and the flag
+    var now = Date.now(), g = st.game, c = g && g.clk, off = navigator.onLine === false, woke = tickAt && now - tickAt > 1500;
+    if (woke) wokeAt = now;
+    if (off) offAt = now;
+    if ((woke || off) && c && c.op !== null) c.blind = true;
+    tickAt = now; if (!c) return;
+    renderClocks();
+    if (!g.live || g.ended || g.scoring || !c.ts || c.held !== null || now - wokeAt < 1000) return; // just back: what the opponent sent meanwhile is read first
+    var used = clockUsed(c);
+    if (c.mine === null && c.my - used <= 0) { if (g.online && net.g) net.g.tl = { k: g.records.length }; timeOver(g.userColor); }
+    // the opponent's browser did not flag itself: the win is claimed here. Not while off the network, and not on a
+    // blind turn against an absent opponent (its move may have been sealed in time, unseen)
+    else if (g.online && net.g && net.here && !off && c.theirs === null && c.op - used < -GRACE && now - Math.max(wokeAt, offAt) > GRACE && (!c.blind || net.oppHere)) { net.g.tw = { k: g.records.length }; timeOver(g.aiColor); }
+  }
+

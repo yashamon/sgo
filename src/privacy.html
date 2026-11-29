@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SGo · Privacy</title>
+<style>
+:root { --bg: #E2E7E3; --fg: #17201D; --muted: #56635F; --accent: #B4233C; }
+@media (prefers-color-scheme: dark) { :root { --bg: #101513; --fg: #E3EAE6; --muted: #93A29C; --accent: #E0566E; } }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+main { max-width: 680px; margin: 0 auto; padding: 32px 16px 64px; }
+h1 { font-size: 26px; margin: 0 0 4px; } h2 { font-size: 18px; margin: 28px 0 6px; }
+p, li { margin: 6px 0; } .muted { color: var(--muted); } a { color: var(--accent); }
+</style></head><body><main>
+<h1>Privacy</h1>
+<p class="muted">SGo: the website and its Android app.</p>
+<h2>What stays on your device</h2>
+<p>Your games, your settings, the name you choose and a random key that identifies this browser are kept in the browser's storage on your device. If you sign in to an account, your games are kept with the account on the server as well (see below); when you sign out, they leave this browser. The game engine and the nets run on your device. Nothing of this is sent anywhere, except as below.</p>
+<h2>What the game server sees</h2>
+<p>Only when you choose a person as your opponent (New game, Person), open an invite link, or come back to an online game, the page connects to this site's game server. It sends:</p>
+<ul>
+<li>the name you chose, shown to other players;</li>
+<li>a code derived from your browser's random key, so that a game you left can be resumed and nobody else can take your seat;</li>
+<li>the open game you offer, and during a game your sealed moves and their reveals; the server notes the time at which these reach it, for the clock.</li>
+</ul>
+<p>The server passes these to the players in the same game or lobby while you are connected, and forgets them when you disconnect. For casual games it keeps nothing: no game history and no log of your moves. Like any website, the hosting provider (Cloudflare) processes connection data such as IP addresses to deliver the site.</p>
+<h2>Accounts, if you create one</h2>
+<p>Rated games need an account. An account is a name and a passkey; there is no password and no e-mail. If you create one, the server keeps:</p>
+<ul>
+<li>the name you chose;</li>
+<li>for each passkey, its identifier and its public key, a short label saying where it was made (for example “Windows, Chrome” or “Security key”), whether its keeper reports it as backed up, and when it was added and last used. The private key stays on your device or in your password manager. Your fingerprint, face or PIN never leaves your device;</li>
+<li>a hash of each session token (the token itself stays in your browser; a session ends after 90 days or when you sign out);</li>
+<li>if you make a recovery key, a hash of it (the key itself is shown to you once and is not kept); and for ten minutes, a hash of a link code you make to add another browser;</li>
+<li>your rating on each board size, with the number of rated games, wins, losses and draws, and the time of your last rated game;</li>
+<li>for each rated game, its code and time, the two accounts, and the rating change;</li>
+<li>your saved games (the list “Your games”): for each, its moves, its result, the opponent's name or the bot, the clock and the times it was started and last played. Up to 500 are kept; the oldest go first. You can delete any of them in the list.</li>
+</ul>
+<p>During a rated game the server follows the moves to referee it; its referee forgets them an hour after the game ends. Your account name and ratings are shown to the players you meet and, on the leaderboard, to everyone.</p>
+<!--FONTS--><h2>What there is not</h2>
+<p>No advertising, no analytics, no tracking, no sale or sharing of data.</p>
+<h2>Deleting</h2>
+<p>Clearing the site's data in your browser, or uninstalling the app, deletes everything kept on your device. Without an account the server holds nothing once you are disconnected. An account is deleted in the game under Account (the button at the top), Delete account: this removes at once everything listed above except the rating changes of past games, which remain in your opponents' ratings. See <a href="/delete-account.html">how to delete an account</a>.</p>
+<h2>Contact</h2>
+<p>Questions: open an issue on <a href="https://github.com/yashamon/sgo">the project's code repository</a>. The game is free software under the AGPL-3.0 licence, and its source is there.</p>
+<p class="muted"><a href="/">Back to the game</a></p>
+</main></body></html>

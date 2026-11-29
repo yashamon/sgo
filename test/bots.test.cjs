@@ -1,0 +1,62 @@
+// Games against the bots: turns, the count, records, resignation, the clock, the page-thread fallback.
+const { ok, has, until, sleep, open, msg, rows, play, newBot, record, clockOf } = require('./lib.cjs');
+module.exports = {
+  'a game, the count, the record and its reload': async (t) => {
+    const p = await open(t); await newBot(p, { size: 5 });
+    for (const i of [12, 7, 17, 11]) await play(p, [i]);
+    ok((await rows(p)) >= 4, 'four turns in the list');
+    await p.locator('#endbtn').click();
+    await until(async () => /Click a group/.test(await p.locator('#sc-body').innerText()), 'the count with the bot\'s marking', 60000);
+    has(await p.locator('#sc-body').innerText(), /marked as random playouts judge them/, 'on 5×5 random playouts judge the dead stones');
+    await p.locator('#sc-agree').click(); await until(async () => /Game over/.test(await msg(p)), 'the agreed end');
+    has(await msg(p), /agreed count|a draw/, 'the result');
+    has((await p.locator('#glist').innerText()).split('\n')[0], /^(Won|Lost|Draw)/, 'the saved game');
+    const rec = await record(p); has(rec, /Result: (draw|[BW]\+\d+), agreed count\.$/, 'the record');
+    await p.locator('#loadbtn').click(); await p.locator('#loadtext').fill(rec); await p.locator('#loadgo').click();
+    await until(async () => /Loaded record/.test(await msg(p)), 'the record loaded back');
+  },
+  'resign takes two clicks': async (t) => {
+    const p = await open(t); await newBot(p, { size: 5 }); await play(p, [12]);
+    await p.locator('#resign').click(); has(await p.locator('#resign').innerText(), /sure/i, 'the armed button');
+    ok(!/Game over/.test(await msg(p)), 'the game goes on after one click');
+    await p.locator('#resign').click(); await until(async () => /you resigned/.test(await msg(p)), 'the resignation');
+    has(await record(p), /Result: W\+resign\.$/, 'the record'); has((await p.locator('#glist').innerText()).split('\n')[0], /^Resigned/, 'the saved game');
+  },
+  'the clock: starts after the first turn, adds the increment, holds in a count, and flags': async (t) => {
+    const p = await open(t, { clock: true }); await newBot(p, { size: 5, clock: '3+5' });
+    let c = await clockOf(p, '#clk-b'); ok(c && c.text === '3:00' && !c.run, 'a full clock, not running, before the first turn');
+    await play(p, [12]); c = await clockOf(p, '#clk-b'); ok(c.run, 'the clock runs after the first turn');
+    await sleep(2200); has((await clockOf(p, '#clk-b')).text, /^2:5[5-8]$/, 'two seconds gone');
+    await play(p, [7]); has((await clockOf(p, '#clk-b')).text, /^3:0[0-3]$/, 'the increment');
+    await p.locator('#endbtn').click(); await until(async () => /Click a group/.test(await p.locator('#sc-body').innerText()), 'the count', 60000);
+    const a = (await clockOf(p, '#clk-b')).text; await sleep(2000); ok((await clockOf(p, '#clk-b')).text === a, 'the clock holds during the count');
+    await p.locator('#sc-resume').click(); await until(async () => /click a point/.test(await msg(p)), 'play resumed');
+    await p.clock.fastForward(4 * 60000); await until(async () => /wins on time/.test(await msg(p)), 'the flag');
+    has(await record(p), /Result: W\+time\.$/, 'the record');
+  },
+  'without a worker the bots run on the page': async (t) => {
+    const p = await open(t, { init: () => { const W = window.Worker; let made = 0; window.Worker = function (u) { if (++made === 1) throw new Error('no worker'); return new W(u); }; } });
+    await newBot(p, { size: 5, bot: 'mc205' }); await play(p, [12]); await play(p, [7]);
+    ok((await rows(p)) >= 2, 'two turns');
+  },
+  'the count on 9×9 where the net cannot judge: random playouts alone, at once': async (t) => {
+    const p = await open(t, { init: 'window.Worker = undefined;' });
+    await newBot(p, { size: 9 }); for (const i of [40, 22, 58]) await play(p, [i]);
+    await p.locator('#endbtn').click();
+    await until(async () => /Click a group/.test(await p.locator('#sc-body').innerText()), 'the count', 8000);
+    has(await p.locator('#sc-body').innerText(), /marked as random playouts judge them/, 'the playouts judged alone');
+  },
+  'options: one click by default, two when chosen, kept over a reload': async (t) => {
+    const p = await open(t); await newBot(p, { size: 5 });
+    has(await msg(p), /click a point to play it/, 'the one-click prompt'); await play(p, [12]);
+    await p.locator('#opt-open').click(); await p.locator('#optdlg .tog[data-pref="oneclick"]').click(); await p.locator('#optdlg-close').click();
+    const { click, free } = require('./lib.cjs'), i = await free(p, [6]), r0 = await rows(p);
+    await click(p, i); has(await msg(p), /selected/, 'the first click selects'); ok((await rows(p)) === r0, 'no move yet');
+    await click(p, i); await until(async () => (await rows(p)) > r0, 'the second click plays');
+    await p.reload(); await until(async () => /Turn \d/.test(await msg(p)), 'the page back'); has(await msg(p), /choose a point/, 'the choice kept');
+  },
+  'the rules sheet opens with its diagrams, the citation closed': async (t) => {
+    const p = await open(t); await p.locator('#rules-open').click(); await sleep(600);
+    ok((await p.locator('#sheet-body svg').count()) >= 12, 'the diagrams'); ok((await p.locator('#sheet .cite.open').count()) === 0, 'the citation is closed');
+  },
+};

@@ -1,0 +1,453 @@
+//! The rules of SGo: the display calculus of the paper (kinds and time stamps), one turn with its end rules, and area
+//! scoring. A port of the app's first engine (engine.js), itself a port of sgo.cpp, a transcription of the Lean
+//! definitions. The two are tested in lockstep (engine/test).
+//!
+//! `place` carries the placement rule in its low bits (4: rule A, the December 2025 wording; 3: the August wording;
+//! 1: rule B, every conflict yields a q-stone) and the extra capture route of rule D as the flag 16.
+//!
+//! A turn can record what the rules did (`Ev`): the conflict and the rule that decided it, every capture with its
+//! condition and stage, the q-stones that took a color, the components left trapped, and the end of the game.
+
+pub const EMPTY: i8 = 0;
+pub const B: i8 = 1;
+pub const W: i8 = 2;
+/// A q-stone.
+pub const R: i8 = 3;
+/// The flag of the extra capture route (rule D).
+pub const ORPHAN: i32 = 16;
+pub const PASS: i32 = -1;
+
+/// The other color; a q-stone stays a q-stone.
+#[inline]
+pub fn opp(k: i8) -> i8 { if k == B { W } else if k == W { B } else { R } }
+
+/// The turn cap by board side.
+pub fn cap_of(n: usize) -> i32 {
+    match n { 5 => 60, 7 => 120, 9 => 200, 11 => 250, 13 => 300, 19 => 500, _ => (2 * n * n) as i32 }
+}
+
+/// The display: the kind and the time stamp of every point, the number of the next turn, the count of turns that left
+/// the display unchanged, and whether the game has ended.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Game { pub k: Vec<i8>, pub s: Vec<i16>, pub next: i32, pub streak: i32, pub ended: bool }
+
+impl Game {
+    pub fn new(points: usize) -> Game { Game { k: vec![0; points], s: vec![0; points], next: 1, streak: 0, ended: false } }
+    pub fn set(&mut self, o: &Game) { self.k.copy_from_slice(&o.k); self.s.copy_from_slice(&o.s); self.next = o.next; self.streak = o.streak; self.ended = o.ended; }
+}
+
+/// Why a conflict gave the stone it gave.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum ConflictWhy { RuleB, Trap, One, Q, Both, None }
+
+/// Why a component trapped on this turn stands.
+#[derive(Clone, Debug, PartialEq)]
+pub enum WhyNot {
+    /// Condition 2 fails: the q-stone `q` next to it touches a trapped component `oc` of the other color `o`.
+    C2 { q: i16, o: i8, oc: Vec<i16> },
+    /// Conditions 3 and 5 fail: `by` are the stones next to it trapped on this turn; `f5` says why 5 fails
+    /// (0: it does not, 1: the component holds a stone of this turn, 2: a neighbour trapped on this turn holds none).
+    Block { by: Vec<i16>, f5: u8 },
+}
+
+/// One thing the rules did on a turn.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Ev {
+    Conflict { i: i32, k: i8, why: ConflictWhy },
+    Cap { st: i32, t: i32, c: i8, cells: Vec<i16>, how: i32 },
+    Q { st: i32, i: i32, k: i8 },
+    Stand { c: i8, cells: Vec<i16>, why: WhyNot },
+    Left { c: i8, cells: Vec<i16> },
+    /// 0 both passed, 1 the display stood still, 2 the board is full, 3 the turn cap.
+    End { why: u8 },
+}
+
+struct Comp { cells: Vec<i16>, mark: Vec<u8>, sz: usize }
+impl Comp { fn new(n: usize) -> Comp { Comp { cells: vec![0; n], mark: vec![0; n], sz: 0 } } }
+
+// the scratch components; nested uses keep to different ones, as in engine.js
+pub(crate) const CA: usize = 0;
+const CB: usize = 1;
+const CC: usize = 2;
+const CD: usize = 3;
+pub(crate) const CE: usize = 4;
+const CF: usize = 5;
+
+/// The rules on one board side, with their scratch space.
+pub struct Engine {
+    pub n: usize,
+    /// The number of points.
+    pub nn: usize,
+    pub cap: i32,
+    pub(crate) nb0: Vec<i16>,
+    pub(crate) nbc: Vec<u8>,
+    comp: Vec<Comp>,
+    stack: Vec<i16>,
+    adj: Vec<i16>,
+    seenadj: Vec<u8>,
+    capb: Vec<u8>,
+    capw: Vec<u8>,
+    seen: Vec<u8>,
+    seen2: Vec<u8>,
+    bk: Vec<i8>,
+    bs: Vec<i16>,
+    mseen: Vec<u8>,
+    mst: Vec<i16>,
+    pub(crate) emp: Vec<i16>,
+    pub(crate) pool: Vec<Game>,
+    extra_route: bool,
+    why: i32,
+    logstage: i32,
+    log: Option<Vec<Ev>>,
+}
+
+impl Engine {
+    pub fn new(n: usize) -> Engine {
+        let nn = n * n;
+        // neighbours in the engine's order: up, down, left, right (point = row * n + column)
+        let mut nb0 = vec![0i16; nn * 4];
+        let mut nbc = vec![0u8; nn];
+        for i in 0..nn {
+            let (x, y) = (i / n, i % n);
+            let mut a: Vec<usize> = Vec::new();
+            if x > 0 { a.push(i - n); }
+            if x + 1 < n { a.push(i + n); }
+            if y > 0 { a.push(i - 1); }
+            if y + 1 < n { a.push(i + 1); }
+            nbc[i] = a.len() as u8;
+            for (j, v) in a.iter().enumerate() { nb0[i * 4 + j] = *v as i16; }
+        }
+        Engine {
+            n, nn, cap: cap_of(n), nb0, nbc,
+            comp: (0..6).map(|_| Comp::new(nn)).collect(),
+            stack: vec![0; nn], adj: vec![0; nn], seenadj: vec![0; nn], capb: vec![0; nn], capw: vec![0; nn],
+            seen: vec![0; nn], seen2: vec![0; nn], bk: vec![0; nn], bs: vec![0; nn], mseen: vec![0; nn], mst: vec![0; nn],
+            emp: vec![0; nn], pool: Vec::new(), extra_route: false, why: 0, logstage: 0, log: None,
+        }
+    }
+    pub fn new_game(&self) -> Game { Game::new(self.nn) }
+    /// The neighbours of point p.
+    #[inline]
+    pub fn nbrs(&self, p: usize) -> &[i16] { &self.nb0[p * 4..p * 4 + self.nbc[p] as usize] }
+
+    /// The component of the stone at i (of any kind), into scratch component c.
+    pub(crate) fn component(&mut self, k: &[i8], i: usize, c: usize) {
+        let Engine { comp, stack, nb0, nbc, .. } = self;
+        let cc = &mut comp[c];
+        for u in 0..cc.sz { cc.mark[cc.cells[u] as usize] = 0; } // the marks of the last use
+        cc.sz = 0;
+        let kk = k[i];
+        if kk == EMPTY { return; }
+        let mut sp = 0;
+        stack[sp] = i as i16; sp += 1; cc.mark[i] = 1;
+        while sp > 0 {
+            sp -= 1; let p = stack[sp] as usize;
+            cc.cells[cc.sz] = p as i16; cc.sz += 1;
+            for a in 0..nbc[p] as usize {
+                let q = nb0[p * 4 + a] as usize;
+                if cc.mark[q] == 0 && k[q] == kk { cc.mark[q] = 1; stack[sp] = q as i16; sp += 1; }
+            }
+        }
+    }
+    pub(crate) fn comp_cells(&self, c: usize) -> &[i16] { &self.comp[c].cells[..self.comp[c].sz] }
+    fn cells_of(&self, c: usize) -> Vec<i16> { let mut v = self.comp_cells(c).to_vec(); v.sort(); v }
+    fn no_lib(&self, k: &[i8], c: usize) -> bool {
+        let cc = &self.comp[c];
+        for u in 0..cc.sz { let p = cc.cells[u] as usize; for &q in self.nbrs(p) { if k[q as usize] == EMPTY { return false; } } }
+        true
+    }
+    /// def_trapped: no liberties, and t is the largest stamp among the component's stones and the stones next to it.
+    fn trapped_on_turn(&self, k: &[i8], s: &[i16], c: usize, t: i32) -> bool {
+        if !self.no_lib(k, c) { return false; }
+        let cc = &self.comp[c];
+        let mut mx = 0i32;
+        for u in 0..cc.sz {
+            let p = cc.cells[u] as usize;
+            if s[p] as i32 > mx { mx = s[p] as i32; }
+            for &q in self.nbrs(p) { let q = q as usize; if k[q] != EMPTY && cc.mark[q] == 0 && s[q] as i32 > mx { mx = s[q] as i32; } }
+        }
+        mx == t
+    }
+    /// "Trapped by attacker on turn t" for the stone at z (a q-stone read as the defender's color).
+    fn stone_trapped_by(&mut self, k: &mut [i8], s: &[i16], z: usize, attacker: i8, t: i32) -> bool {
+        let defender = opp(attacker);
+        if k[z] == R { k[z] = defender; self.component(k, z, CC); let r = self.trapped_on_turn(k, s, CC, t); k[z] = R; return r; }
+        if k[z] == defender { self.component(k, z, CC); return self.trapped_on_turn(k, s, CC, t); }
+        false
+    }
+    fn same_set(&self, a: usize, b: usize) -> bool {
+        let (ca, cb) = (&self.comp[a], &self.comp[b]);
+        if ca.sz != cb.sz { return false; }
+        for u in 0..ca.sz { if cb.mark[ca.cells[u] as usize] == 0 { return false; } }
+        true
+    }
+    /// "Trapped by attacker" on any turn: the defender's component has no liberties (a q-stone read as the defender).
+    pub fn stone_trapped_any(&mut self, k: &mut [i8], z: usize, attacker: i8) -> bool {
+        let defender = opp(attacker);
+        if k[z] == R { k[z] = defender; self.component(k, z, CC); let r = self.no_lib(k, CC); k[z] = R; return r; }
+        if k[z] == defender { self.component(k, z, CC); return self.no_lib(k, CC); }
+        false
+    }
+    /// def_captured for the component in scratch CA, of color c, at turn t. Sets `why` to the condition that fired.
+    fn is_captured(&mut self, k: &mut [i8], s: &[i16], c: i8, t: i32) -> bool {
+        let on_turn = self.trapped_on_turn(k, s, CA, t);
+        if !on_turn && !(self.extra_route && self.no_lib(k, CA)) { return false; }
+        let sz = self.comp[CA].sz;
+        // (2) a q-stone next to C next to another component without liberties: that component has C's color
+        for u in 0..sz {
+            let p = self.comp[CA].cells[u] as usize;
+            for a in 0..self.nbc[p] as usize {
+                let r = self.nb0[p * 4 + a] as usize;
+                if k[r] != R { continue; }
+                for b in 0..self.nbc[r] as usize {
+                    let z = self.nb0[r * 4 + b] as usize;
+                    if k[z] != B && k[z] != W { continue; }
+                    self.component(k, z, CB);
+                    if !self.same_set(CB, CA) && self.no_lib(k, CB) && k[z] != c { return false; }
+                }
+            }
+        }
+        // the stones next to C
+        let mut nadj = 0;
+        self.seenadj.fill(0);
+        for u in 0..sz {
+            let p = self.comp[CA].cells[u] as usize;
+            for a in 0..self.nbc[p] as usize {
+                let z = self.nb0[p * 4 + a] as usize;
+                if k[z] != EMPTY && self.comp[CA].mark[z] == 0 && self.seenadj[z] == 0 { self.seenadj[z] = 1; self.adj[nadj] = z as i16; nadj += 1; }
+            }
+        }
+        if !on_turn { // the extra route (rule D): no stone of the other color or q-stone next to C is trapped by c, on any turn
+            for v in 0..nadj { let z = self.adj[v] as usize; if (k[z] == opp(c) || k[z] == R) && self.stone_trapped_any(k, z, c) { return false; } }
+            self.why = 4; return true;
+        }
+        // (3)
+        let mut a3 = true;
+        for v in 0..nadj { let z = self.adj[v] as usize; if (k[z] == opp(c) || k[z] == R) && self.stone_trapped_by(k, s, z, c, t) { a3 = false; break; } }
+        if a3 { self.why = 3; return true; }
+        // (5) suicidal capture: no stone of C created this turn; every stone next to it trapped on this turn lies in a
+        // component holding a stone created this turn that is not a q-stone
+        for u in 0..sz { if s[self.comp[CA].cells[u] as usize] as i32 == t { return false; } }
+        for v in 0..nadj {
+            let z = self.adj[v] as usize;
+            self.component(k, z, CB);
+            if self.trapped_on_turn(k, s, CB, t) {
+                let mut fresh = false;
+                for e in 0..self.comp[CB].sz { let q = self.comp[CB].cells[e] as usize; if s[q] as i32 == t && k[q] != R { fresh = true; break; } }
+                if !fresh { return false; }
+            }
+        }
+        self.why = 5; true
+    }
+    /// One simultaneous round of the basic capture reduction at turn t, in place; whether anything changed.
+    fn basic_cap(&mut self, k: &mut [i8], s: &mut [i16], t: i32) -> bool {
+        self.capb.fill(0); self.capw.fill(0);
+        let mut any = false;
+        for kind in [B, W] {
+            self.seen.fill(0);
+            for p in 0..self.nn {
+                if k[p] != kind || self.seen[p] != 0 { continue; }
+                self.component(k, p, CA);
+                for u in 0..self.comp[CA].sz { let q = self.comp[CA].cells[u] as usize; self.seen[q] = 1; }
+                if self.is_captured(k, s, kind, t) {
+                    any = true;
+                    for u in 0..self.comp[CA].sz { let q = self.comp[CA].cells[u] as usize; if kind == B { self.capb[q] = 1; } else { self.capw[q] = 1; } }
+                    if self.log.is_some() { let ev = Ev::Cap { st: self.logstage, t, c: kind, cells: self.cells_of(CA), how: self.why }; self.log.as_mut().unwrap().push(ev); }
+                }
+            }
+        }
+        if !any { return false; }
+        for q in 0..self.nn {
+            if self.capb[q] != 0 || self.capw[q] != 0 { k[q] = EMPTY; s[q] = 0; continue; }
+            if k[q] == R {
+                let (mut aw, mut ab) = (false, false);
+                for a in 0..self.nbc[q] as usize { let r = self.nb0[q * 4 + a] as usize; if self.capw[r] != 0 { aw = true; } if self.capb[r] != 0 { ab = true; } }
+                if aw { k[q] = B; } else if ab { k[q] = W; }
+                if (aw || ab) && self.log.is_some() { let ev = Ev::Q { st: self.logstage, i: q as i32, k: k[q] }; self.log.as_mut().unwrap().push(ev); }
+            }
+        }
+        true
+    }
+    fn cap_fix(&mut self, k: &mut [i8], s: &mut [i16], t: i32) -> bool {
+        let mut any = false;
+        for _ in 0..=self.nn { if !self.basic_cap(k, s, t) { break; } any = true; }
+        any
+    }
+    /// Would a stone of color c at the empty i leave a component of the other color next to it without liberties?
+    fn would_trap(&mut self, k: &mut [i8], i: usize, c: i8) -> bool {
+        k[i] = c;
+        let mut r = false;
+        for a in 0..self.nbc[i] as usize {
+            let q = self.nb0[i * 4 + a] as usize;
+            if k[q] == opp(c) { self.component(k, q, CD); if self.no_lib(k, CD) { r = true; break; } }
+        }
+        k[i] = EMPTY;
+        r
+    }
+    /// The stone placed at a conflict at the empty point i, with the reason.
+    pub fn conflict_why(&mut self, k: &mut [i8], i: usize, place: i32) -> (i8, ConflictWhy) {
+        let p = place & 15;
+        if p != 3 && p != 4 { return (R, ConflictWhy::RuleB); }
+        if self.would_trap(k, i, B) || self.would_trap(k, i, W) { return (R, ConflictWhy::Trap); }
+        let (mut adj_b, mut adj_w, mut adj_r) = (false, false, false);
+        for a in 0..self.nbc[i] as usize { let q = self.nb0[i * 4 + a] as usize; if k[q] == B { adj_b = true; } if k[q] == W { adj_w = true; } if k[q] == R { adj_r = true; } }
+        if p == 4 && adj_r { return (R, ConflictWhy::Q); }
+        if adj_b && !adj_w { return (B, ConflictWhy::One); }
+        if adj_w && !adj_b { return (W, ConflictWhy::One); }
+        (R, if adj_b { ConflictWhy::Both } else { ConflictWhy::None })
+    }
+    /// The stones of a turn go down (-1: a pass; m0 Black, m1 White).
+    pub fn place_joint(&mut self, k: &mut [i8], s: &mut [i16], t: i32, m0: i32, m1: i32, place: i32) {
+        if m0 >= 0 && m1 >= 0 {
+            if m0 == m1 {
+                let i = m0 as usize;
+                let (kind, why) = self.conflict_why(k, i, place);
+                k[i] = kind; s[i] = t as i16;
+                if let Some(l) = self.log.as_mut() { l.push(Ev::Conflict { i: m0, k: kind, why }); }
+            } else { k[m0 as usize] = B; s[m0 as usize] = t as i16; k[m1 as usize] = W; s[m1 as usize] = t as i16; }
+        } else if m0 >= 0 { k[m0 as usize] = B; s[m0 as usize] = t as i16; }
+        else if m1 >= 0 { k[m1 as usize] = W; s[m1 as usize] = t as i16; }
+    }
+    /// The stage recursion: the capture fixpoint at descending turns, stopping when a stage changes nothing.
+    pub fn resolve_turn(&mut self, k: &mut [i8], s: &mut [i16], t: i32, m0: i32, m1: i32, place: i32) {
+        self.extra_route = (place & ORPHAN) != 0;
+        self.place_joint(k, s, t, m0, m1, place);
+        let mut st = t;
+        while st >= 1 { self.logstage = t - st + 1; if !self.cap_fix(k, s, st) { break; } st -= 1; }
+    }
+    /// Why the component in scratch CF, trapped on turn t, stands.
+    fn why_not(&mut self, k: &mut [i8], s: &[i16], c: i8, t: i32) -> WhyNot {
+        let sz = self.comp[CF].sz;
+        for u in 0..sz {
+            let p = self.comp[CF].cells[u] as usize;
+            for a in 0..self.nbc[p] as usize {
+                let r = self.nb0[p * 4 + a] as usize;
+                if k[r] != R { continue; }
+                for b in 0..self.nbc[r] as usize {
+                    let z = self.nb0[r * 4 + b] as usize;
+                    if k[z] != B && k[z] != W { continue; }
+                    self.component(k, z, CB);
+                    if !self.same_set(CB, CF) && self.no_lib(k, CB) && k[z] != c { return WhyNot::C2 { q: r as i16, o: k[z], oc: self.cells_of(CB) }; }
+                }
+            }
+        }
+        let mut by: Vec<i16> = Vec::new();
+        let mut seen = vec![false; self.nn];
+        let mut f5 = 0u8;
+        for u in 0..sz { if s[self.comp[CF].cells[u] as usize] as i32 == t { f5 = 1; } }
+        for u in 0..sz {
+            let p = self.comp[CF].cells[u] as usize;
+            for a in 0..self.nbc[p] as usize {
+                let z = self.nb0[p * 4 + a] as usize;
+                if seen[z] || self.comp[CF].mark[z] != 0 || k[z] == EMPTY { continue; }
+                seen[z] = true;
+                if (k[z] == opp(c) || k[z] == R) && self.stone_trapped_by(k, s, z, c, t) { by.push(z as i16); }
+                if f5 == 0 {
+                    self.component(k, z, CD);
+                    if self.trapped_on_turn(k, s, CD, t) {
+                        let mut fr = false;
+                        for e in 0..self.comp[CD].sz { let q = self.comp[CD].cells[e] as usize; if s[q] as i32 == t && k[q] != R { fr = true; break; } }
+                        if !fr { f5 = 2; }
+                    }
+                }
+            }
+        }
+        by.sort();
+        WhyNot::Block { by, f5 }
+    }
+    /// A stone of the other color or q-stone next to the component in CF trapped by its opponent, on any turn.
+    fn has_partner(&mut self, k: &mut [i8], c: i8) -> bool {
+        for u in 0..self.comp[CF].sz {
+            let p = self.comp[CF].cells[u] as usize;
+            for a in 0..self.nbc[p] as usize {
+                let z = self.nb0[p * 4 + a] as usize;
+                if (k[z] == opp(c) || k[z] == R) && self.stone_trapped_any(k, z, c) { return true; }
+            }
+        }
+        false
+    }
+    /// After the resolution: the components left without liberties that are trapped on this turn ('stand'), and under
+    /// rules A and B those trapped since an earlier turn whose last partner went this turn ('left').
+    fn explain_rest(&mut self, k: &mut [i8], s: &[i16], t: i32) {
+        self.seen2.fill(0);
+        let mut kb = std::mem::take(&mut self.bk);
+        for p in 0..self.nn {
+            let kind = k[p];
+            if (kind != B && kind != W) || self.seen2[p] != 0 { continue; }
+            self.component(k, p, CF);
+            for u in 0..self.comp[CF].sz { let q = self.comp[CF].cells[u] as usize; self.seen2[q] = 1; }
+            if !self.no_lib(k, CF) { continue; }
+            if self.trapped_on_turn(k, s, CF, t) {
+                let cells = self.cells_of(CF);
+                let why = self.why_not(k, s, kind, t);
+                self.log.as_mut().unwrap().push(Ev::Stand { c: kind, cells, why });
+                continue;
+            }
+            if !self.extra_route && !self.has_partner(k, kind) && self.has_partner(&mut kb, kind) {
+                let cells = self.cells_of(CF);
+                self.log.as_mut().unwrap().push(Ev::Left { c: kind, cells });
+            }
+        }
+        self.bk = kb;
+    }
+    /// One turn with the printed end rules: a double pass; the display unchanged after two consecutive turns; a full
+    /// board; the cap. With `want_log` the record of what the rules did is returned.
+    pub fn turn(&mut self, g: &mut Game, m0: i32, m1: i32, place: i32, want_log: bool) -> Option<Vec<Ev>> {
+        self.bk.copy_from_slice(&g.k); self.bs.copy_from_slice(&g.s);
+        self.log = if want_log { Some(Vec::new()) } else { None };
+        let t = g.next;
+        self.resolve_turn(&mut g.k, &mut g.s, t, m0, m1, place);
+        if want_log { self.explain_rest(&mut g.k, &g.s, t); }
+        g.next += 1;
+        let (mut same, mut full) = (true, true);
+        for i in 0..self.nn {
+            if g.k[i] != self.bk[i] || (g.k[i] != EMPTY && g.s[i] != self.bs[i]) { same = false; }
+            if g.k[i] == EMPTY { full = false; }
+        }
+        g.streak = if same { g.streak + 1 } else { 0 };
+        let both_pass = m0 < 0 && m1 < 0;
+        if both_pass || g.streak >= 2 || full || g.next > self.cap { g.ended = true; }
+        if g.ended { if let Some(l) = self.log.as_mut() { l.push(Ev::End { why: if both_pass { 0 } else if g.streak >= 2 { 1 } else if full { 2 } else { 3 } }); } }
+        self.log.take()
+    }
+    /// Area scoring, Black minus White: stones plus empty regions reached by one color only; q-stones count for nobody.
+    pub fn margin(&mut self, k: &[i8]) -> i32 {
+        let (mut nb, mut nw) = (0i32, 0i32);
+        self.mseen.fill(0);
+        for p in 0..self.nn { if k[p] == B { nb += 1; } else if k[p] == W { nw += 1; } }
+        for p in 0..self.nn {
+            if k[p] != EMPTY || self.mseen[p] != 0 { continue; }
+            let (mut sp, mut nc, mut rb, mut rw) = (0usize, 0i32, false, false);
+            self.mst[sp] = p as i16; sp += 1; self.mseen[p] = 1;
+            while sp > 0 {
+                sp -= 1; let u = self.mst[sp] as usize; nc += 1;
+                for a in 0..self.nbc[u] as usize {
+                    let q = self.nb0[u * 4 + a] as usize;
+                    if k[q] == EMPTY { if self.mseen[q] == 0 { self.mseen[q] = 1; self.mst[sp] = q as i16; sp += 1; } } else if k[q] == B { rb = true; } else if k[q] == W { rw = true; }
+                }
+            }
+            if rb && !rw { nb += nc; } else if rw && !rb { nw += nc; }
+        }
+        nb - nw
+    }
+    /// The owner of each empty point: 1 Black, 2 White, 0 none (also 0 at stones).
+    pub fn territory(&mut self, k: &[i8], own: &mut [i8]) {
+        own.fill(0); self.mseen.fill(0);
+        let mut reg: Vec<usize> = Vec::new();
+        for p in 0..self.nn {
+            if k[p] != EMPTY || self.mseen[p] != 0 { continue; }
+            let (mut sp, mut rb, mut rw) = (0usize, false, false);
+            reg.clear();
+            self.mst[sp] = p as i16; sp += 1; self.mseen[p] = 1;
+            while sp > 0 {
+                sp -= 1; let u = self.mst[sp] as usize; reg.push(u);
+                for a in 0..self.nbc[u] as usize {
+                    let q = self.nb0[u * 4 + a] as usize;
+                    if k[q] == EMPTY { if self.mseen[q] == 0 { self.mseen[q] = 1; self.mst[sp] = q as i16; sp += 1; } } else if k[q] == B { rb = true; } else if k[q] == W { rw = true; }
+                }
+            }
+            let o = if rb && !rw { B } else if rw && !rb { W } else { 0 };
+            for &v in &reg { own[v] = o; }
+        }
+    }
+}

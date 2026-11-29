@@ -1,0 +1,100 @@
+//! The WebAssembly interface, called natively: it must give what the Rust API gives.
+use sgo_engine::abi::*;
+use sgo_engine::play::Mc;
+use sgo_engine::rng::Rng;
+use sgo_engine::rules::{Engine, Game, B, W};
+use sgo_engine::search::{Search, NF};
+
+unsafe fn buf<T>(which: i32, len: usize) -> &'static mut [T] { std::slice::from_raw_parts_mut(sgo_buf(which) as *mut T, len) }
+fn put(g: &Game) { unsafe { let n = g.k.len(); buf::<i8>(0, n).copy_from_slice(&g.k); buf::<i16>(1, n).copy_from_slice(&g.s); let h = buf::<i32>(2, 4); h[0] = g.next; h[1] = g.streak; h[2] = g.ended as i32; } }
+fn get(n: usize) -> Game { unsafe { let h = buf::<i32>(2, 4); Game { k: buf::<i8>(0, n).to_vec(), s: buf::<i16>(1, n).to_vec(), next: h[0], streak: h[1], ended: h[2] != 0 } } }
+fn put_rng(r: &Rng) { unsafe { buf::<u32>(10, 4).copy_from_slice(&r.state()); } }
+fn get_rng() -> Rng { unsafe { let s = buf::<u32>(10, 4); Rng::from_state([s[0], s[1], s[2], s[3]]) } }
+
+#[test]
+fn turns_and_records() {
+    for (n, place) in [(5usize, 20), (9, 20), (9, 1), (7, 4), (13, 20)] {
+        let mut e = Engine::new(n);
+        for game in 0..25u32 {
+            let mut rng = Rng::new(5000 + game + n as u32);
+            let mut g = e.new_game();
+            while !g.ended {
+                let emp: Vec<i32> = (0..n * n).filter(|&i| g.k[i] == 0).map(|i| i as i32).collect();
+                let m0 = if emp.is_empty() || rng.below(25) == 0 { -1 } else { emp[rng.below(emp.len() as u32) as usize] };
+                let m1 = if rng.below(4) == 0 { m0 } else if emp.is_empty() { -1 } else { emp[rng.below(emp.len() as u32) as usize] };
+                put(&g);
+                let len = sgo_turn(n as i32, m0, m1, place, 1);
+                let log = e.turn(&mut g, m0, m1, place, true).unwrap();
+                let mut want = Vec::new(); encode_log(&log, &mut want);
+                assert_eq!(len as usize, want.len());
+                assert_eq!(unsafe { buf::<i32>(3, want.len()) }, &want[..]);
+                assert_eq!(get(n * n), g);
+                assert_eq!(sgo_margin(n as i32), e.margin(&g.k));
+                sgo_territory(n as i32);
+                let mut terr = vec![0i8; n * n]; e.territory(&g.k, &mut terr);
+                assert_eq!(unsafe { buf::<i8>(9, n * n) }, &terr[..]);
+                for c in [B, W] { let pm = e.policy_moves(&g.k, c); assert_eq!(sgo_policy_moves(n as i32, c as i32) as usize, pm.len()); assert_eq!(unsafe { buf::<i32>(3, pm.len()) }, &pm[..]); }
+            }
+        }
+    }
+}
+
+#[test]
+fn random_play_and_agents() {
+    let (n, place) = (9usize, 20);
+    let mut e = Engine::new(n);
+    for case in 0..12u32 {
+        let mut rng = Rng::new(800 + case);
+        let mut g = e.new_game();
+        for _ in 0..rng.below(30) { if g.ended { break; } let m0 = e.random_move(&g.k, B, &mut rng); let m1 = e.random_move(&g.k, W, &mut rng); e.turn(&mut g, m0, m1, place, false); }
+        if g.ended { continue; }
+        put(&g);
+        sgo_rng_seed(4242 + case); let mut r = Rng::new(4242 + case);
+        assert_eq!(sgo_rng_next(), r.next());
+        assert_eq!(sgo_random_move(n as i32, B as i32), e.random_move(&g.k, B, &mut r));
+        assert_eq!(sgo_playout(n as i32, place), e.playout(&g, place, &mut r));
+        sgo_ownership(n as i32, place, 8);
+        let own = e.ownership(&g, place, &mut r, 8);
+        assert_eq!(unsafe { buf::<f32>(7, n * n) }, &own[..]);
+        // the Monte Carlo agent in small steps against one go
+        let hm = sgo_mc_begin(n as i32, W as i32, 3, place);
+        let mut mc = Mc::begin(&mut e, &g, W, 3, place, &mut r);
+        assert_eq!(sgo_mc_total(hm), mc.total);
+        while sgo_mc_result(hm) == -2 { sgo_mc_step(hm, 4); }
+        while !mc.finished { mc.step(&mut e, &mut r, 1000); }
+        assert_eq!(sgo_mc_result(hm), mc.result);
+        sgo_mc_free(hm);
+        assert_eq!(get_rng().state(), r.state());
+        // a search against a fixed answer of the "net"
+        let (sims, batch, na) = (60, 8usize, n * n + 1);
+        put(&g); put_rng(&r);
+        let idle = sgo_search_begin(5, place, 10, 4, -1, -1); // another search under way must not disturb this one
+        let hs = sgo_search_begin(n as i32, place, sims, batch as i32, -1, -1);
+        assert_ne!(idle, hs);
+        let mut s = Search::new(&mut e, &g, place, sims, batch);
+        let mut xs = vec![0f32; batch * NF * n * n];
+        let answer = |x: &[f32], j: usize, lg: &mut [f32], vl: &mut [f32]| { let sum: f32 = x.iter().sum(); for a in 0..2 * na { lg[j * 2 * na + a] = ((a * 7 + j) % 13) as f32 * 0.25 - sum * 0.001; } vl[j] = (sum * 0.01).sin(); };
+        while !s.finished() {
+            let k = s.collect(&mut e, &mut r, &mut xs);
+            assert_eq!(sgo_search_collect(hs) as usize, k);
+            assert_eq!(unsafe { buf::<f32>(4, k * NF * n * n) }, &xs[..k * NF * n * n]);
+            if k > 0 {
+                let (mut lg, mut vl) = (vec![0f32; k * 2 * na], vec![0f32; k]);
+                for j in 0..k { answer(&xs[j * NF * n * n..(j + 1) * NF * n * n], j, &mut lg, &mut vl); }
+                unsafe { buf::<f32>(5, lg.len()).copy_from_slice(&lg); buf::<f32>(6, k).copy_from_slice(&vl); }
+                s.apply(&e, &lg, &vl); sgo_search_apply(hs, k as i32);
+            }
+            assert_eq!(sgo_search_done(hs), s.done);
+        }
+        let res = s.result(&e);
+        let l = sgo_search_result(hs) as usize;
+        assert_eq!(l, res.legal.len());
+        unsafe {
+            assert_eq!(&buf::<f32>(7, 2 * na)[..na], &res.pol_b[..]); assert_eq!(&buf::<f32>(7, 2 * na)[na..], &res.pol_w[..]);
+            let d = buf::<f64>(8, 1 + 2 * l); assert_eq!(d[0].to_bits(), res.value.to_bits()); assert_eq!(&d[1..1 + l], &res.w0[..]); assert_eq!(&d[1 + l..], &res.w1[..]);
+            let it = buf::<i32>(3, 3 * l); for i in 0..l { assert_eq!(it[i], res.legal[i] as i32); assert_eq!(it[l + i], res.n0[i]); assert_eq!(it[2 * l + i], res.n1[i]); }
+        }
+        assert_eq!(get_rng().state(), r.state());
+        sgo_search_free(hs); sgo_search_free(idle);
+    }
+}

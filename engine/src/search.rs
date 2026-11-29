@@ -1,0 +1,313 @@
+//! The agents of the self-play nets: the features of the trainer (22 planes), the eight symmetries of the board, and
+//! the decoupled PUCT search of the trainer's arena (cpuct 1.5, first-play urgency reduced by 0.2 sqrt(explored
+//! prior), leaf value = the net). The search runs in rounds: `collect` gathers a batch of leaves with a virtual loss
+//! and writes their features; the caller evaluates them with the net (WebAssembly or GPU); `apply` expands the leaves
+//! and backs the values up. The net itself is not part of this crate.
+
+use crate::rng::Rng;
+use crate::rules::{Engine, Game, B, W};
+use std::collections::HashMap;
+use std::hash::{BuildHasherDefault, Hasher};
+
+/// The number of feature planes.
+pub const NF: usize = 22;
+
+/// The features of a position, into x (NF planes of n*n values): 0 B, 1 W, 2 q, 3 empty, 4-6 B/W/q placed on turn
+/// t-1, 7-9 t-2, 10-12 t-3 (t = g.next), 13/14 B/W chains with no liberty, 15/16 with one, 17/18 with two, 19 q chains
+/// with at most one, 20 ones, 21 t / cap.
+pub fn features(e: &Engine, g: &Game, x: &mut [f32]) {
+    let n = e.nn;
+    let (k, s, t) = (&g.k, &g.s, g.next);
+    let mut cid = vec![-1i32; n];
+    let mut lib = vec![0i32; n];
+    let mut st: Vec<usize> = Vec::with_capacity(n);
+    for p in 0..n {
+        if k[p] == 0 || cid[p] >= 0 { continue; }
+        st.clear(); st.push(p); cid[p] = p as i32;
+        while let Some(u) = st.pop() {
+            for &q in e.nbrs(u) { let q = q as usize; if k[q] == k[p] && cid[q] < 0 { cid[q] = p as i32; st.push(q); } }
+        }
+    }
+    for pt in 0..n {
+        if k[pt] != 0 { continue; }
+        let mut seen = [-1i32; 4];
+        let mut ns = 0;
+        for &q in e.nbrs(pt) {
+            let q = q as usize;
+            if k[q] == 0 { continue; }
+            let r = cid[q];
+            if !seen[..ns].contains(&r) { seen[ns] = r; ns += 1; lib[r as usize] += 1; }
+        }
+    }
+    for v in x[..NF * n].iter_mut() { *v = 0.0; }
+    let tf = (t as f64 / e.cap as f64) as f32;
+    for p in 0..n {
+        let kind = k[p];
+        if kind == 0 { x[3 * n + p] = 1.0; }
+        else {
+            let ki = if kind == B { 0 } else if kind == W { 1 } else { 2 };
+            x[ki * n + p] = 1.0;
+            for ago in 1..=3usize { if s[p] as i32 == t - ago as i32 { x[(4 + 3 * (ago - 1) + ki) * n + p] = 1.0; } }
+            let l = lib[cid[p] as usize];
+            if ki < 2 { if l == 0 { x[(13 + ki) * n + p] = 1.0; } else if l == 1 { x[(15 + ki) * n + p] = 1.0; } else if l == 2 { x[(17 + ki) * n + p] = 1.0; } }
+            else if l <= 1 { x[19 * n + p] = 1.0; }
+        }
+        x[20 * n + p] = 1.0;
+        x[21 * n + p] = tf;
+    }
+}
+
+/// Symmetry s of the square (transpose if s & 4, then flip columns if s & 1, rows if s & 2) as a map of points:
+/// the point p goes to sym(n)[s][p].
+pub fn sym_table(n: usize) -> Vec<Vec<u16>> {
+    (0..8).map(|s| {
+        let mut m = vec![0u16; n * n];
+        for y in 0..n { for x in 0..n {
+            let (mut yy, mut xx) = (y, x);
+            if s & 4 != 0 { std::mem::swap(&mut yy, &mut xx); }
+            if s & 1 != 0 { xx = n - 1 - xx; }
+            if s & 2 != 0 { yy = n - 1 - yy; }
+            m[y * n + x] = (yy * n + xx) as u16;
+        } }
+        m
+    }).collect()
+}
+
+fn sym_planes(x: &mut [f32], mp: &[u16], tmp: &mut [f32]) {
+    let n = mp.len();
+    for c in 0..NF {
+        let b = c * n;
+        for p in 0..n { tmp[mp[p] as usize] = x[b + p]; }
+        x[b..b + n].copy_from_slice(&tmp[..n]);
+    }
+}
+
+#[derive(Default)]
+struct IdHasher(u64);
+impl Hasher for IdHasher {
+    fn finish(&self) -> u64 { self.0 }
+    fn write(&mut self, bytes: &[u8]) { for &b in bytes { self.0 = (self.0 << 8) | b as u64; } }
+    fn write_u32(&mut self, v: u32) { self.0 = (v as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15); }
+}
+type ChildMap = HashMap<u32, u32, BuildHasherDefault<IdHasher>>;
+
+struct Node {
+    g: Game, terminal: bool, expanded: bool, pending: bool, value: f64,
+    legal: Vec<u16>, p0: Vec<f32>, p1: Vec<f32>, w0: Vec<f64>, w1: Vec<f64>, n0: Vec<i32>, n1: Vec<i32>, ntot: i32, child: ChildMap,
+}
+
+/// What a search found: the visit shares of both players over the points and the pass, the root's mean value for
+/// Black, and the root's statistics per legal move (`legal[i]` = the point, or n*n for the pass).
+pub struct SearchResult {
+    pub pol_b: Vec<f32>, pub pol_w: Vec<f32>, pub value: f64,
+    pub legal: Vec<u16>, pub n0: Vec<i32>, pub n1: Vec<i32>, pub w0: Vec<f64>, pub w1: Vec<f64>,
+}
+
+pub struct Search {
+    place: i32, cpuct: f64, fpu: f64, nodes: Vec<Node>,
+    pub sims: i32,
+    pub batch: usize,
+    pub done: i32,
+    /// The coach: this player's (0 Black, 1 White) root move is fixed to `force_a` (a point, or n*n); -1: nobody's.
+    pub force_c: i32,
+    pub force_a: i32,
+    leaves: Vec<(usize, Vec<u32>)>,
+    syms: Vec<usize>,
+    sym: Vec<Vec<u16>>,
+    tmp: Vec<f32>,
+}
+
+impl Search {
+    pub fn new(e: &mut Engine, g: &Game, place: i32, sims: i32, batch: usize) -> Search {
+        let mut s = Search { place, cpuct: 1.5, fpu: 0.2, nodes: Vec::new(), sims, batch, done: 0, force_c: -1, force_a: -1,
+            leaves: Vec::new(), syms: Vec::new(), sym: sym_table(e.n), tmp: vec![0.0; e.nn] };
+        s.new_node(e, g.clone());
+        s
+    }
+    fn new_node(&mut self, e: &mut Engine, g: Game) -> usize {
+        let terminal = g.ended || g.next > e.cap;
+        let mut value = 0.0;
+        if terminal { let m = e.margin(&g.k); value = if m > 0 { 1.0 } else if m < 0 { -1.0 } else { 0.0 }; }
+        self.nodes.push(Node { g, terminal, expanded: false, pending: false, value, legal: Vec::new(), p0: Vec::new(), p1: Vec::new(),
+            w0: Vec::new(), w1: Vec::new(), n0: Vec::new(), n1: Vec::new(), ntot: 0, child: ChildMap::default() });
+        self.nodes.len() - 1
+    }
+    /// The trainer's selection for player c at node ni: the index of a legal move.
+    fn select(&self, ni: usize, c: usize) -> usize {
+        let nd = &self.nodes[ni];
+        if self.force_c == c as i32 && ni == 0 { if let Some(j) = nd.legal.iter().position(|&a| a as i32 == self.force_a) { return j; } }
+        let (p, w, nc) = if c == 1 { (&nd.p1, &nd.w1, &nd.n1) } else { (&nd.p0, &nd.w0, &nd.n0) };
+        let l = nd.legal.len();
+        let (mut sw, mut pexp) = (0f64, 0f64);
+        for i in 0..l { sw += w[i]; if nc[i] != 0 { pexp += p[i] as f64; } }
+        let parent = if nd.ntot != 0 { sw / nd.ntot as f64 } else if c == 1 { -nd.value } else { nd.value };
+        let fpu = parent - self.fpu * pexp.sqrt();
+        let sq = ((nd.ntot + 1) as f64).sqrt();
+        let (mut best, mut bi) = (-1e30f64, 0usize);
+        for i in 0..l {
+            let q = if nc[i] != 0 { w[i] / nc[i] as f64 } else { fpu };
+            let sc = q + self.cpuct * p[i] as f64 * sq / (1 + nc[i]) as f64;
+            if sc > best { best = sc; bi = i; }
+        }
+        bi
+    }
+    // the path's statistics: a visit with a virtual loss on the way down; the value replaces the loss on the way up
+    fn backup(&mut self, path: &[u32], v: f64) {
+        for u in (0..path.len()).step_by(3) { let nd = &mut self.nodes[path[u] as usize]; nd.w0[path[u + 1] as usize] += 1.0 + v; nd.w1[path[u + 2] as usize] += 1.0 - v; }
+    }
+    fn undo(&mut self, path: &[u32]) {
+        for u in (0..path.len()).step_by(3) {
+            let nd = &mut self.nodes[path[u] as usize];
+            let (a, b) = (path[u + 1] as usize, path[u + 2] as usize);
+            nd.n0[a] -= 1; nd.w0[a] += 1.0; nd.n1[b] -= 1; nd.w1[b] += 1.0; nd.ntot -= 1;
+        }
+    }
+    pub fn finished(&self) -> bool { self.done >= self.sims }
+    /// One round: up to `batch` leaves are gathered and their features written to xs (NF*n*n values each, in a random
+    /// symmetry). Returns their count; 0 can happen (every path of the round ended in a finished game).
+    pub fn collect(&mut self, e: &mut Engine, rng: &mut Rng, xs: &mut [f32]) -> usize {
+        let pass = e.nn as u16;
+        self.leaves.clear(); self.syms.clear();
+        let want = std::cmp::min(self.batch as i32, self.sims - self.done).max(0) as usize;
+        let mut tries = 0;
+        while self.leaves.len() < want && tries < 2 * want && self.done < self.sims {
+            tries += 1;
+            let mut path: Vec<u32> = Vec::new();
+            let mut ni = 0usize;
+            loop {
+                if self.nodes[ni].terminal { let v = self.nodes[ni].value; self.backup(&path, v); self.done += 1; break; }
+                if !self.nodes[ni].expanded {
+                    if self.nodes[ni].pending { self.undo(&path); } else { self.nodes[ni].pending = true; self.leaves.push((ni, path)); }
+                    break;
+                }
+                let (ib, iw) = (self.select(ni, 0), self.select(ni, 1));
+                let l;
+                {
+                    let nd = &mut self.nodes[ni];
+                    nd.n0[ib] += 1; nd.w0[ib] -= 1.0; nd.n1[iw] += 1; nd.w1[iw] -= 1.0; nd.ntot += 1;
+                    l = nd.legal.len();
+                }
+                path.push(ni as u32); path.push(ib as u32); path.push(iw as u32);
+                let key = (ib * l + iw) as u32;
+                let ci = match self.nodes[ni].child.get(&key) {
+                    Some(&c) => c as usize,
+                    None => {
+                        let mut g2 = self.nodes[ni].g.clone();
+                        let (mb, mw) = (self.nodes[ni].legal[ib], self.nodes[ni].legal[iw]);
+                        e.turn(&mut g2, if mb == pass { -1 } else { mb as i32 }, if mw == pass { -1 } else { mw as i32 }, self.place, false);
+                        let c = self.new_node(e, g2);
+                        self.nodes[ni].child.insert(key, c as u32);
+                        c
+                    }
+                };
+                ni = ci;
+            }
+        }
+        let f = NF * e.nn;
+        for j in 0..self.leaves.len() {
+            let s = rng.below(8) as usize;
+            self.syms.push(s);
+            let x = &mut xs[j * f..(j + 1) * f];
+            features(e, &self.nodes[self.leaves[j].0].g, x);
+            if s != 0 { sym_planes(x, &self.sym[s], &mut self.tmp); }
+        }
+        self.leaves.len()
+    }
+    /// The net's answer for the leaves of the last round: logits (two heads of n*n + 1 per leaf, in the frame of the
+    /// leaf's symmetry) and values (Black's side).
+    pub fn apply(&mut self, e: &Engine, logits: &[f32], values: &[f32]) {
+        let na = e.nn + 1;
+        let leaves = std::mem::take(&mut self.leaves);
+        for (j, (ni, path)) in leaves.iter().enumerate() {
+            let (v, sy) = (values[j] as f64, self.syms[j]);
+            self.expand(e, *ni, &logits[j * 2 * na..(j + 1) * 2 * na], v, sy);
+            self.backup(path, v);
+            self.done += 1;
+        }
+    }
+    fn expand(&mut self, e: &Engine, ni: usize, logits: &[f32], v: f64, s: usize) {
+        let n = e.nn;
+        let na = n + 1;
+        let mp = &self.sym[s];
+        let nd = &mut self.nodes[ni];
+        let mut legal: Vec<u16> = Vec::with_capacity(na);
+        for p in 0..n { if nd.g.k[p] == 0 { legal.push(p as u16); } }
+        legal.push(n as u16);
+        let l = legal.len();
+        nd.value = v;
+        nd.w0 = vec![0.0; l]; nd.w1 = vec![0.0; l]; nd.n0 = vec![0; l]; nd.n1 = vec![0; l];
+        for c in 0..2 {
+            let base = c * na;
+            let mut p = vec![0f32; l];
+            let mut mx = -1e30f64;
+            for i in 0..l { let a = legal[i] as usize; p[i] = logits[base + if a == n { n } else { mp[a] as usize }]; if p[i] as f64 > mx { mx = p[i] as f64; } }
+            let mut tot = 0f64;
+            for i in 0..l { p[i] = exp(p[i] as f64 - mx) as f32; tot += p[i] as f64; }
+            for i in 0..l { p[i] = (p[i] as f64 / tot) as f32; }
+            if c == 0 { nd.p0 = p; } else { nd.p1 = p; }
+        }
+        nd.legal = legal; nd.expanded = true; nd.pending = false;
+    }
+    pub fn result(&self, e: &Engine) -> SearchResult {
+        let r = &self.nodes[0];
+        let na = e.nn + 1;
+        let (mut pol_b, mut pol_w) = (vec![0f32; na], vec![0f32; na]);
+        let t = std::cmp::max(1, r.ntot) as f64;
+        let mut sw = 0f64;
+        for i in 0..r.legal.len() { let a = r.legal[i] as usize; pol_b[a] = (r.n0[i] as f64 / t) as f32; pol_w[a] = (r.n1[i] as f64 / t) as f32; sw += r.w0[i]; }
+        SearchResult { pol_b, pol_w, value: if r.ntot != 0 { sw / r.ntot as f64 } else { r.value },
+            legal: r.legal.clone(), n0: r.n0.clone(), n1: r.n1.clone(), w0: r.w0.clone(), w1: r.w1.clone() }
+    }
+}
+
+/// The exponential, computed here (the algorithm of fdlibm's e_exp.c, as in the V8 engine of the browsers the app
+/// was first tested in), so that the engine gives the same numbers natively, in WebAssembly and on every platform:
+/// the stored hashes of the test traces (engine/test) rely on it.
+pub fn exp(x: f64) -> f64 {
+    const HALF: [f64; 2] = [0.5, -0.5];
+    const O_THRESHOLD: f64 = 7.09782712893383973096e+02;
+    const U_THRESHOLD: f64 = -7.45133219101941108420e+02;
+    const LN2HI: [f64; 2] = [6.93147180369123816490e-01, -6.93147180369123816490e-01];
+    const LN2LO: [f64; 2] = [1.90821492927058770002e-10, -1.90821492927058770002e-10];
+    const INVLN2: f64 = 1.44269504088896338700e+00;
+    const P1: f64 = 1.66666666666666019037e-01;
+    const P2: f64 = -2.77777777770155933842e-03;
+    const P3: f64 = 6.61375632143793436117e-05;
+    const P4: f64 = -1.65339022054652515390e-06;
+    const P5: f64 = 4.13813679705723846039e-08;
+    const HUGE: f64 = 1.0e+300;
+    const TWOM1000: f64 = 9.33263618503218878990e-302;
+    let bits = x.to_bits();
+    let mut hx = (bits >> 32) as u32;
+    let xsb = ((hx >> 31) & 1) as usize;
+    hx &= 0x7fff_ffff;
+    if hx >= 0x4086_2E42 { // |x| >= 709.78...
+        if hx >= 0x7ff0_0000 {
+            if ((hx & 0xf_ffff) | bits as u32) != 0 { return x + x; } // NaN
+            return if xsb == 0 { x } else { 0.0 };
+        }
+        if x > O_THRESHOLD { return HUGE * HUGE; }
+        if x < U_THRESHOLD { return TWOM1000 * TWOM1000; }
+    }
+    let (mut x, mut hi, mut lo, mut k) = (x, 0.0f64, 0.0f64, 0i32);
+    if hx > 0x3fd6_2e42 { // |x| > 0.5 ln2
+        if hx < 0x3FF0_A2B2 { // and |x| < 1.5 ln2
+            if x == 1.0 { return std::f64::consts::E; }
+            hi = x - LN2HI[xsb]; lo = LN2LO[xsb]; k = 1 - xsb as i32 - xsb as i32;
+        } else {
+            k = (INVLN2 * x + HALF[xsb]) as i32;
+            let t = k as f64;
+            hi = x - t * LN2HI[0];
+            lo = t * LN2LO[0];
+        }
+        x = hi - lo;
+    } else if hx < 0x3e30_0000 { // |x| < 2**-28
+        if HUGE + x > 1.0 { return 1.0 + x; }
+    }
+    let t = x * x;
+    let c = x - t * (P1 + t * (P2 + t * (P3 + t * (P4 + t * P5))));
+    if k == 0 { return 1.0 - ((x * c) / (c - 2.0) - x); }
+    let y = 1.0 - ((lo - (x * c) / (2.0 - c)) - hi);
+    let add = |y: f64, e: i32| f64::from_bits((((y.to_bits() >> 32) as u32).wrapping_add((e as u32) << 20) as u64) << 32 | (y.to_bits() & 0xffff_ffff));
+    if k >= -1021 { if k == 1024 { return y * 2.0 * 8.98846567431158e307; } add(y, k) } else { add(y, k + 1000) * TWOM1000 }
+}

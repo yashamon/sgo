@@ -1,0 +1,229 @@
+  // ---------- what the rules did on a turn: the banner under the board, and the captions of the rules sheet ----------
+  var CN = ['', 'Black', 'White', 'q'], CL = ['', 'black', 'white', 'q'];
+  function coordN(i, n) { return i < 0 ? 'pass' : COLS[i % n] + (((i / n) | 0) + 1); }
+  function pts(cells, n) { var a = cells.map(function (i) { return coordN(i, n); }); return a.length > 6 ? a.slice(0, 6).join(' ') + ' and ' + (a.length - 6) + ' more' : a.join(' '); }
+  // the lines of a turn's log: { r: the rule number of the sheet, t: plain text }
+  function firedLines(ev, n, after) {
+    var out = [], stands = [], k = after && after.k;
+    (ev || []).forEach(function (e) {
+      if (e.e === 'conflict') {
+        var at = coordN(e.i, n);
+        if (e.why === 'B') out.push({ r: 'B', t: 'Both played ' + at + '. Under rule B every conflict gives a q-stone.' });
+        else if (e.why === 'trap') out.push({ r: '2.2a', t: 'Both played ' + at + '. A black or a white stone there would take the last liberty of a group of the other color, so a q-stone is placed.' });
+        else if (e.why === 'one') out.push({ r: '2.2b', t: 'Both played ' + at + '. It is next to ' + CL[e.k] + ' stones, and to no ' + CL[3 - e.k] + ' stone or q-stone, so a ' + CL[e.k] + ' stone is placed.' });
+        else out.push({ r: '2.2c', t: 'Both played ' + at + '. It is next to ' + (e.why === 'q' ? 'a q-stone' : e.why === 'both' ? 'stones of both colors' : 'no stone') + ', so a q-stone is placed.' });
+      } else if (e.e === 'cap') {
+        var who = CN[e.c] + ' ' + pts(e.cells, n), stg = e.st > 1 ? ' This is stage ' + e.st + ': the conditions read with turn ' + e.t + ' as this turn (5.4).' : '';
+        if (e.how === 3) out.push({ r: '4.3', t: who + ' captured: trapped on this turn, and no opposing stone next to it trapped on this turn too.' + stg });
+        else if (e.how === 5) out.push({ r: '4.5', t: who + ' captured by a suicidal capture: what trapped it holds a stone placed this turn, though it has no liberties itself.' + stg });
+        else out.push({ r: '4.4', t: who + ' captured: it has no liberties, and none of the opposing stones next to it is trapped.' + stg });
+      } else if (e.e === 'q') out.push({ r: '5.2', t: 'The q-stone ' + coordN(e.i, n) + ' turns ' + CL[e.k] + ': it was next to captured ' + CL[3 - e.k] + ' stones.' });
+      else if (e.e === 'stand') {
+        if (e.why.r === 'c2') out.push({ r: '4.2', t: CN[e.c] + ' ' + pts(e.cells, n) + ' has no liberties but stays: the q-stone ' + coordN(e.why.q, n) + ' next to it is also next to the trapped ' + CN[e.why.o] + ' ' + pts(e.why.oc, n) + '.' });
+        else stands.push(e);
+      } else if (e.e === 'left') out.push({ r: '4.4', t: CN[e.c] + ' ' + pts(e.cells, n) + ' stays without liberties for good: nothing next to it is trapped any more. Rule D would capture it.' });
+      else if (e.e === 'end') out.push({ r: '6.1', t: 'Game over: ' + ({ pass: 'both passed', still: 'the board stayed the same for two turns', full: 'the board is full', cap: 'the turn cap' }[e.why] || 'the end') + '.' });
+    });
+    // components trapped on this turn that block each other: one standoff line; the others one line each
+    var inStand = {}; stands.forEach(function (e) { e.cells.forEach(function (c) { inStand[c] = 1; }); });
+    var mutual = stands.filter(function (e) { return e.why.by.length && e.why.by.every(function (c) { return inStand[c]; }); });
+    if (mutual.length > 1) out.push({ r: '4.3', t: 'Standoff: ' + mutual.map(function (e) { return CN[e.c] + ' ' + pts(e.cells, n); }).join(' and ') + ' have no liberties, each next to the other, all trapped on this turn. None is captured (4.3 and 4.5 do not apply).' });
+    stands.forEach(function (e) {
+      if (mutual.length > 1 && mutual.indexOf(e) >= 0) return;
+      var qs = k ? e.why.by.filter(function (c) { return k[c] === 3; }) : [];
+      var by = e.why.by.length ? (qs.length === e.why.by.length ? 'the q-stone ' : 'the stones ') + pts(e.why.by, n) : 'nothing';
+      out.push({ r: '4.3', t: CN[e.c] + ' ' + pts(e.cells, n) + ' has no liberties but stays: ' + by + ' next to it ' + (e.why.by.length > 1 ? 'are' : 'is') + ' trapped on this turn too (4.3 does not apply), and ' +
+        (e.why.f5 === 'fresh' ? 'it holds a stone placed this turn' : 'what traps it holds no stone placed this turn other than q-stones') + ' (4.5 does not apply).' });
+    });
+    return out;
+  }
+  function firedHtml(lines) {
+    // the rule's number leads the line; the rule numbers named inside the sentence are references too (ruleRefs)
+    return lines.map(function (l) { return '<li><button type="button" class="rn" data-rule="' + l.r + '" aria-label="Rule ' + l.r + '">' + l.r + '</button><span>' + ruleRefs(esc(l.t)) + '</span></li>'; }).join('');
+  }
+  function ruleRefs(html) { // "4.3", "2.2a": a reference where the sheet has that rule
+    return html.replace(/(^|[^\d.])(\d\.\d[a-c]?)(?![\d])/g, function (m, pre, r) { return document.getElementById('r-' + r) ? pre + '<button type="button" class="rref" data-rule="' + r + '">' + r + '</button>' : m; });
+  }
+  function renderFired() {
+    var g = st.game, el = $('fired'); if (!g || !el) return;
+    var rec = st.rv === null ? g.records[g.records.length - 1] : (st.rv ? g.records[st.rv - 1] : null);
+    var lines = rec && !st.animating ? firedLines(rec.fired, g.size, rec.after) : [];
+    el.hidden = !lines.length || !st.prefs.banner;
+    if (lines.length) { $('fired-head').textContent = 'Turn ' + rec.t + ' · what the rules did'; $('fired-list').innerHTML = firedHtml(lines); }
+  }
+
+  // ---------- the rules sheet: its examples are played on the page's engine, and their captions are the banner's lines ----------
+  var EXAMPLES = {
+    e21: { n: 5, setup: [], turn: ['C3', 'D3'] },
+    e22a: { n: 5, setup: [['B1', 'C1'], ['C2', 'D1'], ['D2', 'E2']], turn: ['E1', 'E1'] },
+    e22b: { n: 5, setup: [['B2', 'D4'], ['C3', 'E5']], turn: ['C2', 'C2'] },
+    e22c: { n: 5, setup: [['B3', 'D3']], turn: ['C3', 'C3'] },
+    e42: { n: 5, setup: [['A2', 'A1'], ['C1', 'D1'], ['E5', 'C2']], turn: ['B1', 'B1'] },
+    e43: { n: 5, setup: [['B3', 'C3'], ['C4', 'E5'], ['D3', 'E4']], turn: ['C2', 'A5'] },
+    estand: { n: 3, setup: [['pass', 'C3'], ['C2', 'C1']], turn: ['B3', 'B2'] },
+    e44: { n: 3, setup: [['pass', 'C3'], ['C2', 'C1'], ['B3', 'B2']], turn: ['B1', 'pass'] },
+    e45: { n: 5, setup: [['A1', 'A3'], ['A2', 'C1'], ['B1', 'E5'], ['C2', 'E4'], ['B3', 'D5']], turn: ['E1', 'B2'] },
+    e52: { n: 5, setup: [['B1', 'A1']], turn: ['A2', 'A2'] },
+    // the paper's examples (section 3 of the paper): stones = the position before turn 1 (stamp 0, drawn without a
+    // number), tri = the stones the paper marks, count = an agreed end with dead stones, counted on click
+    p_cascade: { n: 6, stones: { B: 'B3 D4 D2 F4 D6 F3 F5 C5 E6 B4 A5', W: 'D5 D3 E4 E3 E5 B5', Q: 'E2' }, turns: [['C3', 'C4'], ['B6', 'C6'], ['F6', 'F6'], ['F2', 'F2']] },
+    p_ko: { n: 8, stones: { B: 'C6 D5 E6 F6 D7 A7', W: 'B3 B6 C7 C8 D8 E7' }, tri: ['D7'], turns: [['F7', 'D6'], ['D7', 'D7'], ['C5', 'C5']] },
+    p_comp: { n: 4, setup: [['A2', 'A4'], ['A3', 'B4'], ['C4', 'A1'], ['C2', 'C3']], turns: [['B3', 'B2']] },
+    p_quantum: { n: 3, setup: [['pass', 'C3'], ['C2', 'C1'], ['B3', 'B2']], turns: [['B1', 'A3']] },
+    p_life: { n: 7, stones: { B: 'B3 B4 B5 B7 B6 A7', W: 'C3 C4 C5 C7 C6 A2 B2', Q: 'A3 A5' }, turns: [['A4', 'A6']] },
+    p_count: { n: 7, stones: { B: 'B5 C5 C7 D1 D2 D3 D4 D5 D6 E5 F5 B3 B4 B7 A7 A3 A6', W: 'E6 E1 G2 E2 E3 E4 F4 F2', Q: 'G3 G4 G5 C6 A5' }, tri: ['E6'], count: ['E6'] }
+  };
+  function ptN(n, s) { return s === 'pass' ? -1 : (+s.slice(1) - 1) * n + COLS.indexOf(s[0]); }
+  // fxo (the live examples): pop = the stamp of the stones just placed, burst = a conflict point, gone = [point, kind] of
+  // stones leaving, flip = { point: 1 } of q-stones taking a color
+  // the q-stones a capture is blocked through, drawn cyan when the option is on (st.prefs.cyan): a q-stone next
+  // to a black or white group without liberties, when as a stone of the other color it would be trapped too (it fails
+  // 4.3 and 4.4 for the group), or when it is next to a group of the other color without liberties as well (4.2)
+  function blockedQ(n, k) {
+    var out = {};
+    function nb(i) { var o = [], r = (i / n) | 0, c = i % n; if (r) o.push(i - n); if (r < n - 1) o.push(i + n); if (c) o.push(i - 1); if (c < n - 1) o.push(i + 1); return o; }
+    function trapped(i, col, as) { // the group of color col at i has no liberty; the point `as` is read as a stone of that color
+      var seen = {}, st = [i]; seen[i] = 1;
+      while (st.length) { var a = nb(st.pop());
+        for (var j = 0; j < a.length; j++) { var b = a[j], kb = b === as ? col : k[b]; if (!kb) return false; if (kb === col && !seen[b]) { seen[b] = 1; st.push(b); } } }
+      return true;
+    }
+    for (var q = 0; q < n * n; q++) { if (k[q] !== 3) continue;
+      var a = nb(q);
+      for (var j = 0; j < a.length && !out[q]; j++) { var c = k[a[j]]; if ((c !== 1 && c !== 2) || !trapped(a[j], c, -1)) continue;
+        if (trapped(q, 3 - c, q)) { out[q] = 1; break; }
+        for (var m = 0; m < a.length; m++) if (k[a[m]] === 3 - c && trapped(a[m], 3 - c, -1)) { out[q] = 1; break; } } }
+    return out;
+  }
+  function miniBoard(n, k, s, marks, label, fxo) {
+    fxo = fxo || {}; var hi = st.prefs.cyan ? blockedQ(n, k) : {}; // an option: off, every q-stone is red
+    var d = 26, m = 22, w = 2 * m + d * (n - 1), html = '<svg class="mini" viewBox="0 0 ' + (w + 14) + ' ' + (w + 12) + '" role="img" aria-label="' + esc(label) + '"><g transform="translate(14 0)">';
+    function px(i) { return m + d * (i % n); } function py(i) { return m + d * (n - 1 - ((i / n) | 0)); }
+    html += '<rect width="' + w + '" height="' + w + '" rx="5" fill="url(#gWood)"/>';
+    for (var r = 0; r < n; r++) { var p = m + d * r; html += '<line class="mg" x1="' + m + '" y1="' + p + '" x2="' + (w - m) + '" y2="' + p + '"/><line class="mg" x1="' + p + '" y1="' + m + '" x2="' + p + '" y2="' + (w - m) + '"/>'; }
+    for (var c = 0; c < n; c++) html += '<text class="mc" x="' + (m + d * c) + '" y="' + (w + 9) + '">' + COLS[c] + '</text><text class="mc" x="-7" y="' + (m + d * (n - 1 - c) + 3.5) + '">' + (c + 1) + '</text>';
+    function ms(i, kk, cls) {
+      var h = '<g class="ms' + cls + '"><circle cx="' + px(i) + '" cy="' + py(i) + '" r="11.6" fill="url(#' + (kk === 3 && hi[i] ? 'gCy' : GRAD[kk]) + ')" class="mface k' + kk + '"/>';
+      if (s && s[i]) h += '<text class="mst on' + kk + '" x="' + px(i) + '" y="' + (py(i) + 3.5) + '">' + s[i] + '</text>';
+      return h + '</g>';
+    }
+    if (fxo.terr) for (var t = 0; t < n * n; t++) if (fxo.terr[t]) html += '<rect class="mterr k' + fxo.terr[t] + '" x="' + (px(t) - 4.5) + '" y="' + (py(t) - 4.5) + '" width="9" height="9" rx="1.5"/>';
+    for (var i = 0; i < n * n; i++) { if (!k[i]) continue;
+      html += ms(i, k[i], (fxo.pop && s && s[i] === fxo.pop ? ' mpop' : '') + (fxo.flip && fxo.flip[i] ? ' mflip' : '')); }
+    (fxo.gone || []).forEach(function (gi) { html += ms(gi[0], gi[1], ' mgone'); });
+    if (fxo.burst >= 0) html += '<circle class="mburst" cx="' + px(fxo.burst) + '" cy="' + py(fxo.burst) + '" r="12"/>';
+    (fxo.tri || []).forEach(function (p) { if (k[p]) html += '<path class="mtri on' + k[p] + '" d="M' + px(p) + ' ' + (py(p) - 6) + 'L' + (px(p) + 5.6) + ' ' + (py(p) + 4) + 'L' + (px(p) - 5.6) + ' ' + (py(p) + 4) + 'Z"/>'; });
+    (marks || []).forEach(function (mk) {
+      var x = px(mk.i), y = py(mk.i);
+      if (mk.c === 0) html += '<path d="M' + x + ' ' + (y - 11.6) + 'A11.6 11.6 0 0 0 ' + x + ' ' + (y + 11.6) + 'Z" fill="url(#gB)" opacity=".75"/><path d="M' + x + ' ' + (y - 11.6) + 'A11.6 11.6 0 0 1 ' + x + ' ' + (y + 11.6) + 'Z" fill="url(#gW)" opacity=".85"/>';
+      else html += '<circle cx="' + x + '" cy="' + y + '" r="11.6" fill="url(#' + GRAD[mk.c] + ')" opacity=".6"/>';
+      html += '<circle class="mring" cx="' + x + '" cy="' + y + '" r="14"/>';
+    });
+    return html + '</g></svg>';
+  }
+  // an example's turns as the live game plays them (server.js playTurn): the display before each, and its record
+  function playExample(ex, rule) {
+    var E = SGO.make(ex.n), g = E.newGame(), place = placeOf(rule), n = ex.n, kinds = { B: 1, W: 2, Q: 3 };
+    Object.keys(ex.stones || {}).forEach(function (c) { ex.stones[c].split(/\s+/).filter(Boolean).forEach(function (p) { g.k[ptN(n, p)] = kinds[c]; }); });
+    (ex.setup || []).forEach(function (t) { E.turn(g, ptN(n, t[0]), ptN(n, t[1]), place); });
+    var out = { n: n, start: { k: Array.from(g.k), s: Array.from(g.s) }, recs: [] };
+    (ex.turns || (ex.turn ? [ex.turn] : [])).forEach(function (t) {
+      var before = { k: Array.from(g.k), s: Array.from(g.s) }, rec = playTurn(E, g, ptN(n, t[0]), ptN(n, t[1]), place);
+      rec.before = before; rec.after = { k: Array.from(g.k), s: Array.from(g.s) }; out.recs.push(rec);
+    });
+    return out;
+  }
+  function ptsN(n, list) { return (list || []).map(function (p) { return ptN(n, p); }); }
+  // an example is a board that plays its turns when clicked, one at a time: the two moves land, the rules resolve them,
+  // and the banner under it says what fired, as under the game's board. A count example removes the dead stones and counts.
+  function renderExample(el) {
+    var key = el.getAttribute('data-ex'), ex = EXAMPLES[key]; if (!ex) return;
+    var rule = el.getAttribute('data-rule') || 'D', r = playExample(ex, rule), n = ex.n;
+    el._ex = { r: r, n: n, ex: ex, rule: rule, at: 0, tok: 0, tri: ptsN(n, ex.tri) };
+    el.innerHTML = '<button type="button" class="exboard"></button><p class="exmove"></p>' +
+      '<div class="fired exfired" hidden><p class="fired-head"></p><ul class="fired-list"></ul></div>';
+    exIdle(el);
+  }
+  function moveMarks(rec) { // a turn's two moves as marks: c 0 = both on one point, 1 Black, 2 White
+    if (rec.m0 >= 0 && rec.m0 === rec.m1) return [{ i: rec.m0, c: 0 }];
+    var marks = []; if (rec.m0 >= 0) marks.push({ i: rec.m0, c: 1 }); if (rec.m1 >= 0) marks.push({ i: rec.m1, c: 2 }); return marks;
+  }
+  function exMoveText(x, i) { var r = x.r.recs[i]; return 'Turn ' + r.t + ': Black ' + coordN(r.m0, x.n) + ', White ' + coordN(r.m1, x.n); }
+  function exIdle(el) { // the board before the next turn, with its two moves marked
+    var x = el._ex, n = x.n, btn = el.querySelector('.exboard'), mv = el.querySelector('.exmove');
+    if (x.ex.count) {
+      btn.innerHTML = miniBoard(n, x.r.start.k, x.r.start.s, [], 'The final position', { tri: x.tri });
+      btn.setAttribute('aria-label', 'The final position. Count it.');
+      mv.innerHTML = 'Marked: the dead stones. <span class="exhint">Click the board to count.</span>'; return;
+    }
+    var i = x.at, rec = x.r.recs[i], d = i === 0 ? x.r.start : x.r.recs[i - 1].after, marks = moveMarks(rec);
+    btn.innerHTML = miniBoard(n, d.k, d.s, marks, 'Before turn ' + rec.t, { tri: i === 0 ? x.tri : [] });
+    var many = x.r.recs.length > 1, text = esc(exMoveText(x, i)) + (x.rule !== 'D' ? (allRules ? ' · rule ' + x.rule : ' · without 4.4') : '') + '. Numbers are stamps.';
+    btn.setAttribute('aria-label', exMoveText(x, i) + '. Play the turn.');
+    mv.innerHTML = text + ' <span class="exhint">' + (many ? 'Click the board to play turn ' + rec.t + (i ? '' : ' (of ' + x.r.recs.length + ')') : 'Click the board to play the turn') + '.</span>';
+  }
+  function runExample(el) {
+    var x = el._ex; if (!x) return;
+    var tok = ++x.tok, n = x.n, btn = el.querySelector('.exboard'), box = el.querySelector('.exfired'), mv = el.querySelector('.exmove');
+    if (x.ex.count) return runCount(el);
+    if (x.at >= x.r.recs.length) { x.at = 0; box.hidden = true; exIdle(el); return; } // played through: back to the start
+    var i = x.at, r = x.r.recs[i], lines = firedLines(r.fired, n, r.after);
+    function show(d, label, fxo) { btn.innerHTML = miniBoard(n, d.k, d.s, [], label, fxo); }
+    function done() {
+      if (tok !== x.tok) return;
+      box.querySelector('.fired-head').textContent = 'Turn ' + r.t + ' · what the rules did';
+      box.querySelector('.fired-list').innerHTML = lines.length ? firedHtml(lines) : '<li><span>Both stones are placed; nothing else happens.</span></li>';
+      box.hidden = false; x.at = i + 1;
+      var last = x.at >= x.r.recs.length;
+      mv.innerHTML = esc(exMoveText(x, i)) + '. <span class="exhint">' + (last ? 'Click the board to play ' + (x.r.recs.length > 1 ? 'the turns' : 'it') + ' again.' : 'Click the board for turn ' + x.r.recs[x.at].t + ': Black ' + coordN(x.r.recs[x.at].m0, n) + ', White ' + coordN(x.r.recs[x.at].m1, n) + '.') + '</span>';
+      if (!last) { var nx = x.r.recs[x.at], marks = moveMarks(nx); // the next turn's moves, marked on the board
+        btn.innerHTML = miniBoard(n, r.after.k, r.after.s, marks, 'Before turn ' + nx.t); }
+    }
+    box.hidden = true;
+    if (reduceMotion) { show(r.after, 'After turn ' + r.t); done(); return; }
+    show(r.before, 'Before turn ' + r.t);
+    setTimeout(function () {
+      if (tok !== x.tok) return;
+      show(r.placed, 'Turn ' + r.t + ', both stones placed', { pop: r.t, burst: r.conflict ? r.m0 : -1 });
+      setTimeout(function () {
+        if (tok !== x.tok) return;
+        var gone = [], flip = {};
+        for (var p = 0; p < n * n; p++) if (r.placed.k[p] && !r.after.k[p]) gone.push([p, r.placed.k[p]]);
+        r.recolored.forEach(function (f) { flip[f[0]] = 1; });
+        show(r.after, 'After turn ' + r.t, { gone: gone, flip: flip });
+        setTimeout(done, gone.length || r.recolored.length ? 520 : 120);
+      }, 750);
+    }, 200);
+  }
+  function runCount(el) { // the agreed end: the dead stones come off, the area is counted (6.2)
+    var x = el._ex, n = x.n, btn = el.querySelector('.exboard'), box = el.querySelector('.exfired'), mv = el.querySelector('.exmove');
+    if (x.at) { x.at = 0; box.hidden = true; exIdle(el); return; }
+    var E = SGO.make(n), k = x.r.start.k.slice(), dead = ptsN(n, x.ex.count), gone = [];
+    dead.forEach(function (p) { gone.push([p, k[p]]); k[p] = 0; });
+    var own = E.territory(k), cnt = [0, 0, 0, 0], terr = [0, 0, 0], q = 0;
+    for (var p = 0; p < n * n; p++) { cnt[k[p]]++; if (!k[p] && own[p]) terr[own[p]]++; }
+    q = cnt[3];
+    btn.innerHTML = miniBoard(n, k, x.r.start.s, [], 'The count', { gone: reduceMotion ? [] : gone, terr: own });
+    box.querySelector('.fired-head').textContent = 'The count';
+    box.querySelector('.fired-list').innerHTML = '<li><span class="rn static">6.2</span><span>' + esc(dead.map(function (p) { return coordN(p, n); }).join(' ')) + ' ' + (dead.length > 1 ? 'are' : 'is') + ' dead and ' + (dead.length > 1 ? 'come' : 'comes') + ' off. ' +
+      'Black ' + (cnt[1] + terr[1]) + ': ' + cnt[1] + ' stones and ' + terr[1] + ' points. White ' + (cnt[2] + terr[2]) + ': ' + cnt[2] + ' stones and ' + terr[2] + ' points. The ' + q + ' q-stones count for nobody.</span></li>';
+    box.hidden = false; x.at = 1;
+    mv.innerHTML = '<span class="exhint">Click the board to show the position again.</span>';
+  }
+  var sheetDrawn = false;
+  function openSheet(rule) {
+    var dlg = $('sheet');
+    if (!sheetDrawn) { sheetDrawn = true; Array.prototype.forEach.call(dlg.querySelectorAll('.ex[data-ex]'), renderExample); }
+    openDlg(dlg);
+    var target = rule ? document.getElementById('r-' + rule) : null;
+    Array.prototype.forEach.call(dlg.querySelectorAll('.hit'), function (x) { x.classList.remove('hit'); });
+    if (target) { target.classList.add('hit'); try { target.scrollIntoView({ block: 'start', behavior: reduceMotion ? 'auto' : 'smooth' }); } catch (e) { target.scrollIntoView(); } }
+    else $('sheet-body').scrollTop = 0;
+    try { $('sheet-body').focus({ preventScroll: true }); } catch (e) {} // not the citation link: its popup would open
+  }
+  function openDlg(d) { if (!d.open) { try { d.showModal(); } catch (e) { d.setAttribute('open', ''); } } }
+  function closeDlg(d) { try { d.close(); } catch (e) { d.removeAttribute('open'); } }
+  function openNew() { if (st.vs === 'person') netNeed(); renderSetup(); openDlg($('newdlg')); }
+  function closeNew() { closeDlg($('newdlg')); }
+  function closeSheet() { closeDlg($('sheet')); }
+

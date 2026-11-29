@@ -1,0 +1,26 @@
+// Cloudflare deployment of SGo: `npx wrangler deploy` from this folder (after `npx wrangler login` once).
+// The site is web/ (build it first: python3 tools/build.py web; this also makes the server's copy of the engine,
+// worker/src/engine_gen.js and engine.wasm); the game server is worker/src/index.js.
+{
+  "name": "sgo",
+  "main": "worker/src/index.js",
+  "compatibility_date": "2025-09-01",
+  // run_worker_first: every request passes the Worker, so the forwarding below also covers the page itself
+  "assets": { "directory": "./web", "binding": "ASSETS", "run_worker_first": true },
+  // The site's address is redstonego.org, a domain of this Cloudflare account. As the Worker's custom domain,
+  // Cloudflare makes its DNS records and certificate at the deploy. CANONICAL below names it: the Worker forwards every
+  // other address (www, workers.dev) to it, so that every visitor uses one address (saved games, sessions and passkeys
+  // belong to an address). workers_dev stays on, so that the old workers.dev address keeps forwarding.
+  // sgoplay.com, which Cloudflare refuses to host, is forwarded to it by its registrar (Namecheap).
+  "routes": [{ "pattern": "redstonego.org", "custom_domain": true }, { "pattern": "www.redstonego.org", "custom_domain": true }],
+  "workers_dev": true,
+  // ROOMS: one object per game room and one for the lobby. ACCOUNTS: one object holding the accounts and ratings
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }, { "name": "ACCOUNTS", "class_name": "Accounts" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }, { "tag": "v2", "new_sqlite_classes": ["Accounts"] }],
+  "vars": {
+    "CANONICAL": "redstonego.org",
+    // the Android app's signing-key fingerprint, from PWABuilder or Bubblewrap (see android/README.md); [] until then
+    "ASSETLINKS": "[]"
+  },
+  "observability": { "enabled": false }
+}

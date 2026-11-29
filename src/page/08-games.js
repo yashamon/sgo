@@ -1,0 +1,102 @@
+  // ---------- games ----------
+  // the records of a list of turns, each with the display after it; bad = the first turn that cannot be played (or -1)
+  function replay(rule, history, resumes) {
+    var place = placeOf(rule), h = S.newGame(), recs = [];
+    for (var u = 0; u < history.length; u++) {
+      var t = history[u];
+      if (h.ended) return { recs: recs, h: h, bad: u, why: 'the game had already ended after turn ' + u };
+      if (!t || t.length !== 2) return { recs: recs, h: h, bad: u, why: 'the turn cannot be read' };
+      for (var j = 0; j < 2; j++) { var m = t[j];
+        if (m !== -1 && !(m >= 0 && m < N)) return { recs: recs, h: h, bad: u, why: 'a move is not a point of the board' };
+        if (m !== -1 && h.k[m] !== 0) return { recs: recs, h: h, bad: u, why: (j ? 'White' : 'Black') + '’s ' + coord(m) + ' is already occupied' }; }
+      var rec = playTurn(S, h, t[0], t[1], place);
+      rec.after = { k: Array.from(h.k), s: Array.from(h.s), next: h.next, ended: h.ended };
+      recs.push(rec);
+      if (resumes && resumes.indexOf(u + 1) >= 0) { h.ended = false; h.streak = 0; } // play resumed after this turn
+    }
+    return { recs: recs, h: h, bad: -1 };
+  }
+  // ex: { resumes: the turn counts after which play resumed (a count that ended in disagreement), agreed: { dead, margin } of
+  // a game ended by agreement }
+  function makeGame(rule, oppId, userColor, history, live, size, ex) {
+    setSize(size || 9); ex = ex || {};
+    var r = replay(rule, history, ex.resumes); if (r.bad >= 0) return null;
+    var g = { id: ++st.seq, rule: rule, size: NS, h: r.h, agent: findAgent(rule, oppId, NS), userColor: userColor, aiColor: S.opp(userColor), history: history.slice(),
+      records: r.recs, view: { k: Array.from(r.h.k), s: Array.from(r.h.s), next: r.h.next, ended: r.h.ended }, ended: r.h.ended,
+      reason: r.recs.length ? r.recs[r.recs.length - 1].reason : '', live: live, resumes: (ex.resumes || []).slice(), scoring: null, agreed: null };
+    if (ex.agreed && ex.agreed.dead) { g.ended = true; g.reason = 'agreed'; g.agreed = { dead: ex.agreed.dead.slice(), margin: marginWith(g.view.k, ex.agreed.dead) }; }
+    if (ex.time === 1 || ex.time === 2) { g.ended = true; g.reason = 'time'; g.tloser = ex.time; } // lost on time by that color
+    if (ex.resign === 1 || ex.resign === 2) { g.ended = true; g.reason = 'resign'; g.tloser = ex.resign; } // given up by that color
+    g.clk = null;
+    return g;
+  }
+  function resetTurn() { st.sel = -1; st.committed = null; st.aiReady = false; st.aiFrac = 0; st.animating = false; st.hover = -1; st.anim++; st.askLeft = ASK_MAX; st.coach = null; st.review = null; }
+  function startGame(rule, oppId, userColor, history, sid, size, ex) { // a live game against the opponent, continuing the given turns
+    if (net.g && net.g.ref && !net.g.ref.result && st.game && st.game.online && !st.game.ended) { net.g.rs = true; netPublish(); } // leaving a rated game gives it up
+    net.seek = null; netLeave();
+    st.game = makeGame(rule, oppId, userColor, history || [], true, size, ex) || makeGame(rule, oppId, userColor, [], true, size);
+    st.game.sid = sid || newId(); st.game.created = (sid && savedById(sid) && savedById(sid).created) || Date.now();
+    resetTurn(); st.rv = null; $('record').hidden = true;
+    var ck = ex && ex.clock, c0 = ck ? newClock(ck.key, false) : null; // the user's clock: it starts when the first turn here is played
+    if (c0 && !st.game.ended) { if (typeof ck.my === 'number' && ck.my > 0) c0.my = ck.my; st.game.clk = c0; }
+    sendNew();
+    var g0 = st.game; if (g0.ended && g0.reason === 'pass' && !g0.agreed) { g0.ended = false; enterScoring('pass'); } // saved during a count
+    save(); render();
+  }
+  function openRecord(rule, oppId, userColor, history, k, sid, size, label, ex) { // a loaded record, to step through; not played until "Play from here"
+    var g = makeGame(rule, oppId, userColor, history, false, size, ex); if (!g) return false;
+    g.sid = sid || null; if (label) g.label = label;
+    send({ type: 'stop' }); netLeave();
+    st.game = g; resetTurn(); st.rv = typeof k === 'number' ? Math.max(0, Math.min(g.records.length, k)) : g.records.length;
+    $('record').hidden = true; save(); render(); return true;
+  }
+  function prefColor() { return S.B; } // you are Black in every new game: the rules treat the colors alike, so the choice carried nothing
+  function startFromPrefs() {
+    var p = st.prefs;
+    startGame(p.rule, p.opp, prefColor(), [], null, p.size, { clock: { key: p.clock } });
+  }
+  function playFromHere() { // continue the game on view after the turn on view, against the selected opponent
+    var g = st.game, k = st.rv === null ? g.records.length : st.rv;
+    var oppId = findAgent(g.rule, st.prefs.rule === g.rule && st.prefs.size === g.size ? st.prefs.opp : g.agent.id, g.size).id;
+    setPrefsFor(g.rule, g.size, oppId);
+    startGame(g.rule, oppId, g.userColor, g.history.slice(0, k), null, g.size, { resumes: (g.resumes || []).filter(function (r) { return r <= k; }), clock: { key: st.prefs.clock } });
+  }
+  function choose(ch) {
+    var p = st.prefs, g = st.game;
+    if (ch.rule && ch.rule !== p.rule) { p.rule = ch.rule; p.opp = findAgent(p.rule, p.opp, p.size).id; }
+    if (ch.size && ch.size !== p.size) { p.size = ch.size; p.opp = findAgent(p.rule, p.opp, p.size).id; }
+    if (ch.opp) p.opp = ch.opp;
+    if (ch.clock) p.clock = ch.clock;
+    if (g && (!g.live || (g.online && !g.ended))) { save(); renderSetup(); renderReplay(); renderOnline(); return; } // a loaded record or an online game stays on view
+    if (!g || g.ended || (g.history.length === 0 && st.committed === null)) startFromPrefs();
+    else { save(); renderSetup(); }
+  }
+  function canAct() { var g = st.game; return !!g && g.live && !g.ended && !g.scoring && st.committed === null && !st.animating && st.rv === null; }
+  function clickPoint(i) {
+    var g = st.game;
+    if (g && g.scoring && st.rv === null) { toggleDead(i); return; }
+    if (!canAct() || i < 0 || g.view.k[i]) return;
+    if (st.sel === i || (st.prefs.oneclick && !trainOK(g))) commit(i); // one-click moves; assisted mode keeps the selection, which Ask coach reads
+    else { st.sel = i; drawCurrent(); drawHover(); renderMsg(); renderCoach(); }
+  }
+  function commit(m) {
+    var g = st.game; if (!canAct()) return;
+    st.committed = m; st.sel = -1;
+    if (g.clk) clockMove(g.clk);
+    if (g.online) netCommit(m); else send({ type: 'move', id: g.id, move: m });
+    drawCurrent(); drawHover(); renderMsg(); renderCoach();
+  }
+
+  // ---------- replay ----------
+  function displayAt(k) { return k === 0 ? EMPTY_VIEW : st.game.records[k - 1].after; }
+  function shown() { return st.rv === null ? st.game.view : displayAt(st.rv); }
+  function goto(k, step) { // show the display after turn k; step: animate a single step forward
+    var g = st.game, n = g.records.length, prev = st.rv === null ? n : st.rv;
+    k = Math.max(0, Math.min(n, k));
+    st.anim++; st.animating = false; st.sel = -1; st.hover = -1;
+    st.rv = g.live && k === n ? null : k; // the end of a live game is the live view
+    if (step && k === prev + 1 && !noMotion()) { playAnim(g.records[k - 1], render); renderPanels(); }
+    else render();
+    save();
+  }
+

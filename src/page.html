@@ -1,0 +1,783 @@
+<title>SGo</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Play simultaneous Go (SGo) against the self-play nets and Monte Carlo agents of the SGo paper, or against a person online, on boards from 5x5 to 19x19, with an illustrated rules sheet.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<script>/* the fonts: added by script, so the page paints at once in its fallback fonts and never waits for fonts.googleapis.com */
+(function () { var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Shippori+Mincho+B1:wght@600;800&display=swap'; document.head.appendChild(l); })();</script>
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Shippori+Mincho+B1:wght@600;800&display=swap"></noscript>
+<script>try { document.documentElement.setAttribute('data-theme', localStorage.getItem('sgo-theme') === 'light' ? 'light' : 'dark'); } catch (e) { document.documentElement.setAttribute('data-theme', 'dark'); }</script>
+<style>
+/* Layout: the board is the table, a narrow score-sheet column sits beside it (stacked under it on phones).
+   Palette: grey-green felt around a kaya-wood board; crimson is the q-stone, and the only accent. */
+:root {
+  --bg: #E2E7E3;
+  --surface: #F1F4F1;
+  --fg: #17201D;
+  --muted: #56635F;
+  --line: #C3CCC7;
+  --hover: #D9E0DB;
+  --chip: #D5DDD8;
+  --track: #CBD3CE;
+  --ink: #2A3431;
+  --accent: #B4233C;
+  --accent-fg: #FFFFFF;
+  --accent-soft: #B4233C29;
+  --good: #2C7A4B;
+  --shadow: #2A200F73;
+  --wood-hi: #E6C07F;
+  --wood: #D9AE68;
+  --wood-lo: #C8984F;
+  --grid: #4F3713;
+  --stone-shadow: #301E0659;
+  --stone-b-hi: #5E656A;
+  --stone-b: #1C1F22;
+  --stone-b-lo: #070809;
+  --stone-w-hi: #FFFFFF;
+  --stone-w: #EDEBE4;
+  --stone-w-lo: #CBC6BA;
+  --stone-w-edge: #9C968A;
+  --q-hi: #DA5A6E;
+  --q: #B4233C;
+  --q-lo: #7E1426;
+  --cy-hi: #9BF0FA;
+  --cy: #1CB5CC;
+  --cy-lo: #0B7586;
+  --on-dark: #F4F1EA;
+  --on-light: #1A1A1A;
+  --font-display: "Shippori Mincho B1", "Hiragino Mincho ProN", "Yu Mincho", Georgia, serif;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #101513; --surface: #171E1B; --fg: #E3EAE6; --muted: #93A29C; --line: #29332F; --hover: #1E2723; --chip: #222B27;
+    --track: #27312D; --ink: #C9D3CF; --accent: #E5576D; --accent-fg: #1B0A0E; --accent-soft: #E5576D33; --good: #5CC08A;
+    --shadow: #000000A6; --wood-hi: #C49A5C; --wood: #B48A4E; --wood-lo: #9C7540; --grid: #2C1F08; --stone-shadow: #00000073;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #101513; --surface: #171E1B; --fg: #E3EAE6; --muted: #93A29C; --line: #29332F; --hover: #1E2723; --chip: #222B27;
+  --track: #27312D; --ink: #C9D3CF; --accent: #E5576D; --accent-fg: #1B0A0E; --accent-soft: #E5576D33; --good: #5CC08A;
+  --shadow: #000000A6; --wood-hi: #C49A5C; --wood: #B48A4E; --wood-lo: #9C7540; --grid: #2C1F08; --stone-shadow: #00000073;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { background: var(--bg); color: var(--fg); }
+body {
+  margin: 0; font-family: var(--font-body); font-size: 15px; line-height: 1.5; -webkit-font-smoothing: antialiased;
+  padding-block: 20px 40px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.arena {
+  max-width: 1480px; margin: 0 auto; display: grid; gap: 22px 40px;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "head" "table" "play" "log" "games";
+}
+.head { grid-area: head; } .table { grid-area: table; } .play { grid-area: play; } .log { grid-area: log; } .games { grid-area: games; }
+@media (min-width: 920px) {
+  .arena {
+    grid-template-columns: minmax(0, max(300px, calc(100vh - 220px))) 344px; justify-content: center; grid-template-rows: auto auto auto 1fr; align-items: start;
+    grid-template-areas: "table head" "table play" "table log" "table games";
+  }
+  .table { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 16px); }
+}
+
+/* the title */
+.brand { display: flex; align-items: center; gap: 12px; }
+.brand .mark { width: 34px; height: 34px; flex: none; }
+.head h1 { font-family: var(--font-display); font-weight: 800; font-size: 2.15rem; line-height: 1.05; margin: 0; letter-spacing: .01em; text-wrap: balance; }
+.head p { margin: 10px 0 0; color: var(--muted); max-width: 46ch; text-wrap: pretty; }
+
+/* the table: players and score, the board, the turn bar */
+.table { --bw: max(300px, calc(100vh - 220px)); display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; justify-items: center; min-width: 0; }
+@supports (height: 100svh) { .table { --bw: max(300px, calc(100svh - 220px)); } }
+.bar { width: min(100%, var(--bw)); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.board-wrap { width: min(100%, var(--bw)); aspect-ratio: 1; max-width: 100%; }
+#board { display: block; width: 100%; height: 100%; border-radius: 8px; box-shadow: 0 26px 50px -26px var(--shadow), 0 2px 6px -2px var(--shadow); touch-action: manipulation; user-select: none; -webkit-user-select: none; cursor: pointer; }
+#board:focus { outline: none; }
+#board:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+.players { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-weight: 500; }
+.pl { display: inline-flex; align-items: center; white-space: nowrap; }
+.pl .elo { font-family: var(--font-mono); font-size: 13px; color: var(--muted); margin-left: .45em; }
+.pl.you { font-weight: 600; }
+.vs { color: var(--muted); font-size: 13px; }
+.right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.score { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 14px; margin-right: 4px; white-space: nowrap; }
+.score .lbl { color: var(--muted); font-family: var(--font-body); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; margin-right: .4em; }
+.score .lead { margin-left: .5em; font-weight: 600; }
+.tog { appearance: none; border: 1px solid var(--line); background: none; color: var(--muted); border-radius: 999px; padding: 3px 10px; font-size: 13px; cursor: pointer; }
+.tog[aria-pressed="true"] { background: var(--fg); border-color: var(--fg); color: var(--bg); }
+
+.bottom { align-items: flex-start; }
+.msgs { flex: 1 1 260px; min-width: 0; display: grid; gap: 4px; }
+.msg { font-weight: 600; min-height: 1.5em; }
+.last { color: var(--muted); font-size: 13px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-height: 1.4em; }
+.last .t { font-family: var(--font-mono); color: var(--fg); }
+.acts { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.ai { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); white-space: nowrap; min-width: 0; max-width: 100%; }
+#ai-text { white-space: normal; }
+.meter { width: 64px; height: 6px; border-radius: 3px; background: var(--track); overflow: hidden; }
+.meter span { display: block; height: 100%; width: 0; background: var(--muted); transition: width .2s linear; }
+.ai.ready { color: var(--good); }
+.ai.ready .meter span { background: var(--good); }
+.btns { display: flex; gap: 8px; }
+.btn { appearance: none; border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 8px; padding: 8px 16px; min-height: 40px; font-weight: 500; cursor: pointer; }
+.btn:hover:not(:disabled) { border-color: var(--muted); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+.btn.primary:hover:not(:disabled) { border-color: var(--accent); filter: brightness(1.06); }
+.btn:disabled { opacity: .45; cursor: default; }
+.btn.nudge { box-shadow: 0 0 0 4px var(--accent-soft); }
+
+/* small stones in text */
+.st { display: inline-block; width: .8em; height: .8em; border-radius: 50%; margin-right: .35em; flex: none; vertical-align: -.08em; }
+.st.b { background: radial-gradient(circle at 35% 30%, var(--stone-b-hi), var(--stone-b) 70%); }
+.st.w { background: radial-gradient(circle at 35% 30%, var(--stone-w-hi), var(--stone-w) 75%); box-shadow: inset 0 0 0 1px var(--stone-w-edge); }
+.st.q { background: radial-gradient(circle at 35% 30%, var(--q-hi), var(--q) 70%); }
+.st.lo { background: radial-gradient(circle at 35% 30%, var(--stone-w-hi), var(--stone-w) 75%); box-shadow: inset 0 0 0 1px var(--stone-w-edge); opacity: .45; }
+.legendbar { font-size: 13px; color: var(--muted); justify-content: flex-start; gap: 6px 18px; }
+.legendbar span { display: inline-flex; align-items: center; }
+.st.cy { background: radial-gradient(circle at 35% 30%, var(--cy-hi), var(--cy) 60%, var(--cy-lo)); }
+.legendbar span[hidden] { display: none; }
+.chip { display: inline-flex; align-items: center; font-family: var(--font-body); font-size: 12px; line-height: 1; padding: 4px 8px; border-radius: 999px; background: var(--chip); color: var(--fg); white-space: nowrap; }
+.chip .st { margin-right: .3em; }
+.chip.same { background: var(--accent-soft); }
+
+/* the setup column */
+.setup { display: grid; gap: 20px; min-width: 0; }
+.field { display: grid; gap: 8px; min-width: 0; }
+.label { font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.label .sub { text-transform: none; letter-spacing: 0; font-weight: 400; margin-left: .5em; }
+.seg { display: inline-flex; flex-wrap: wrap; gap: 3px; padding: 3px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); justify-self: start; }
+.seg button { appearance: none; border: 0; background: none; color: var(--muted); padding: 6px 12px; border-radius: 7px; font-weight: 500; cursor: pointer; }
+.seg button:hover { color: var(--fg); }
+.seg button[aria-checked="true"] { background: var(--fg); color: var(--bg); }
+#clockseg button { padding: 6px 9px; font-variant-numeric: tabular-nums; } /* five choices on one line of a phone */
+@media (max-width: 380px) { #clockseg button { padding: 6px 6px; } }
+.hint { margin: 0; color: var(--muted); font-size: 13px; max-width: 52ch; }
+.ladder { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; }
+.rung { appearance: none; width: 100%; display: grid; grid-template-columns: 4.6em minmax(0, 1fr) 62px 3.4em; align-items: center; gap: 10px; padding: 5px 8px; border: 1px solid transparent; border-radius: 7px; background: none; text-align: left; cursor: pointer; }
+.rung:hover { background: var(--hover); }
+.rung[aria-checked="true"] { background: var(--surface); border-color: var(--line); }
+.rung[aria-checked="true"] .name { color: var(--accent); }
+.rung .name { font-family: var(--font-mono); font-weight: 600; font-size: 14px; }
+.rung .kind { color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rung .tag { font-style: normal; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); margin-left: .5em; }
+.rung .eb { height: 6px; border-radius: 3px; background: var(--track); overflow: hidden; }
+.rung .eb span { display: block; height: 100%; background: var(--ink); border-radius: 3px; }
+.rung.mc .eb span { background: var(--muted); }
+.rung .elo { font-family: var(--font-mono); font-size: 13px; text-align: right; font-variant-numeric: tabular-nums; }
+.play { display: grid; gap: 6px; min-width: 0; }
+.bigbtn { width: 100%; min-height: 48px; font-size: 16px; }
+.sheet.newdlg { width: min(560px, calc(100vw - 24px)); }
+.newdlg .sheet-body { padding: 14px 18px 22px; }
+.about summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+.about .note { color: var(--muted); font-size: 13px; margin: 8px 0 0; }
+.sheet-body .note { color: var(--muted); font-size: 14px; }
+.newgame { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.field[hidden], .newgame[hidden], .about[hidden], .play .hint[hidden] { display: none; }
+
+/* the turn log */
+.log { min-width: 0; display: grid; gap: 8px; }
+.log-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+/* the header: the title at the left, Options and the account at the right; where the row is too narrow the account
+   goes to a second row, under Options */
+.brand { justify-content: flex-end; row-gap: 8px; } .brand h1 { margin-right: auto; } .brand .optbtn { margin-left: 0; }
+.acctbtn { max-width: 11em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.acctbtn[hidden] { display: none; }
+.acctlead { margin: 0 0 12px; }
+.acctwho { margin: 0 0 8px; }
+.keylist { list-style: none; margin: 0 0 10px; padding: 0; border: 1px solid var(--line); border-radius: 10px; }
+.keylist li { display: flex; gap: 10px; align-items: center; padding: 8px 12px; border-top: 1px solid var(--line); }
+.keylist li:first-child { border-top: 0; }
+.keylist .kl { flex: 1; min-width: 0; }
+.keylist .kn { font-weight: 600; }
+.keylist .km { display: block; font-size: 12px; color: var(--muted); }
+.keylist .ghostbtn.armed { font-weight: 700; }
+.rref { appearance: none; border: 0; background: none; padding: 0; margin: 0; font: inherit; color: var(--accent); cursor: pointer; text-decoration: underline dotted; text-underline-offset: 2px; }
+.rulepop { position: fixed; z-index: 60; width: max-content; max-width: min(400px, calc(100vw - 24px)); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 10px 30px -12px var(--shadow); padding: 10px 12px; font: 400 13px/1.45 var(--font-body); color: var(--fg); pointer-events: none; }
+.rulepop p { margin: 0; }
+.rulepop .sec { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+.rulepop .lead { color: var(--muted); margin-bottom: 6px; }
+.rulepop b { font-family: var(--font-mono); font-weight: 600; margin-right: .55em; color: var(--accent); }
+.rulepop .foot { font-size: 11px; color: var(--muted); margin-top: 6px; }
+.keyin { width: 17em; text-transform: uppercase; font-family: var(--font-mono); }
+.keybox { border: 1px solid var(--accent); border-radius: 10px; padding: 10px 12px; margin: 10px 0; }
+.keybox p { margin: 0 0 6px; font-size: 13px; }
+.keybox code { display: block; font-family: var(--font-mono); font-size: 16px; letter-spacing: .05em; margin: 8px 0; user-select: all; overflow-wrap: anywhere; }
+.keybox[hidden], #acct-rec[hidden], #acct-linkrow[hidden], .qrbox[hidden] { display: none; }
+.qrbox { width: 176px; height: 176px; margin: 8px 0; border-radius: 6px; overflow: hidden; background: #fff; }
+.qrbox svg { display: block; width: 100%; height: 100%; }
+.acctbtns { flex-wrap: wrap; gap: 8px; }
+#acct-del.armed { border-color: var(--accent); color: var(--accent); }
+.boardlist { list-style: none; margin: 14px 0 6px; padding: 0; }
+.boardlist li { display: flex; gap: 10px; align-items: baseline; padding: 7px 2px; border-bottom: 1px solid var(--line, rgba(127,127,127,.25)); }
+.boardlist .rk { width: 2em; text-align: right; font-family: var(--font-mono); opacity: .7; }
+.boardlist .nm { flex: 1; font-weight: 600; }
+.boardlist .rt { font-family: var(--font-mono); }
+.boardlist .gm { font-size: 12px; opacity: .7; }
+.ghostbtn { appearance: none; border: 0; background: none; color: var(--accent); font-size: 13px; font-weight: 500; cursor: pointer; padding: 4px 0; }
+.turns { list-style: none; margin: 0; padding: 0; max-height: 300px; overflow-y: auto; border-top: 1px solid var(--line); position: relative; }
+.turns li { border-bottom: 1px solid var(--line); }
+.turns .row { appearance: none; border: 0; background: none; color: inherit; font: inherit; font-size: 13px; width: 100%; display: grid; grid-template-columns: 2.2em 4.4em 4.4em minmax(0, 1fr); gap: 6px; align-items: center; padding: 5px 4px; text-align: left; cursor: pointer; border-radius: 4px; }
+.turns .row:hover { background: var(--hover); }
+.turns .row[aria-current="true"] { background: var(--accent-soft); }
+.turns .t { font-family: var(--font-mono); color: var(--muted); font-variant-numeric: tabular-nums; }
+.turns .mv { font-family: var(--font-mono); display: inline-flex; align-items: center; white-space: nowrap; }
+.turns .mv.you { font-weight: 600; }
+.turns .ev { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
+.turns .empty { color: var(--muted); padding: 10px 2px; border-bottom: 0; font-size: 13px; }
+.log-acts { display: flex; gap: 14px; }
+.loadpanel { display: grid; gap: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.loadpanel textarea { width: 100%; font-family: var(--font-mono); font-size: 12px; background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 8px; padding: 8px; resize: vertical; }
+.loadrow { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.filebtn { display: inline-flex; align-items: center; }
+.vh { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.vh:focus-visible + .filebtn { outline: 2px solid var(--accent); outline-offset: 2px; }
+.err { margin: 0; color: var(--accent); font-size: 13px; }
+.err:empty { display: none; }
+
+/* the saved games */
+.games { min-width: 0; display: grid; gap: 8px; }
+.glist { list-style: none; margin: 0; padding: 0; max-height: 280px; overflow-y: auto; border-top: 1px solid var(--line); }
+.glist li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; padding: 6px 4px; border-bottom: 1px solid var(--line); border-radius: 4px; }
+.glist li[aria-current="true"] { background: var(--accent-soft); }
+.glist .gm { display: grid; min-width: 0; }
+.glist .res { font-size: 13px; font-weight: 600; }
+.glist .res.won { color: var(--fg); } .glist .res.lost, .glist .res.draw { color: var(--muted); } .glist .res.live { color: var(--accent); }
+.glist .meta { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.glist .gacts { display: flex; gap: 12px; }
+.glist .del { color: var(--muted); } .glist .del.ask { color: var(--accent); font-weight: 600; }
+.glist .empty { display: block; color: var(--muted); padding: 10px 2px; border-bottom: 0; font-size: 13px; }
+
+/* the replay bar */
+.replay { align-items: center; }
+.rp-nav { display: flex; align-items: center; gap: 6px; flex: 1 1 280px; min-width: 0; }
+.rp { appearance: none; flex: none; width: 36px; height: 36px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 8px; font-size: 18px; line-height: 1; cursor: pointer; }
+.rp:hover:not(:disabled) { border-color: var(--muted); }
+.rp:disabled { opacity: .4; cursor: default; }
+#rp-slider { flex: 1 1 0; width: 0; min-width: 40px; accent-color: var(--accent); } /* width 0: a range input's intrinsic width would widen the column on phones */
+.rp-label { flex: none; font-family: var(--font-mono); font-size: 13px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; min-width: 6.5em; text-align: right; }
+.rp-acts { display: flex; gap: 8px; }
+.record { width: 100%; font-family: var(--font-mono); font-size: 12px; color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px; resize: vertical; }
+
+/* the rules */
+.nw { white-space: nowrap; }
+
+/* the board drawing */
+#board .grid line { stroke: var(--grid); stroke-width: 1.1; }
+#board .grid rect { fill: none; stroke: var(--grid); stroke-width: 1.8; }
+#board .hoshi circle { fill: var(--grid); }
+#board .coords text { font-family: var(--font-mono); font-size: 12px; fill: var(--grid); opacity: .8; text-anchor: middle; dominant-baseline: central; }
+.shade { fill: var(--stone-shadow); }
+.face.k2 { stroke: var(--stone-w-edge); stroke-width: .6; }
+.body.left { opacity: .42; }
+.stamp { font-family: var(--font-mono); font-size: 13px; font-weight: 500; text-anchor: middle; pointer-events: none; }
+.stamp.on1, .stamp.on3 { fill: var(--on-dark); }
+.stamp.on2 { fill: var(--on-light); }
+.stamp.last { font-weight: 600; text-decoration: underline; }
+.lastm { fill: none; stroke-width: 2.2; }
+.lastm.on1, .lastm.on3 { stroke: var(--on-dark); }
+.lastm.on2 { stroke: var(--on-light); }
+.terr.k1 { fill: var(--stone-b); }
+.terr.k2 { fill: var(--stone-w); stroke: var(--stone-w-edge); stroke-width: .8; }
+.ghost.hover { opacity: .38; }
+.ghost.chosen { opacity: .65; }
+.ghost.sealed { opacity: .5; }
+.ghost .ring { fill: none; stroke: var(--accent); stroke-width: 2.4; }
+.ghost.chosen .ring { stroke-dasharray: 4.5 3.5; }
+.cursor { fill: none; stroke: var(--accent); stroke-width: 2; }
+.body { transform-box: fill-box; transform-origin: center; }
+.body.pop { animation: pop 260ms cubic-bezier(.2, .9, .3, 1.25) both; }
+.body.gone { animation: gone 460ms ease-in forwards; }
+.body.flip { animation: flip 480ms ease-in-out; }
+.burst { fill: none; stroke: var(--accent); stroke-width: 3; transform-box: fill-box; transform-origin: center; animation: burst 720ms ease-out forwards; }
+@keyframes pop { from { transform: scale(.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes gone { from { opacity: 1; transform: scale(1); } to { opacity: 0; transform: scale(.6); } }
+@keyframes flip { 0% { transform: scaleX(1); } 50% { transform: scaleX(.08); } 100% { transform: scaleX(1); } }
+@keyframes burst { from { transform: scale(.7); opacity: .95; } to { transform: scale(1.9); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .body.pop, .body.gone, .body.flip, .burst, .mini .ms, .mini .mburst { animation: none; } .meter span { transition: none; } }
+/* the header's rules button */
+.brand { flex-wrap: wrap; }
+.titlebtn { appearance: none; border: 1px solid var(--line); background: var(--surface); color: inherit; font: inherit; letter-spacing: inherit; display: inline-flex; align-items: center; gap: 10px; padding: 5px 6px 5px 7px; border-radius: 12px; cursor: pointer; }
+.titlebtn:hover { border-color: var(--muted); } .titlebtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.titlebtn .tsub { font-family: var(--font-body); font-size: 15px; font-weight: 500; letter-spacing: 0; color: var(--fg); display: inline-flex; align-items: center; gap: 5px; min-height: 34px; padding: 0 10px 0 12px; margin-left: 2px; border-left: 1px solid var(--line); }
+.titlebtn .tsub::after { content: "›"; font-size: 18px; line-height: 1; color: var(--muted); }
+.titlebtn:hover .tsub::after { color: var(--fg); }
+.optbtn { margin-left: auto; }
+.clk { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 13px; margin-left: .6em; padding: 1px 7px; border-radius: 6px; background: var(--chip); color: var(--muted); }
+.clk.run { color: var(--fg); box-shadow: inset 0 0 0 1px var(--line); }
+.clk.low { color: var(--accent); }
+#resign.armed { color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.gcode { font-family: var(--font-mono); letter-spacing: .04em; }
+.optrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; }
+.optrow + .optrow { margin-top: 2px; }
+.optname { font-weight: 500; }
+.optrow .hint { margin-top: 2px; }
+.hint .warn { font-weight: 500; color: var(--fg); }
+.optsrc { margin-top: 16px; } .optsrc a { color: var(--accent); }
+.optrow .tog { min-width: 3.4em; padding: 5px 12px; }
+
+/* the banner: what the rules did on the turn on view */
+.coachbox { border-left-color: var(--good); }
+.coachbox p { margin: 4px 0; font-size: 14px; line-height: 1.45; }
+.coachbox .sub { color: var(--muted); font-size: 13px; }
+.coachopp { margin: 4px 0 0; padding-left: 1.3em; font-size: 14px; line-height: 1.45; display: grid; gap: 4px; }
+.tier.strong, .tier.good { color: var(--good); } .tier.dubious { color: #B7791F; } .tier.bad { color: var(--accent); }
+.rvb { font-family: var(--font-mono); font-size: 12px; font-weight: 700; margin-right: 4px; }
+.rvb.dubious { color: #B7791F; } .rvb.bad { color: var(--accent); }
+.coachmark circle { fill: var(--surface); stroke: var(--good); stroke-width: 1.6; opacity: .92; }
+.coachmark text { font-family: var(--font-mono); font-weight: 700; fill: var(--good); text-anchor: middle; }
+.anacols { display: flex; gap: 24px; flex-wrap: wrap; }
+.anacol ol { margin: 4px 0 0; padding-left: 22px; font-size: 13.5px; line-height: 1.5; }
+.anaside { font: inherit; font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; padding: 2px 10px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--muted); cursor: pointer; }
+.anaside.on { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+#anabtn[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
+.anaspot.ab circle { fill: #1c1a17; }
+.anaspot.aw circle { fill: #fbf8f1; stroke: #6b5a3e; stroke-width: .8; }
+.anaspot text { font-family: var(--font-mono); font-weight: 700; text-anchor: middle; }
+.anaspot.ab text { fill: #fbf8f1; }
+.anaspot.aw text { fill: #1c1a17; }
+#on-name-row[hidden] { display: none; }
+.codein.namein { width: 12em; text-transform: none; letter-spacing: 0; font-family: var(--font-body); }
+.body.dead { opacity: .4; }
+.deadx { stroke: var(--accent); stroke-linecap: round; fill: none; pointer-events: none; }
+.scorebox p { margin: 4px 0; }
+.sc-acts { margin-top: 6px; }
+.bestring { fill: none; stroke: var(--good); stroke-width: 2.6; stroke-dasharray: 5 3; }
+.coachbtn { border-color: var(--good); }
+.fired { width: min(100%, var(--bw)); border: 1px solid var(--line); border-left: 3px solid var(--accent); background: var(--surface); border-radius: 8px; padding: 8px 12px; }
+.fired-head { margin: 0 0 4px; font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.fired-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; }
+.fired-list li { display: flex; gap: 8px; align-items: baseline; font-size: 14px; line-height: 1.45; min-width: 0; }
+.rn { appearance: none; flex: none; font-family: var(--font-mono); font-size: 12px; font-weight: 600; min-width: 3.3em; text-align: center; padding: 1px 6px; border-radius: 6px; border: 1px solid var(--accent); background: var(--accent-soft); color: var(--fg); cursor: pointer; line-height: 1.5; }
+.rn:hover { filter: brightness(1.05); }
+.rn.static { cursor: default; }
+
+/* the rules sheet */
+.sheet { width: min(780px, calc(100vw - 24px)); max-height: calc(100vh - 32px); padding: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--fg); box-shadow: 0 30px 80px -20px var(--shadow); }
+@supports (height: 100dvh) { .sheet { max-height: calc(100dvh - 32px); } }
+.sheet::backdrop { background: #0009; }
+.sheet[open] { display: flex; flex-direction: column; }
+.sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 18px; border-bottom: 1px solid var(--line); background: var(--surface); }
+.sheet-head h2 { margin: 0; font-family: var(--font-display); font-weight: 800; font-size: 1.5rem; }
+.sheet-body { overflow-y: auto; padding: 6px 18px 28px; }
+.sheet-body:focus { outline: none; }
+.sheet-body h3 { font-family: var(--font-display); font-weight: 600; font-size: 1.2rem; margin: 24px 0 6px; }
+.sheet-body p { margin: 8px 0; max-width: 66ch; font-size: 15px; }
+.sheet-body .lede { color: var(--muted); }
+.sheet-body .note { color: var(--muted); font-size: 14px; }
+.rl { scroll-margin-top: 12px; }
+.rl b { font-family: var(--font-mono); font-weight: 600; margin-right: .55em; color: var(--accent); }
+.rl.sub { margin-left: 1.4em; }
+.sw { display: inline-block; width: .95em; height: .95em; vertical-align: -.12em; }
+.sheet-body .lede { color: var(--fg); } .sheet-body .qkey { margin-left: 1.4em; }
+.rl.hit { background: var(--accent-soft); border-radius: 6px; box-shadow: 0 0 0 6px var(--accent-soft); }
+.ex { margin: 8px 0 18px 1.4em; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.exboard { appearance: none; border: 0; padding: 0; background: none; cursor: pointer; display: block; border-radius: 6px; }
+.exboard:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.exhint { color: var(--accent); }
+.exfired { width: auto; margin-top: 4px; }
+.cite { font-size: .5em; font-family: var(--font-body); font-weight: 600; margin-left: 2px; vertical-align: super; line-height: 0; }
+.cite { position: relative; }
+.cite > a { color: var(--accent); text-decoration: none; }
+.citepop { display: none; position: absolute; left: -8px; top: 100%; padding-top: 6px; z-index: 5; width: max-content; max-width: min(340px, 70vw); }
+.citepop::before { content: ""; position: absolute; inset: 6px 0 0 0; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 10px 30px -12px var(--shadow); z-index: -1; }
+.citepop { font: 400 13px/1.45 var(--font-body); color: var(--fg); letter-spacing: 0; vertical-align: baseline; white-space: normal; }
+.citepop { padding: 14px 12px 8px; }
+.citepop a { color: var(--accent); }
+.cite.open .citepop { display: block; }
+.sheet-head { position: relative; z-index: 2; }
+.refs { margin: 6px 0 0; padding-left: 1.4em; font-size: 14px; } .refs a { color: var(--accent); }
+.mini { width: 190px; height: auto; flex: none; display: block; }
+.mini .ms { transform-box: fill-box; transform-origin: center; }
+.mini .ms.mpop { animation: pop .35s ease-out both; }
+.mini .ms.mgone { animation: gone .5s ease-in forwards; }
+.mini .ms.mflip { animation: flip .5s ease-in-out; }
+.mini .mburst { fill: none; stroke: var(--accent); stroke-width: 2; transform-box: fill-box; transform-origin: center; animation: burst .6s ease-out forwards; }
+.ex .exmove { margin: 6px 0 6px; font-size: 13px; color: var(--muted); }
+.mini .mg { stroke: var(--grid); stroke-width: 1; }
+.mini .mc { font-family: var(--font-mono); font-size: 9px; fill: var(--muted); text-anchor: middle; }
+.mini .mface.k2 { stroke: var(--stone-w-edge); stroke-width: .6; }
+.mini .mst { font-family: var(--font-mono); font-size: 9.5px; font-weight: 500; text-anchor: middle; }
+.mini .mst.on1, .mini .mst.on3 { fill: var(--on-dark); }
+.mini .mst.on2 { fill: var(--on-light); }
+.mini .mtri { fill: none; stroke-width: 1.6; stroke-linejoin: round; }
+.mini .mtri.on1 { stroke: var(--on-dark); } .mini .mtri.on2 { stroke: var(--on-light); }
+.mini .mterr.k1 { fill: var(--stone-b); } .mini .mterr.k2 { fill: var(--stone-w); stroke: var(--stone-w-edge); stroke-width: .5; }
+.sheet-body h4 { font-size: 1rem; margin: 18px 0 4px; }
+.mini .mring { fill: none; stroke: var(--accent); stroke-width: 2; stroke-dasharray: 4 3; }
+
+/* online play */
+.codein { width: 7.6em; font-family: var(--font-mono); font-size: 14px; padding: 8px 10px; min-height: 40px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--fg); text-transform: uppercase; }
+.codein::placeholder { text-transform: none; }
+.newdlg .glist { max-height: 220px; }
+
+/* rule D is the game; rules A and B show only with the hidden flag (body.allrules) */
+body:not(.allrules) .allrules-only { display: none !important; }
+body.allrules .donly { display: none !important; }
+.toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 20; padding: 10px 16px; border-radius: 10px; background: var(--fg); color: var(--bg); font-size: 14px; box-shadow: 0 10px 30px -10px var(--shadow); }
+</style>
+
+<main class="arena">
+  <header class="head">
+    <div class="brand">
+      <h1 id="arena-title"><button type="button" id="rules-open" class="titlebtn" aria-haspopup="dialog" title="Open the rules of SGo"><svg class="mark" viewBox="-20 -20 40 40" aria-hidden="true"><circle r="18.4" fill="url(#gQ)"/></svg><span>SGo</span><span class="tsub">Rules</span></button></h1>
+      <button type="button" id="opt-open" class="btn optbtn" aria-haspopup="dialog">Options</button>
+      <button type="button" id="acct-open" class="btn acctbtn" aria-haspopup="dialog" hidden>Sign in</button>
+    </div>
+  </header>
+
+  <section class="table" aria-label="Game">
+    <div class="bar top">
+      <div class="players"><span id="pl-b" class="pl"><i class="st b"></i>You</span><span class="vs">vs</span><span id="pl-w" class="pl"><i class="st w"></i>g48</span></div>
+      <div class="right">
+        <span id="score" class="score"><span class="lbl">Area</span>0 : 0<span class="lead">even</span></span>
+      </div>
+    </div>
+    <div class="board-wrap">
+      <svg id="board" viewBox="0 0 420 420" tabindex="0" role="img" aria-label="The 9 by 9 board. Arrow keys move the cursor, Enter plays the point (or selects it first, by the option), P passes.">
+        <defs>
+          <linearGradient id="gWood" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color: var(--wood-hi)"/><stop offset=".55" style="stop-color: var(--wood)"/><stop offset="1" style="stop-color: var(--wood-lo)"/></linearGradient>
+          <radialGradient id="gB" cx="36%" cy="32%" r="72%"><stop offset="0" style="stop-color: var(--stone-b-hi)"/><stop offset=".55" style="stop-color: var(--stone-b)"/><stop offset="1" style="stop-color: var(--stone-b-lo)"/></radialGradient>
+          <radialGradient id="gW" cx="36%" cy="32%" r="78%"><stop offset="0" style="stop-color: var(--stone-w-hi)"/><stop offset=".6" style="stop-color: var(--stone-w)"/><stop offset="1" style="stop-color: var(--stone-w-lo)"/></radialGradient>
+          <radialGradient id="gCy" cx="36%" cy="32%" r="75%"><stop offset="0" style="stop-color: var(--cy-hi)"/><stop offset=".6" style="stop-color: var(--cy)"/><stop offset="1" style="stop-color: var(--cy-lo)"/></radialGradient>
+          <radialGradient id="gQ" cx="36%" cy="32%" r="75%"><stop offset="0" style="stop-color: var(--q-hi)"/><stop offset=".6" style="stop-color: var(--q)"/><stop offset="1" style="stop-color: var(--q-lo)"/></radialGradient>
+          <clipPath id="boardClip"><rect width="420" height="420" rx="8"/></clipPath>
+        </defs>
+        <rect width="420" height="420" rx="8" fill="url(#gWood)"/>
+        <image id="grain" width="420" height="420" preserveAspectRatio="none" clip-path="url(#boardClip)"/>
+        <g class="grid" id="grid"></g><g class="hoshi" id="hoshi"></g><g class="coords" id="coords" aria-hidden="true"></g>
+        <g id="area"></g><g id="stones"></g><g id="marks"></g><g id="hover"></g>
+      </svg>
+    </div>
+    <div class="bar bottom">
+      <div class="msgs"><div id="msg" class="msg" aria-live="polite">Loading the engine…</div><div id="last" class="last"></div></div>
+      <div class="acts">
+        <div id="ai" class="ai"><span id="ai-text">thinking</span><span class="meter"><span id="ai-fill"></span></span></div>
+        <div class="btns"><button type="button" id="ask" class="btn coachbtn" hidden disabled>Ask coach</button><button type="button" id="resign" class="btn" title="Give the game up: your opponent wins" hidden>Resign</button><button type="button" id="endbtn" class="btn" title="Offer to end the game: mark the dead stones and count" hidden>End game</button><button type="button" id="pass" class="btn">Pass</button><button type="button" id="play" class="btn primary" disabled>Play</button></div>
+      </div>
+    </div>
+    <div class="fired" id="fired" hidden aria-live="polite"><p class="fired-head" id="fired-head"></p><ul class="fired-list" id="fired-list"></ul></div>
+    <div class="fired coachbox scorebox" id="scorebox" hidden aria-live="polite"><p class="fired-head" id="sc-head"></p><div id="sc-body"></div><div class="loadrow sc-acts"><button type="button" id="sc-agree" class="btn primary">Agree</button><button type="button" id="sc-resume" class="btn">Resume play</button></div></div>
+    <div class="fired coachbox" id="coach" hidden aria-live="polite"><p class="fired-head" id="coach-head"></p><div id="coach-body"></div></div>
+    <div class="fired coachbox anabox" id="ana" hidden aria-live="polite"><p class="fired-head" id="ana-head"></p><div id="ana-body"></div></div>
+    <div class="bar replay" id="replaybar" hidden>
+      <div class="rp-nav" role="group" aria-label="Replay">
+        <button type="button" class="rp" id="rp-first" aria-label="Empty board" title="Empty board">«</button>
+        <button type="button" class="rp" id="rp-prev" aria-label="Previous turn" title="Previous turn">‹</button>
+        <input type="range" id="rp-slider" min="0" max="0" value="0" step="1" aria-label="Turn on view">
+        <button type="button" class="rp" id="rp-next" aria-label="Next turn" title="Next turn">›</button>
+        <button type="button" class="rp" id="rp-last" aria-label="Last turn" title="Last turn">»</button>
+        <span class="rp-label" id="rp-label">Live</span>
+      </div>
+      <div class="rp-acts"><button type="button" id="anabtn" class="btn" aria-pressed="false" hidden>Analysis</button><button type="button" id="rp-play" class="btn" hidden>Play from here</button><button type="button" id="rp-live" class="btn" hidden>Back to game</button></div>
+    </div>
+    <div class="bar legendbar" id="legend" hidden>
+      <span id="lg-left"><i class="st lo"></i>left over from a standoff (rule D captures these)</span>
+      <span id="lg-cy" hidden><i class="st cy"></i>a q-stone that blocks a capture (rules 4.2, 4.4)</span>
+    </div>
+  </section>
+
+  <section class="play" aria-label="Play">
+    <button type="button" id="new-open" class="btn primary bigbtn" aria-haspopup="dialog">New game</button>
+    <p class="hint" id="on-status" aria-live="polite" hidden></p>
+  </section>
+
+  <section class="log" aria-label="Turns">
+    <div class="log-head"><span class="label">Turns</span><span class="log-acts"><button type="button" id="reviewbtn" class="ghostbtn" hidden>Review game</button><button type="button" id="loadbtn" class="ghostbtn" aria-expanded="false" aria-controls="loadpanel">Load record</button><button type="button" id="copy" class="ghostbtn">Copy record</button></span></div>
+    <div id="loadpanel" class="loadpanel" hidden>
+      <label for="loadtext" class="hint">Paste a record in the Copy record format, or choose a text file. The header line with the rule and the players is optional.</label>
+      <textarea id="loadtext" rows="6" spellcheck="false" placeholder="SGo 9x9, rule D. Black: you. White: g48.&#10;1 C3 F5&#10;2 C7 H5"></textarea>
+      <div class="loadrow">
+        <button type="button" id="loadgo" class="btn primary">Load</button>
+        <input type="file" id="loadfile" class="vh" accept=".txt,text/plain"><label for="loadfile" class="btn filebtn">Choose file</label>
+        <button type="button" id="loadcancel" class="btn">Cancel</button>
+      </div>
+      <p id="loaderr" class="err" role="alert"></p>
+    </div>
+    <textarea id="record" class="record" rows="6" readonly hidden aria-label="Game record"></textarea>
+    <ol class="turns" id="turns"></ol>
+  </section>
+
+  <section class="games" aria-label="Saved games">
+    <div class="log-head"><span class="label">Your games<span class="sub" id="games-sub"></span></span></div>
+    <ol class="glist" id="glist"></ol>
+  </section>
+
+</main>
+
+<div id="toast" class="toast" role="status" hidden></div>
+<dialog id="newdlg" class="sheet newdlg" aria-labelledby="newdlg-title">
+  <div class="sheet-head"><h2 id="newdlg-title">New game</h2><button type="button" id="newdlg-close" class="btn">Close</button></div>
+  <div class="sheet-body setup">
+    <div class="field">
+      <span class="label" id="vs-label">Opponent</span>
+      <div class="seg" id="vsseg" role="radiogroup" aria-labelledby="vs-label">
+        <button type="button" role="radio" data-vs="bot" aria-checked="true">Bot</button>
+        <button type="button" role="radio" data-vs="person" aria-checked="false">Person</button>
+      </div>
+    </div>
+    <div class="field" id="pm-field" hidden>
+      <div class="seg" id="pmseg" role="radiogroup" aria-label="Find an opponent, invite or join">
+        <button type="button" role="radio" data-pm="find" aria-checked="true">Find opponent</button>
+        <button type="button" role="radio" data-pm="invite" aria-checked="false">Invite</button>
+        <button type="button" role="radio" data-pm="join" aria-checked="false">Join</button>
+      </div>
+      <p class="hint" id="on-note">Connecting…</p>
+    </div>
+    <div class="field" id="join-field" hidden>
+      <label class="label" for="on-code">Game code</label>
+      <div class="loadrow"><input id="on-code" class="codein" maxlength="6" autocomplete="off" spellcheck="false" placeholder="code" disabled><button type="button" id="on-join" class="btn primary" disabled>Join</button></div>
+    </div>
+    <div class="field" id="open-field" hidden>
+      <span class="label" id="open-label">Open games</span>
+      <ol class="glist" id="on-list" aria-labelledby="open-label"></ol>
+    </div>
+    <div class="field allrules-only" id="rule-field">
+      <span class="label" id="rule-label">Rule</span>
+      <div class="seg" role="radiogroup" aria-labelledby="rule-label">
+        <button type="button" role="radio" id="rule-A" aria-checked="true">A · three-tier</button>
+        <button type="button" role="radio" id="rule-B" aria-checked="false">B · one-tier</button>
+        <button type="button" role="radio" id="rule-D" aria-checked="false">D · A + cleanup</button>
+      </div>
+      <p class="hint" id="rule-hint"></p>
+    </div>
+    <div class="field" id="size-field">
+      <span class="label" id="size-label">Board</span>
+      <div class="seg" role="radiogroup" aria-labelledby="size-label">
+        <button type="button" role="radio" id="size-5" aria-checked="false">5×5</button>
+        <button type="button" role="radio" id="size-7" aria-checked="false">7×7</button>
+        <button type="button" role="radio" id="size-9" aria-checked="true">9×9</button>
+        <button type="button" role="radio" id="size-11" aria-checked="false">11×11</button>
+        <button type="button" role="radio" id="size-13" aria-checked="false">13×13</button>
+        <button type="button" role="radio" id="size-19" aria-checked="false">19×19</button>
+      </div>
+      <p class="hint" id="size-hint"></p>
+    </div>
+    <div class="field" id="bot-field">
+      <span class="label" id="opp-label">Bot<span class="sub" id="opp-sub">ladder Elo, mc26 = 0</span></span>
+      <ol class="ladder" id="ladder" role="radiogroup" aria-labelledby="opp-label"></ol>
+      <p class="hint" id="opp-detail"></p>
+    </div>
+    <div class="field" id="clock-field">
+      <span class="label" id="clock-label">Clock</span>
+      <div class="seg" id="clockseg" role="radiogroup" aria-labelledby="clock-label">
+        <button type="button" role="radio" data-clock="none" aria-checked="true">None</button>
+        <button type="button" role="radio" data-clock="3+5" aria-checked="false">3+5</button>
+        <button type="button" role="radio" data-clock="5+5" aria-checked="false">5+5</button>
+        <button type="button" role="radio" data-clock="10+10" aria-checked="false">10+10</button>
+        <button type="button" role="radio" data-clock="20+15" aria-checked="false">20+15</button>
+      </div>
+      <p class="hint" id="clock-hint"></p>
+    </div>
+    <div class="field" id="rated-field" hidden>
+      <span class="label" id="rated-label">Rated</span>
+      <div class="loadrow"><button type="button" id="t-rated" class="tog" aria-pressed="false" aria-labelledby="rated-label">Off</button></div>
+      <p class="hint" id="rated-hint"></p>
+    </div>
+    <div class="field" id="train-field">
+      <span class="label" id="train-label">Assisted mode</span>
+      <div class="loadrow"><button type="button" id="t-train" class="tog" aria-pressed="false" aria-labelledby="train-label">Off</button></div>
+      <p class="hint" id="train-hint"></p>
+    </div>
+    <div class="newgame" id="go-row"><button type="button" id="new" class="btn primary">Start game</button><button type="button" id="on-seek" class="btn primary" hidden disabled>Find opponent</button><button type="button" id="on-create" class="btn primary" hidden disabled>Create game</button></div>
+    <p class="hint" id="on-status2" aria-live="polite" hidden></p>
+    <details class="about" id="about-opps"><summary>About the opponents</summary><p class="note"><span class="donly">The Elo values come from a depth ladder on 9×9: each agent played its neighbour on the ladder 96 games and the one after 32, fit by Bradley–Terry, with mc26 at 0, as in the paper. The random mover won 1 of 96 games against mc26, too few to place it. The nets g1–g48 are generations of one self-play line: a residual net of 10 blocks and 128 channels with global pooling, trained from scratch under these rules on a GPU, 56 generations in all. The Monte Carlo agents are the paper’s. The top of the ladder is far beyond them, so read the large numbers as rough: the gaps are measured between neighbours only, and the browser’s search, which evaluates several positions at a time, may play a little weaker than the ladder’s.</span><span class="allrules-only">Under rules A and B only the Monte Carlo agents play, with the Elo values of the round-robin tournaments of those rules (random mover at 0); the nets learned rule D only.</span> The nets play 9×9 only and run the same 100-simulation search as on the ladder; when this browser has a fast GPU (WebGPU) they run on it, and g48+, the same net with 800 simulations, joins the list unrated; on a board seen earlier in the game they draw their move from the search visits instead of taking the most visited one. On the other boards the Monte Carlo agents play, unrated.</p></details>
+  </div>
+</dialog>
+<dialog id="optdlg" class="sheet newdlg" aria-labelledby="optdlg-title">
+  <div class="sheet-head"><h2 id="optdlg-title">Options</h2><button type="button" id="optdlg-close" class="btn">Close</button></div>
+  <div class="sheet-body setup">
+    <div class="field">
+      <span class="label" id="theme-label">Theme</span>
+      <div class="seg" role="radiogroup" aria-labelledby="theme-label"><button type="button" role="radio" id="th-dark" aria-checked="true">Dark</button><button type="button" role="radio" id="th-light" aria-checked="false">Light</button></div>
+    </div>
+    <div class="field">
+      <span class="label">Board</span>
+      <div class="optrow"><div><span class="optname" id="opt-stamps">Stamps</span><p class="hint">Show on each stone the turn it was placed.</p></div><button type="button" class="tog" data-pref="stamps" aria-pressed="false" aria-labelledby="opt-stamps">Off</button></div>
+      <div class="optrow"><div><span class="optname" id="opt-area">Area</span><p class="hint">Mark the empty points that count for each side. The end of a game and the count always show them.</p></div><button type="button" class="tog" data-pref="area" aria-pressed="false" aria-labelledby="opt-area">Off</button></div>
+      <div class="optrow"><div><span class="optname" id="opt-cyan">Cyan blocking q-stones</span><p class="hint"><svg class="sw" viewBox="-10 -10 20 20" aria-hidden="true"><circle r="9" fill="url(#gQ)"/></svg> A q-stone is red. <svg class="sw" viewBox="-10 -10 20 20" aria-hidden="true"><circle r="9" fill="url(#gCy)"/></svg> With this on, it is drawn cyan while it blocks the capture of a group next to it (rules sheet, end of section 4).</p></div><button type="button" class="tog" data-pref="cyan" aria-pressed="false" aria-labelledby="opt-cyan">Off</button></div>
+    </div>
+    <div class="field">
+      <span class="label">Play</span>
+      <div class="optrow"><div><span class="optname" id="opt-oneclick">One-click moves</span><p class="hint">A click on a point plays it at once. Off: the first click selects and the second plays, which is slower. Assisted mode always selects first.</p></div><button type="button" class="tog" data-pref="oneclick" aria-pressed="false" aria-labelledby="opt-oneclick">Off</button></div>
+      <div class="optrow"><div><span class="optname" id="opt-anim">Animation</span><p class="hint">Show the stones landing, then the captures. <b class="warn">Slower: every turn then takes about half a second longer, a full second with captures.</b> Off: the turn appears at once.</p></div><button type="button" class="tog" data-pref="anim" aria-pressed="false" aria-labelledby="opt-anim">Off</button></div>
+      <div class="optrow"><div><span class="optname" id="opt-sound">Sound</span><p class="hint">A knock when the stones land, and a lower one for a capture.</p></div><button type="button" class="tog" data-pref="sound" aria-pressed="false" aria-labelledby="opt-sound">Off</button></div>
+      <div class="optrow"><div><span class="optname" id="opt-banner">Rules banner</span><p class="hint">Under the board, say which rules acted on the turn.</p></div><button type="button" class="tog" data-pref="banner" aria-pressed="false" aria-labelledby="opt-banner">Off</button></div>
+    </div>
+    <div class="field" id="on-name-row" hidden>
+      <label class="label" for="on-name">Your name online</label>
+      <div class="loadrow"><input id="on-name" class="codein namein" maxlength="20" autocomplete="nickname" spellcheck="false"></div>
+      <p class="hint">Shown to your opponents in online games.</p>
+    </div>
+    <p class="hint optsrc">SGo is free software under the AGPL-3.0 licence. <a href="https://github.com/yashamon/sgo" target="_blank" rel="noopener">Source code</a></p>
+  </div>
+</dialog>
+
+<dialog id="acctdlg" class="sheet newdlg" aria-labelledby="acctdlg-title">
+  <div class="sheet-head"><h2 id="acctdlg-title">Account</h2><button type="button" id="acctdlg-close" class="btn">Close</button></div>
+  <div class="sheet-body setup">
+    <div class="field" id="acct-field">
+      <p class="hint acctlead">An account keeps your rating and your games, on every device you sign in on. Rated games need one.</p>
+      <div id="acct-off">
+        <div class="loadrow"><input id="acct-name" class="codein namein" maxlength="20" placeholder="Name" autocomplete="username webauthn" spellcheck="false" aria-label="Account name"><button type="button" id="acct-create" class="btn">Create account</button></div>
+        <div class="loadrow"><button type="button" id="acct-in" class="btn">Sign in with a passkey</button><button type="button" id="acct-lost" class="ghostbtn">Lost your passkey?</button><button type="button" id="acct-code" class="ghostbtn">Have a code?</button></div>
+        <div id="acct-linkrow" hidden>
+          <div class="loadrow"><input id="acct-linkcode" class="codein namein keyin" maxlength="30" placeholder="Code" autocomplete="off" spellcheck="false" aria-label="Code from a signed-in device"><button type="button" id="acct-linkuse" class="btn">Add this browser</button></div>
+          <p class="hint">The code comes from a device that is signed in: Account, Add another browser or device. This browser then gets its own passkey for that account.</p>
+        </div>
+        <div id="acct-rec" hidden>
+          <div class="loadrow"><input id="acct-key" class="codein namein keyin" maxlength="120" placeholder="Recovery key" autocomplete="off" spellcheck="false" aria-label="Recovery key"><button type="button" id="acct-recover" class="btn">Recover</button></div>
+          <p class="hint">Type the account's recovery key. This device gets a new passkey, and the old passkeys stop working.</p>
+        </div>
+        <p class="hint">An account is a name and a passkey: this device's fingerprint, face or PIN, or your password manager. No password and no e-mail.</p>
+      </div>
+      <div id="acct-on" hidden>
+        <p class="acctwho" id="acct-who"></p>
+        <ul class="keylist" id="acct-keys" aria-label="Passkeys of this account"></ul>
+        <div class="loadrow acctbtns"><button type="button" id="acct-add" class="btn">Add a passkey</button><button type="button" id="acct-phone" class="btn">Add a phone or security key</button><button type="button" id="acct-link" class="btn">Add another browser or device</button><button type="button" id="acct-reckey" class="btn">Create recovery key</button><button type="button" id="acct-out" class="btn">Sign out</button><button type="button" id="acct-del" class="btn">Delete account</button></div>
+        <p class="hint">“Add a passkey” keeps it on this device. “Add a phone or security key” keeps it away from this computer. “Add another browser or device” gives a one-time link and a code to scan; for a Google passkey, open the link in Chrome.</p>
+        <p class="hint">Remove the passkey of a device you no longer have. A recovery key opens the account if every passkey is lost; without one, the account is then lost too. Changes here ask for your passkey when you have not used it for ten minutes.</p>
+      </div>
+      <div id="acct-keybox" class="keybox" hidden>
+        <p id="acct-keynote"></p>
+        <div id="acct-qr" class="qrbox" hidden></div>
+        <code id="acct-keytext"></code>
+        <div class="loadrow"><button type="button" id="acct-keycopy" class="ghostbtn">Copy</button><button type="button" id="acct-keydone" class="ghostbtn">I have written it down</button></div>
+      </div>
+      <div class="loadrow"><button type="button" id="board-open" class="ghostbtn">Leaderboard</button></div>
+      <p class="hint" id="acct-msg" aria-live="polite"></p>
+    </div>
+  </div>
+</dialog>
+<dialog id="boarddlg" class="sheet newdlg" aria-labelledby="boarddlg-title">
+  <div class="sheet-head"><h2 id="boarddlg-title">Leaderboard</h2><button type="button" id="boarddlg-close" class="btn">Close</button></div>
+  <div class="sheet-body setup">
+    <div class="seg" id="boardseg" role="radiogroup" aria-label="Board"></div>
+    <ol class="boardlist" id="board-list"></ol>
+    <p class="hint" id="board-note"></p>
+  </div>
+</dialog>
+<dialog id="sheet" class="sheet" aria-labelledby="sheet-title">
+  <div class="sheet-head"><h2 id="sheet-title">The rules of SGo<sup class="cite"><a href="#ref-1" data-ref="ref-1" aria-describedby="citepop-1">[1]</a><span class="citepop" id="citepop-1" role="tooltip">For a theoretical motivation of the game, see Yasha Savelyev, <a href="https://yashamon.github.io/web2/papers/sgo.pdf" target="_blank" rel="noopener"><i>Simultaneous Go via objective quantum reduction</i></a>.</span></sup></h2><button type="button" id="sheet-close" class="btn">Close</button></div>
+  <div class="sheet-body" id="sheet-body" tabindex="-1" autofocus>
+    <p class="lede">SGo is Go in which both players move at the same moment. When both choose the same point, the stone placed there may be a q-stone <svg class="sw" viewBox="-10 -10 20 20" aria-hidden="true"><circle r="9" fill="url(#gQ)"/></svg>: a third kind of stone, thought of as black and white at once. Captures follow Go, with extra conditions for what simultaneous moves make possible.</p>
+    <p class="note donly">These are the rules of the SGo paper. Rule 6.3 is this site’s.</p>
+    <p class="note allrules-only">These are the rules of the SGo paper; this page calls them rule D. Rules A and B change one rule each (section 8). Rule 6.3 is this site’s.</p>
+
+    <h3>1 · The board, the turn and the stones</h3>
+    <p class="rl" id="r-1.1"><b>1.1</b> Black and White play on an empty square board. Two points are next to each other when a line of the board joins them directly.</p>
+    <p class="rl" id="r-1.2"><b>1.2</b> Each turn both players choose an empty point, or pass, without seeing the other’s choice. Then both moves take effect at once.</p>
+    <p class="rl" id="r-1.3"><b>1.3</b> Every stone keeps the number of the turn it was placed on: its stamp. The capture rules read the stamps.</p>
+    <p class="rl" id="r-1.4"><b>1.4</b> There are three kinds of stone: black, white and q-stones (quantum stones). A q-stone may be thought of as black and white at once. It appears only when both players choose the same point (2.2).</p>
+    <p class="note qkey"><svg class="sw" viewBox="-10 -10 20 20" aria-hidden="true"><circle r="9" fill="url(#gQ)"/></svg> A q-stone is drawn red.</p>
+    <p class="rl" id="r-1.5"><b>1.5</b> There is no Ko rule, no suicide rule and no komi. Any empty point may be chosen.</p>
+
+    <h3>2 · Placing the stones</h3>
+    <p class="rl" id="r-2.1"><b>2.1</b> If the players do not choose the same point, each chosen stone is placed. A pass places nothing.</p>
+    <div class="ex" data-ex="e21"></div>
+    <p class="rl" id="r-2.2"><b>2.2</b> If both choose the same point, this is a conflict. One stone is placed there. The first of 2.2a, 2.2b and 2.2c that applies decides its kind. Groups and liberties are as in Go (3.1).</p>
+    <p class="rl sub" id="r-2.2a"><b>2.2a</b> If a black stone there would take the last liberty of a white group, or a white stone there the last liberty of a black group, a q-stone is placed. This is a trapping conflict.</p>
+    <div class="ex" data-ex="e22a"></div>
+    <p class="rl sub" id="r-2.2b"><b>2.2b</b> If the point is next to a black stone, and to no white stone and no q-stone, a black stone is placed. Likewise with black and white swapped.</p>
+    <div class="ex" data-ex="e22b"></div>
+    <p class="rl sub" id="r-2.2c"><b>2.2c</b> Otherwise a q-stone is placed. This covers a point next to both colors, a point next to a q-stone, and a point next to no stone.</p>
+    <div class="ex" data-ex="e22c"></div>
+    <p class="rl" id="r-2.3"><b>2.3</b> A q-stone is a stone, so its point is a liberty for no group. Only black and white groups are captured (rule 4), so a q-stone is never removed. A capture next to it can turn it black or white (5.2). From then on it is an ordinary stone.</p>
+
+    <h3>3 · Trapped</h3>
+    <p class="rl" id="r-3.1"><b>3.1</b> As in Go, the stones of one color fall into groups: two stones are in the same group when a path of neighboring stones of that color joins them. The q-stones fall into q-groups in the same way. A liberty of a group is an empty point next to it. A group or q-group with no liberty is trapped, and so is each of its stones.</p>
+    <p class="rl" id="r-3.2"><b>3.2</b> Take a trapped group or q-group. Let t be the largest stamp among its stones and the stones of any kind next to it. The group is trapped on turn t, and so are its stones. For the turn just played this means: a stone of that turn is in the group or next to it.</p>
+    <p class="rl" id="r-3.3"><b>3.3</b> A black stone is trapped by White when it is trapped. A q-stone is trapped by White when it would be trapped if it alone were a black stone, with the same stamp. Swap the colors for trapped by Black. The same with “on turn t” throughout defines trapped by White on turn t. A q-stone can be trapped by White, by Black, by both or by neither.</p>
+
+    <h3>4 · Captures</h3>
+    <p><span class="rlead">A white group is captured on this turn when 4.1 and 4.2 both hold, and at least one of 4.3, 4.4 and 4.5 holds. For a black group swap the colors.</span> “This turn” is the turn being resolved; later stages read it as earlier turns (5.4). 4.3 is the plain capture. 4.4 takes a group left standing earlier. 4.5 is the suicidal capture.</p>
+    <p class="rl" id="r-4.1"><b>4.1</b> The group is trapped.</p>
+    <p class="rl" id="r-4.2"><b>4.2</b> If a q-stone next to the group is also next to another trapped group, the other group is white too. Without this condition a q-stone could be next to captured groups of both colors, and 5.2 could not give it a color.</p>
+    <div class="ex" data-ex="e42"></div>
+    <p class="rl" id="r-4.3"><b>4.3</b> The group is trapped on this turn, and no black stone or q-stone next to it is trapped by White on this turn.</p>
+    <div class="ex" data-ex="e43"></div>
+    <p class="note">Two groups of different colors next to each other can both be trapped on the same turn. While both stay trapped, 4.3 fails for both, and so does 4.4 below. Only 4.5 can then capture one of them. This is a standoff: each group blocks the capture of the other.</p>
+    <div class="ex" data-ex="estand"></div>
+    <p class="rl" id="r-4.4"><b>4.4</b> No black stone or q-stone next to the group is trapped by White. Unlike 4.3, this names no turn. It takes a group left without liberties on an earlier turn or stage, once no stone next to it blocks the capture. Without 4.4 such a group could stand for the rest of the game.<span class="allrules-only"> Rule D only.</span></p>
+    <div class="ex" data-ex="e44" data-rule="D"></div>
+    <p class="rl" id="r-4.5"><b>4.5</b> Suicidal capture. The group is trapped on this turn. None of its stones has this turn’s stamp. Every group or q-group next to it that is trapped on this turn holds a black stone with this turn’s stamp. So a trapped q-group next to it makes 4.5 fail. As in Go, a stone placed where it has no liberty can capture this way.</p>
+    <div class="ex" data-ex="e45"></div>
+    <p class="note">A q-stone can block a capture too: it makes 4.2 or 4.4 fail for a trapped group next to it. The diagrams under 2.2a and 4.2 show this. Options can draw such a q-stone cyan.</p>
+
+    <h3>5 · Resolving a turn</h3>
+    <p class="rl" id="r-5.1"><b>5.1</b> All groups that rule 4 captures are removed at the same moment.</p>
+    <p class="rl" id="r-5.2"><b>5.2</b> Then each q-stone next to a removed white group turns black, and each q-stone next to a removed black group turns white. By 4.2 no q-stone is next to removed groups of both colors. The stone keeps its stamp.</p>
+    <div class="ex" data-ex="e52"></div>
+    <p class="rl" id="r-5.3"><b>5.3</b> Rule 4 and 5.1–5.2 are applied again until nothing changes.</p>
+    <p class="rl" id="r-5.4"><b>5.4</b> Stages. So far this is stage 1. Stage 2 repeats rule 4 and 5.1–5.3 with every “this turn” read as the turn before. Stage 3 reads it as the turn before that, and so on, each stage once. The first stage that removes nothing ends the turn. The paper calls the whole resolution the objective reduction. <span class="donly">The diagram replays the turn of the 4.4 example without 4.4, to show a stage at work: stage 2 takes the stone instead.</span><span class="allrules-only">The diagram replays the turn of the 4.4 example under rule A, where 4.4 does not exist: stage 2 takes the stone instead.</span></p>
+    <div class="ex" data-ex="e44" data-rule="A"></div>
+
+    <h3>6 · The end and the score</h3>
+    <p class="rl" id="r-6.1"><b>6.1</b> The game ends when the players agree to end it. This is the main way to end the game. As in Go, they may also agree to remove some black or white stones as dead. The game also ends when the board, stamps included, is unchanged after each of two turns in a row. It also ends when the board is full.</p>
+    <p class="rl" id="r-6.2"><b>6.2</b> The winner is decided by area, as under Chinese rules. The empty points fall into regions, as stones fall into groups (3.1). A region counts for Black when it is next to a black stone and to no white stone. It may be next to q-stones. Black’s area is the number of black stones plus the number of points in the regions that count for Black. Likewise for White. A q-stone counts for neither player. The larger area wins. Equal areas are a draw.</p>
+    <p class="rl" id="r-6.3"><b>6.3</b> On this site either player may offer to end the game (End game). Both players passing on the same turn opens the count too. Play stops, and the site marks the groups it judges dead; either player may change the marks. q-stones cannot be marked. The dead stones come off, and the area is counted as in 6.2. If both players agree to the same marking, the game ends with that count. If not, play resumes from the same turn. A player may also resign: the other player wins. A game may be played with a clock. Each player then has a bank of time, and a few seconds are added after every turn. Both clocks run from the start of a turn until the player’s move is played. A player whose time runs out loses. A game also ends at the turn cap, and is counted as it stands: 60 turns on 5×5, 120 on 7×7, 200 on 9×9, 250 on 11×11, 300 on 13×13 and 500 on 19×19.</p>
+
+    <h3 id="r-7">7 · More complex examples</h3>
+    <p class="note">From the paper, in its order. A turn’s moves are written Black/White. Stones without a number were on the board before turn 1.</p>
+    <h4>A cascade through the stages</h4>
+    <p>Turn 1 is C3/C4. Black tries to capture at C3, White at C4. Each move traps stones, but nothing is captured: a standoff (4.3). Turn 2 is B6/C6, a second standoff. The captures are now blocked across turns. Turn 3 is F6/F6. It is not a capture for White: the q-stone F6 blocks the capture of D6 E6. Turn 4 is F2/F2. It is a capture for White, since 4.3 holds. Its resolution cascades through the stages (5.4). Stage 1 removes F3 F4 F5, and F2 and F6 turn white. Stage 2 reads turn 3 as this turn. F6 blocks no more, and D6 E6 are captured. Stage 3 reads turn 2 and removes nothing: C5 and B5 block each other’s capture. So B5, C5, C4 and D4 stay trapped yet uncaptured: each capture is blocked by the others. This is an entangled analogue of seki, impossible in classical Go.</p>
+    <div class="ex" data-ex="p_cascade"></div>
+    <h4>A Ko</h4>
+    <p>SGo has no Ko rule. Turn 1 is F7/D6. White’s D6 captures D7. Black may recapture at D7. White can meet this on the same turn by playing D7 too. Turn 2 is D7/D7. The conflict is trapping, so it gives a q-stone (2.2a). The q-stone D7 blocks Black’s recapture of D6. Turn 3 is C5/C5. A white stone at C5 would take the last liberty of C6, so this conflict gives a q-stone too. Nothing blocks this capture: C6 is captured (4.3), and C5 turns white (5.2). D6 has a liberty again, so D7 blocks nothing now. It stays on the board. White need not defend this way. Then repetition is possible, as in Go without a Ko rule. The Ko fight remains open.</p>
+    <div class="ex" data-ex="p_ko"></div>
+    <h4>The group clause of 4.5</h4>
+    <p>4.5 tests the whole group next to the captured one, not its single stones. On the 4×4 board the turns A2/A4, A3/B4, C4/A1, C2/C3 have no conflict. Now B3/B2. Black’s B3 takes the last liberty of the old white pair A4 B4. White’s B2 takes the last liberty of the black group A2 A3 B3. That group is trapped by White on this turn, so 4.3 fails for the pair, and 4.5 decides. The pair is next to the group at two stones. A3 is old. B3 has this turn’s stamp. A test stone by stone would fail at A3. But 4.5 tests the group, and the group holds B3. So 4.5 holds, and the pair is captured. Classical Go agrees: in either order of the two moves the pair is captured.</p>
+    <div class="ex" data-ex="p_comp"></div>
+    <h4>Quantum effects</h4>
+    <p>The standoff of 4.3 again, after pass/C3, C2/C1 and B3/B2. C3 and C2 are trapped yet uncaptured, with no q-stone anywhere. Call the two orders of the moves B3 and B2 the branches. In one branch Black’s B3 has captured C3. In the other White’s B2 has captured C2. Now B1/A3. The resolution captures both B3 and C1 (4.3). In the first branch only C1 would be captured, in the second only B3. So the resolution makes a joint capture that no order of the moves makes.</p>
+    <div class="ex" data-ex="p_quantum"></div>
+    <h4>Life and death</h4>
+    <p>White cannot kill the black group. It has two eyes, A4 and A6, beside the q-stones A3 and A5. A white stone placed in either eye is captured at once. A conflict in either eye gives a q-stone (2.2c): the other eye is still a liberty, and the point is next to a q-stone. The group is alive outright. It lives even if Black fills one eye himself while White takes the other. Here that is A4/A6. Now the black group and White’s A6 are both trapped. The q-stone A5 is next to both, so 4.2 blocks both captures. With the two moves swapped, A3 and A5 both block.</p>
+    <div class="ex" data-ex="p_life"></div>
+    <h4>The count at the end</h4>
+    <p>The players have agreed to end the game, with the white stone E6 dead. It comes off before the count. White has 7 stones and 3 empty points: 10. The five q-stones count for neither player. No empty point is neutral, so Black has the rest: 7 × 7 − 10 − 5 = 34.</p>
+    <div class="ex" data-ex="p_count"></div>
+
+    <div class="allrules-only">
+    <h3>8 · Rules D, A and B</h3>
+    <p class="rl" id="r-D"><b>D</b> All of the above: the paper’s rules.</p>
+    <p class="rl" id="r-A"><b>A</b> Rule D without 4.4. A group left without liberties when its standoff partner frees itself can stay on the board for good; it is drawn faded.</p>
+    <p class="rl" id="r-B"><b>B</b> Rule A with a q-stone at every conflict, in place of 2.2.</p>
+    </div>
+
+    <h3>About this page</h3>
+    <p class="note">Click a turn in the log, or use the arrows under the board, to step through a game; Play from here continues it from the turn on view. Every game is saved after each turn, to your account when you are signed in to claude.ai, otherwise in this browser; Your games resumes or reviews them. Online games go through claude.ai: each move is sealed with a hash before either player’s move is shown. The games play in your browser. The rules engine is a port of the paper’s C++ engine and matched it on every turn of 600 test games on 9×9 and of 670 on the other boards.</p>
+
+    <h3>References</h3>
+    <ol class="refs"><li id="ref-1">For a theoretical motivation of the game, see Yasha Savelyev, <a href="https://yashamon.github.io/web2/papers/sgo.pdf" target="_blank" rel="noopener"><i>Simultaneous Go via objective quantum reduction</i></a>.</li></ol>
+  </div>
+</dialog>
+
+<script id="sgo-engine">
+/*ENGINE*/
+</script>
+<script id="sgo-znet">
+/*ZNET*/
+</script>
+<script id="sgo-zgpu">
+/*ZGPU*/
+</script>
+<script id="sgo-coach" type="text/plain">
+/*COACH*/
+</script>
+<script id="sgo-server">
+/*SERVER*/
+</script>
+<script id="znet-wasm" type="text/plain">/*WASM*/</script>
+<script id="engine-wasm" type="text/plain">/*ENGINEWASM*/</script>
+<script>
+/*MAIN*/
+</script>

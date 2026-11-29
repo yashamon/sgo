@@ -1,0 +1,21 @@
+[package]
+name = "sgo-engine"
+version = "0.1.0"
+edition = "2021"
+license = "AGPL-3.0-only"
+description = "The SGo engine of the app: rules, scoring, playouts, the Monte Carlo agents and the search of the nets"
+
+# no dependencies: the crate builds offline, and to WebAssembly with `cargo build --release --target wasm32-unknown-unknown`
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[profile.release]
+opt-level = 3
+
+# the WebAssembly build: cargo build --profile wasm --target wasm32-unknown-unknown
+[profile.wasm]
+inherits = "release"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
