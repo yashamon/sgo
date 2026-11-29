@@ -55,6 +55,25 @@ module.exports = {
     await click(p, i); await until(async () => (await rows(p)) > r0, 'the second click plays');
     await p.reload(); await until(async () => /Turn \d/.test(await msg(p)), 'the page back'); has(await msg(p), /choose a point/, 'the choice kept');
   },
+  'zen mode: a click on the board plays and leaves only the game, fitted to the window; Esc, the button and the end of the game bring the rest back': async (t) => {
+    const p = await open(t, { zen: true }); await p.setViewportSize({ width: 1000, height: 900 }); await newBot(p, { size: 5 });
+    const side = async () => Math.round((await p.locator('#board').boundingBox()).width), zen = () => p.evaluate(() => document.body.classList.contains('zen'));
+    const w0 = await side(); ok(!(await zen()) && (await p.locator('#new-open').isVisible()), 'the whole page at first');
+    await play(p, [12]);
+    ok(await zen(), 'zen mode after the click'); ok((await rows(p)) === 1, 'and the click played its move');
+    ok(!(await p.locator('#new-open').isVisible()) && !(await p.locator('#opt-open').isVisible()) && !(await p.locator('#turns').isVisible()) && !(await p.locator('.foot').isVisible()), 'the rest of the page is gone');
+    const w1 = await side(), bottom = async () => { const b = await p.locator('.bar.bottom').boundingBox(); return Math.round(b.y + b.height); }; // (the rules banner, when a turn has one, comes under these bars)
+    ok(w1 > w0 + 100, 'the board grew: ' + w0 + ' -> ' + w1); ok((await bottom()) <= 900, 'and the board with its bars fits the window: ' + (await bottom()));
+    ok((await p.locator('#pass').isVisible()) && (await p.locator('#msg').isVisible()), 'the game\'s own bars stay');
+    await p.keyboard.press('Escape'); ok(!(await zen()) && (await p.locator('#new-open').isVisible()) && (await side()) === w0, 'Esc: the page is back as it was');
+    await play(p, [6]); ok(await zen(), 'the next click: zen mode again'); await p.setViewportSize({ width: 1000, height: 700 });
+    await until(async () => (await side()) < w1 && (await bottom()) <= 700, 'a smaller window: the board follows (' + (await side()) + ', ' + (await bottom()) + ')');
+    await p.locator('#zen-exit').click(); ok(!(await zen()), 'the button under the game');
+    await play(p, [7]); ok(await zen(), 'zen mode'); await p.locator('#resign').click(); await p.locator('#resign').click();
+    await until(async () => /Game over/.test(await msg(p)), 'the resignation'); ok(!(await zen()) && (await p.locator('#new-open').isVisible()), 'the end of the game brings the page back');
+    await p.locator('#opt-open').click(); await p.locator('#optdlg .tog[data-pref="zen"]').click(); await p.locator('#optdlg-close').click();
+    await newBot(p, { size: 5 }); await play(p, [12]); ok(!(await zen()), 'the option off: no zen mode');
+  },
   'the footer: the source link everywhere; the Donate button on the site, and not inside the Android app': async (t) => {
     const p = await open(t);
     has(await p.locator('.foot').innerText(), /free and open source/, 'the line'); has(await p.locator('.foot a').getAttribute('href'), /^https:\/\/github\.com\/\w+\/\w+$/, 'the repository');

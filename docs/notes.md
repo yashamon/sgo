@@ -184,6 +184,14 @@ is Black. For spectators the players' pages also say the turn counts after which
 the start of the turn (`bk`) and that the game is over (`ov`). The clocks of a rated game are the referee's; those of
 a casual game are read from `bk` and the server's stamps, as the players' pages compute them.
 
+## Zen mode
+
+An option, on by default. A click on the board of a game in play (the click still plays its move) hides everything
+but the game: the header, New game, the turns, the saved games and the footer. The board then takes what the window
+gives: the window's height less the bars above and under the board (`fitZen` in `src/page/14-input.js`), or the
+window's width where that is less. Esc brings the rest back, and so do the button under the game and the end of the
+game. The replay bar is hidden with the rest. The browser tests run with the option off, except the test of zen mode.
+
 ## Donations
 
 The footer says that SGo is free and open source, with a link to the repository, in every form. Under it the website

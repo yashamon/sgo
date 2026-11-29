@@ -2,7 +2,7 @@
   // game: { id, rule, agent, userColor, aiColor, history, records (each with .after, the display after its turn), view,
   //         ended, reason, live }.  live = played against the opponent; a loaded record is not live until "Play from here".
   // rv: null = the live view; k = the replay view, the display after turn k (0 = the empty board).
-  var st = { prefs: { rule: 'D', opp: 'g48', color: 'black', size: 9, stamps: false, area: false, train: false, rated: false, cyan: false, oneclick: true, anim: false, sound: false, banner: true, clock: 'none', pv: 2 }, game: null, vs: 'bot', pm: 'find', seq: 0, askLeft: 2, coach: null, review: null,
+  var st = { prefs: { rule: 'D', opp: 'g48', color: 'black', size: 9, stamps: false, area: false, train: false, rated: false, cyan: false, oneclick: true, anim: false, sound: false, banner: true, zen: true, clock: 'none', pv: 2 }, game: null, zen: false, vs: 'bot', pm: 'find', seq: 0, askLeft: 2, coach: null, review: null,
     sel: -1, committed: null, aiReady: false, aiFrac: 0, animating: false, cursor: 40, kbd: false, hover: -1, rv: null, anim: 0 };
   var EMPTY_VIEW = { k: new Array(N).fill(0), s: new Array(N).fill(0), next: 1, ended: false };
   function loadSaved() { try { var raw = localStorage.getItem(KEY); return raw ? JSON.parse(raw) : null; } catch (e) { return null; } }

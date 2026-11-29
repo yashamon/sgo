@@ -16,9 +16,29 @@
     if (err) { $('loaderr').textContent = err; return; }
     showLoad(false);
   }
+  // ---------- zen mode (an option, on by default): a click on the board of a game in play hides everything but the
+  // game, and the board takes what the window gives: its height less the bars above and under the board. Esc, the
+  // button under the game and the end of the game bring the rest back (renderPanels). ----------
+  function fitZen() {
+    if (!st.zen) return;
+    var t = document.querySelector('.table'), cs = getComputedStyle(document.body);
+    for (var n = 0; n < 2; n++) { // twice: the bars may wrap otherwise at the new width
+      var bars = t.querySelector('.bar.top').offsetHeight + t.querySelector('.bar.bottom').offsetHeight + $('zenbar').offsetHeight;
+      t.style.setProperty('--bw', Math.max(280, Math.floor(window.innerHeight - bars - 3 * 12 - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 4)) + 'px');
+    }
+  }
+  function setZen(on) {
+    on = !!on; if (st.zen === on) return;
+    st.zen = on; document.body.classList.toggle('zen', on); $('zenbar').hidden = !on;
+    if (on) { fitZen(); window.scrollTo(0, 0); } else document.querySelector('.table').style.removeProperty('--bw');
+  }
+  function zenEnter() { var g = st.game; if (st.prefs.zen && !st.zen && g && g.live && !g.ended && st.rv === null) setZen(true); }
   function wire() {
     var board = $('board');
-    board.addEventListener('click', function (e) { st.kbd = false; clickPoint(pointAt(e)); drawHover(); });
+    board.addEventListener('click', function (e) { st.kbd = false; var i = pointAt(e); zenEnter(); clickPoint(i); drawHover(); }); // (the point is read before the board moves)
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && st.zen && !document.querySelector('dialog[open]')) setZen(false); });
+    $('zen-exit').addEventListener('click', function () { setZen(false); });
+    window.addEventListener('resize', fitZen);
     board.addEventListener('pointermove', function (e) { if (e.pointerType !== 'mouse') return; var i = pointAt(e); if (i !== st.hover) { st.hover = i; drawHover(); } });
     board.addEventListener('pointerleave', function () { st.hover = -1; drawHover(); });
     board.addEventListener('blur', function () { st.kbd = false; drawHover(); });

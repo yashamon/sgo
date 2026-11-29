@@ -3,11 +3,16 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>SGo</title>
 <meta name="description" content="Play simultaneous Go (SGo) against the self-play nets and Monte Carlo agents of the SGo paper, or against a person online, on boards from 5x5 to 19x19, with an illustrated rules sheet.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<script>/* the fonts: added by script, so the page paints at once in its fallback fonts and never waits for fonts.googleapis.com */
-(function () { var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Shippori+Mincho+B1:wght@600;800&display=swap'; document.head.appendChild(l); })();</script>
-<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Shippori+Mincho+B1:wght@600;800&display=swap"></noscript>
+<style>/* the fonts: files of this site (tools/get_fonts.mjs) */
+@font-face { font-family: 'IBM Plex Mono'; font-style: normal; font-weight: 400; font-display: swap; src: url(/fonts/ibm-plex-mono-400.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'IBM Plex Mono'; font-style: normal; font-weight: 500; font-display: swap; src: url(/fonts/ibm-plex-mono-500.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'IBM Plex Mono'; font-style: normal; font-weight: 600; font-display: swap; src: url(/fonts/ibm-plex-mono-600.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'IBM Plex Sans'; font-style: normal; font-weight: 400; font-display: swap; src: url(/fonts/ibm-plex-sans-400.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'IBM Plex Sans'; font-style: normal; font-weight: 500; font-display: swap; src: url(/fonts/ibm-plex-sans-500.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'IBM Plex Sans'; font-style: normal; font-weight: 600; font-display: swap; src: url(/fonts/ibm-plex-sans-600.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Shippori Mincho B1'; font-style: normal; font-weight: 600; font-display: swap; src: url(/fonts/shippori-mincho-b1-600.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Shippori Mincho B1'; font-style: normal; font-weight: 800; font-display: swap; src: url(/fonts/shippori-mincho-b1-800.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+</style>
 <script>try { document.documentElement.setAttribute('data-theme', localStorage.getItem('sgo-theme') === 'light' ? 'light' : 'dark'); } catch (e) { document.documentElement.setAttribute('data-theme', 'dark'); }</script>
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#101513">
@@ -99,6 +104,13 @@ button { font: inherit; color: inherit; }
   .table { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 16px); }
 }
 
+/* zen mode (an option): a click on the board hides everything but the game, and the board fits the window (--bw is then set by the page, fitZen) */
+body.zen { padding-block: 8px; }
+body.zen .arena { display: block; max-width: none; }
+body.zen .head, body.zen .play, body.zen .log, body.zen .games, body.zen .foot, body.zen #replaybar { display: none; }
+body.zen .table { position: static; }
+.zenbar { width: min(100%, var(--bw)); margin: 0; text-align: right; } .zenbar[hidden] { display: none; }
+
 /* the title */
 .brand { display: flex; align-items: center; gap: 12px; }
 .brand .mark { width: 34px; height: 34px; flex: none; }
@@ -189,7 +201,7 @@ button { font: inherit; color: inherit; }
 .widebtn { width: 100%; }
 .foot { display: grid; gap: 8px; justify-items: end; text-align: right; align-self: end; color: var(--muted); font-size: 13px; }
 .foot p { margin: 0; } .foot a { color: var(--accent); }
-.donatebtn { min-height: 36px; padding: 6px 16px; }
+.donatebtn { min-height: 42px; padding: 8px 24px; font-size: 15px; }
 a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .btcaddr { font-family: var(--font-mono); font-size: 13px; overflow-wrap: anywhere; user-select: all; min-width: 0; }
 .sheet.newdlg { width: min(560px, calc(100vw - 24px)); }
@@ -500,6 +512,7 @@ body.allrules .donly { display: none !important; }
       <span id="lg-left"><i class="st lo"></i>left over from a standoff (rule D captures these)</span>
       <span id="lg-cy" hidden><i class="st cy"></i>a q-stone that blocks a capture (rules 4.2, 4.4)</span>
     </div>
+    <p class="zenbar" id="zenbar" hidden><button type="button" id="zen-exit" class="ghostbtn" title="Show the rest of the page again (Esc)">Exit zen mode</button></p>
   </section>
 
   <section class="play" aria-label="Play">
@@ -531,7 +544,7 @@ body.allrules .donly { display: none !important; }
 
   <footer class="foot">
     <p>SGo is free and open source. <a href="https://github.com/yashamon/sgo" target="_blank" rel="noopener">GitHub</a></p>
-    <button type="button" id="donate-open" class="btn donatebtn" aria-haspopup="dialog" hidden>Donate</button>
+    <button type="button" id="donate-open" class="btn primary donatebtn" aria-haspopup="dialog" hidden>Donate</button>
   </footer>
 
 </main>
@@ -634,6 +647,7 @@ body.allrules .donly { display: none !important; }
       <div class="optrow"><div><span class="optname" id="opt-anim">Animation</span><p class="hint">Show the stones landing, then the captures. <b class="warn">Slower: every turn then takes about half a second longer, a full second with captures.</b> Off: the turn appears at once.</p></div><button type="button" class="tog" data-pref="anim" aria-pressed="false" aria-labelledby="opt-anim">Off</button></div>
       <div class="optrow"><div><span class="optname" id="opt-sound">Sound</span><p class="hint">A knock when the stones land, and a lower one for a capture.</p></div><button type="button" class="tog" data-pref="sound" aria-pressed="false" aria-labelledby="opt-sound">Off</button></div>
       <div class="optrow"><div><span class="optname" id="opt-banner">Rules banner</span><p class="hint">Under the board, say which rules acted on the turn.</p></div><button type="button" class="tog" data-pref="banner" aria-pressed="false" aria-labelledby="opt-banner">Off</button></div>
+      <div class="optrow"><div><span class="optname" id="opt-zen">Zen mode</span><p class="hint">A click on the board of a game in play hides everything but the game and fits the board to the window. Esc brings the rest back, and so does the end of the game.</p></div><button type="button" class="tog" data-pref="zen" aria-pressed="false" aria-labelledby="opt-zen">Off</button></div>
     </div>
     <div class="field" id="on-name-row" hidden>
       <label class="label" for="on-name">Your name online</label>
@@ -2094,7 +2108,7 @@ function sgoMain() {
   // game: { id, rule, agent, userColor, aiColor, history, records (each with .after, the display after its turn), view,
   //         ended, reason, live }.  live = played against the opponent; a loaded record is not live until "Play from here".
   // rv: null = the live view; k = the replay view, the display after turn k (0 = the empty board).
-  var st = { prefs: { rule: 'D', opp: 'g48', color: 'black', size: 9, stamps: false, area: false, train: false, rated: false, cyan: false, oneclick: true, anim: false, sound: false, banner: true, clock: 'none', pv: 2 }, game: null, vs: 'bot', pm: 'find', seq: 0, askLeft: 2, coach: null, review: null,
+  var st = { prefs: { rule: 'D', opp: 'g48', color: 'black', size: 9, stamps: false, area: false, train: false, rated: false, cyan: false, oneclick: true, anim: false, sound: false, banner: true, zen: true, clock: 'none', pv: 2 }, game: null, zen: false, vs: 'bot', pm: 'find', seq: 0, askLeft: 2, coach: null, review: null,
     sel: -1, committed: null, aiReady: false, aiFrac: 0, animating: false, cursor: 40, kbd: false, hover: -1, rv: null, anim: 0 };
   var EMPTY_VIEW = { k: new Array(N).fill(0), s: new Array(N).fill(0), next: 1, ended: false };
   function loadSaved() { try { var raw = localStorage.getItem(KEY); return raw ? JSON.parse(raw) : null; } catch (e) { return null; } }
@@ -2849,7 +2863,7 @@ function sgoMain() {
       (person ? 'The clocks start when the opponent joins.' : 'Only your clock runs, and it starts after the first turn.');
     $('new-open').classList.toggle('nudge', !!g && (g.ended || isStaged()));
   }
-  function renderPanels() { renderTop(); renderAI(); renderMsg(); renderReplay(); renderLog(); renderSetup(); renderGames(); renderFired(); renderOnline(); renderCoach(); renderAna(); renderScore(); }
+  function renderPanels() { if (st.zen && (!st.prefs.zen || !st.game.live || st.game.ended)) setZen(false); /* zen mode lasts while a game is in play */ renderTop(); renderAI(); renderMsg(); renderReplay(); renderLog(); renderSetup(); renderGames(); renderFired(); renderOnline(); renderCoach(); renderAna(); renderScore(); }
   function render() { if (!st.game) return; drawCurrent(); drawHover(); renderPanels(); }
 
   function recordText() {
@@ -3780,9 +3794,29 @@ function sgoMain() {
     if (err) { $('loaderr').textContent = err; return; }
     showLoad(false);
   }
+  // ---------- zen mode (an option, on by default): a click on the board of a game in play hides everything but the
+  // game, and the board takes what the window gives: its height less the bars above and under the board. Esc, the
+  // button under the game and the end of the game bring the rest back (renderPanels). ----------
+  function fitZen() {
+    if (!st.zen) return;
+    var t = document.querySelector('.table'), cs = getComputedStyle(document.body);
+    for (var n = 0; n < 2; n++) { // twice: the bars may wrap otherwise at the new width
+      var bars = t.querySelector('.bar.top').offsetHeight + t.querySelector('.bar.bottom').offsetHeight + $('zenbar').offsetHeight;
+      t.style.setProperty('--bw', Math.max(280, Math.floor(window.innerHeight - bars - 3 * 12 - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 4)) + 'px');
+    }
+  }
+  function setZen(on) {
+    on = !!on; if (st.zen === on) return;
+    st.zen = on; document.body.classList.toggle('zen', on); $('zenbar').hidden = !on;
+    if (on) { fitZen(); window.scrollTo(0, 0); } else document.querySelector('.table').style.removeProperty('--bw');
+  }
+  function zenEnter() { var g = st.game; if (st.prefs.zen && !st.zen && g && g.live && !g.ended && st.rv === null) setZen(true); }
   function wire() {
     var board = $('board');
-    board.addEventListener('click', function (e) { st.kbd = false; clickPoint(pointAt(e)); drawHover(); });
+    board.addEventListener('click', function (e) { st.kbd = false; var i = pointAt(e); zenEnter(); clickPoint(i); drawHover(); }); // (the point is read before the board moves)
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && st.zen && !document.querySelector('dialog[open]')) setZen(false); });
+    $('zen-exit').addEventListener('click', function () { setZen(false); });
+    window.addEventListener('resize', fitZen);
     board.addEventListener('pointermove', function (e) { if (e.pointerType !== 'mouse') return; var i = pointAt(e); if (i !== st.hover) { st.hover = i; drawHover(); } });
     board.addEventListener('pointerleave', function () { st.hover = -1; drawHover(); });
     board.addEventListener('blur', function () { st.kbd = false; drawHover(); });
