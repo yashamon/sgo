@@ -165,6 +165,36 @@ Ratings are Glicko-2 with Lichess's settings (1500 at the start, deviation 500, 
 games or more and a rated game in the last thirty days. Accounts and ratings live in one Durable Object (`Accounts`).
 Delete account, in the account's dialog, removes the account at once, with its saved games; `/delete-account.html` says how (Google Play asks for it).
 
+## Watching
+
+Website only. Watch a game, under New game, lists the online games in progress, the highest rated first: the mean of
+the two players' ratings on that board; the one rating where only one player has an account; games between players
+without accounts last. A game's room tells the list when the host has paired a guest and both are here, and takes the
+game off when it is over or a player has left (`liveOf` in `worker/src/room.js`; the list is kept with the accounts,
+`GET /api/live`). A rated game stays listed while its referee has no result. An entry no room renewed for three hours
+is dropped, and a spectator who comes to a room makes it say its state again, so an entry left by a room that died
+clears itself.
+
+A spectator joins the game's room on a connection marked as watching (`w=1`). The server takes no message from it and
+does not list it; the players see only how many are watching. A room takes sixty spectators, apart from its players'
+eight connections. The spectator's page reads what the players' pages publish to each other (`src/page/13w-watch.js`):
+the moves revealed, the seal of the turn in hand, the count, a resignation, a loss on time, and in a rated game the
+referee's view. So a move is seen when both players have revealed it, never before. The board is the host's: the host
+is Black. For spectators the players' pages also say the turn counts after which play resumed (`rm`), the clocks at
+the start of the turn (`bk`) and that the game is over (`ov`). The clocks of a rated game are the referee's; those of
+a casual game are read from `bk` and the server's stamps, as the players' pages compute them.
+
+## Donations
+
+The footer says that SGo is free and open source, with a link to the repository, in every form. Under it the website
+has a Donate button. Its dialog leads to PayPal's donation page, where the donor chooses the amount and one time,
+monthly or yearly, and pays with a PayPal account or a card. The dialog says that a monthly or yearly donation is
+cancelled in the donor's PayPal account. The button is hidden inside the Android app: Google Play's Payments policy forbids an app to
+lead its users to another way of paying, and it counts links in a web view. The page takes itself to be in the app
+when the visit came from it (the referrer of a Trusted Web Activity is `android-app://<package>`; the page keeps that
+for the tab), or, to be safe, on Android in a window of its own. The claude.ai artifact does not show the button
+either. A donation buys nothing in the game: under the same policy a badge or a feature would make it a purchase.
+
 ## Clock
 
 A new game can have a clock: minutes for the game, plus seconds added after every turn (3+5, 5+5, 10+10, 20+15). Both

@@ -51,6 +51,42 @@ module.exports = {
     const swap = (r) => r.split('\n').slice(1).map((l) => { const m = /^(\d+) (\S+) (\S+)$/.exec(l); return m ? m[1] + ' ' + m[3] + ' ' + m[2] : l.replace(/([BW])\+/, (x, c) => (c === 'B' ? 'W' : 'B') + '+'); }).join('|');
     ok((await record(H)).split('\n').slice(1).join('|') === swap(await record(G)), 'the two records are mirror images');
   },
+  'watching: a third browser finds the game in the list and follows its turns, its count and its end': async (t) => {
+    const H = await open(t), G = await open(t), W = await open(t); await pair(H, G, { size: 5, clock: '3+5' });
+    await turn(H, G, 12, 7);
+    const hn = await H.evaluate(() => window.SGO_STANDALONE.name()), gn = await G.evaluate(() => window.SGO_STANDALONE.name());
+    await W.locator('#watch-open').click();
+    await until(async () => (await W.locator('#watch-list button[data-watch]').count()) === 1, 'the game in the list');
+    const row = await W.locator('#watch-list').innerText(); ok(row.includes(hn + ' – ' + gn), 'the players, the host first: ' + row); has(row, /5×5 · clock 3\+5 · casual/, 'the board and the clock');
+    await W.locator('#watch-list button[data-watch]').click();
+    await until(async () => (await rows(W)) === 1 && (await st(W)).startsWith('Watching ' + hn + ' – ' + gn), 'the game on the spectator\'s page (' + (await st(W)) + ')');
+    const same = async () => JSON.stringify((await board(W)).occ) === JSON.stringify((await board(H)).occ);
+    ok(await same(), 'the host\'s board'); ok((await W.locator('#pl-b').innerText()).includes(hn) && (await W.locator('#pl-w').innerText()).includes(gn), 'the host is Black');
+    ok(!(await W.locator('#play').isVisible()) && !(await W.locator('#pass').isVisible()) && !(await W.locator('#resign').isVisible()) && !(await W.locator('#endbtn').isVisible()), 'a spectator has no moves');
+    await until(async () => /1 watching/.test(await st(H)) && /1 watching/.test(await st(G)), 'the players see that one is watching');
+    await until(async () => (await W.locator('#clk-b').isVisible()) && (await W.locator('#clk-w').isVisible()), 'both clocks');
+    has(await W.locator('#clk-b').innerText(), /^[23]:\d\d$/, 'Black\'s clock'); ok(/run/.test(await W.locator('#clk-b').getAttribute('class')), 'and it runs');
+    await click(H, 6);
+    await until(async () => (await msg(W)).includes(hn + ' has chosen'), 'the seal is seen, not the move (' + (await msg(W)) + ')'); ok((await rows(W)) === 1, 'no turn yet');
+    ok(!/run/.test(await W.locator('#clk-b').getAttribute('class')) && /run/.test(await W.locator('#clk-w').getAttribute('class')), 'Black\'s clock stopped at the seal; White\'s runs');
+    await click(G, 8);
+    await until(async () => (await rows(W)) === 2 && (await same()), 'the turn, once both have revealed');
+    has(await W.locator('#last').innerText(), new RegExp(hn + ' B2 · ' + gn + ' D2'), 'the turn\'s line');
+    await click(W, 0); await sleep(300); ok((await rows(W)) === 2 && !/selected|You play/.test(await msg(W)), 'a click on the board plays nothing');
+    await H.locator('#endbtn').click();
+    await until(async () => /Click a group/.test(await H.locator('#sc-body').innerText()) && /Click a group/.test(await G.locator('#sc-body').innerText()), 'the count', 60000);
+    await until(async () => /^Counting/.test(await msg(W)) && /The players mark the dead stones/.test(await W.locator('#sc-body').innerText()), 'the count on the spectator\'s page');
+    ok(!(await W.locator('#sc-agree').isVisible()) && !(await W.locator('#sc-resume').isVisible()), 'to read, not to answer');
+    ok((await W.locator('#marks .deadx').count()) === (await H.locator('#marks .deadx').count()), 'the same dead stones');
+    await H.locator('#sc-agree').click(); await until(async () => (await W.locator('#sc-body').innerText()).includes(hn + ' agrees'), 'who agrees');
+    await G.locator('#sc-agree').click();
+    await until(async () => /Game over/.test(await msg(H)) && /Game over/.test(await msg(W)), 'the agreed end');
+    const mh = /a draw|by (\d+)/.exec(await msg(H)), mw = /a draw|by (\d+)/.exec(await msg(W)); ok(mh && mw && mh[0] === mw[0], 'the same count: ' + (await msg(H)) + ' | ' + (await msg(W)));
+    ok(/you win/.test(await msg(H)) ? (await msg(W)).includes(hn + ' wins') : /wins by/.test(await msg(H)) ? (await msg(W)).includes(gn + ' wins') : true, 'and the same winner');
+    await W.locator('#watch-open').click(); await until(async () => /No games are being played/.test(await W.locator('#watch-list').innerText()), 'a finished game leaves the list');
+    await W.locator('#watchdlg-close').click(); await W.locator('#on-status .on-unwatch').click();
+    await until(async () => !/Watching/.test(await st(W).catch(() => '')) && /Turn 1/.test(await msg(W)) && (await W.locator('#pass').isVisible()), 'Stop watching: back to a game of one\'s own');
+  },
   'the rules banner: a rule number shows its rule on hover and opens it in the rules sheet on a click': async (t) => {
     const H = await open(t), G = await open(t); await pair(H, G, { size: 5 });
     await turn(H, G, 1, 0); await turn(H, G, 5, 12); // the guest's stone in the corner is taken

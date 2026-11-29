@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { ROOM_RE, LIMITS, cleanName, playerId, newAttachment, opened, handle, closed, alarmed } from '../worker/src/room.js';
+import { ROOM_RE, cleanName, playerId, newAttachment, admits, opened, handle, closed, alarmed } from '../worker/src/room.js';
 import { makeAccounts } from '../worker/src/accounts.js';
 import SGOW from '../worker/src/engine_gen.js'; // made by tools/build.py
 
@@ -22,13 +22,14 @@ const accounts = makeAccounts({ get: async (k) => (data.has(k) ? structuredClone
   list: async (prefix) => new Map([...data].filter(([k]) => k.startsWith(prefix)).map(([k, v]) => [k, structuredClone(v)])) });
 const ENGINE = SGOW.createSync(fs.readFileSync(path.join(HERE, '..', 'worker', 'src', 'engine.wasm')));
 // a game room's rated game: the referee's state, its alarm, and a queue so that the room's events do not overlap
-const refs = new Map(), alarms = new Map(), queues = new Map();
+const refs = new Map(), alarms = new Map(), queues = new Map(), lives = new Map(); // lives: what each room last told the list of games in progress
 function run(room, f) { const p = (queues.get(room) || Promise.resolve()).then(f, f); queues.set(room, p.then(() => {}, () => {})); return p; }
 function platform(room) {
   const code = room === 'lobby' ? null : room.slice(4), conns = () => [...(rooms.get(room) || [])];
   const env = { code, accounts, engine: (size) => ENGINE.SGO.make(size),
     ref: { get: async () => refs.get(room) || null, put: async (r) => { refs.set(room, r); }, del: async () => { refs.delete(room); } },
-    alarm: (t) => { clearTimeout(alarms.get(room)); if (t) alarms.set(room, setTimeout(() => run(room, () => alarmed(conns, env)), Math.max(0, t - Date.now()))); } };
+    alarm: (t) => { clearTimeout(alarms.get(room)); if (t) alarms.set(room, setTimeout(() => run(room, () => alarmed(conns, env)), Math.max(0, t - Date.now()))); },
+    live: async (info, force) => { const s = JSON.stringify(info); if (!force && s === (lives.get(room) || 'null')) return; lives.set(room, s); await accounts.live({ code, info }); } };
   return env;
 }
 function readBody(req) { return new Promise((res) => { let s = ''; req.on('data', (d) => { s += d; if (s.length > 8000) req.destroy(); }); req.on('end', () => res(s)); req.on('error', () => res('')); }); }
@@ -65,8 +66,8 @@ server.on('upgrade', async (req, sock) => {
   const room = url.searchParams.get('room') || '', secret = url.searchParams.get('s') || '';
   if (url.pathname !== '/ws' || !ROOM_RE.test(room) || !/^[0-9a-f]{32}$/.test(secret)) { sock.end('HTTP/1.1 400 Bad Request\r\n\r\n'); return; }
   const set = rooms.get(room) || new Set(); rooms.set(room, set);
-  const att = newAttachment(room, await playerId(secret), cleanName(url.searchParams.get('n')));
-  if (set.size >= LIMITS[att.kind]) { sock.end('HTTP/1.1 429 Too Many Requests\r\n\r\n'); return; }
+  const att = newAttachment(room, await playerId(secret), cleanName(url.searchParams.get('n')), url.searchParams.get('w') === '1');
+  if (!admits([...set].map((c) => c.att), att)) { sock.end('HTTP/1.1 429 Too Many Requests\r\n\r\n'); return; }
   const accept = crypto.createHash('sha1').update(req.headers['sec-websocket-key'] + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
   sock.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ' + accept + '\r\n\r\n');
   const me = { att, send: (t) => sock.write(frame(t)), save: (a) => { me.att = a; } };
@@ -93,7 +94,7 @@ server.on('upgrade', async (req, sock) => {
     }
   });
   sock.on('close', bye); sock.on('error', bye);
-  opened(me, conns);
+  run(room, () => opened(me, conns, platform(room)));
 });
 
 server.listen(PORT, () => console.log('SGo dev server on http://localhost:' + PORT));

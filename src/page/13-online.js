@@ -43,6 +43,11 @@
     if (g.rs) p.rs = true; // I resigned
     if (g.role === 'host') { p.rule = g.rule; p.size = g.size; p.hc = g.myColor === S.B ? 'b' : 'w'; p.pair = g.oppPeer || null; p.tc = g.clk ? g.clk.key : null; }
     if (g.rated) p.rt = 1; // a rated game: the host asks for it, the guest joined it as such (the server wants both)
+    // for spectators and the site's list of games in progress (13w-watch.js): the turn counts after which play
+    // resumed; the clocks at the start of the turn in hand (m: mine, o: the opponent's, h: held, s: started); the end
+    if (g.resumes && g.resumes.length) p.rm = g.resumes.slice(-20);
+    var c = g.clk, game = st.game; if (c && game && game.online && !game.watch) p.bk = { k: game.records.length, m: Math.round(c.my), o: Math.round(c.op), h: c.held !== null ? 1 : 0, s: c.ts ? 1 : 0 };
+    if (g.finished) p.ov = 1;
     net.nr.presence(p).then(null, function () {});
   }
   function lobbyOpen(on) {
@@ -174,6 +179,7 @@
     }, function (e) { net.msg = 'Could not join (' + ((e && e.code) || 'error') + ').'; net.g = null; renderOnline(); });
   }
   function netLeave() {
+    watchLeave(); // a game watched is left too
     var g = net.g; if (!g) return;
     if (net.nr) { try { net.nr.leave(); } catch (e) {} }
     if (g.role === 'host') lobbyOpen(false);
@@ -396,7 +402,7 @@
         g.myMoves.push(mine); g.oppMoves.push(om); g.ck = null; g.finished = game.h.ended && rec.reason !== 'pass';
         netSave(); netPublish();
         applyTurn(game, rec);
-        if (g.clk) netSave(); // the clock of the new turn
+        if (g.clk) { netSave(); netPublish(); } // the clock of the new turn (said for spectators too)
         if (game.ended) renderOnline();
         netScoreSync(); netStep();
       });
@@ -422,9 +428,10 @@
     else if (g && game && game.online) {
       if (!net.oppHere && !g.oppPeer && g.role === 'host') status = 'Your game <b class="gcode">' + g.code.toUpperCase() + '</b> is open. It starts when someone joins: share the code' + (HOST ? ', or the link. <button type="button" class="ghostbtn on-link">Copy invite link</button>' : '.');
       else if (!net.oppHere) status = 'Game ' + g.code.toUpperCase() + ' · ' + (g.role === 'guest' && !g.rule ? 'looking for the host…' : net.elsewhere ? 'open in another tab of yours; play it there.' : 'the opponent is away; the game waits.');
-      else status = 'Game ' + g.code.toUpperCase() + ' · ' + ratedLine(g) + 'playing ' + esc(oppName(game)) + (game.ended ? ' · finished' : '');
+      else status = 'Game ' + g.code.toUpperCase() + ' · ' + ratedLine(g) + 'playing ' + esc(oppName(game)) + (game.ended ? ' · finished' : '') + (net.nr && net.nr.watching && net.nr.watching() ? ' · ' + net.nr.watching() + ' watching' : '');
       if (net.oppHere === false && g.ref && g.ref.result) status = 'Game ' + g.code.toUpperCase() + ' · ' + ratedLine(g) + 'finished';
     }
+    if (wt) status = watchStatus();
     if (!status && net.away) status = 'Your game ' + net.away.toUpperCase() + ' moved to another tab. <button type="button" class="ghostbtn on-here">Play it here</button>';
     var sh = net.bad ? '<span class="err">' + esc(net.bad) + '</span>' : (status || esc(net.msg || ''));
     side.innerHTML = sh; side.hidden = !sh; // under the New game button

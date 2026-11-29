@@ -52,6 +52,10 @@ This needs a Cloudflare account, and `npx wrangler login` once. The address is s
 [docs/notes.md](docs/notes.md) has the details: online play, the count, accounts and rated games, the clock, the engine
 and its tests, and the measurements.
 
+## Support
+
+SGo is free and has no ads. You can [support its development](https://www.paypal.com/donate/?hosted_button_id=WDGQAJ5A8H4WG), one time or monthly.
+
 ## Licence
 
 AGPL-3.0 (see `LICENSE`). Whoever runs a changed version of the site or of its server for others must offer them its

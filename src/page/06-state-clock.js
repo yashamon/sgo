@@ -78,6 +78,7 @@
     if ((woke || off) && c && c.op !== null) c.blind = true;
     tickAt = now; if (!c) return;
     renderClocks();
+    if (g.watch) return; // a game watched: its players and the server keep the time
     if (!g.live || g.ended || g.scoring || !c.ts || c.held !== null || now - wokeAt < 1000) return; // just back: what the opponent sent meanwhile is read first
     var used = clockUsed(c);
     if (c.mine === null && c.my - used <= 0) { if (g.online && net.g) net.g.tl = { k: g.records.length }; timeOver(g.userColor); }

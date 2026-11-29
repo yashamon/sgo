@@ -71,7 +71,7 @@
     if (!g || g.ended || (g.history.length === 0 && st.committed === null)) startFromPrefs();
     else { save(); renderSetup(); }
   }
-  function canAct() { var g = st.game; return !!g && g.live && !g.ended && !g.scoring && st.committed === null && !st.animating && st.rv === null; }
+  function canAct() { var g = st.game; return !!g && g.live && !g.watch && !g.ended && !g.scoring && st.committed === null && !st.animating && st.rv === null; }
   function clickPoint(i) {
     var g = st.game;
     if (g && g.scoring && st.rv === null) { toggleDead(i); return; }

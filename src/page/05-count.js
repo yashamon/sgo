@@ -70,7 +70,7 @@
     if (judgeWait[m.req]) judgeWait[m.req](m);
   }
   function enterScoring(from, by) {
-    var g = st.game; if (!g || g.scoring || g.ended || !g.live) return;
+    var g = st.game; if (!g || g.scoring || g.ended || !g.live || g.watch) return;
     if (!g.online) send({ type: 'stop' });
     if (g.clk) clockHold(g.clk); // the clocks wait while the players count
     st.committed = null; st.sel = -1; st.aiReady = false; st.aiFrac = 0; st.coach = null;
@@ -85,7 +85,7 @@
   }
   // Resign: the first click arms the button for four seconds, the second gives the game up
   function resign() {
-    var g = st.game; if (!g || !g.live || g.ended || g.scoring) return;
+    var g = st.game; if (!g || !g.live || g.watch || g.ended || g.scoring) return;
     if (!st.resignArm || Date.now() - st.resignArm > 4000) {
       var at = st.resignArm = Date.now(); renderScore();
       setTimeout(function () { if (st.resignArm === at) { st.resignArm = 0; renderScore(); } }, 4000); return;
@@ -138,11 +138,12 @@
   function countText(d) { var n = (d || []).length; return n === 0 ? 'no stones' : n === 1 ? 'one stone' : n + ' stones'; }
   function renderScore() {
     var g = st.game, box = $('scorebox'), sc = g && g.scoring;
-    $('endbtn').hidden = !(g && g.live && !g.ended && !sc);
-    var rb = $('resign'); rb.hidden = !(g && g.live && !g.ended && !sc && (!g.online || (net.g && (net.g.oppPeer || net.g.oppMoves.length))));
+    $('endbtn').hidden = !(g && g.live && !g.watch && !g.ended && !sc);
+    var rb = $('resign'); rb.hidden = !(g && g.live && !g.watch && !g.ended && !sc && (!g.online || (net.g && (net.g.oppPeer || net.g.oppMoves.length))));
     rb.textContent = st.resignArm ? 'Resign: sure?' : 'Resign'; rb.classList.toggle('armed', !!st.resignArm);
     $('endbtn').disabled = !(canAct() && (!g.online || net.oppHere));
     box.hidden = !sc || st.rv !== null; if (box.hidden) return;
+    $('sc-agree').parentNode.hidden = !!g.watch; if (g.watch) { watchScore(g); return; } // a spectator reads the count
     var opp = oppName(g), a = areaWith(g.view.k, sc.dead), body;
     $('sc-head').textContent = 'Counting · ' + (sc.from === 'pass' ? 'both passed' : sc.by === 'you' ? 'you offered to end the game' : opp + ' offered to end the game');
     if (sc.state === 'judging') body = '<p>Estimating which stones are dead…' + (sc.turns ? ' The net g48 plays the position out: turn ' + sc.turns + '.' : '') + '</p>';

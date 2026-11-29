@@ -55,6 +55,16 @@ module.exports = {
     await click(p, i); await until(async () => (await rows(p)) > r0, 'the second click plays');
     await p.reload(); await until(async () => /Turn \d/.test(await msg(p)), 'the page back'); has(await msg(p), /choose a point/, 'the choice kept');
   },
+  'the footer: the source link everywhere; the Donate button on the site, and not inside the Android app': async (t) => {
+    const p = await open(t);
+    has(await p.locator('.foot').innerText(), /free and open source/, 'the line'); has(await p.locator('.foot a').getAttribute('href'), /^https:\/\/github\.com\/\w+\/\w+$/, 'the repository');
+    await p.locator('#donate-open').click();
+    has(await p.locator('#don-go').getAttribute('href'), /^https:\/\/www\.paypal\.com\/donate\/\?hosted_button_id=\w+$/, 'PayPal\'s donation page'); ok(await p.locator('#don-go').isVisible(), 'the way there');
+    has(await p.locator('#don-note').innerText(), /one time, monthly or yearly/, 'how often'); has(await p.locator('#don-note').innerText(), /cancelled at any time in your PayPal account/, 'and how a monthly donation is stopped');
+    const q = await open(t, { init: "Object.defineProperty(document, 'referrer', { get: function () { return 'android-app://io.github.yashamon.sgo/'; } });" });
+    ok(await q.locator('.foot a').isVisible(), 'the source line in the app too'); ok(!(await q.locator('#donate-open').isVisible()), 'no Donate button in the app');
+    ok(await q.evaluate(() => sessionStorage.getItem('sgo-app') === '1'), 'remembered for the tab');
+  },
   'the rules sheet opens with its diagrams, the citation closed': async (t) => {
     const p = await open(t); await p.locator('#rules-open').click(); await sleep(600);
     ok((await p.locator('#sheet-body svg').count()) >= 12, 'the diagrams'); ok((await p.locator('#sheet .cite.open').count()) === 0, 'the citation is closed');

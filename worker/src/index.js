@@ -3,7 +3,7 @@
 // accounts and ratings (/api: one Durable Object, Accounts, holding them all), and the Android app's link check
 // (/.well-known/assetlinks.json, from the ASSETLINKS variable in wrangler.jsonc).
 import { DurableObject } from 'cloudflare:workers';
-import { ROOM_RE, LIMITS, cleanName, playerId, newAttachment, opened, handle, closed, alarmed } from './room.js';
+import { ROOM_RE, cleanName, playerId, newAttachment, admits, opened, handle, closed, alarmed } from './room.js';
 import { makeAccounts } from './accounts.js';
 import SGOW from './engine_gen.js'; // made by tools/build.py, with engine.wasm
 import engineWasm from './engine.wasm';
@@ -39,6 +39,7 @@ export default {
       const room = url.searchParams.get('room') || '', secret = url.searchParams.get('s') || '';
       if (!ROOM_RE.test(room) || !/^[0-9a-f]{32}$/.test(secret)) return new Response('bad request', { status: 400 });
       const fwd = new URL(url.origin + '/room'); fwd.searchParams.set('room', room);
+      if (url.searchParams.get('w') === '1') fwd.searchParams.set('w', '1'); // a spectator
       const inner = new Request(fwd, req);
       inner.headers.set('x-by', await playerId(secret));
       inner.headers.set('x-name', encodeURIComponent(cleanName(url.searchParams.get('n'))));
@@ -66,6 +67,7 @@ export class Accounts extends DurableObject {
   api(q) { return this.acc.api(q); }
   session(token, now) { return this.acc.session(token, now); }
   rate(q) { return this.acc.rate(q); }
+  live(q) { return this.acc.live(q); }
 }
 
 export class Room extends DurableObject {
@@ -74,6 +76,7 @@ export class Room extends DurableObject {
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
     this.queue = Promise.resolve(); // one event of the room at a time
     this.ref = undefined; // the referee's state of a rated game, as kept in storage (undefined: not read yet)
+    this.liveSent = 'null'; // what this room last told the list of games in progress (JSON)
   }
   conns(except) { return this.ctx.getWebSockets().filter((w) => w !== except).map(wrap).filter((c) => c.att); }
   run(f) { const p = this.queue.then(f, f); this.queue = p.then(() => {}, () => {}); return p; }
@@ -83,19 +86,21 @@ export class Room extends DurableObject {
     return { code, engine,
       accounts: { session: (t, now) => acc.session(t, now), rate: (q) => acc.rate(q) },
       ref: { get: async () => (this.ref !== undefined ? this.ref : (this.ref = (await st.get('ref')) || null)), put: async (r) => { this.ref = r; await st.put('ref', r); }, del: async () => { this.ref = null; await st.delete('ref'); } },
-      alarm: (t) => { if (t) st.setAlarm(t); else st.deleteAlarm(); } };
+      alarm: (t) => { if (t) st.setAlarm(t); else st.deleteAlarm(); },
+      // the list of games in progress (kept with the accounts): told only when it changes, or when asked to (force)
+      live: async (info, force) => { const s = JSON.stringify(info); if (!force && s === this.liveSent) return; this.liveSent = s; await acc.live({ code, info }); } };
   }
   async fetch(req) {
     const url = new URL(req.url), room = url.searchParams.get('room') || '';
     const by = req.headers.get('x-by') || '', name = decodeURIComponent(req.headers.get('x-name') || '');
-    const att = newAttachment(room, by, name);
+    const att = newAttachment(room, by, name, url.searchParams.get('w') === '1');
     if (att.kind === 'game') att.code = room.slice(4);
-    if (this.ctx.getWebSockets().length >= LIMITS[att.kind]) return new Response('room full', { status: 429 });
+    if (!admits(this.ctx.getWebSockets().map((w) => w.deserializeAttachment()), att)) return new Response('room full', { status: 429 });
     const [client, server] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(server);
     server.serializeAttachment(att);
     const me = wrap(server);
-    opened(me, () => this.conns());
+    await this.run(() => opened(me, () => this.conns(), this.platform(att.code || null)));
     return new Response(null, { status: 101, webSocket: client });
   }
   async webSocketMessage(ws, data) {

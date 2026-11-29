@@ -77,13 +77,13 @@ button { font: inherit; color: inherit; }
 .arena {
   max-width: 1480px; margin: 0 auto; display: grid; gap: 22px 40px;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-areas: "head" "table" "play" "log" "games";
+  grid-template-areas: "head" "table" "play" "log" "games" "foot";
 }
-.head { grid-area: head; } .table { grid-area: table; } .play { grid-area: play; } .log { grid-area: log; } .games { grid-area: games; }
+.head { grid-area: head; } .table { grid-area: table; } .play { grid-area: play; } .log { grid-area: log; } .games { grid-area: games; } .foot { grid-area: foot; }
 @media (min-width: 920px) {
   .arena {
     grid-template-columns: minmax(0, max(300px, calc(100vh - 220px))) 344px; justify-content: center; grid-template-rows: auto auto auto 1fr; align-items: start;
-    grid-template-areas: "table head" "table play" "table log" "table games";
+    grid-template-areas: "table head" "table play" "table log" "table games" "table foot";
   }
   .table { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 16px); }
 }
@@ -175,6 +175,11 @@ button { font: inherit; color: inherit; }
 .rung .elo { font-family: var(--font-mono); font-size: 13px; text-align: right; font-variant-numeric: tabular-nums; }
 .play { display: grid; gap: 6px; min-width: 0; }
 .bigbtn { width: 100%; min-height: 48px; font-size: 16px; }
+.widebtn { width: 100%; }
+.foot { display: grid; gap: 8px; justify-items: end; text-align: right; align-self: end; color: var(--muted); font-size: 13px; }
+.foot p { margin: 0; } .foot a { color: var(--accent); }
+.donatebtn { min-height: 36px; padding: 6px 16px; }
+a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .sheet.newdlg { width: min(560px, calc(100vw - 24px)); }
 .newdlg .sheet-body { padding: 14px 18px 22px; }
 .about summary { cursor: pointer; color: var(--muted); font-size: 13px; }
@@ -487,6 +492,7 @@ body.allrules .donly { display: none !important; }
 
   <section class="play" aria-label="Play">
     <button type="button" id="new-open" class="btn primary bigbtn" aria-haspopup="dialog">New game</button>
+    <button type="button" id="watch-open" class="btn widebtn" aria-haspopup="dialog" hidden>Watch a game</button>
     <p class="hint" id="on-status" aria-live="polite" hidden></p>
   </section>
 
@@ -510,6 +516,11 @@ body.allrules .donly { display: none !important; }
     <div class="log-head"><span class="label">Your games<span class="sub" id="games-sub"></span></span></div>
     <ol class="glist" id="glist"></ol>
   </section>
+
+  <footer class="foot">
+    <p>SGo is free and open source. <a href="https://github.com/yashamon/sgo" target="_blank" rel="noopener">GitHub</a></p>
+    <button type="button" id="donate-open" class="btn donatebtn" aria-haspopup="dialog" hidden>Donate</button>
+  </footer>
 
 </main>
 
@@ -655,6 +666,21 @@ body.allrules .donly { display: none !important; }
       <div class="loadrow"><button type="button" id="board-open" class="ghostbtn">Leaderboard</button></div>
       <p class="hint" id="acct-msg" aria-live="polite"></p>
     </div>
+  </div>
+</dialog>
+<dialog id="watchdlg" class="sheet newdlg" aria-labelledby="watchdlg-title">
+  <div class="sheet-head"><h2 id="watchdlg-title">Watch a game</h2><button type="button" id="watchdlg-close" class="btn">Close</button></div>
+  <div class="sheet-body setup">
+    <ol class="glist" id="watch-list"></ol>
+    <p class="hint" id="watch-note"></p>
+  </div>
+</dialog>
+<dialog id="donatedlg" class="sheet newdlg donatedlg" aria-labelledby="donatedlg-title">
+  <div class="sheet-head"><h2 id="donatedlg-title">Donate</h2><button type="button" id="donatedlg-close" class="btn">Close</button></div>
+  <div class="sheet-body setup">
+    <p class="hint">SGo is free, with no ads and no paid features. A donation supports its development and its server. It buys nothing in the game.</p>
+    <p class="hint" id="don-note">On PayPal’s page you choose the amount and how often: one time, monthly or yearly. You can pay with a PayPal account or with a card. A monthly or yearly donation can be cancelled at any time in your PayPal account, under automatic payments.</p>
+    <div class="loadrow"><a id="don-go" class="btn primary" href="https://www.paypal.com/donate/?hosted_button_id=WDGQAJ5A8H4WG" target="_blank" rel="noopener">Continue to PayPal</a></div>
   </div>
 </dialog>
 <dialog id="boarddlg" class="sheet newdlg" aria-labelledby="boarddlg-title">
@@ -1905,7 +1931,7 @@ function sgoMain() {
     if (judgeWait[m.req]) judgeWait[m.req](m);
   }
   function enterScoring(from, by) {
-    var g = st.game; if (!g || g.scoring || g.ended || !g.live) return;
+    var g = st.game; if (!g || g.scoring || g.ended || !g.live || g.watch) return;
     if (!g.online) send({ type: 'stop' });
     if (g.clk) clockHold(g.clk); // the clocks wait while the players count
     st.committed = null; st.sel = -1; st.aiReady = false; st.aiFrac = 0; st.coach = null;
@@ -1920,7 +1946,7 @@ function sgoMain() {
   }
   // Resign: the first click arms the button for four seconds, the second gives the game up
   function resign() {
-    var g = st.game; if (!g || !g.live || g.ended || g.scoring) return;
+    var g = st.game; if (!g || !g.live || g.watch || g.ended || g.scoring) return;
     if (!st.resignArm || Date.now() - st.resignArm > 4000) {
       var at = st.resignArm = Date.now(); renderScore();
       setTimeout(function () { if (st.resignArm === at) { st.resignArm = 0; renderScore(); } }, 4000); return;
@@ -1973,11 +1999,12 @@ function sgoMain() {
   function countText(d) { var n = (d || []).length; return n === 0 ? 'no stones' : n === 1 ? 'one stone' : n + ' stones'; }
   function renderScore() {
     var g = st.game, box = $('scorebox'), sc = g && g.scoring;
-    $('endbtn').hidden = !(g && g.live && !g.ended && !sc);
-    var rb = $('resign'); rb.hidden = !(g && g.live && !g.ended && !sc && (!g.online || (net.g && (net.g.oppPeer || net.g.oppMoves.length))));
+    $('endbtn').hidden = !(g && g.live && !g.watch && !g.ended && !sc);
+    var rb = $('resign'); rb.hidden = !(g && g.live && !g.watch && !g.ended && !sc && (!g.online || (net.g && (net.g.oppPeer || net.g.oppMoves.length))));
     rb.textContent = st.resignArm ? 'Resign: sure?' : 'Resign'; rb.classList.toggle('armed', !!st.resignArm);
     $('endbtn').disabled = !(canAct() && (!g.online || net.oppHere));
     box.hidden = !sc || st.rv !== null; if (box.hidden) return;
+    $('sc-agree').parentNode.hidden = !!g.watch; if (g.watch) { watchScore(g); return; } // a spectator reads the count
     var opp = oppName(g), a = areaWith(g.view.k, sc.dead), body;
     $('sc-head').textContent = 'Counting · ' + (sc.from === 'pass' ? 'both passed' : sc.by === 'you' ? 'you offered to end the game' : opp + ' offered to end the game');
     if (sc.state === 'judging') body = '<p>Estimating which stones are dead…' + (sc.turns ? ' The net g48 plays the position out: turn ' + sc.turns + '.' : '') + '</p>';
@@ -2125,6 +2152,7 @@ function sgoMain() {
     if ((woke || off) && c && c.op !== null) c.blind = true;
     tickAt = now; if (!c) return;
     renderClocks();
+    if (g.watch) return; // a game watched: its players and the server keep the time
     if (!g.live || g.ended || g.scoring || !c.ts || c.held !== null || now - wokeAt < 1000) return; // just back: what the opponent sent meanwhile is read first
     var used = clockUsed(c);
     if (c.mine === null && c.my - used <= 0) { if (g.online && net.g) net.g.tl = { k: g.records.length }; timeOver(g.userColor); }
@@ -2297,7 +2325,7 @@ function sgoMain() {
     if (!g || g.ended || (g.history.length === 0 && st.committed === null)) startFromPrefs();
     else { save(); renderSetup(); }
   }
-  function canAct() { var g = st.game; return !!g && g.live && !g.ended && !g.scoring && st.committed === null && !st.animating && st.rv === null; }
+  function canAct() { var g = st.game; return !!g && g.live && !g.watch && !g.ended && !g.scoring && st.committed === null && !st.animating && st.rv === null; }
   function clickPoint(i) {
     var g = st.game;
     if (g && g.scoring && st.rv === null) { toggleDead(i); return; }
@@ -2660,6 +2688,7 @@ function sgoMain() {
   }
   function oppName(g) { return g.online ? (g.agent.name || 'Opponent') : g.label || g.agent.id; }
   function resultText(g) {
+    if (g.watch) return watchResult(g);
     if (g.reason === 'abort') return 'Game aborted before the first turn · nothing is rated';
     if (g.reason === 'time') return 'Game over · ' + (g.tloser === g.userColor ? oppName(g) + ' wins on time' : 'you win on time');
     if (g.reason === 'resign') return 'Game over · ' + (g.tloser === g.userColor ? 'you resigned' : oppName(g) + ' resigned: you win');
@@ -2669,26 +2698,27 @@ function sgoMain() {
     return 'Game over · ' + (m === 0 ? 'a draw' : (you ? 'you win by ' : oppName(g) + ' wins by ') + Math.abs(m)) + (why ? ' (' + why + ')' : '');
   }
   function renderTop() {
-    var g = st.game, a = g.agent;
+    var g = st.game, a = g.agent, wn = g.watch && g.watch.names;
     var opp = g.online || g.label ? esc(oppName(g)) + '<span class="elo">' + (g.online || g.label ? 'online' : '') + '</span>'
       : a.id + '<span class="elo">' + (a.elo ? '+' + a.elo : a.elo === 0 ? '0' : '—') + '</span>';
-    $('pl-b').innerHTML = stoneIcon(1) + (g.userColor === S.B ? 'You' : opp) + '<span class="clk" id="clk-b" title="Time left" hidden></span>';
-    $('pl-w').innerHTML = stoneIcon(2) + (g.userColor === S.W ? 'You' : opp) + '<span class="clk" id="clk-w" title="Time left" hidden></span>';
-    $('pl-b').className = 'pl' + (g.userColor === S.B ? ' you' : '');
-    $('pl-w').className = 'pl' + (g.userColor === S.W ? ' you' : '');
+    $('pl-b').innerHTML = stoneIcon(1) + (wn ? esc(wn[0]) : g.userColor === S.B ? 'You' : opp) + '<span class="clk" id="clk-b" title="Time left" hidden></span>';
+    $('pl-w').innerHTML = stoneIcon(2) + (wn ? esc(wn[1]) : g.userColor === S.W ? 'You' : opp) + '<span class="clk" id="clk-w" title="Time left" hidden></span>';
+    $('pl-b').className = 'pl' + (!wn && g.userColor === S.B ? ' you' : '');
+    $('pl-w').className = 'pl' + (!wn && g.userColor === S.W ? ' you' : '');
     var cur = shown(), dd = deadShown(), ar = dd ? areaWith(cur.k, dd) : areaOf(cur.k);
     $('score').innerHTML = '<span class="lbl">Area</span>' + ar.b + ' : ' + ar.w + '<span class="lead">' + leadText(ar.b - ar.w) + '</span>';
     renderClocks();
   }
   function renderAI() {
     var g = st.game, el = $('ai');
-    el.hidden = !g.live || g.ended || !!g.scoring;
+    el.hidden = !g.live || g.ended || !!g.scoring || !!g.watch;
     $('ai-text').textContent = (!g.online && (g.loadErr || g.loading)) || (g.online && net.g && net.g.role === 'host' && !net.g.oppPeer ? 'Waiting for an opponent'
       : oppName(g) + (st.aiReady ? ' has chosen' : g.online ? (net.oppHere ? ' is choosing' : ' is away') : ' is thinking'));
     $('ai-fill').style.width = Math.round(100 * (st.aiReady ? 1 : st.aiFrac)) + '%';
     el.classList.toggle('ready', st.aiReady);
   }
   function turnLine(rec, g) {
+    if (g.watch) return '<span class="t">' + rec.t + '</span><span>' + esc(watchSide(g, S.B)) + ' ' + coord(rec.m0) + ' · ' + esc(watchSide(g, S.W)) + ' ' + coord(rec.m1) + '</span>' + evChips(rec);
     var you = g.userColor === S.B ? rec.m0 : rec.m1, ai = g.userColor === S.B ? rec.m1 : rec.m0;
     return '<span class="t">' + rec.t + '</span><span>you ' + coord(you) + ' · ' + esc(oppName(g)) + ' ' + coord(ai) + '</span>' + evChips(rec);
   }
@@ -2702,6 +2732,7 @@ function sgoMain() {
     } else {
       rec = g.records[n - 1];
       if (g.ended) msg = resultText(g);
+      else if (g.watch) msg = st.animating ? 'Turn ' + rec.t + ' revealed' : watchLine(g);
       else if (g.scoring) msg = g.scoring.state === 'judging' ? 'Counting · estimating the dead stones…' : 'Counting · mark the dead stones, then Agree or Resume play';
       else if (st.animating) msg = 'Turn ' + rec.t + ' revealed';
       else if (st.committed !== null) msg = (st.committed < 0 ? 'You pass' : 'You play ' + coord(st.committed)) + (st.aiReady ? (g.online ? ' · revealing' : '') : ' · waiting for ' + oppName(g));
@@ -2711,11 +2742,12 @@ function sgoMain() {
     }
     $('msg').textContent = msg;
     if (rec) $('last').innerHTML = turnLine(rec, g);
-    else $('last').textContent = st.rv !== null ? 'Step forward to see the first turn.' : 'Your choice stays hidden until both are in.';
+    else $('last').textContent = st.rv !== null ? 'Step forward to see the first turn.' : g.watch ? 'A turn is shown when both players have made their move.' : 'Your choice stays hidden until both are in.';
     var ok = canAct();
     $('play').disabled = !(ok && st.sel >= 0);
     $('play').textContent = ok && st.sel >= 0 ? 'Play ' + coord(st.sel) : 'Play';
     $('pass').disabled = !ok;
+    $('play').hidden = $('pass').hidden = !!g.watch; // a spectator has no moves
     $('new-open').classList.toggle('nudge', g.ended || isStaged());
   }
   function renderReplay() {
@@ -2737,8 +2769,8 @@ function sgoMain() {
       for (var u = g.records.length - 1; u >= 0; u--) {
         var r = g.records[u];
         rows += '<li><button type="button" class="row" data-t="' + r.t + '" title="Show the board after turn ' + r.t + '">' +
-          '<span class="t">' + r.t + '</span><span class="mv' + (g.userColor === S.B ? ' you' : '') + '">' + stoneIcon(1) + coord(r.m0) + '</span>' +
-          '<span class="mv' + (g.userColor === S.W ? ' you' : '') + '">' + stoneIcon(2) + coord(r.m1) + '</span><span class="ev">' + (g.review ? reviewBadge(g.review[r.t - 1]) : '') + evChips(r) + '</span></button></li>';
+          '<span class="t">' + r.t + '</span><span class="mv' + (!g.watch && g.userColor === S.B ? ' you' : '') + '">' + stoneIcon(1) + coord(r.m0) + '</span>' +
+          '<span class="mv' + (!g.watch && g.userColor === S.W ? ' you' : '') + '">' + stoneIcon(2) + coord(r.m1) + '</span><span class="ev">' + (g.review ? reviewBadge(g.review[r.t - 1]) : '') + evChips(r) + '</span></button></li>';
       }
       list.innerHTML = rows || '<li class="empty">No turns yet.</li>'; logSig = sig;
     }
@@ -2805,6 +2837,7 @@ function sgoMain() {
   function recordText() {
     var g = st.game, on = oppName(g).replace(/[^A-Za-z0-9]+/g, '') || 'opponent';
     var b = g.userColor === S.B ? 'you' : on, w = g.userColor === S.W ? 'you' : on;
+    if (g.watch) { b = watchSide(g, S.B).replace(/[^A-Za-z0-9]+/g, '') || 'Black'; w = watchSide(g, S.W).replace(/[^A-Za-z0-9]+/g, '') || 'White'; }
     var lines = ['SGo ' + g.size + 'x' + g.size + ', rule ' + g.rule + '. Black: ' + b + '. White: ' + w + '. Turn, Black, White:'];
     g.records.forEach(function (r) { lines.push(r.t + ' ' + coord(r.m0) + ' ' + coord(r.m1)); if ((g.resumes || []).indexOf(r.t) >= 0) lines.push('Resume'); });
     if (g.agreed) lines.push('Dead: ' + (g.agreed.dead.length ? g.agreed.dead.map(coord).join(' ') : 'none'));
@@ -3112,6 +3145,11 @@ function sgoMain() {
     if (g.rs) p.rs = true; // I resigned
     if (g.role === 'host') { p.rule = g.rule; p.size = g.size; p.hc = g.myColor === S.B ? 'b' : 'w'; p.pair = g.oppPeer || null; p.tc = g.clk ? g.clk.key : null; }
     if (g.rated) p.rt = 1; // a rated game: the host asks for it, the guest joined it as such (the server wants both)
+    // for spectators and the site's list of games in progress (13w-watch.js): the turn counts after which play
+    // resumed; the clocks at the start of the turn in hand (m: mine, o: the opponent's, h: held, s: started); the end
+    if (g.resumes && g.resumes.length) p.rm = g.resumes.slice(-20);
+    var c = g.clk, game = st.game; if (c && game && game.online && !game.watch) p.bk = { k: game.records.length, m: Math.round(c.my), o: Math.round(c.op), h: c.held !== null ? 1 : 0, s: c.ts ? 1 : 0 };
+    if (g.finished) p.ov = 1;
     net.nr.presence(p).then(null, function () {});
   }
   function lobbyOpen(on) {
@@ -3243,6 +3281,7 @@ function sgoMain() {
     }, function (e) { net.msg = 'Could not join (' + ((e && e.code) || 'error') + ').'; net.g = null; renderOnline(); });
   }
   function netLeave() {
+    watchLeave(); // a game watched is left too
     var g = net.g; if (!g) return;
     if (net.nr) { try { net.nr.leave(); } catch (e) {} }
     if (g.role === 'host') lobbyOpen(false);
@@ -3465,7 +3504,7 @@ function sgoMain() {
         g.myMoves.push(mine); g.oppMoves.push(om); g.ck = null; g.finished = game.h.ended && rec.reason !== 'pass';
         netSave(); netPublish();
         applyTurn(game, rec);
-        if (g.clk) netSave(); // the clock of the new turn
+        if (g.clk) { netSave(); netPublish(); } // the clock of the new turn (said for spectators too)
         if (game.ended) renderOnline();
         netScoreSync(); netStep();
       });
@@ -3491,9 +3530,10 @@ function sgoMain() {
     else if (g && game && game.online) {
       if (!net.oppHere && !g.oppPeer && g.role === 'host') status = 'Your game <b class="gcode">' + g.code.toUpperCase() + '</b> is open. It starts when someone joins: share the code' + (HOST ? ', or the link. <button type="button" class="ghostbtn on-link">Copy invite link</button>' : '.');
       else if (!net.oppHere) status = 'Game ' + g.code.toUpperCase() + ' · ' + (g.role === 'guest' && !g.rule ? 'looking for the host…' : net.elsewhere ? 'open in another tab of yours; play it there.' : 'the opponent is away; the game waits.');
-      else status = 'Game ' + g.code.toUpperCase() + ' · ' + ratedLine(g) + 'playing ' + esc(oppName(game)) + (game.ended ? ' · finished' : '');
+      else status = 'Game ' + g.code.toUpperCase() + ' · ' + ratedLine(g) + 'playing ' + esc(oppName(game)) + (game.ended ? ' · finished' : '') + (net.nr && net.nr.watching && net.nr.watching() ? ' · ' + net.nr.watching() + ' watching' : '');
       if (net.oppHere === false && g.ref && g.ref.result) status = 'Game ' + g.code.toUpperCase() + ' · ' + ratedLine(g) + 'finished';
     }
+    if (wt) status = watchStatus();
     if (!status && net.away) status = 'Your game ' + net.away.toUpperCase() + ' moved to another tab. <button type="button" class="ghostbtn on-here">Play it here</button>';
     var sh = net.bad ? '<span class="err">' + esc(net.bad) + '</span>' : (status || esc(net.msg || ''));
     side.innerHTML = sh; side.hidden = !sh; // under the New game button
@@ -3505,6 +3545,203 @@ function sgoMain() {
         '<div class="gacts"><button type="button" class="ghostbtn" data-join="' + x.code + '">Join</button></div></li>';
     });
     $('on-list').innerHTML = html || '<li class="empty">' + (ready ? 'No open games right now.' : 'Not connected.') + '</li>';
+  }
+
+  // ---------- watching (the website): the list of the games in progress, and a game followed as a spectator. A
+  // spectator joins the game's room and hears the two players' presence objects, as the players hear each other's:
+  // the moves each has revealed (ms), the seal of the turn in hand (ck), the count (sc), a resignation, a loss on
+  // time; a rated game's room carries the referee's view too (ref). A move is seen when both players have revealed
+  // it, never before. The board is the host's: the host is Black. A spectator sends nothing (the server takes no
+  // message from one), and the players see only how many are watching. ----------
+  var wt = null; // the game watched: { code, nr: its room, hp, gp: the host's and the guest's presence as last heard, hs, gs: their stamps, here, names, short, sealed, msg }
+  var watchList = { games: [], state: 'idle', timer: null };
+  function watchLeave() { var w = wt; if (!w) return; wt = null; clearTimeout(w.timer); if (w.nr) { try { w.nr.leave(); } catch (e) {} } }
+  function watchStop() { watchLeave(); startFromPrefs(); renderOnline(); }
+  function watchStart(code) {
+    if (!HOST || !HOST.watch) return;
+    if (net.g && st.game && st.game.online && !st.game.watch && !st.game.ended && (net.g.oppPeer || net.g.oppMoves.length)) { toast('Finish your own game first.'); return; }
+    net.seek = null; netLeave(); // (netLeave ends an earlier watch too)
+    var w = wt = { code: code, nr: null, hp: null, gp: null, hs: {}, gs: {}, here: [false, false], names: null, short: null, sealed: [false, false], msg: 'connecting to the game…' };
+    renderOnline();
+    HOST.watch(code).then(function (nr) {
+      if (wt !== w) { try { nr.leave(); } catch (e) {} return; }
+      w.nr = nr; nr.onPeers(function () { if (wt === w) watchSync(); }, function () { if (wt === w) { w.msg = 'the connection to the game was lost'; renderOnline(); } });
+      watchSync();
+      w.timer = setTimeout(function () { if (wt === w && !w.built) { w.msg = 'that game is no longer being played'; renderOnline(); } }, 6000);
+    }, function () { if (wt === w) { w.msg = 'the game could not be reached'; renderOnline(); } });
+  }
+  function watchWho(p, size) { // a player as named to spectators: [the name, the name with the rating of an account]
+    var a = p.acct, n = (a && a.name) || p.name || 'Player';
+    return [n, a ? n + ' (' + (a.rt && a.rt[size] ? rtShow(a.rt[size][0], a.rt[size][1]) : '1500?') + ')' : n];
+  }
+  // the turn counts after which play resumed: as the players say (rm), and wherever the record goes on after an ending
+  function watchResumes(rule, size, hist, rm) {
+    setSize(size); var res = rm.slice();
+    for (var n = 0; n < 80; n++) { var r = replay(rule, hist, res); if (r.bad < 0 || !/already ended/.test(r.why || '') || res.indexOf(r.bad) >= 0) break; res.push(r.bad); }
+    return res;
+  }
+  function watchSync() {
+    var w = wt, nr = w && w.nr; if (!nr) return;
+    var peers = nr.peers().filter(function (p) { return validP(p.presence) && p.presence.code === w.code; });
+    var H = peers.filter(function (p) { var q = p.presence; return q.role === 'host' && AGENTS[q.rule] && SIZES.indexOf(q.size) >= 0 && typeof q.pair === 'string'; })[0] || null;
+    var pair = H ? H.presence.pair : w.pair;
+    var G = peers.filter(function (p) { return p.presence.role === 'guest' && (p.peer === pair || (!!w.gby && p.by === w.gby)); })[0] || null; // the guest the host paired (back under another connection: the same browser)
+    var ref = nr.ref ? nr.ref() : null;
+    if (H) { w.hp = H.presence; w.hs = H.st || {}; w.pair = H.presence.pair; w.hn = watchWho(H, H.presence.size); }
+    if (G && w.hp) { w.gp = G.presence; w.gs = G.st || {}; w.gby = G.by || w.gby; w.gn = watchWho(G, w.hp.size); }
+    w.here = [!!H, !!G];
+    if (!w.hp || !w.gp) { renderOnline(); return; } // not both heard yet
+    var hp = w.hp, gp = w.gp, rule = hp.rule, size = hp.size;
+    w.short = ref ? [ref.name[0], ref.name[1]] : [w.hn[0], w.gn[0]];
+    w.names = ref ? [ref.name[0] + ' (' + rtShow(ref.rt[0][0], ref.rt[0][1]) + ')', ref.name[1] + ' (' + rtShow(ref.rt[1][0], ref.rt[1][1]) + ')'] : [w.hn[1], w.gn[1]];
+    var K = Math.min(hp.ms.length, gp.ms.length) >> 1, hist = [], i;
+    for (i = 0; i < K; i++) hist.push([decMv(hp.ms.substr(2 * i, 2)), decMv(gp.ms.substr(2 * i, 2))]);
+    var rm = (Array.isArray(hp.rm) ? hp.rm : Array.isArray(gp.rm) ? gp.rm : []).filter(function (x) { return Number.isInteger(x) && x >= 0 && x <= K; });
+    // the board: the game on view with the new turns added, or built from the record
+    var g = st.game && st.game.watch === w ? st.game : null, added = null;
+    var keep = !!g && g.rule === rule && g.size === size && g.history.length <= K && g.history.every(function (t, u) { return t[0] === hist[u][0] && t[1] === hist[u][1]; });
+    if (keep) {
+      for (var u = g.history.length; u < K; u++) {
+        var t = hist[u], bad = false;
+        if (g.h.ended) { if (g.resumes.indexOf(u) < 0) g.resumes.push(u); g.h.ended = false; g.h.streak = 0; } // the record goes on: play had resumed
+        for (var j = 0; j < 2; j++) if (t[j] !== -1 && !(t[j] >= 0 && t[j] < N && g.h.k[t[j]] === 0)) bad = true;
+        if (bad) { keep = false; break; }
+        var rec = playTurn(S, g.h, t[0], t[1], placeOf(rule));
+        rec.after = { k: Array.from(g.h.k), s: Array.from(g.h.s), next: g.h.next, ended: g.h.ended };
+        g.history.push([t[0], t[1]]); g.records.push(rec); g.view = rec.after;
+        added = added === null ? rec : false; // a single new turn is shown landing
+      }
+    }
+    if (!keep) {
+      var rv = g && st.rv !== null ? Math.min(st.rv, K) : null;
+      g = makeGame(rule, 'online', S.B, hist, true, size, { resumes: watchResumes(rule, size, hist, rm) });
+      if (!g) { g = makeGame(rule, 'online', S.B, [], true, size); w.msg = 'this game cannot be shown: its record does not replay'; }
+      else w.msg = '';
+      g.online = true; g.watch = w; g.agent = { id: 'online', kind: 'human', name: '' };
+      send({ type: 'stop' }); st.game = g; resetTurn(); st.rv = rv; $('record').hidden = true; added = null; w.built = true;
+      if (w.msg) { g.ended = true; g.reason = 'abort'; render(); renderOnline(); return; }
+    }
+    K = g.history.length;
+    var lastWhy = K ? g.records[K - 1].reason : '';
+    if (g.h.ended && lastWhy === 'pass' && rm.indexOf(K) >= 0) { // play resumed after the two passes
+      g.h.ended = false; g.h.streak = 0; g.view = { k: g.view.k, s: g.view.s, next: g.view.next, ended: false }; if (g.resumes.indexOf(K) < 0) g.resumes.push(K);
+    }
+    // the turn in hand: who has sealed; the count, if one is on (the newer marking stands, the host's on a tie)
+    var ep = Math.max(hp.ep || 0, gp.ep || 0), cur = function (p) { return (p.ep || 0) === ep; };
+    w.sealed = [!!(hp.ck && hp.ck.k === K && cur(hp)), !!(gp.ck && gp.ck.k === K && cur(gp))];
+    var scs = [hp, gp].map(function (p) { return cur(p) && p.sc && p.sc.k === K ? p.sc : null; });
+    var newer = scs[0] && scs[1] ? (scs[1].v > scs[0].v ? scs[1] : scs[0]) : scs[0] || scs[1];
+    var agree = scs.map(function (s) { return !!(s && newer && s.ok && s.v === newer.v && s.d === newer.d); });
+    // the end of the game: the referee's word in a rated game; else what the players' pages say
+    var over = null, r = ref && ref.result;
+    if (r) {
+      if (r.w === null) over = { reason: 'abort' };
+      else if (r.why === 'count') over = { reason: 'agreed', dead: decodeDead(newer ? newer.d : ''), margin: r.margin };
+      else if (r.why === 'rules') over = { reason: lastWhy };
+      else over = { reason: r.why === 'time' ? 'time' : 'resign', loser: r.w === 0 ? S.W : S.B, note: r.why === 'illegal' ? 'The referee stopped the game: a move broke the rules of play.' : '' };
+    } else if (hp.rs === true || gp.rs === true) over = { reason: 'resign', loser: hp.rs === true ? S.B : S.W };
+    else if ((hp.tl && hp.tl.k === K) || (gp.tw && gp.tw.k === K)) over = { reason: 'time', loser: S.B };
+    else if ((gp.tl && gp.tl.k === K) || (hp.tw && hp.tw.k === K)) over = { reason: 'time', loser: S.W };
+    else if (agree[0] && agree[1]) over = { reason: 'agreed', dead: decodeDead(newer.d) };
+    else if (g.h.ended && lastWhy !== 'pass') over = { reason: lastWhy };
+    g.scoring = null; g.agreed = null; g.tloser = 0; w.note = '';
+    if (over) {
+      g.ended = true; g.reason = over.reason; g.tloser = over.loser || 0; w.note = over.note || '';
+      if (over.reason === 'agreed') g.agreed = { dead: over.dead, margin: typeof over.margin === 'number' ? over.margin : marginWith(g.view.k, over.dead) };
+    } else {
+      g.ended = false; g.reason = lastWhy;
+      var passed = g.h.ended && lastWhy === 'pass';
+      if (newer || passed) g.scoring = { k: K, from: passed ? 'pass' : 'offer', by: 'watch', state: 'watching', dead: newer ? decodeDead(newer.d) : [], suggest: null, ok: agree[0], oppOk: agree[1] };
+    }
+    g.agent.name = w.names[1];
+    g.clk = watchClock(w, ref, K, over, !!g.scoring);
+    if (added && st.rv === null) { turnSound(added); animate(added); } else render();
+    renderOnline();
+  }
+  // the clocks as a spectator reads them: Black's (the host's) is the clock's "my", White's its "op". A rated game:
+  // the referee's banks and the start of its turn. A casual game: the banks a player's page publishes with the turn
+  // (bk), and the start of the turn by the server's stamps, as the players compute it (netStamps).
+  function watchClock(w, ref, K, over, counting) {
+    var hp = w.hp, gp = w.gp, hs = w.hs, gs = w.gs, c = newClock(ref ? ref.tc : hp.tc, true); if (!c) return null;
+    var off = w.nr.offset ? w.nr.offset() : null, t0 = null;
+    if (ref && ref.k === K) { c.my = ref.bank[0]; c.op = ref.bank[1]; c.ts = 1; if (ref.count || ref.result) c.held = 0; else t0 = ref.t0; }
+    else {
+      var b = hp.bk && hp.bk.k === K ? [hp.bk.m, hp.bk.o, hp.bk.h, hp.bk.s] : gp.bk && gp.bk.k === K ? [gp.bk.o, gp.bk.m, gp.bk.h, gp.bk.s] : null;
+      if (!b || typeof b[0] !== 'number' || typeof b[1] !== 'number') return w.clkK === K ? w.clk : null; // not said for this turn yet: the clocks as last read
+      c.my = b[0]; c.op = b[1]; c.ts = b[3] ? 1 : 0; // (0: the clocks have not started)
+      if (b[2] || counting) c.held = 0;
+      else if (c.ts) {
+        var rvs = []; if (K > 0 && hp.rv && hp.rv.k === K - 1 && hs.rv) rvs.push(hs.rv); if (K > 0 && gp.rv && gp.rv.k === K - 1 && gs.rv) rvs.push(gs.rv);
+        t0 = K === 0 ? hs.pair || null : rvs.length ? Math.max.apply(null, rvs) : null;
+        var ep = Math.max(hp.ep || 0, gp.ep || 0), es = []; // a resumption after a count: the turn is timed afresh from it
+        if (ep > 0) { if ((hp.ep || 0) === ep && hs.ep) es.push(hs.ep); if ((gp.ep || 0) === ep && gs.ep) es.push(gs.ep); }
+        if (es.length && (t0 === null || Math.min.apply(null, es) > t0)) t0 = Math.min.apply(null, es);
+      }
+    }
+    if (over) { c.held = 0; if (over.reason === 'time') { if (over.loser === S.B) c.my = 0; else c.op = 0; } }
+    if (c.ts && c.held === null) {
+      if (t0 === null || off === null) c.held = 0; // the start of the turn is not known: the banks, standing
+      else {
+        c.ts = t0 + off;
+        if (hp.ck && hp.ck.k === K && hs.ck && hs.ck >= t0) c.mine = Math.max(0, c.my - (hs.ck - t0));
+        if (gp.ck && gp.ck.k === K && gs.ck && gs.ck >= t0) c.theirs = Math.max(0, c.op - (gs.ck - t0));
+      }
+    }
+    w.clk = c; w.clkK = K;
+    return c;
+  }
+  // ---------- what the panels say of a watched game ----------
+  function watchSide(g, color) { var w = g.watch; return (w && w.short && w.short[color === S.B ? 0 : 1]) || (color === S.B ? 'Black' : 'White'); }
+  function watchResult(g) {
+    var b = watchSide(g, S.B), wn = watchSide(g, S.W);
+    if (g.reason === 'abort') return g.watch.msg ? 'This game cannot be shown' : 'Game aborted before the first turn · nothing is rated';
+    if (g.reason === 'time') return 'Game over · ' + (g.tloser === S.B ? wn : b) + ' wins on time';
+    if (g.reason === 'resign') return g.watch.note ? g.watch.note + ' ' + (g.tloser === S.B ? wn : b) + ' wins.' : 'Game over · ' + (g.tloser === S.B ? b : wn) + ' resigned: ' + (g.tloser === S.B ? wn : b) + ' wins';
+    var m = marginOf(g), why = { pass: 'both passed', still: 'the board stood still for two turns', full: 'the board is full', cap: 'turn ' + S.CAP, agreed: 'agreed count' }[g.reason] || '';
+    return 'Game over · ' + (m === 0 ? 'a draw' : (m > 0 ? b : wn) + ' wins by ' + Math.abs(m)) + (why ? ' (' + why + ')' : '');
+  }
+  function watchLine(g) { // the turn in hand
+    var w = g.watch, b = watchSide(g, S.B), wn = watchSide(g, S.W), away = !w.here[0] ? b : !w.here[1] ? wn : '';
+    if (g.scoring) return 'Counting · the players mark the dead stones';
+    var s = w.sealed[0] && w.sealed[1] ? 'both have chosen' : w.sealed[0] ? b + ' has chosen' : w.sealed[1] ? wn + ' has chosen' : 'both are choosing';
+    return 'Turn ' + g.view.next + ' · ' + s + (away ? ' · ' + away + ' is away' : '');
+  }
+  function watchScore(g) { // the count's box: the marking and who agrees to it
+    var sc = g.scoring, a = areaWith(g.view.k, sc.dead), b = watchSide(g, S.B), wn = watchSide(g, S.W);
+    $('sc-head').textContent = 'Counting · ' + (sc.from === 'pass' ? 'both passed' : 'a player offered to end the game');
+    $('sc-body').innerHTML = '<p>The players mark the dead stones. Dead stones come off, and their points count for the side around them.</p>' +
+      '<p><b>Black ' + a.b + ' : White ' + a.w + '</b> · ' + leadText(a.b - a.w) + '</p>' +
+      '<p class="sub">' + esc(sc.ok && sc.oppOk ? 'Both agree.' : sc.ok ? b + ' agrees to this marking.' : sc.oppOk ? wn + ' agrees to this marking.' : 'Neither has agreed yet. They may also resume play.') + '</p>';
+  }
+  function watchStatus() { // the line under the New game button
+    var w = wt; if (!w) return '';
+    return 'Watching ' + (w.short ? esc(w.short[0]) + ' – ' + esc(w.short[1]) : w.code.toUpperCase()) + (w.msg ? ' · ' + esc(w.msg) : '') + '. <button type="button" class="ghostbtn on-unwatch">Stop watching</button>';
+  }
+  // ---------- the list of games in progress (the Watch dialog): read when the dialog opens and every five seconds
+  // while it is open; the server orders it by rating ----------
+  function watchLoad() {
+    if (!HOST || !HOST.live) return;
+    HOST.live().then(function (j) { watchList.games = (j && Array.isArray(j.games) ? j.games : []).filter(function (x) { return x && CODE_RE.test(x.code) && Array.isArray(x.name) && Array.isArray(x.rt); }); watchList.state = 'ok'; renderWatchList(); },
+      function () { watchList.state = 'error'; renderWatchList(); });
+  }
+  function watchOpen() {
+    if (watchList.state === 'idle') watchList.state = 'loading';
+    renderWatchList(); openDlg($('watchdlg')); watchLoad();
+    clearInterval(watchList.timer);
+    watchList.timer = setInterval(function () { if ($('watchdlg').open) watchLoad(); else { clearInterval(watchList.timer); watchList.timer = null; } }, 5000);
+  }
+  function renderWatchList() {
+    var el = $('watch-list'); if (!el) return;
+    var mine = net.g ? net.g.code : '', html = '';
+    watchList.games.forEach(function (x) {
+      var who = [0, 1].map(function (i) { return esc(String(x.name[i] || 'Player')) + (x.rt[i] ? ' (' + rtShow(x.rt[i][0], x.rt[i][1]) + ')' : ''); }).join(' – ');
+      var now = wt && wt.code === x.code;
+      html += '<li' + (now ? ' aria-current="true"' : '') + '><div class="gm"><span class="res">' + who + '</span><span class="meta">' + (x.rule !== 'D' ? 'Rule ' + esc(String(x.rule)) + ' · ' : '') + (+x.size) + '×' + (+x.size) +
+        (x.tc ? ' · clock ' + esc(String(x.tc)) : ' · no clock') + (x.rated ? ' · rated' : ' · casual') + '</span></div>' +
+        '<div class="gacts">' + (x.code === mine ? '<span class="meta">your game</span>' : now ? '<span class="meta">watching</span>' : '<button type="button" class="ghostbtn" data-watch="' + x.code + '">Watch</button>') + '</div></li>';
+    });
+    el.innerHTML = html || '<li class="empty">' + (watchList.state === 'loading' ? 'Loading…' : watchList.state === 'error' ? 'The list could not be read.' : 'No games are being played right now.') + '</li>';
+    $('watch-note').textContent = 'Games in progress, the highest rated first. A turn is shown when both players have made their move.';
   }
 
   // ---------- input ----------
@@ -3595,6 +3832,23 @@ function sgoMain() {
     $('opt-open').addEventListener('click', function () { renderOpts(); openDlg($('optdlg')); });
     $('optdlg-close').addEventListener('click', closeOpts);
     $('optdlg').addEventListener('click', function (e) { if (e.target === this) closeOpts(); });
+    // ---------- donations: a button under the footer's line, on the website only, and never inside the Android app.
+    // Google Play's payments policy forbids an app to lead its users to another way of paying, links in its web view
+    // included. The page is in the app when the visit came from it (the referrer of a Trusted Web Activity is
+    // android-app://<package>; kept for the tab, since a reload loses the referrer), or, to be safe, on Android in a
+    // window of its own. The dialog leads to PayPal's donation page (its address is in page.html), where the donor
+    // chooses the amount and one time, monthly or yearly. ----------
+    (function () {
+      if (!HOST) return;
+      var fromApp = /^android-app:\/\//.test(document.referrer || ''), inApp = fromApp;
+      try { if (fromApp) sessionStorage.setItem('sgo-app', '1'); inApp = sessionStorage.getItem('sgo-app') === '1'; } catch (e) {}
+      if (!inApp && /Android/.test(navigator.userAgent) && window.matchMedia && matchMedia('(display-mode: standalone), (display-mode: fullscreen), (display-mode: minimal-ui)').matches) inApp = true;
+      if (inApp) return;
+      $('donate-open').hidden = false;
+      $('donate-open').addEventListener('click', function () { openDlg($('donatedlg')); });
+      $('donatedlg-close').addEventListener('click', function () { closeDlg($('donatedlg')); });
+      $('donatedlg').addEventListener('click', function (e) { if (e.target === this) closeDlg($('donatedlg')); });
+    })();
     OPTS.forEach(function (b) { b.addEventListener('click', function () {
       var k = b.getAttribute('data-pref'); st.prefs[k] = !st.prefs[k]; save(); renderOpts();
       if (k === 'sound') { if (st.prefs.sound && audioCtx()) knock(0, 1150, 0.25); return; }
@@ -3722,6 +3976,11 @@ function sgoMain() {
       $('boardseg').addEventListener('click', function (e) { var b = e.target.closest('button[data-b]'); if (b) { bsize = +b.getAttribute('data-b'); board(); } });
       $('boarddlg-close').addEventListener('click', function () { closeDlg($('boarddlg')); });
       $('boarddlg').addEventListener('click', function (e) { if (e.target === this) closeDlg($('boarddlg')); });
+      $('watch-open').hidden = false; // games in progress, to watch
+      $('watch-open').addEventListener('click', watchOpen);
+      $('watchdlg-close').addEventListener('click', function () { closeDlg($('watchdlg')); });
+      $('watchdlg').addEventListener('click', function (e) { if (e.target === this) closeDlg($('watchdlg')); });
+      $('watch-list').addEventListener('click', function (e) { var b = e.target.closest('button[data-watch]'); if (b) { closeDlg($('watchdlg')); watchStart(b.getAttribute('data-watch')); } });
       $('acct-open').hidden = false;
       $('acct-open').addEventListener('click', function () { renderAccount(); openDlg($('acctdlg')); A.refresh(); }); // (another device may have changed the account)
       $('acctdlg-close').addEventListener('click', function () { closeDlg($('acctdlg')); });
@@ -3736,6 +3995,7 @@ function sgoMain() {
     $('on-list').addEventListener('click', function (e) { var b = e.target.closest('button[data-join]'); if (b) netJoin(b.getAttribute('data-join')); });
     ['on-status', 'on-status2'].forEach(function (id) { $(id).addEventListener('click', function (e) {
       if (e.target.closest('.on-cancel')) { seekStop(); return; }
+      if (e.target.closest('.on-unwatch')) { watchStop(); return; }
       if (e.target.closest('.on-link') && net.g) { copyText(inviteLink(net.g.code), 'Invite link copied'); return; }
       if (e.target.closest('.on-here')) { net.away = null; if (!netResume()) net.msg = 'That game is over or no longer saved in this browser.'; renderOnline(); } }); });
     $('clockseg').addEventListener('click', function (e) { var b = e.target.closest('[data-clock]'); if (b) choose({ clock: b.getAttribute('data-clock') }); });

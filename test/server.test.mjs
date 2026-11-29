@@ -5,9 +5,9 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { glicko2, makeAccounts, b64u, RATING } from '../worker/src/accounts.js';
+import { glicko2, makeAccounts, b64u, RATING, LIVE } from '../worker/src/accounts.js';
 import { newRef, step, tick, deadline, present, LATE, ABORT_MS, AWAY_MS, KEEP_MS } from '../worker/src/referee.js';
-import { newAttachment, handle, closed, alarmed } from '../worker/src/room.js';
+import { newAttachment, admits, opened, handle, closed, alarmed, liveOf, LIMITS } from '../worker/src/room.js';
 import SGOW from '../worker/src/engine_gen.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -262,6 +262,62 @@ await test('room: a rated game from pairing to the new ratings; a casual game ha
   // an account cannot be put on by a page: acct in a presence object is just data
   const x = conn('sgo-abc123'); await say(x, { t: 'p', p: { v: 1, role: 'host', code: 'abc123', ms: '', acct: { uid: A.me.uid } } }); ok(!x.att.acct, 'only the server sets acct');
   set.splice(set.indexOf(g), 1); await closed(() => set, env);
+});
+
+// ---------- spectators, and the list of games in progress ----------
+await test('room: a spectator hears the room and says nothing; players and spectators have their own limits', async () => {
+  const set = [], sent = [], conn = (watch) => { const c = { att: newAttachment('sgo-abc123', 'x', 'n', watch), send: (t) => sent.push([c, JSON.parse(t)]), save: (a) => { c.att = a; } }; set.push(c); return c; };
+  const env = { code: 'abc123', accounts: { session: async () => ({ uid: 'u1', name: 'Eve', rt: {} }) }, engine: (n) => E.make(n), ref: { get: async () => null, put: async () => {}, del: async () => {} }, alarm: () => {} };
+  const say = (c, m) => handle(c, JSON.stringify(m), () => set, env);
+  const h = conn(false), w = conn(true);
+  ok(w.att.w === 1 && !h.att.w && !newAttachment('lobby', 'x', 'n', true).w, 'the mark of a spectator, in a game room only');
+  await say(h, { t: 'p', p: { v: 1, role: 'host', code: 'abc123', ms: '' } });
+  let last = sent[sent.length - 1][1];
+  ok(last.list.length === 1 && last.list[0].peer === h.att.peer && last.w === 1, 'the list holds the player; the spectator is counted: ' + JSON.stringify(last));
+  ok(sent.some(([c, m]) => c === w && m.t === 'peers'), 'the spectator hears the room');
+  const n = sent.length;
+  await say(w, { t: 'p', p: { v: 1, role: 'guest', code: 'abc123', ms: '' } }); await say(w, { t: 'a', a: 'token' }); await say(w, { t: 'n', n: 'Mallory' });
+  ok(w.att.p === null && !w.att.acct && w.att.name === 'n' && sent.length === n, 'nothing a spectator says is taken or passed on');
+  const many = (k, watch) => Array.from({ length: k }, () => newAttachment('sgo-abc123', 'x', 'n', watch));
+  ok(admits(many(LIMITS.game - 1, false).concat(many(LIMITS.watch, true)), newAttachment('sgo-abc123', 'x', 'n', false)), 'a full gallery does not keep a player out');
+  ok(!admits(many(LIMITS.game, false), newAttachment('sgo-abc123', 'x', 'n', false)) && admits(many(LIMITS.game, false), newAttachment('sgo-abc123', 'x', 'n', true)), 'the players\' limit');
+  ok(!admits(many(LIMITS.watch, true), newAttachment('sgo-abc123', 'x', 'n', true)), 'the spectators\' limit');
+});
+
+await test('room and accounts: the games in progress are listed while they last, the highest rated first', async () => {
+  const st = memStore(), acc = makeAccounts(st), A = await signUp(acc, 'Ann');
+  const set = [], sent = [], conn = (watch) => { const c = { att: newAttachment('sgo-abc123', 'x', watch ? 'Wat' : 'Guest 1', watch), send: (t) => sent.push([c, JSON.parse(t)]), save: (a) => { c.att = a; } }; set.push(c); return c; };
+  let ref = null; const told = [];
+  const env = { code: 'abc123', accounts: acc, engine: (n) => E.make(n), ref: { get: async () => ref, put: async (r) => { ref = r; }, del: async () => { ref = null; } }, alarm: () => {},
+    live: async (info, force) => { told.push([info, force]); await acc.live({ code: 'abc123', info }); } };
+  const say = (c, m) => handle(c, JSON.stringify(m), () => set, env), list = async (now) => (await acc.api({ method: 'GET', path: '/api/live', query: {}, now })).json.games;
+  const h = conn(false), g = conn(false);
+  await say(h, { t: 'a', a: A.token });
+  const P = [{ v: 1, role: 'host', code: 'abc123', ms: '', ck: null, rv: null, ep: 0, sc: null, rule: 'D', size: 9, tc: '5+5', pair: null }, { v: 1, role: 'guest', code: 'abc123', ms: '', ck: null, rv: null, ep: 0, sc: null }];
+  await say(h, { t: 'p', p: P[0] }); await say(g, { t: 'p', p: P[1] });
+  ok((await list()).length === 0, 'an open game is not a game in progress');
+  await say(h, { t: 'p', p: Object.assign(P[0], { pair: g.att.peer }) });
+  let L = await list();
+  ok(L.length === 1 && L[0].code === 'abc123' && L[0].size === 9 && L[0].tc === '5+5' && L[0].rated === 0 && L[0].name[0] === 'Ann' && L[0].name[1] === 'Guest 1', 'the paired game is listed: ' + JSON.stringify(L));
+  ok(L[0].rt[0] && L[0].rt[0][0] === 1500 && L[0].rt[1] === null, 'with the rating of the player who has an account');
+  // a spectator comes: the room says its game again (a list entry left by a room that died is cleared this way)
+  const w = conn(true); await opened(w, () => set, env);
+  ok(told[told.length - 1][1] === true && told[told.length - 1][0].code === 'abc123', 'said again for a spectator');
+  ok(sent[sent.length - 1][1].w === 1, 'and the players are told that one is watching');
+  set.splice(set.indexOf(g), 1); await closed(() => set, env);
+  ok((await list()).length === 0, 'the guest left: not listed');
+  set.push(g); await say(g, { t: 'p', p: P[1] });
+  ok((await list()).length === 1, 'back: listed again');
+  await say(h, { t: 'p', p: Object.assign(P[0], { ov: 1 }) });
+  ok((await list()).length === 0, 'the game is over: not listed');
+  ok(liveOf(set, { result: null, size: 9, tc: '3+5', name: ['Ann', 'Bob'], rt: [[1600, 60], [1500, 200]] }, 'abc123').rated === 1 && liveOf(set, { result: { w: 0 } }, 'abc123') === null, 'a rated game: while its referee has no result');
+  // the order: by the players' rating
+  const t0 = 1e12, put = (code, rt, now) => acc.live({ code, now, info: { size: 9, rule: 'D', tc: null, rated: 0, name: ['a', 'b'], rt } });
+  await put('aaaaaa', [null, null], t0); await put('bbbbbb', [[1500, 60], [1700, 60]], t0); await put('cccccc', [[1900, 60], null], t0); await put('dddddd', [[1650, 200], [1650, 80]], t0 + 5);
+  L = await list(t0 + 10);
+  ok(L.map((x) => x.code).join(' ') === 'cccccc dddddd bbbbbb aaaaaa', 'the highest rated first, the unrated last: ' + L.map((x) => x.code).join(' '));
+  await acc.live({ code: 'bbbbbb', info: null });
+  ok((await list(t0 + 10)).length === 3 && (await list(t0 + LIVE.ms + 6)).length === 0 && ![...st.m.keys()].some((k) => k.startsWith('v:')), 'an entry goes when its room says so, or after ' + LIVE.ms / 3600000 + ' hours');
 });
 
 console.log(failed ? failed + ' of ' + ran + ' failed' : 'all ' + ran + ' passed');

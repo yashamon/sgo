@@ -77,13 +77,13 @@ button { font: inherit; color: inherit; }
 .arena {
   max-width: 1480px; margin: 0 auto; display: grid; gap: 22px 40px;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-areas: "head" "table" "play" "log" "games";
+  grid-template-areas: "head" "table" "play" "log" "games" "foot";
 }
-.head { grid-area: head; } .table { grid-area: table; } .play { grid-area: play; } .log { grid-area: log; } .games { grid-area: games; }
+.head { grid-area: head; } .table { grid-area: table; } .play { grid-area: play; } .log { grid-area: log; } .games { grid-area: games; } .foot { grid-area: foot; }
 @media (min-width: 920px) {
   .arena {
     grid-template-columns: minmax(0, max(300px, calc(100vh - 220px))) 344px; justify-content: center; grid-template-rows: auto auto auto 1fr; align-items: start;
-    grid-template-areas: "table head" "table play" "table log" "table games";
+    grid-template-areas: "table head" "table play" "table log" "table games" "table foot";
   }
   .table { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 16px); }
 }
@@ -175,6 +175,11 @@ button { font: inherit; color: inherit; }
 .rung .elo { font-family: var(--font-mono); font-size: 13px; text-align: right; font-variant-numeric: tabular-nums; }
 .play { display: grid; gap: 6px; min-width: 0; }
 .bigbtn { width: 100%; min-height: 48px; font-size: 16px; }
+.widebtn { width: 100%; }
+.foot { display: grid; gap: 8px; justify-items: end; text-align: right; align-self: end; color: var(--muted); font-size: 13px; }
+.foot p { margin: 0; } .foot a { color: var(--accent); }
+.donatebtn { min-height: 36px; padding: 6px 16px; }
+a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .sheet.newdlg { width: min(560px, calc(100vw - 24px)); }
 .newdlg .sheet-body { padding: 14px 18px 22px; }
 .about summary { cursor: pointer; color: var(--muted); font-size: 13px; }
@@ -487,6 +492,7 @@ body.allrules .donly { display: none !important; }
 
   <section class="play" aria-label="Play">
     <button type="button" id="new-open" class="btn primary bigbtn" aria-haspopup="dialog">New game</button>
+    <button type="button" id="watch-open" class="btn widebtn" aria-haspopup="dialog" hidden>Watch a game</button>
     <p class="hint" id="on-status" aria-live="polite" hidden></p>
   </section>
 
@@ -510,6 +516,11 @@ body.allrules .donly { display: none !important; }
     <div class="log-head"><span class="label">Your games<span class="sub" id="games-sub"></span></span></div>
     <ol class="glist" id="glist"></ol>
   </section>
+
+  <footer class="foot">
+    <p>SGo is free and open source. <a href="https://github.com/yashamon/sgo" target="_blank" rel="noopener">GitHub</a></p>
+    <button type="button" id="donate-open" class="btn donatebtn" aria-haspopup="dialog" hidden>Donate</button>
+  </footer>
 
 </main>
 
@@ -655,6 +666,21 @@ body.allrules .donly { display: none !important; }
       <div class="loadrow"><button type="button" id="board-open" class="ghostbtn">Leaderboard</button></div>
       <p class="hint" id="acct-msg" aria-live="polite"></p>
     </div>
+  </div>
+</dialog>
+<dialog id="watchdlg" class="sheet newdlg" aria-labelledby="watchdlg-title">
+  <div class="sheet-head"><h2 id="watchdlg-title">Watch a game</h2><button type="button" id="watchdlg-close" class="btn">Close</button></div>
+  <div class="sheet-body setup">
+    <ol class="glist" id="watch-list"></ol>
+    <p class="hint" id="watch-note"></p>
+  </div>
+</dialog>
+<dialog id="donatedlg" class="sheet newdlg donatedlg" aria-labelledby="donatedlg-title">
+  <div class="sheet-head"><h2 id="donatedlg-title">Donate</h2><button type="button" id="donatedlg-close" class="btn">Close</button></div>
+  <div class="sheet-body setup">
+    <p class="hint">SGo is free, with no ads and no paid features. A donation supports its development and its server. It buys nothing in the game.</p>
+    <p class="hint" id="don-note">On PayPal’s page you choose the amount and how often: one time, monthly or yearly. You can pay with a PayPal account or with a card. A monthly or yearly donation can be cancelled at any time in your PayPal account, under automatic payments.</p>
+    <div class="loadrow"><a id="don-go" class="btn primary" href="https://www.paypal.com/donate/?hosted_button_id=WDGQAJ5A8H4WG" target="_blank" rel="noopener">Continue to PayPal</a></div>
   </div>
 </dialog>
 <dialog id="boarddlg" class="sheet newdlg" aria-labelledby="boarddlg-title">

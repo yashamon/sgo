@@ -32,6 +32,7 @@ const LINK_MS = 10 * 60000;
 const FRESH_MS = 10 * 60000, B32 = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 const SCALE = 173.7178, CH_MS = 5 * 60000, SESSION_MS = 90 * 86400000, NAME_RE = /^[A-Za-z][A-Za-z0-9_-]{2,19}$/;
 export const BOARD = { minGames: 5, days: 30, top: 20 }; // the leaderboard: settled ratings of players seen lately
+export const LIVE = { ms: 3 * 3600000, top: 60 }; // the games in progress: an entry no room renewed for this long is dropped; how many are listed
 
 // ---------- Glicko-2 (Glickman, "Example of the Glicko-2 system"). results: [{ r, rd, s }] (the opponents before the
 // period, s = 1 win, 0.5 draw, 0 loss); periods: how many rating periods passed since the player's last one ----------
@@ -197,11 +198,29 @@ export function makeAccounts(store) {
     board[size] = { at: now, list: list.slice(0, BOARD.top) }; return board[size].list;
   }
 
+  // ---------- the games in progress, for the site's list (Watch): kept as v:<code>. The game's room (room.js) says
+  // when its game begins and when it is over; the list is ordered by the players' rating, the highest first (the
+  // mean of the two; of the one, where only one has an account; games between players without accounts come last) ----------
+  async function live(q) {
+    if (!q || !/^[0-9a-z]{6}$/.test(q.code || '')) return;
+    const i = q.info;
+    if (!i) { await store.delete('v:' + q.code); return; }
+    await store.put('v:' + q.code, { code: q.code, size: i.size, rule: i.rule, tc: i.tc || null, rated: i.rated ? 1 : 0, name: [String(i.name[0]), String(i.name[1])], rt: [i.rt[0] || null, i.rt[1] || null], at: q.now || Date.now() });
+  }
+  async function liveList(now) {
+    const out = [];
+    for (const [k, g] of await store.list('v:')) { if (now - g.at > LIVE.ms) await store.delete(k); else out.push(g); }
+    const key = (g) => { const r = g.rt.filter(Boolean).map((x) => x[0]); return r.length ? r.reduce((a, b) => a + b, 0) / r.length : -1; };
+    out.sort((a, b) => key(b) - key(a) || b.at - a.at || (a.code < b.code ? -1 : 1));
+    return out.slice(0, LIVE.top).map((g) => ({ code: g.code, size: g.size, rule: g.rule, tc: g.tc, rated: g.rated, name: g.name, rt: g.rt.map((x) => (x ? [Math.round(x[0]), Math.round(x[1])] : null)), at: g.at }));
+  }
+
   // one request of the site: { method, path, body, token, origin } -> { status, json }
   async function api(q) {
     const now = q.now || Date.now(), b = q.body && typeof q.body === 'object' ? q.body : {};
     try {
       if (q.path === '/api/leaderboard' && q.method === 'GET') { const size = +q.query.size || 9; if (POOLS.indexOf(size) < 0) return err(400, 'no such board'); return ok({ size, list: await leaderboard(String(size), now), rules: BOARD }); }
+      if (q.path === '/api/live' && q.method === 'GET') return ok({ games: await liveList(now) });
       if (q.path === '/api/me' && q.method === 'GET') { const s = await userOf(q.token, now); return s ? ok({ me: await me(s.u, s.s.cred) }) : err(401, 'not signed in'); }
       if (q.path === '/api/games' && q.method === 'GET') { // the account's saved games, the latest first
         const s = await userOf(q.token, now); if (!s) return err(401, 'not signed in');
@@ -340,5 +359,5 @@ export function makeAccounts(store) {
     await store.put(id, { at: now, size: q.size, a: q.a, b: q.b, score: q.score, out }); board = {};
     return out;
   }
-  return { api, session, rate };
+  return { api, session, rate, live };
 }

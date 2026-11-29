@@ -34,6 +34,7 @@
   }
   function oppName(g) { return g.online ? (g.agent.name || 'Opponent') : g.label || g.agent.id; }
   function resultText(g) {
+    if (g.watch) return watchResult(g);
     if (g.reason === 'abort') return 'Game aborted before the first turn · nothing is rated';
     if (g.reason === 'time') return 'Game over · ' + (g.tloser === g.userColor ? oppName(g) + ' wins on time' : 'you win on time');
     if (g.reason === 'resign') return 'Game over · ' + (g.tloser === g.userColor ? 'you resigned' : oppName(g) + ' resigned: you win');
@@ -43,26 +44,27 @@
     return 'Game over · ' + (m === 0 ? 'a draw' : (you ? 'you win by ' : oppName(g) + ' wins by ') + Math.abs(m)) + (why ? ' (' + why + ')' : '');
   }
   function renderTop() {
-    var g = st.game, a = g.agent;
+    var g = st.game, a = g.agent, wn = g.watch && g.watch.names;
     var opp = g.online || g.label ? esc(oppName(g)) + '<span class="elo">' + (g.online || g.label ? 'online' : '') + '</span>'
       : a.id + '<span class="elo">' + (a.elo ? '+' + a.elo : a.elo === 0 ? '0' : '—') + '</span>';
-    $('pl-b').innerHTML = stoneIcon(1) + (g.userColor === S.B ? 'You' : opp) + '<span class="clk" id="clk-b" title="Time left" hidden></span>';
-    $('pl-w').innerHTML = stoneIcon(2) + (g.userColor === S.W ? 'You' : opp) + '<span class="clk" id="clk-w" title="Time left" hidden></span>';
-    $('pl-b').className = 'pl' + (g.userColor === S.B ? ' you' : '');
-    $('pl-w').className = 'pl' + (g.userColor === S.W ? ' you' : '');
+    $('pl-b').innerHTML = stoneIcon(1) + (wn ? esc(wn[0]) : g.userColor === S.B ? 'You' : opp) + '<span class="clk" id="clk-b" title="Time left" hidden></span>';
+    $('pl-w').innerHTML = stoneIcon(2) + (wn ? esc(wn[1]) : g.userColor === S.W ? 'You' : opp) + '<span class="clk" id="clk-w" title="Time left" hidden></span>';
+    $('pl-b').className = 'pl' + (!wn && g.userColor === S.B ? ' you' : '');
+    $('pl-w').className = 'pl' + (!wn && g.userColor === S.W ? ' you' : '');
     var cur = shown(), dd = deadShown(), ar = dd ? areaWith(cur.k, dd) : areaOf(cur.k);
     $('score').innerHTML = '<span class="lbl">Area</span>' + ar.b + ' : ' + ar.w + '<span class="lead">' + leadText(ar.b - ar.w) + '</span>';
     renderClocks();
   }
   function renderAI() {
     var g = st.game, el = $('ai');
-    el.hidden = !g.live || g.ended || !!g.scoring;
+    el.hidden = !g.live || g.ended || !!g.scoring || !!g.watch;
     $('ai-text').textContent = (!g.online && (g.loadErr || g.loading)) || (g.online && net.g && net.g.role === 'host' && !net.g.oppPeer ? 'Waiting for an opponent'
       : oppName(g) + (st.aiReady ? ' has chosen' : g.online ? (net.oppHere ? ' is choosing' : ' is away') : ' is thinking'));
     $('ai-fill').style.width = Math.round(100 * (st.aiReady ? 1 : st.aiFrac)) + '%';
     el.classList.toggle('ready', st.aiReady);
   }
   function turnLine(rec, g) {
+    if (g.watch) return '<span class="t">' + rec.t + '</span><span>' + esc(watchSide(g, S.B)) + ' ' + coord(rec.m0) + ' · ' + esc(watchSide(g, S.W)) + ' ' + coord(rec.m1) + '</span>' + evChips(rec);
     var you = g.userColor === S.B ? rec.m0 : rec.m1, ai = g.userColor === S.B ? rec.m1 : rec.m0;
     return '<span class="t">' + rec.t + '</span><span>you ' + coord(you) + ' · ' + esc(oppName(g)) + ' ' + coord(ai) + '</span>' + evChips(rec);
   }
@@ -76,6 +78,7 @@
     } else {
       rec = g.records[n - 1];
       if (g.ended) msg = resultText(g);
+      else if (g.watch) msg = st.animating ? 'Turn ' + rec.t + ' revealed' : watchLine(g);
       else if (g.scoring) msg = g.scoring.state === 'judging' ? 'Counting · estimating the dead stones…' : 'Counting · mark the dead stones, then Agree or Resume play';
       else if (st.animating) msg = 'Turn ' + rec.t + ' revealed';
       else if (st.committed !== null) msg = (st.committed < 0 ? 'You pass' : 'You play ' + coord(st.committed)) + (st.aiReady ? (g.online ? ' · revealing' : '') : ' · waiting for ' + oppName(g));
@@ -85,11 +88,12 @@
     }
     $('msg').textContent = msg;
     if (rec) $('last').innerHTML = turnLine(rec, g);
-    else $('last').textContent = st.rv !== null ? 'Step forward to see the first turn.' : 'Your choice stays hidden until both are in.';
+    else $('last').textContent = st.rv !== null ? 'Step forward to see the first turn.' : g.watch ? 'A turn is shown when both players have made their move.' : 'Your choice stays hidden until both are in.';
     var ok = canAct();
     $('play').disabled = !(ok && st.sel >= 0);
     $('play').textContent = ok && st.sel >= 0 ? 'Play ' + coord(st.sel) : 'Play';
     $('pass').disabled = !ok;
+    $('play').hidden = $('pass').hidden = !!g.watch; // a spectator has no moves
     $('new-open').classList.toggle('nudge', g.ended || isStaged());
   }
   function renderReplay() {
@@ -111,8 +115,8 @@
       for (var u = g.records.length - 1; u >= 0; u--) {
         var r = g.records[u];
         rows += '<li><button type="button" class="row" data-t="' + r.t + '" title="Show the board after turn ' + r.t + '">' +
-          '<span class="t">' + r.t + '</span><span class="mv' + (g.userColor === S.B ? ' you' : '') + '">' + stoneIcon(1) + coord(r.m0) + '</span>' +
-          '<span class="mv' + (g.userColor === S.W ? ' you' : '') + '">' + stoneIcon(2) + coord(r.m1) + '</span><span class="ev">' + (g.review ? reviewBadge(g.review[r.t - 1]) : '') + evChips(r) + '</span></button></li>';
+          '<span class="t">' + r.t + '</span><span class="mv' + (!g.watch && g.userColor === S.B ? ' you' : '') + '">' + stoneIcon(1) + coord(r.m0) + '</span>' +
+          '<span class="mv' + (!g.watch && g.userColor === S.W ? ' you' : '') + '">' + stoneIcon(2) + coord(r.m1) + '</span><span class="ev">' + (g.review ? reviewBadge(g.review[r.t - 1]) : '') + evChips(r) + '</span></button></li>';
       }
       list.innerHTML = rows || '<li class="empty">No turns yet.</li>'; logSig = sig;
     }
@@ -179,6 +183,7 @@
   function recordText() {
     var g = st.game, on = oppName(g).replace(/[^A-Za-z0-9]+/g, '') || 'opponent';
     var b = g.userColor === S.B ? 'you' : on, w = g.userColor === S.W ? 'you' : on;
+    if (g.watch) { b = watchSide(g, S.B).replace(/[^A-Za-z0-9]+/g, '') || 'Black'; w = watchSide(g, S.W).replace(/[^A-Za-z0-9]+/g, '') || 'White'; }
     var lines = ['SGo ' + g.size + 'x' + g.size + ', rule ' + g.rule + '. Black: ' + b + '. White: ' + w + '. Turn, Black, White:'];
     g.records.forEach(function (r) { lines.push(r.t + ' ' + coord(r.m0) + ' ' + coord(r.m1)); if ((g.resumes || []).indexOf(r.t) >= 0) lines.push('Resume'); });
     if (g.agreed) lines.push('Dead: ' + (g.agreed.dead.length ? g.agreed.dead.map(coord).join(' ') : 'none'));

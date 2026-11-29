@@ -9,6 +9,7 @@
 //    e-mail. The browser keeps a session token; every connection to the game server presents it, and the server then
 //    shows the account (acct) on that connection. A rated game's room also carries the referee's view of it (ref).
 //    Signed in, the saved games are kept with the account on this site's server (account.games), not only here.
+//  - Watching (SGO_STANDALONE.live, .watch): the list of games in progress, and a game's room joined as a spectator.
 //  - No use('db'): saved games stay in this browser (the page falls back to its local store).
 //  - The service worker (sw.js) keeps the page and the nets for offline play against the bots.
 (function () {
@@ -25,14 +26,15 @@
   if (!/^[A-Za-z0-9_-]{20,64}$/.test(token || '')) token = null;
   var WS = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws';
 
-  // one room: a socket that reconnects, the peers list as the page's room API gives it
-  function Room(rname) {
-    var self = this, ws = null, peers = [], me = null, mine = null, subs = [], errs = [], tries = 0, opened = false, left = false, ping = null, ready = [], off = null, ref = null;
+  // one room: a socket that reconnects, the peers list as the page's room API gives it. watch: as a spectator of a
+  // game's room, who hears it and says nothing (the server lists no spectators, only their number)
+  function Room(rname, watch) {
+    var self = this, ws = null, peers = [], me = null, mine = null, subs = [], errs = [], tries = 0, opened = false, left = false, ping = null, ready = [], off = null, ref = null, nw = 0;
     function emit() { subs.forEach(function (f) { try { f(); } catch (e) { setTimeout(function () { throw e; }); } }); }
     function connect() {
       if (left) return;
-      try { ws = new WebSocket(WS + '?room=' + encodeURIComponent(rname) + '&s=' + secret + '&n=' + encodeURIComponent(name)); } catch (e) { return retry(); }
-      ws.onopen = function () { tries = 0; if (token) send({ t: 'a', a: token }); if (mine !== null) send({ t: 'p', p: mine }); clearInterval(ping); ping = setInterval(function () { if (ws && ws.readyState === 1) ws.send('ping'); }, 25000); };
+      try { ws = new WebSocket(WS + '?room=' + encodeURIComponent(rname) + '&s=' + secret + '&n=' + encodeURIComponent(name) + (watch ? '&w=1' : '')); } catch (e) { return retry(); }
+      ws.onopen = function () { tries = 0; if (token && !watch) send({ t: 'a', a: token }); if (mine !== null && !watch) send({ t: 'p', p: mine }); clearInterval(ping); ping = setInterval(function () { if (ws && ws.readyState === 1) ws.send('ping'); }, 25000); };
       ws.onmessage = function (e) {
         if (e.data === 'pong') return;
         var m; try { m = JSON.parse(e.data); } catch (x) { return; }
@@ -40,8 +42,8 @@
         else if (m.t === 'peers' && Array.isArray(m.list)) {
           if (typeof m.now === 'number') { var o = Date.now() - m.now; if (off === null || o < off) off = o; } // this clock minus the server's, plus the shortest delay seen
           peers = m.list.map(function (p) { if (p.by && typeof p.name === 'string') names[p.by] = p.name;
-            return { peer: p.peer, by: p.by, kind: 'viewer', guest: false, sameTab: p.peer === me, isMe: p.by === myId, presence: p.p || null, st: p.st || null, acct: p.acct || null }; });
-          ref = m.ref || null;
+            return { peer: p.peer, by: p.by, name: p.name || '', kind: 'viewer', guest: false, sameTab: p.peer === me, isMe: p.by === myId, presence: p.p || null, st: p.st || null, acct: p.acct || null }; });
+          ref = m.ref || null; nw = m.w > 0 ? m.w : 0;
           emit();
         }
       };
@@ -59,6 +61,7 @@
     this.peers = function () { return peers.slice(); };
     this.offset = function () { return off; }; // null until the server's time was heard
     this.ref = function () { return ref; }; // the referee's view of a rated game (null: a casual game)
+    this.watching = function () { return nw; }; // how many spectators the room has
     this.auth = function () { send({ t: 'a', a: token }); }; // my session changed, or my ratings did
     this.leave = function () { left = true; clearInterval(ping); if (ws) try { ws.close(1000); } catch (e) {} rooms = rooms.filter(function (r) { return r !== self; }); };
     this.join = function (sub) { var r = new Room(String(sub)); rooms.push(r); return r.ready; };
@@ -184,6 +187,8 @@
     name: function () { return acct ? acct.name : name; },
     setName: function (n) { n = clean(n) || name; name = n; put(NKEY, n); rooms.forEach(function (r) { r.rename(); }); return n; },
     qr: function (text) { return window.SGOQR ? window.SGOQR.svg(text) : ''; }, // a QR code as an SVG picture (qr.js)
+    live: function () { return call('GET', '/api/live'); }, // the games in progress, the highest rated first
+    watch: function (code) { return new Room('sgo-' + code, true).ready; }, // a game's room, as a spectator
     account: account
   };
   // the nets fetched before the service worker took control of this page (a first visit) go to its cache too, so the

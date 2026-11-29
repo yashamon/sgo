@@ -120,6 +120,25 @@ module.exports = {
     await A.locator('#acct-open').click(); await until(async () => /5×5 1[6-9]\d\d\? \(1 game\)/.test(await who(A)), 'the account holds the new rating (' + (await who(A)) + ')');
     await A.locator('#board-open').click(); await until(async () => /Nobody yet/.test(await A.locator('#board-list').innerText()), 'the leaderboard lists settled ratings only');
   },
+  'watching a rated game: the names and ratings, the referee\'s clocks, the resignation': async (t) => {
+    const A = await open(t, { passkey: true }), B = await open(t, { passkey: true });
+    await signUp(A, 'Uma'); await signUp(B, 'Vic'); await seekRated(A); await seekRated(B);
+    await until(async () => /rated · playing/.test(await st(A)) && /rated · playing/.test(await st(B)), 'the rated game');
+    const W = await open(t); await W.locator('#watch-open').click();
+    await until(async () => /(Uma|Vic) \(1500\?\) – (Uma|Vic) \(1500\?\)/.test(await W.locator('#watch-list').innerText()), 'the game in the list, with the ratings');
+    has(await W.locator('#watch-list').innerText(), /5×5 · clock 3\+5 · rated/, 'and "rated"');
+    await W.locator('#watch-list button[data-watch]').click();
+    await until(async () => /^Watching (Uma – Vic|Vic – Uma)/.test(await st(W)), 'watching (' + (await st(W)) + ')');
+    const top = (await W.locator('#pl-b').innerText()) + ' | ' + (await W.locator('#pl-w').innerText());
+    has(top, /Uma \(1500\?\)/, 'Uma with her rating'); has(top, /Vic \(1500\?\)/, 'Vic with his');
+    await until(async () => (await W.locator('#clk-b').isVisible()) && (await W.locator('#clk-w').isVisible()), 'both clocks, from the referee');
+    has(await W.locator('#clk-b').innerText(), /^[23]:\d\d$/, 'a clock'); ok(/run/.test(await W.locator('#clk-b').getAttribute('class')), 'running');
+    await turn(A, B, 12, 7);
+    await until(async () => (await rows(W)) === 1, 'the turn on the spectator\'s page');
+    await B.locator('#resign').click(); await B.locator('#resign').click();
+    await until(async () => /Vic resigned: Uma wins/.test(await msg(W)), 'the resignation (' + (await msg(W)) + ')');
+    ok(!/run/.test(await W.locator('#clk-b').getAttribute('class')) && !/run/.test(await W.locator('#clk-w').getAttribute('class')), 'the clocks stand');
+  },
   'a rated game: the count both players agree to is the referee\'s result too': async (t) => {
     const A = await open(t, { passkey: true }), B = await open(t, { passkey: true });
     await signUp(A, 'Fay'); await signUp(B, 'Gus'); await seekRated(A); await seekRated(B);

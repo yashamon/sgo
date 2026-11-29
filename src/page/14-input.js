@@ -86,6 +86,23 @@
     $('opt-open').addEventListener('click', function () { renderOpts(); openDlg($('optdlg')); });
     $('optdlg-close').addEventListener('click', closeOpts);
     $('optdlg').addEventListener('click', function (e) { if (e.target === this) closeOpts(); });
+    // ---------- donations: a button under the footer's line, on the website only, and never inside the Android app.
+    // Google Play's payments policy forbids an app to lead its users to another way of paying, links in its web view
+    // included. The page is in the app when the visit came from it (the referrer of a Trusted Web Activity is
+    // android-app://<package>; kept for the tab, since a reload loses the referrer), or, to be safe, on Android in a
+    // window of its own. The dialog leads to PayPal's donation page (its address is in page.html), where the donor
+    // chooses the amount and one time, monthly or yearly. ----------
+    (function () {
+      if (!HOST) return;
+      var fromApp = /^android-app:\/\//.test(document.referrer || ''), inApp = fromApp;
+      try { if (fromApp) sessionStorage.setItem('sgo-app', '1'); inApp = sessionStorage.getItem('sgo-app') === '1'; } catch (e) {}
+      if (!inApp && /Android/.test(navigator.userAgent) && window.matchMedia && matchMedia('(display-mode: standalone), (display-mode: fullscreen), (display-mode: minimal-ui)').matches) inApp = true;
+      if (inApp) return;
+      $('donate-open').hidden = false;
+      $('donate-open').addEventListener('click', function () { openDlg($('donatedlg')); });
+      $('donatedlg-close').addEventListener('click', function () { closeDlg($('donatedlg')); });
+      $('donatedlg').addEventListener('click', function (e) { if (e.target === this) closeDlg($('donatedlg')); });
+    })();
     OPTS.forEach(function (b) { b.addEventListener('click', function () {
       var k = b.getAttribute('data-pref'); st.prefs[k] = !st.prefs[k]; save(); renderOpts();
       if (k === 'sound') { if (st.prefs.sound && audioCtx()) knock(0, 1150, 0.25); return; }
@@ -213,6 +230,11 @@
       $('boardseg').addEventListener('click', function (e) { var b = e.target.closest('button[data-b]'); if (b) { bsize = +b.getAttribute('data-b'); board(); } });
       $('boarddlg-close').addEventListener('click', function () { closeDlg($('boarddlg')); });
       $('boarddlg').addEventListener('click', function (e) { if (e.target === this) closeDlg($('boarddlg')); });
+      $('watch-open').hidden = false; // games in progress, to watch
+      $('watch-open').addEventListener('click', watchOpen);
+      $('watchdlg-close').addEventListener('click', function () { closeDlg($('watchdlg')); });
+      $('watchdlg').addEventListener('click', function (e) { if (e.target === this) closeDlg($('watchdlg')); });
+      $('watch-list').addEventListener('click', function (e) { var b = e.target.closest('button[data-watch]'); if (b) { closeDlg($('watchdlg')); watchStart(b.getAttribute('data-watch')); } });
       $('acct-open').hidden = false;
       $('acct-open').addEventListener('click', function () { renderAccount(); openDlg($('acctdlg')); A.refresh(); }); // (another device may have changed the account)
       $('acctdlg-close').addEventListener('click', function () { closeDlg($('acctdlg')); });
@@ -227,6 +249,7 @@
     $('on-list').addEventListener('click', function (e) { var b = e.target.closest('button[data-join]'); if (b) netJoin(b.getAttribute('data-join')); });
     ['on-status', 'on-status2'].forEach(function (id) { $(id).addEventListener('click', function (e) {
       if (e.target.closest('.on-cancel')) { seekStop(); return; }
+      if (e.target.closest('.on-unwatch')) { watchStop(); return; }
       if (e.target.closest('.on-link') && net.g) { copyText(inviteLink(net.g.code), 'Invite link copied'); return; }
       if (e.target.closest('.on-here')) { net.away = null; if (!netResume()) net.msg = 'That game is over or no longer saved in this browser.'; renderOnline(); } }); });
     $('clockseg').addEventListener('click', function (e) { var b = e.target.closest('[data-clock]'); if (b) choose({ clock: b.getAttribute('data-clock') }); });
