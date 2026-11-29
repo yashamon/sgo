@@ -54,7 +54,7 @@ and its tests, and the measurements.
 
 ## Support
 
-SGo is free and has no ads. You can [support its development](https://www.paypal.com/donate/?hosted_button_id=WDGQAJ5A8H4WG), one time or monthly.
+SGo is free and has no ads. You can [support its development](https://www.paypal.com/donate/?hosted_button_id=WDGQAJ5A8H4WG), one time or monthly, or in Bitcoin: `bc1quu5yf02cjz4w7jgu62aj7agjp5tl7vt3pqylhr`.
 
 ## Licence
 

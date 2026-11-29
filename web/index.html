@@ -191,6 +191,7 @@ button { font: inherit; color: inherit; }
 .foot p { margin: 0; } .foot a { color: var(--accent); }
 .donatebtn { min-height: 36px; padding: 6px 16px; }
 a.btn { display: inline-flex; align-items: center; text-decoration: none; }
+.btcaddr { font-family: var(--font-mono); font-size: 13px; overflow-wrap: anywhere; user-select: all; min-width: 0; }
 .sheet.newdlg { width: min(560px, calc(100vw - 24px)); }
 .newdlg .sheet-body { padding: 14px 18px 22px; }
 .about summary { cursor: pointer; color: var(--muted); font-size: 13px; }
@@ -692,6 +693,12 @@ body.allrules .donly { display: none !important; }
     <p class="hint">SGo is free, with no ads and no paid features. A donation supports its development and its server. It buys nothing in the game.</p>
     <p class="hint" id="don-note">On PayPal’s page you choose the amount and how often: one time, monthly or yearly. You can pay with a PayPal account or with a card. A monthly or yearly donation can be cancelled at any time in your PayPal account, under automatic payments.</p>
     <div class="loadrow"><a id="don-go" class="btn primary" href="https://www.paypal.com/donate/?hosted_button_id=WDGQAJ5A8H4WG" target="_blank" rel="noopener">Continue to PayPal</a></div>
+    <div class="field" id="don-btc">
+      <span class="label">Or Bitcoin</span>
+      <div class="loadrow"><code id="don-btc-addr" class="btcaddr">bc1quu5yf02cjz4w7jgu62aj7agjp5tl7vt3pqylhr</code><button type="button" id="don-btc-copy" class="btn">Copy</button></div>
+      <div id="don-btc-qr" class="qrbox btcqr"></div>
+      <p class="hint">Bitcoin only, sent on the Bitcoin network. The sender pays the network’s fee.</p>
+    </div>
   </div>
 </dialog>
 <dialog id="boarddlg" class="sheet newdlg" aria-labelledby="boarddlg-title">
@@ -3856,6 +3863,9 @@ function sgoMain() {
       if (!inApp && /Android/.test(navigator.userAgent) && window.matchMedia && matchMedia('(display-mode: standalone), (display-mode: fullscreen), (display-mode: minimal-ui)').matches) inApp = true;
       if (inApp) return;
       $('donate-open').hidden = false;
+      var btc = $('don-btc-addr').textContent; // the Bitcoin address (page.html): as text to copy, and as a QR code of its payment link
+      $('don-btc-qr').innerHTML = HOST.qr('bitcoin:' + btc);
+      $('don-btc-copy').addEventListener('click', function () { copyText(btc, 'Address copied'); });
       $('donate-open').addEventListener('click', function () { openDlg($('donatedlg')); });
       $('donatedlg-close').addEventListener('click', function () { closeDlg($('donatedlg')); });
       $('donatedlg').addEventListener('click', function (e) { if (e.target === this) closeDlg($('donatedlg')); });

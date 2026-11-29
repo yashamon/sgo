@@ -99,6 +99,9 @@
       if (!inApp && /Android/.test(navigator.userAgent) && window.matchMedia && matchMedia('(display-mode: standalone), (display-mode: fullscreen), (display-mode: minimal-ui)').matches) inApp = true;
       if (inApp) return;
       $('donate-open').hidden = false;
+      var btc = $('don-btc-addr').textContent; // the Bitcoin address (page.html): as text to copy, and as a QR code of its payment link
+      $('don-btc-qr').innerHTML = HOST.qr('bitcoin:' + btc);
+      $('don-btc-copy').addEventListener('click', function () { copyText(btc, 'Address copied'); });
       $('donate-open').addEventListener('click', function () { openDlg($('donatedlg')); });
       $('donatedlg-close').addEventListener('click', function () { closeDlg($('donatedlg')); });
       $('donatedlg').addEventListener('click', function (e) { if (e.target === this) closeDlg($('donatedlg')); });

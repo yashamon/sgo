@@ -189,7 +189,8 @@ a casual game are read from `bk` and the server's stamps, as the players' pages 
 The footer says that SGo is free and open source, with a link to the repository, in every form. Under it the website
 has a Donate button. Its dialog leads to PayPal's donation page, where the donor chooses the amount and one time,
 monthly or yearly, and pays with a PayPal account or a card. The dialog says that a monthly or yearly donation is
-cancelled in the donor's PayPal account. The button is hidden inside the Android app: Google Play's Payments policy forbids an app to
+cancelled in the donor's PayPal account. The dialog also gives a Bitcoin address, as text to copy and as a QR code of
+its payment link (`bitcoin:<address>`). The button is hidden inside the Android app: Google Play's Payments policy forbids an app to
 lead its users to another way of paying, and it counts links in a web view. The page takes itself to be in the app
 when the visit came from it (the referrer of a Trusted Web Activity is `android-app://<package>`; the page keeps that
 for the tab), or, to be safe, on Android in a window of its own. The claude.ai artifact does not show the button
