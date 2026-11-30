@@ -55,26 +55,27 @@ module.exports = {
     await click(p, i); await until(async () => (await rows(p)) > r0, 'the second click plays');
     await p.reload(); await until(async () => /Turn \d/.test(await msg(p)), 'the page back'); has(await msg(p), /choose a point/, 'the choice kept');
   },
-  'zen mode: a click on the board plays and leaves the board alone, fitted to the window, with two buttons at the right; R shows what the rules did, Esc brings the page back': async (t) => {
+  'zen mode: a click on the board plays and leaves the board alone, fitted to the window, with two buttons at the right; Alt+R shows what the rules did, Esc brings the page back': async (t) => {
     const p = await open(t, { zen: true }); await p.setViewportSize({ width: 1000, height: 900 }); await newBot(p, { size: 5 });
     const side = async () => Math.round((await p.locator('#board').boundingBox()).width), zen = () => p.evaluate(() => document.body.classList.contains('zen'));
     const w0 = await side(); ok(!(await zen()) && (await p.locator('#new-open').isVisible()), 'the whole page at first');
     await play(p, [12]);
     ok(await zen(), 'zen mode after the click'); ok((await rows(p)) === 1, 'and the click played its move');
-    for (const id of ['#new-open', '#opt-open', '#turns', '.foot', '#msg', '#pass', '#pl-b', '#score', '#replaybar', '#fired']) ok(!(await p.locator(id).isVisible()), 'gone: ' + id);
+    for (const id of ['#new-open', '#opt-open', '#turns', '.foot', '#msg', '#pass', '#pl-b', '#score', '#replaybar', '#fired', '#zenclock']) ok(!(await p.locator(id).isVisible()), 'gone: ' + id);
     ok((await p.locator('#zen-rules').isVisible()) && (await p.locator('#zen-exit').isVisible()), 'the two buttons');
-    has(await p.locator('#zen-rules').innerText(), /^What the rules did \(R\)$/, 'the first button'); has(await p.locator('#zen-exit').innerText(), /^Exit zen mode \(Esc\)$/, 'the second button');
+    has(await p.locator('#zen-rules').innerText(), /^What the rules did \(Alt\+R\)$/, 'the first button'); has(await p.locator('#zen-exit').innerText(), /^Exit zen mode \(Esc\)$/, 'the second button');
     const bx = async (id) => p.locator(id).boundingBox(), box = async () => bx('#board'), w1 = await side(), b1 = await box(), x1 = await bx('#zen-exit'), r1 = await bx('#zen-rules');
     ok(w1 > w0 + 200, 'the board grew: ' + w0 + ' -> ' + w1); ok(b1.y >= 0 && b1.y + b1.height <= 900 && b1.x >= 0 && b1.x + b1.width <= 1000, 'and fits the window');
     ok(x1.y >= b1.y + b1.height && x1.y + x1.height <= 900 && x1.x + x1.width <= 1000 && x1.x > 500 && r1.x + r1.width <= x1.x && Math.abs(r1.y - x1.y) < 2, 'no room beside the board: the buttons in a row under it, at the right');
-    await p.keyboard.press('r'); ok(await p.locator('#fired').isVisible(), 'R: the banner'); has(await p.locator('#fired').innerText(), /TURN 1 · WHAT THE RULES DID/i, 'of the last turn');
+    await p.keyboard.press('r'); ok((await zen()) && !(await p.locator('#fired').isVisible()), 'a bare R does nothing'); await p.keyboard.press('Alt+r'); ok(await p.locator('#fired').isVisible(), 'Alt+R: the banner'); has(await p.locator('#fired').innerText(), /TURN 1 · WHAT THE RULES DID/i, 'of the last turn');
     const f = await bx('#fired'); ok(f.x + f.width > 900 && f.y >= 0 && f.y + f.height <= r1.y + 2, 'on the right, above the buttons');
-    await p.keyboard.press('r'); ok(!(await p.locator('#fired').isVisible()), 'R again: gone'); await p.locator('#zen-rules').click(); ok(await p.locator('#fired').isVisible(), 'the button does the same');
+    await p.keyboard.press('Alt+r'); ok(!(await p.locator('#fired').isVisible()), 'Alt+R again: gone'); const opt = () => p.evaluate(() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: '\u00ae', code: 'KeyR', altKey: true, bubbles: true })); });
+    await opt(); ok(await p.locator('#fired').isVisible(), 'Option+R on a Mac, where the letter arrives as another character'); await opt(); ok(!(await p.locator('#fired').isVisible()), 'and again'); await p.locator('#zen-rules').click(); ok(await p.locator('#fired').isVisible(), 'the button does the same');
     await play(p, [6]); ok((await zen()) && !(await p.locator('#fired').isVisible()) && (await rows(p)) === 2, 'the next click plays, and the banner goes');
     await p.setViewportSize({ width: 1500, height: 800 });
     await until(async () => { const b = await box(), x = await bx('#zen-exit'), r = await bx('#zen-rules'); return b.y >= 0 && b.y + b.height <= 800 && r.x >= b.x + b.width && x.x + x.width <= 1500 && Math.abs(r.x - x.x) < 2 && Math.abs(r.width - x.width) < 2 && r.y + r.height <= x.y && Math.abs((r.y + x.y + x.height) / 2 - 400) < 12; },
       'a wide window: the buttons in a column beside the board, at mid height');
-    await p.keyboard.press('r'); { const f2 = await bx('#fired'), x = await bx('#zen-exit'); ok(f2.y >= x.y + x.height && f2.y + f2.height <= 800 && f2.x + f2.width > 1400, 'the banner under them'); } await p.keyboard.press('r');
+    await p.keyboard.press('Alt+r'); { const f2 = await bx('#fired'), x = await bx('#zen-exit'); ok(f2.y >= x.y + x.height && f2.y + f2.height <= 800 && f2.x + f2.width > 1400, 'the banner under them'); } await p.keyboard.press('Alt+r');
     await p.setViewportSize({ width: 1300, height: 1000 });
     await until(async () => { const b = await box(), x = await bx('#zen-exit'), r = await bx('#zen-rules'); return b.height > 960 && b.x >= 0 && b.x < (1300 - b.width) / 2 - 5 && r.x >= b.x + b.width && x.x + x.width <= 1300 && r.y + r.height <= x.y && Math.abs((r.y + x.y + x.height) / 2 - 500) < 12; },
       'less room: the board at full height moves left, and the buttons stay at mid height on the right');
@@ -87,6 +88,27 @@ module.exports = {
     ok(!(await zen()) && (await p.locator('#scorebox').isVisible()), 'no zen mode during a count: its clicks mark stones');
     await p.locator('#opt-open').click(); await p.locator('#optdlg .tog[data-pref="zen"]').click(); await p.locator('#optdlg-close').click();
     await newBot(p, { size: 5 }); await play(p, [12]); ok(!(await zen()), 'the option off: no zen mode');
+  },
+  'zen mode with a clock: the time left stays, in larger figures than the buttons, next to the board': async (t) => {
+    const p = await open(t, { zen: true }); await p.setViewportSize({ width: 1600, height: 900 }); await newBot(p, { size: 5, clock: '3+5' });
+    const bx = async (q, id) => q.locator(id).boundingBox(), zc = p.locator('#zenclock');
+    ok(!(await zc.isVisible()), 'not on the whole page');
+    await play(p, [12]); ok(await p.evaluate(() => document.body.classList.contains('zen')), 'zen mode');
+    ok(await zc.isVisible(), 'the clock'); has(await zc.innerText(), /^[23]:\d\d$/, 'the time left');
+    const b = await bx(p, '#board'), c = await bx(p, '#zenclock'), x = await bx(p, '#zen-exit'), r = await bx(p, '#zen-rules');
+    ok(c.x >= b.x + b.width && c.x - (b.x + b.width) < 30 && c.x + c.width <= r.x && Math.abs(c.y + c.height / 2 - 450) < 12, 'right next to the board, at mid height, nearer than the buttons');
+    ok(c.height > x.height + 8, 'in larger figures than the buttons');
+    await p.setViewportSize({ width: 1300, height: 1000 });
+    await until(async () => { const b = await bx(p, '#board'), c = await bx(p, '#zenclock'), r = await bx(p, '#zen-rules'); return c.x >= b.x + b.width && c.y + c.height <= r.y && Math.abs(c.x - r.x) < 2 && c.x + c.width <= 1300 && Math.abs(c.y + (r.y + 66 - c.y) / 2 - 500) < 14; },
+      'less room: above the buttons, in their column, the whole at mid height');
+    await p.setViewportSize({ width: 420, height: 800 });
+    await until(async () => { const b = await bx(p, '#board'), c = await bx(p, '#zenclock'), x = await bx(p, '#zen-exit'), r = await bx(p, '#zen-rules'); return c.y >= b.y + b.height && Math.abs(c.x - b.x) < 2 && c.y + c.height <= 800 && r.y >= b.y + b.height && r.x >= 0 && x.x + x.width <= 420 && (r.x >= c.x + c.width || r.y >= c.y + c.height); },
+      'a narrow window: under the board at its left end, clear of the buttons');
+    await p.keyboard.press('Escape'); ok(!(await zc.isVisible()) && (await p.locator('#clk-b').isVisible()), 'Esc: the page is back, with its own clock');
+    const { pair, click } = require('./lib.cjs'), H = await open(t, { zen: true }), G = await open(t, { zen: true }); await H.setViewportSize({ width: 1600, height: 900 }); await pair(H, G, { size: 5, clock: '3+5' });
+    await click(H, 12); await until(async () => H.locator('#zenclock').isVisible(), 'online: zen mode with the clocks');
+    await until(async () => /^\d:\d\d\n\d:\d\d$/.test(await H.locator('#zenclock').innerText()), 'two clocks');
+    const o = await bx(H, '#zc-op'), m = await bx(H, '#zc-my'); ok(o.y + o.height <= m.y && m.height > o.height + 4, 'the opponent\'s above the user\'s, which is larger');
   },
   'the fresh game the page puts up by itself keeps the whole page: zen mode begins only in a game started from New game or resumed': async (t) => {
     const p = await open(t, { zen: true, init: () => { try { if (!localStorage.getItem('sgo-arena-v1')) localStorage.setItem('sgo-arena-v1', JSON.stringify({ prefs: { opp: 'mc26', size: 5 } })); } catch (e) {} } });

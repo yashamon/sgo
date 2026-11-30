@@ -114,6 +114,14 @@ body.zen .table { position: static; padding-right: var(--zen-pad, 0px); }
 body.zen #board:focus-visible { outline: none; }
 .zenbar { position: fixed; top: var(--zb-top, 50%); right: calc(env(safe-area-inset-right, 0px) + var(--zb-right, 10px)); z-index: 7; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin: 0; max-width: calc(100vw - 20px); } .zenbar[hidden] { display: none; }
 .zenbar.side { flex-direction: column; flex-wrap: nowrap; align-items: stretch; }
+/* the clocks of a timed game in zen mode: larger than the buttons, right next to the board (the opponent's above the user's) */
+.zenclock { display: none; position: fixed; left: var(--zc-left, auto); top: var(--zc-top, 50%); z-index: 6; gap: 6px; justify-items: start; margin: 0; }
+body.zen .zenclock:not([hidden]) { display: grid; }
+.zc { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 20px; line-height: 1.15; padding: 3px 10px; border-radius: 8px; background: var(--chip); color: var(--muted); white-space: nowrap; } .zc[hidden] { display: none; }
+.zc.you { font-size: 30px; padding: 5px 12px; }
+.zc.run { color: var(--fg); box-shadow: inset 0 0 0 1px var(--line); } .zc.low { color: var(--accent); }
+.zenclock.two .zc::before { content: ""; display: inline-block; width: .44em; height: .44em; border-radius: 50%; margin-right: .5em; vertical-align: .1em; box-shadow: 0 0 0 1px var(--muted); }
+.zc.kb::before { background: #14171a; } .zc.kw::before { background: #f1f0ea; }
 @media (hover: none) and (pointer: coarse) { .zenbtn .zk { display: none; } } /* no keyboard: the keys are not named */
 .btn.zenbtn { min-height: 30px; padding: 3px 10px; font-size: 13px; } .btn.zenbtn[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
 body.zen #fired, body.zen #coach { position: fixed; top: var(--zx-top, auto); bottom: var(--zx-bottom, auto); right: calc(env(safe-area-inset-right, 0px) + var(--zb-right, 10px)); width: min(340px, calc(100vw - 20px)); max-height: var(--zx-max, 50vh); overflow: auto; z-index: 6; box-shadow: 0 16px 40px -18px var(--shadow); }
@@ -519,7 +527,8 @@ body.allrules .donly { display: none !important; }
       <span id="lg-left"><i class="st lo"></i>left over from a standoff (rule D captures these)</span>
       <span id="lg-cy" hidden><i class="st cy"></i>a q-stone that blocks a capture (rules 4.2, 4.4)</span>
     </div>
-    <div class="zenbar" id="zenbar" hidden><button type="button" id="zen-ask" class="btn zenbtn coachbtn" title="Ask the coach about the point you selected (A)" hidden disabled>Ask coach</button><button type="button" id="zen-rules" class="btn zenbtn" aria-pressed="false" title="What the rules did on the last turn (R)">What the rules did<span class="zk"> (R)</span></button><button type="button" id="zen-exit" class="btn zenbtn" title="Leave zen mode (Esc)">Exit zen mode<span class="zk"> (Esc)</span></button></div>
+    <div class="zenclock" id="zenclock" role="timer" aria-label="Time left" hidden><span class="zc" id="zc-op" hidden></span><span class="zc you" id="zc-my" hidden></span></div>
+    <div class="zenbar" id="zenbar" hidden><button type="button" id="zen-ask" class="btn zenbtn coachbtn" title="Ask the coach about the point you selected (Alt+A)" hidden disabled>Ask coach</button><button type="button" id="zen-rules" class="btn zenbtn" aria-pressed="false" title="What the rules did on the last turn (Alt+R)">What the rules did<span class="zk"> (Alt+R)</span></button><button type="button" id="zen-exit" class="btn zenbtn" title="Leave zen mode (Esc)">Exit zen mode<span class="zk"> (Esc)</span></button></div>
   </section>
 
   <section class="play" aria-label="Play">
@@ -654,7 +663,7 @@ body.allrules .donly { display: none !important; }
       <div class="optrow"><div><span class="optname" id="opt-anim">Animation</span><p class="hint">Show the stones landing, then the captures. <b class="warn">Slower: every turn then takes about half a second longer, a full second with captures.</b> Off: the turn appears at once.</p></div><button type="button" class="tog" data-pref="anim" aria-pressed="false" aria-labelledby="opt-anim">Off</button></div>
       <div class="optrow"><div><span class="optname" id="opt-sound">Sound</span><p class="hint">A knock when the stones land, and a lower one for a capture.</p></div><button type="button" class="tog" data-pref="sound" aria-pressed="false" aria-labelledby="opt-sound">Off</button></div>
       <div class="optrow"><div><span class="optname" id="opt-banner">Rules banner</span><p class="hint">Under the board, say which rules acted on the turn.</p></div><button type="button" class="tog" data-pref="banner" aria-pressed="false" aria-labelledby="opt-banner">Off</button></div>
-      <div class="optrow"><div><span class="optname" id="opt-zen">Zen mode</span><p class="hint">A click on the board leaves the board alone, as large as the window allows, with two small buttons at the right: What the rules did (or the key R) shows the banner of the last turn, Exit zen mode (or Esc) brings the page back. In assisted mode a third button, Ask coach (or the key A), asks about the point you selected. A count and the end of the game bring the page back too. This holds in a game you started or resumed. A fresh game the page puts up by itself keeps the whole page.</p></div><button type="button" class="tog" data-pref="zen" aria-pressed="false" aria-labelledby="opt-zen">Off</button></div>
+      <div class="optrow"><div><span class="optname" id="opt-zen">Zen mode</span><p class="hint">A click on the board leaves the board alone, as large as the window allows, with two small buttons at the right: What the rules did (or Alt+R) shows the banner of the last turn, Exit zen mode (or Esc) brings the page back. In assisted mode a third button, Ask coach (or Alt+A), asks about the point you selected. With a clock, the time left stays next to the board. A count and the end of the game bring the page back too. This holds in a game you started or resumed. A fresh game the page puts up by itself keeps the whole page.</p></div><button type="button" class="tog" data-pref="zen" aria-pressed="false" aria-labelledby="opt-zen">Off</button></div>
     </div>
     <div class="field" id="on-name-row" hidden>
       <label class="label" for="on-name">Your name online</label>
@@ -2134,7 +2143,7 @@ function sgoMain() {
     if (show) { ask.disabled = !(canAct() && st.sel >= 0 && st.askLeft > 0 && !(st.coach && st.coach.state === 'busy'));
       ask.textContent = st.askLeft > 0 ? 'Ask coach (' + st.askLeft + ')' : 'No questions left'; }
     var za = $('zen-ask'), was = za.hidden; za.hidden = !show; za.disabled = !show || ask.disabled; // the same button, small, among zen mode's buttons, with its key
-    za.innerHTML = st.askLeft > 0 ? 'Ask coach<span class="zk"> (A)</span> · ' + st.askLeft + ' left' : 'No questions left';
+    za.innerHTML = st.askLeft > 0 ? 'Ask coach<span class="zk"> (Alt+A)</span> · ' + st.askLeft + ' left' : 'No questions left';
     if (st.zen && was !== za.hidden) fitZen();
     var rb = $('reviewbtn'); rb.hidden = !reviewOK(g) || !!g.review;
     rb.disabled = !!(st.review && st.review.state === 'busy');
@@ -2188,11 +2197,18 @@ function sgoMain() {
   function renderClocks() {
     var g = st.game, c = g && g.clk, eb = $('clk-b'), ew = $('clk-w'); if (!eb || !ew) return;
     var mine = g.userColor === S.B ? eb : ew, theirs = g.userColor === S.B ? ew : eb;
-    function put(el, ms, moved) {
+    function put(el, ms, moved, base) {
       var t = c && ms !== null ? clockText(ms) : ''; if (el.textContent !== t) el.textContent = t;
-      el.hidden = !t; el.className = 'clk' + (t && ms < 20000 ? ' low' : '') + (t && c.ts && c.held === null && !moved && g.live && !g.ended ? ' run' : '');
+      el.hidden = !t; el.className = base + (t && ms < 20000 ? ' low' : '') + (t && c.ts && c.held === null && !moved && g.live && !g.ended ? ' run' : '');
     }
-    put(mine, c ? clockMine(c) : null, c && c.mine !== null); put(theirs, c ? clockTheirs(c) : null, c && c.theirs !== null);
+    var a = c ? clockMine(c) : null, am = c && c.mine !== null, b = c ? clockTheirs(c) : null, bm = c && c.theirs !== null;
+    put(mine, a, am, 'clk'); put(theirs, b, bm, 'clk');
+    // zen mode's own clocks, large, beside the board (fitZen places them): the opponent's above the user's, each with
+    // a dot of its color when there are two
+    var zc = $('zenclock'), zm = $('zc-my'), zo = $('zc-op'), was = zc.hidden + '|' + zc.className, kb = g.userColor === S.B;
+    put(zm, a, am, 'zc' + (g.watch ? '' : ' you') + (kb ? ' kb' : ' kw')); put(zo, b, bm, 'zc' + (kb ? ' kw' : ' kb'));
+    zc.hidden = zm.hidden && zo.hidden; zc.className = 'zenclock' + (!zm.hidden && !zo.hidden ? ' two' : '');
+    if (st.zen && was !== zc.hidden + '|' + zc.className) fitZen();
   }
   // a game lost on time ('time') or given up ('resign'): g.tloser is the losing color. Online the loss or the claim
   // is published by the caller's fields (net.g.tl, net.g.tw, net.g.rs)
@@ -3836,26 +3852,38 @@ function sgoMain() {
     showLoad(false);
   }
   // ---------- zen mode (an option, on by default): a click on the board of a game in play leaves the board alone,
-  // as large as the window allows, and two small buttons at the right: "What the rules did" (R) shows the banner of
+  // as large as the window allows, and two small buttons at the right: "What the rules did" (Alt+R) shows the banner of
   // the last turn, next to the buttons; "Exit zen mode" (Esc) brings the page back. In assisted mode a third one,
-  // "Ask coach" (A), asks about the point selected. A count and the end of the game
+  // "Ask coach" (Alt+A), asks about the point selected. The clocks of a timed game stay too, large, next to the board. A count and the end of the game
   // bring it back too (renderPanels). It begins only in a game the user started or resumed (New game, a game in
   // progress that came back, Resume, Play from here, a game online): a fresh game the page puts up by itself
   // (g.auto) keeps the whole page. ----------
-  var ZEN_VARS = ['--bw', '--zen-pad', '--zb-top', '--zb-right', '--zx-top', '--zx-bottom', '--zx-max'];
+  var ZEN_VARS = ['--bw', '--zen-pad', '--zb-top', '--zb-right', '--zc-top', '--zc-left', '--zx-top', '--zx-bottom', '--zx-max'];
   function fitZen() {
     if (!st.zen) return;
-    var t = document.querySelector('.table'), bar = $('zenbar'), cs = getComputedStyle(document.body), iw = window.innerWidth, ih = window.innerHeight;
+    var t = document.querySelector('.table'), bar = $('zenbar'), zc = $('zenclock'), cs = getComputedStyle(document.body), iw = window.innerWidth, ih = window.innerHeight;
     var W = iw - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), H = ih - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 2;
+    var cw = zc.hidden ? 0 : zc.offsetWidth, ch = zc.hidden ? 0 : zc.offsetHeight; // the clocks of a timed game (0: no clock)
     // the buttons: a column at mid height beside the board where the window is wide enough for both, else a row
     // under the board (the corners of a window are where other programs draw their own overlays). Beside it the
     // board stays in the middle when the buttons fit at its right, else it moves left by what they need (--zen-pad).
-    bar.classList.add('side'); var bs = bar.offsetWidth + 20, b0 = Math.max(240, Math.floor(Math.min(W, H))), pl = parseFloat(cs.paddingLeft);
+    bar.classList.add('side'); var bs = Math.max(bar.offsetWidth, cw) + 20, b0 = Math.max(240, Math.floor(Math.min(W, H))), pl = parseFloat(cs.paddingLeft);
     var side = iw - pl - b0 >= bs; bar.classList.toggle('side', side);
-    var bw = side ? b0 : Math.max(240, Math.floor(Math.min(W, H - bar.offsetHeight - 10)));
+    var bh = bar.offsetHeight, bv = bar.offsetWidth;
+    // under the board the clocks stand at the left end of the row and the buttons at its right end; the buttons go
+    // under the clocks when one row cannot hold both
+    var one = !cw || cw + 12 + bv <= Math.max(240, Math.floor(Math.min(W, H - Math.max(bh, ch) - 10)));
+    var bw = side ? b0 : Math.max(240, Math.floor(Math.min(W, H - (one ? Math.max(bh, ch) : ch + 6 + bh) - 10)));
     t.style.setProperty('--bw', bw + 'px'); t.style.setProperty('--zen-pad', (side ? Math.max(0, Math.ceil(W - 2 * (iw - bs - bw / 2 - pl))) : 0) + 'px');
-    var br = $('board').getBoundingClientRect(), bh = bar.offsetHeight, top = Math.round(side ? (ih - bh) / 2 : br.bottom + 6);
+    var br = $('board').getBoundingClientRect(), top, ctop, cleft;
+    if (!side) { ctop = br.bottom + 6; cleft = br.left; top = one ? ctop + Math.max(0, (ch - bh) / 2) : ctop + ch + 6; }
+    // beside the board the clocks stand right next to it, at mid height, where there is room between the board and
+    // the buttons; else above the buttons, in their column
+    else if (!cw || br.right + 12 + cw + 12 <= iw - 10 - bv) { top = (ih - bh) / 2; ctop = (ih - ch) / 2; cleft = br.right + 12; }
+    else { ctop = (ih - ch - 10 - bh) / 2; top = ctop + ch + 10; cleft = iw - 10 - Math.max(bv, cw); }
+    top = Math.round(top);
     t.style.setProperty('--zb-top', top + 'px'); t.style.setProperty('--zb-right', (side ? 10 : Math.max(10, Math.round(iw - br.right))) + 'px');
+    t.style.setProperty('--zc-top', Math.round(ctop) + 'px'); t.style.setProperty('--zc-left', Math.round(cleft) + 'px');
     // the banner and the coach's answer: under the buttons where there is room, else above them
     var below = ih - top - bh - 18, above = top - 18, under = below >= 160 || below >= above;
     t.style.setProperty('--zx-top', under ? (top + bh + 8) + 'px' : 'auto'); t.style.setProperty('--zx-bottom', under ? 'auto' : (ih - top + 8) + 'px');
@@ -3874,9 +3902,13 @@ function sgoMain() {
     var board = $('board');
     board.addEventListener('click', function (e) { st.kbd = false; var i = pointAt(e); if (st.zen) zenRules(false); else zenEnter(); clickPoint(i); drawHover(); }); // (the point is read before the board moves)
     document.addEventListener('keydown', function (e) {
-      if (!st.zen || document.querySelector('dialog[open]') || e.ctrlKey || e.metaKey || e.altKey) return;
-      if (e.key === 'Escape') setZen(false); else if (e.key === 'r' || e.key === 'R') zenRules();
-      else if ((e.key === 'a' || e.key === 'A') && !$('zen-ask').hidden && !$('zen-ask').disabled) { zenRules(false); askCoach(); } // assisted mode: ask the coach
+      if (!st.zen || document.querySelector('dialog[open]') || e.ctrlKey || e.metaKey) return;
+      if (!e.altKey) { if (e.key === 'Escape') setZen(false); return; }
+      // Alt with a letter: a bare letter is taken by keyboard extensions of browsers (r reloads the page there). With
+      // Option on a Mac the letter arrives as another character: then the key's place on the keyboard is read.
+      var k = /^[a-z]$/i.test(e.key) ? e.key.toLowerCase() : /^Key[A-Z]$/.test(e.code || '') ? e.code.charAt(3).toLowerCase() : '';
+      if (k === 'r') { e.preventDefault(); zenRules(); }
+      else if (k === 'a' && !$('zen-ask').hidden && !$('zen-ask').disabled) { e.preventDefault(); zenRules(false); askCoach(); } // assisted mode: ask the coach
     });
     $('zen-exit').addEventListener('click', function () { setZen(false); });
     $('zen-rules').addEventListener('click', function () { zenRules(); });

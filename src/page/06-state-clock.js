@@ -46,11 +46,18 @@
   function renderClocks() {
     var g = st.game, c = g && g.clk, eb = $('clk-b'), ew = $('clk-w'); if (!eb || !ew) return;
     var mine = g.userColor === S.B ? eb : ew, theirs = g.userColor === S.B ? ew : eb;
-    function put(el, ms, moved) {
+    function put(el, ms, moved, base) {
       var t = c && ms !== null ? clockText(ms) : ''; if (el.textContent !== t) el.textContent = t;
-      el.hidden = !t; el.className = 'clk' + (t && ms < 20000 ? ' low' : '') + (t && c.ts && c.held === null && !moved && g.live && !g.ended ? ' run' : '');
+      el.hidden = !t; el.className = base + (t && ms < 20000 ? ' low' : '') + (t && c.ts && c.held === null && !moved && g.live && !g.ended ? ' run' : '');
     }
-    put(mine, c ? clockMine(c) : null, c && c.mine !== null); put(theirs, c ? clockTheirs(c) : null, c && c.theirs !== null);
+    var a = c ? clockMine(c) : null, am = c && c.mine !== null, b = c ? clockTheirs(c) : null, bm = c && c.theirs !== null;
+    put(mine, a, am, 'clk'); put(theirs, b, bm, 'clk');
+    // zen mode's own clocks, large, beside the board (fitZen places them): the opponent's above the user's, each with
+    // a dot of its color when there are two
+    var zc = $('zenclock'), zm = $('zc-my'), zo = $('zc-op'), was = zc.hidden + '|' + zc.className, kb = g.userColor === S.B;
+    put(zm, a, am, 'zc' + (g.watch ? '' : ' you') + (kb ? ' kb' : ' kw')); put(zo, b, bm, 'zc' + (kb ? ' kw' : ' kb'));
+    zc.hidden = zm.hidden && zo.hidden; zc.className = 'zenclock' + (!zm.hidden && !zo.hidden ? ' two' : '');
+    if (st.zen && was !== zc.hidden + '|' + zc.className) fitZen();
   }
   // a game lost on time ('time') or given up ('resign'): g.tloser is the losing color. Online the loss or the claim
   // is published by the caller's fields (net.g.tl, net.g.tw, net.g.rs)

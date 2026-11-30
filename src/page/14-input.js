@@ -17,26 +17,38 @@
     showLoad(false);
   }
   // ---------- zen mode (an option, on by default): a click on the board of a game in play leaves the board alone,
-  // as large as the window allows, and two small buttons at the right: "What the rules did" (R) shows the banner of
+  // as large as the window allows, and two small buttons at the right: "What the rules did" (Alt+R) shows the banner of
   // the last turn, next to the buttons; "Exit zen mode" (Esc) brings the page back. In assisted mode a third one,
-  // "Ask coach" (A), asks about the point selected. A count and the end of the game
+  // "Ask coach" (Alt+A), asks about the point selected. The clocks of a timed game stay too, large, next to the board. A count and the end of the game
   // bring it back too (renderPanels). It begins only in a game the user started or resumed (New game, a game in
   // progress that came back, Resume, Play from here, a game online): a fresh game the page puts up by itself
   // (g.auto) keeps the whole page. ----------
-  var ZEN_VARS = ['--bw', '--zen-pad', '--zb-top', '--zb-right', '--zx-top', '--zx-bottom', '--zx-max'];
+  var ZEN_VARS = ['--bw', '--zen-pad', '--zb-top', '--zb-right', '--zc-top', '--zc-left', '--zx-top', '--zx-bottom', '--zx-max'];
   function fitZen() {
     if (!st.zen) return;
-    var t = document.querySelector('.table'), bar = $('zenbar'), cs = getComputedStyle(document.body), iw = window.innerWidth, ih = window.innerHeight;
+    var t = document.querySelector('.table'), bar = $('zenbar'), zc = $('zenclock'), cs = getComputedStyle(document.body), iw = window.innerWidth, ih = window.innerHeight;
     var W = iw - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), H = ih - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 2;
+    var cw = zc.hidden ? 0 : zc.offsetWidth, ch = zc.hidden ? 0 : zc.offsetHeight; // the clocks of a timed game (0: no clock)
     // the buttons: a column at mid height beside the board where the window is wide enough for both, else a row
     // under the board (the corners of a window are where other programs draw their own overlays). Beside it the
     // board stays in the middle when the buttons fit at its right, else it moves left by what they need (--zen-pad).
-    bar.classList.add('side'); var bs = bar.offsetWidth + 20, b0 = Math.max(240, Math.floor(Math.min(W, H))), pl = parseFloat(cs.paddingLeft);
+    bar.classList.add('side'); var bs = Math.max(bar.offsetWidth, cw) + 20, b0 = Math.max(240, Math.floor(Math.min(W, H))), pl = parseFloat(cs.paddingLeft);
     var side = iw - pl - b0 >= bs; bar.classList.toggle('side', side);
-    var bw = side ? b0 : Math.max(240, Math.floor(Math.min(W, H - bar.offsetHeight - 10)));
+    var bh = bar.offsetHeight, bv = bar.offsetWidth;
+    // under the board the clocks stand at the left end of the row and the buttons at its right end; the buttons go
+    // under the clocks when one row cannot hold both
+    var one = !cw || cw + 12 + bv <= Math.max(240, Math.floor(Math.min(W, H - Math.max(bh, ch) - 10)));
+    var bw = side ? b0 : Math.max(240, Math.floor(Math.min(W, H - (one ? Math.max(bh, ch) : ch + 6 + bh) - 10)));
     t.style.setProperty('--bw', bw + 'px'); t.style.setProperty('--zen-pad', (side ? Math.max(0, Math.ceil(W - 2 * (iw - bs - bw / 2 - pl))) : 0) + 'px');
-    var br = $('board').getBoundingClientRect(), bh = bar.offsetHeight, top = Math.round(side ? (ih - bh) / 2 : br.bottom + 6);
+    var br = $('board').getBoundingClientRect(), top, ctop, cleft;
+    if (!side) { ctop = br.bottom + 6; cleft = br.left; top = one ? ctop + Math.max(0, (ch - bh) / 2) : ctop + ch + 6; }
+    // beside the board the clocks stand right next to it, at mid height, where there is room between the board and
+    // the buttons; else above the buttons, in their column
+    else if (!cw || br.right + 12 + cw + 12 <= iw - 10 - bv) { top = (ih - bh) / 2; ctop = (ih - ch) / 2; cleft = br.right + 12; }
+    else { ctop = (ih - ch - 10 - bh) / 2; top = ctop + ch + 10; cleft = iw - 10 - Math.max(bv, cw); }
+    top = Math.round(top);
     t.style.setProperty('--zb-top', top + 'px'); t.style.setProperty('--zb-right', (side ? 10 : Math.max(10, Math.round(iw - br.right))) + 'px');
+    t.style.setProperty('--zc-top', Math.round(ctop) + 'px'); t.style.setProperty('--zc-left', Math.round(cleft) + 'px');
     // the banner and the coach's answer: under the buttons where there is room, else above them
     var below = ih - top - bh - 18, above = top - 18, under = below >= 160 || below >= above;
     t.style.setProperty('--zx-top', under ? (top + bh + 8) + 'px' : 'auto'); t.style.setProperty('--zx-bottom', under ? 'auto' : (ih - top + 8) + 'px');
@@ -55,9 +67,13 @@
     var board = $('board');
     board.addEventListener('click', function (e) { st.kbd = false; var i = pointAt(e); if (st.zen) zenRules(false); else zenEnter(); clickPoint(i); drawHover(); }); // (the point is read before the board moves)
     document.addEventListener('keydown', function (e) {
-      if (!st.zen || document.querySelector('dialog[open]') || e.ctrlKey || e.metaKey || e.altKey) return;
-      if (e.key === 'Escape') setZen(false); else if (e.key === 'r' || e.key === 'R') zenRules();
-      else if ((e.key === 'a' || e.key === 'A') && !$('zen-ask').hidden && !$('zen-ask').disabled) { zenRules(false); askCoach(); } // assisted mode: ask the coach
+      if (!st.zen || document.querySelector('dialog[open]') || e.ctrlKey || e.metaKey) return;
+      if (!e.altKey) { if (e.key === 'Escape') setZen(false); return; }
+      // Alt with a letter: a bare letter is taken by keyboard extensions of browsers (r reloads the page there). With
+      // Option on a Mac the letter arrives as another character: then the key's place on the keyboard is read.
+      var k = /^[a-z]$/i.test(e.key) ? e.key.toLowerCase() : /^Key[A-Z]$/.test(e.code || '') ? e.code.charAt(3).toLowerCase() : '';
+      if (k === 'r') { e.preventDefault(); zenRules(); }
+      else if (k === 'a' && !$('zen-ask').hidden && !$('zen-ask').disabled) { e.preventDefault(); zenRules(false); askCoach(); } // assisted mode: ask the coach
     });
     $('zen-exit').addEventListener('click', function () { setZen(false); });
     $('zen-rules').addEventListener('click', function () { zenRules(); });

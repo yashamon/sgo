@@ -196,12 +196,16 @@ the board all go. The board takes the window: its height or its width, whichever
 `src/page/14-input.js`). Two small buttons stay at the right. Where the window is wide enough for the board and the
 buttons side by side, they are a column at mid height; the board stays in the middle if they fit at its right, and
 otherwise moves left by what they need. In a narrower window they are a row under the board, at its right end. They
-are not in a corner of a wide window: other programs draw their own overlays there. "What the rules did", or the key R, shows the banner of the last turn
-next to the buttons: under them where there is room, else above them. R again or the next click on the board puts it
-away. "Exit zen mode", or Esc, brings the page back. In assisted mode a third button, Ask coach, or the key A, stands with
+are not in a corner of a wide window: other programs draw their own overlays there. "What the rules did", or Alt+R, shows the banner of the last turn
+next to the buttons: under them where there is room, else above them. Alt+R again or the next click on the board puts it
+away. "Exit zen mode", or Esc, brings the page back. In assisted mode a third button, Ask coach, or Alt+A, stands with
 them; the coach's answer shows where the banner does. A count and the end of the game bring the page back too. In zen mode
-there is no button to pass: the key P passes, as always when the board has the keyboard. On a touch screen the
-buttons do not name the keys. The browser tests run with the option off, except the tests of zen mode.
+there is no button to pass: the key P passes, as always when the board has the keyboard. The clocks of a timed game stay as well, in larger figures than the buttons: right next to the board at mid height
+where the buttons are a column (above the buttons, in their column, when there is no room between), and at the left
+end of the row under the board otherwise. Online the opponent's clock stands above the user's, each with a dot of its
+color. On a touch screen the
+buttons do not name the keys. The two letters go with Alt because keyboard extensions of browsers take bare
+letters: there r reloads the page. The browser tests run with the option off, except the tests of zen mode.
 
 Zen mode begins only in a game the user started or resumed: New game, a game in progress that comes back when the
 page loads, Resume, Play from here, a game online. The page also puts a fresh game up by itself, against the opponent
