@@ -223,7 +223,9 @@ ignored), so there is one button per currency and the choice picks the link. Pes
 Mexican time or set to a Mexican language; dollars otherwise. Another currency is one more button made in PayPal and
 one more line in `src/page.html`. The language of PayPal's page is the visitor's, not the button's: one button showed
 in English and in Spanish on one computer, in two browsers. The dialog says that a monthly or yearly donation is
-cancelled in the donor's PayPal account. The dialog also gives a Bitcoin address, as text to copy and as a QR code of
+cancelled in the donor's PayPal account. The dialog also gives a bank account for a transfer in Mexican pesos: its CLABE (the 18-digit number of a Mexican
+account) and the holder's name. Within Mexico such a transfer (SPEI) usually costs nothing; from abroad Wise sends to
+a CLABE, and asks for the name and the number. The dialog also gives a Bitcoin address, as text to copy and as a QR code of
 its payment link (`bitcoin:<address>`). The button is hidden inside the Android app: Google Play's Payments policy forbids an app to
 lead its users to another way of paying, and it counts links in a web view. The page takes itself to be in the app
 when the visit came from it (the referrer of a Trusted Web Activity is `android-app://<package>`; the page keeps that

@@ -178,6 +178,7 @@
       var btc = $('don-btc-addr').textContent; // the Bitcoin address (page.html): as text to copy, and as a QR code of its payment link
       $('don-btc-qr').innerHTML = HOST.qr('bitcoin:' + btc);
       $('don-btc-copy').addEventListener('click', function () { copyText(btc, 'Address copied'); });
+      $('don-clabe-copy').addEventListener('click', function () { copyText($('don-clabe').textContent, 'CLABE copied'); }); // the bank account's number, for a transfer in pesos
       $('donate-open').addEventListener('click', function () { openDlg($('donatedlg')); });
       $('donatedlg-close').addEventListener('click', function () { closeDlg($('donatedlg')); });
       $('donatedlg').addEventListener('click', function (e) { if (e.target === this) closeDlg($('donatedlg')); });

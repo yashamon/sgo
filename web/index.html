@@ -731,6 +731,11 @@ body.allrules .donly { display: none !important; }
       <p class="hint">If you pay from another currency, PayPal converts it.</p>
     </div>
     <div class="loadrow"><a id="don-go" class="btn primary" href="https://www.paypal.com/donate/?hosted_button_id=EWNX83CMA5RZU" target="_blank" rel="noopener">Continue to PayPal</a></div>
+    <div class="field" id="don-bank">
+      <span class="label">Or a bank transfer</span>
+      <div class="loadrow"><span class="hint">CLABE</span><code id="don-clabe" class="btcaddr">012090015042432263</code><button type="button" id="don-clabe-copy" class="btn">Copy</button></div>
+      <p class="hint">To <span id="don-holder">Yakov Savelyev</span>, in Mexican pesos. Within Mexico a transfer (SPEI) usually costs nothing. From abroad, a service such as Wise sends to a CLABE for a small fee: it asks for this name and this number.</p>
+    </div>
     <div class="field" id="don-btc">
       <span class="label">Or Bitcoin</span>
       <div class="loadrow"><code id="don-btc-addr" class="btcaddr">bc1quu5yf02cjz4w7jgu62aj7agjp5tl7vt3pqylhr</code><button type="button" id="don-btc-copy" class="btn">Copy</button></div>
@@ -4013,6 +4018,7 @@ function sgoMain() {
       var btc = $('don-btc-addr').textContent; // the Bitcoin address (page.html): as text to copy, and as a QR code of its payment link
       $('don-btc-qr').innerHTML = HOST.qr('bitcoin:' + btc);
       $('don-btc-copy').addEventListener('click', function () { copyText(btc, 'Address copied'); });
+      $('don-clabe-copy').addEventListener('click', function () { copyText($('don-clabe').textContent, 'CLABE copied'); }); // the bank account's number, for a transfer in pesos
       $('donate-open').addEventListener('click', function () { openDlg($('donatedlg')); });
       $('donatedlg-close').addEventListener('click', function () { closeDlg($('donatedlg')); });
       $('donatedlg').addEventListener('click', function (e) { if (e.target === this) closeDlg($('donatedlg')); });
