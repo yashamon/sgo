@@ -110,6 +110,7 @@
   function scAgree() {
     var g = st.game, sc = g && g.scoring; if (!sc || sc.state !== 'marking') return;
     if (g.online) { sc.ok = true; netScoreOk(); render(); return; }
+    if (g.self) { finishAgreed(sc.dead); return; } // training: the marking is the user's own for both sides
     var sign = g.aiColor === S.B ? 1 : -1, mine = marginWith(g.view.k, sc.dead), its = marginWith(g.view.k, sc.give || sc.suggest || []);
     if (sign * mine >= sign * its) finishAgreed(sc.dead);
     else { toast(oppName(g) + ' does not agree: by its marking the count is ' + leadText(its) + '. Play resumes.'); resumePlay(); }
@@ -143,7 +144,7 @@
   function renderScore() {
     var g = st.game, box = $('scorebox'), sc = g && g.scoring;
     $('endbtn').hidden = !(g && g.live && !g.watch && !g.ended && !sc);
-    var rb = $('resign'); rb.hidden = !(g && g.live && !g.watch && !g.ended && !sc && (!g.online || (net.g && (net.g.oppPeer || net.g.oppMoves.length))));
+    var rb = $('resign'); rb.hidden = !(g && g.live && !g.watch && !g.self && !g.ended && !sc && (!g.online || (net.g && (net.g.oppPeer || net.g.oppMoves.length))));
     rb.textContent = st.resignArm ? 'Resign: sure?' : 'Resign'; rb.classList.toggle('armed', !!st.resignArm);
     $('endbtn').disabled = !(canAct() && (!g.online || net.oppHere));
     box.hidden = !sc || st.rv !== null; if (box.hidden) return;

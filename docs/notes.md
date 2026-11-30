@@ -229,6 +229,14 @@ is taken by keyboard extensions of browsers (there r reloads the page), and the 
 Alt+R and Alt+Z; a combination another program holds never reaches the page. The board's own keys and Esc are
 refused, and so is the other button's key. The browser tests run with the option off, except the tests of zen mode.
 
+Training (the button next to Start game) is self play: the user chooses both moves of every turn, Black's first, and the
+turn is played in the page (`selfCommit`, 08-games.js); no bot is asked, there is no clock and nothing to resign. The
+AI assist button turns the analysis of `coach.js` on in live play: the coach's moves for both sides and Black's
+winning chance, with the board showing the side whose move is being chosen. The coach follows the board side: on 9×9
+its net is g48, on 19×19 the last net of the 19×19 line (`coachNet`), with fewer simulations; the analysis of a
+finished 19×19 game uses it too. Assisted mode and the review stay on 9×9. A training game comes back after a reload
+(`self` in the stored game) and is not kept among the saved games, whose records name an opponent.
+
 Zen mode begins only in a game the user started or resumed: New game, a game in progress that comes back when the
 page loads, Resume, Play from here, a game online. The page also puts a fresh game up by itself, against the opponent
 last chosen (g48 at first): when it loads with no game to resume, and when an online search, an online game or a game

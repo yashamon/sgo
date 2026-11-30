@@ -40,6 +40,7 @@
     if (g.reason === 'resign') return 'Game over · ' + (g.tloser === g.userColor ? 'you resigned' : oppName(g) + ' resigned: you win');
     var m = marginOf(g);
     var why = { pass: 'both passed', still: 'the board stood still for two turns', full: 'the board is full', cap: 'turn ' + S.CAP, agreed: 'agreed count' }[g.reason] || '';
+    if (g.self) return 'Game over · ' + (m === 0 ? 'a draw' : (m > 0 ? 'Black' : 'White') + ' wins by ' + Math.abs(m)) + (why ? ' (' + why + ')' : '');
     var you = (m > 0 && g.userColor === S.B) || (m < 0 && g.userColor === S.W);
     return 'Game over · ' + (m === 0 ? 'a draw' : (you ? 'you win by ' : oppName(g) + ' wins by ') + Math.abs(m)) + (why ? ' (' + why + ')' : '');
   }
@@ -48,16 +49,16 @@
     var opp = g.online || g.label ? esc(oppName(g)) + '<span class="elo">' + (g.online || g.label ? 'online' : '') + '</span>'
       : a.id + '<span class="elo">' + (a.elo ? '+' + a.elo : a.elo === 0 ? '0' : '—') + '</span>';
     $('pl-b').innerHTML = stoneIcon(1) + (wn ? esc(wn[0]) : g.userColor === S.B ? 'You' : opp) + '<span class="clk" id="clk-b" title="Time left" hidden></span>';
-    $('pl-w').innerHTML = stoneIcon(2) + (wn ? esc(wn[1]) : g.userColor === S.W ? 'You' : opp) + '<span class="clk" id="clk-w" title="Time left" hidden></span>';
+    $('pl-w').innerHTML = stoneIcon(2) + (wn ? esc(wn[1]) : g.userColor === S.W || g.self ? 'You' : opp) + '<span class="clk" id="clk-w" title="Time left" hidden></span>';
     $('pl-b').className = 'pl' + (!wn && g.userColor === S.B ? ' you' : '');
-    $('pl-w').className = 'pl' + (!wn && g.userColor === S.W ? ' you' : '');
+    $('pl-w').className = 'pl' + (!wn && (g.userColor === S.W || g.self) ? ' you' : '');
     var cur = shown(), dd = deadShown(), ar = dd ? areaWith(cur.k, dd) : areaOf(cur.k);
     $('score').innerHTML = '<span class="lbl">Area</span>' + ar.b + ' : ' + ar.w + '<span class="lead">' + leadText(ar.b - ar.w) + '</span>';
     renderClocks();
   }
   function renderAI() {
     var g = st.game, el = $('ai');
-    el.hidden = !g.live || g.ended || !!g.scoring || !!g.watch;
+    el.hidden = !g.live || g.ended || !!g.scoring || !!g.watch || !!g.self;
     $('ai-text').textContent = (!g.online && (g.loadErr || g.loading)) || (g.online && net.g && net.g.role === 'host' && !net.g.oppPeer ? 'Waiting for an opponent'
       : oppName(g) + (st.aiReady ? ' has chosen' : g.online ? (net.oppHere ? ' is choosing' : ' is away') : ' is thinking'));
     $('ai-fill').style.width = Math.round(100 * (st.aiReady ? 1 : st.aiFrac)) + '%';
@@ -81,6 +82,8 @@
       else if (g.watch) msg = st.animating ? 'Turn ' + rec.t + ' revealed' : watchLine(g);
       else if (g.scoring) msg = g.scoring.state === 'judging' ? 'Counting · estimating the dead stones…' : 'Counting · mark the dead stones, then Agree or Resume play';
       else if (st.animating) msg = 'Turn ' + rec.t + ' revealed';
+      else if (g.self) msg = (st.self0 === null ? 'Turn ' + g.view.next : 'Black ' + (st.self0 < 0 ? 'passes' : 'plays ' + coord(st.self0))) + ' · ' +
+        (st.sel >= 0 ? coord(st.sel) + ' selected for ' + (st.self0 === null ? 'Black' : 'White') + ' · click it again or press Play' : 'choose ' + (st.self0 === null ? 'Black' : 'White') + '’s move');
       else if (st.committed !== null) msg = (st.committed < 0 ? 'You pass' : 'You play ' + coord(st.committed)) + (st.aiReady ? (g.online ? ' · revealing' : '') : ' · waiting for ' + oppName(g));
       else if (g.online && net.bad) msg = net.bad;
       else if (st.sel >= 0) msg = coord(st.sel) + ' selected · click it again or press Play';
@@ -88,7 +91,7 @@
     }
     $('msg').textContent = msg;
     if (rec) $('last').innerHTML = turnLine(rec, g);
-    else $('last').textContent = st.rv !== null ? 'Step forward to see the first turn.' : g.watch ? 'A turn is shown when both players have made their move.' : 'Your choice stays hidden until both are in.';
+    else $('last').textContent = st.rv !== null ? 'Step forward to see the first turn.' : g.watch ? 'A turn is shown when both players have made their move.' : g.self ? 'Training: you choose both moves of a turn, Black’s first.' : 'Your choice stays hidden until both are in.';
     var ok = canAct();
     $('play').disabled = !(ok && st.sel >= 0);
     $('play').textContent = ok && st.sel >= 0 ? 'Play ' + coord(st.sel) : 'Play';
@@ -131,7 +134,7 @@
     });
   }
   function isStaged() {
-    var g = st.game, p = st.prefs; if (!g || !g.live || g.ended || g.online) return false;
+    var g = st.game, p = st.prefs; if (!g || !g.live || g.ended || g.online || g.self) return false;
     return g.rule !== p.rule || g.size !== p.size || g.agent.id !== findAgent(p.rule, p.opp, p.size).id || g.userColor !== S.B ||
       (g.clk ? g.clk.key : 'none') !== p.clock;
   }
@@ -163,7 +166,7 @@
     $('pm-field').hidden = !person; $('join-field').hidden = !join; $('open-field').hidden = !join;
     $('size-field').hidden = join; $('clock-field').hidden = join; $('go-row').hidden = join;
     $('bot-field').hidden = person; $('train-field').hidden = person; $('about-opps').hidden = person;
-    $('new').hidden = person; $('on-create').hidden = !person || find; $('on-seek').hidden = !find;
+    $('new').hidden = person; $('train-go').hidden = person; $('on-create').hidden = !person || find; $('on-seek').hidden = !find;
     // rated games: on the website, signed in, with a clock, under rule D
     var acctOn = !!(HOST && HOST.account.signedIn()), canRate = acctOn && p.clock !== 'none';
     $('rated-field').hidden = !HOST || !person || join;

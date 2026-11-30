@@ -21,7 +21,7 @@
     try { if (c && c.rule === 'D' && Array.isArray(c.history) && c.history.length && (c.userColor === 1 || c.userColor === 2)) {
       var cs = SIZES.indexOf(c.size) >= 0 ? c.size : 9, csid = typeof c.sid === 'string' ? c.sid : null, isPt = function (x) { return Number.isInteger(x) && x >= 0 && x < cs * cs; };
       var cex = { resumes: Array.isArray(c.resumes) ? c.resumes.filter(Number.isInteger) : [], agreed: c.agreed && Array.isArray(c.agreed.dead) && c.agreed.dead.every(isPt) ? { dead: c.agreed.dead } : null,
-        clock: c.clock && typeof c.clock.key === 'string' ? c.clock : null, time: c.time === 1 || c.time === 2 ? c.time : 0, resign: c.resign === 1 || c.resign === 2 ? c.resign : 0 };
+        clock: c.clock && typeof c.clock.key === 'string' ? c.clock : null, time: c.time === 1 || c.time === 2 ? c.time : 0, resign: c.resign === 1 || c.resign === 2 ? c.resign : 0, self: c.self === 1 };
       if (c.live === false) ok = openRecord(c.rule, c.opp, c.userColor, c.history, c.rv, csid, cs, null, cex);
       else if (!c.ended) { startGame(c.rule, c.opp, c.userColor, c.history, csid, cs, cex); ok = true; if (typeof c.rv === 'number') goto(c.rv); }
     } } catch (e) { ok = false; }

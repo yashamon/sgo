@@ -1,7 +1,9 @@
   // ---------- assisted mode: the coach (coach.js in its own worker, net g48) evaluates a move the player is
   // considering, without proposing one; after a game it reviews every turn ----------
   var COACH_NET = 'g48', ASK_MAX = 2, MODE_NAME = 'Assisted mode';
-  var coach = { w: null, seq: 0, inited: false, loaded: null };
+  var coach = { w: null, seq: 0, inited: false, loaded: null, name: null };
+  function coachNet(size) { return size !== 9 && NETS[size] ? NETS[size][0].net : COACH_NET; } // on a side with a line of nets of its own: the last of the line
+  function coachSide(size) { return size !== 9 && NETS[size] ? size : 9; }
   function coachWorker() {
     if (coach.w) return coach.w;
     coach.w = scriptWorker(['sgo-engine', 'sgo-znet', 'sgo-coach'], ENGINE_TAIL + 'var coach = null;\nonmessage = function (e) { var m = e.data; if (m.type === "engine") { engine(m.bytes); coach = makeCoach(function (x) { postMessage(x); }); } else coach.handle(m); };\n');
@@ -10,17 +12,18 @@
     coach.w.onerror = function (e) { if (e && e.preventDefault) e.preventDefault(); coachFail('The coach could not start in this browser.'); };
     return coach.w;
   }
-  function coachReady() { // the worker, its net and the choice of GPU or CPU
-    if (!coach.loaded) {
-      var w = coachWorker();
-      coach.loaded = Promise.all([netBytes(COACH_NET), Promise.race([gpuProbe(), new Promise(function (r) { setTimeout(function () { r(false); }, 6000); })])]).then(function (r) {
-        w.postMessage({ type: 'init', wasm: wasmBytes() }); w.postMessage({ type: 'load', name: COACH_NET, bytes: r[0], gpu: GPU.ok }); });
-      coach.loaded.then(null, function () { coach.loaded = null; });
+  function coachReady(size) { // the worker, the net of the board side (9 when not given) and the choice of GPU or CPU
+    var name = coachNet(size || 9), side = coachSide(size || 9);
+    if (!coach.loaded || coach.name !== name) {
+      var w = coachWorker(); coach.name = name;
+      var pr = coach.loaded = Promise.all([netBytes(name), Promise.race([gpuProbe(), new Promise(function (r) { setTimeout(function () { r(false); }, 6000); })])]).then(function (r) {
+        w.postMessage({ type: 'init', wasm: wasmBytes() }); w.postMessage({ type: 'load', name: name, side: side, bytes: r[0], gpu: GPU.ok }); });
+      pr.then(null, function () { if (coach.loaded === pr) coach.loaded = null; });
     }
     return coach.loaded;
   }
-  function trainOK(g) { return !!g && st.prefs.train && !g.online && g.size === 9 && g.rule === 'D'; }
-  function reviewOK(g) { return !!g && !g.online && g.size === 9 && g.rule === 'D' && (g.ended || !g.live) && g.history.length > 0 && (g.userColor === S.B || g.userColor === S.W); }
+  function trainOK(g) { return !!g && st.prefs.train && !g.online && !g.self && g.size === 9 && g.rule === 'D'; }
+  function reviewOK(g) { return !!g && !g.online && !g.self && g.size === 9 && g.rule === 'D' && (g.ended || !g.live) && g.history.length > 0 && (g.userColor === S.B || g.userColor === S.W); }
   function chance(q) { return Math.max(0, Math.min(1, (q + 1) / 2)); }
   function pct(q) { return Math.round(100 * chance(q)) + '%'; }
   function dropOf(qBest, q) { return Math.max(0, chance(qBest) - chance(q)); }
@@ -58,19 +61,20 @@
       renderCoach(); if (m.type !== 'progress') { renderLog(); drawCurrent(); }
     }
   }
-  // ---------- analysis mode: on a finished game or a loaded record (never in live play), the coach's visit spread for
-  // both sides at the position on view; in a simultaneous game good play is a mix of moves, so it shows the spread,
+  // ---------- analysis mode: on a finished game or a loaded record (never in live play against an opponent), the
+  // coach's visit spread for both sides at the position on view; in a training game (self play, 08-games.js) it runs
+  // in live play too, as the AI assist: there it shows the side whose move is being chosen; in a simultaneous game good play is a mix of moves, so it shows the spread,
   // not one best move ----------
   var ana = { on: false, side: 0, pend: null, err: null };
-  function analysisOK(g) { return !!g && !g.online && g.size === 9 && g.rule === 'D' && (g.ended || !g.live) && g.records.length > 0; }
+  function analysisOK(g) { return !!g && !g.online && (g.size === 9 || !!NETS[g.size]) && g.rule === 'D' && (g.ended || !g.live || !!g.self) && (g.records.length > 0 || !!g.self); }
   function anaK() { return st.rv === null ? st.game.records.length : st.rv; }
   function analyse() {
     var g = st.game; if (!ana.on || !analysisOK(g) || ana.pend) return;
     var k = anaK(); g.ana = g.ana || {};
     if (g.ana[k] || displayAt(k).ended) return;
     var id = ++coach.seq; ana.pend = { id: id, g: g, k: k }; ana.err = null;
-    coachReady().then(function () {
-      coach.w.postMessage({ type: 'analyse', id: id, place: placeOf(g.rule), history: g.history, upto: k, sims: GPU.ok ? 1600 : 400, seed: seed32() });
+    coachReady(g.size).then(function () { // (on 19×19 a search costs several times more: fewer simulations)
+      coach.w.postMessage({ type: 'analyse', id: id, place: placeOf(g.rule), history: g.history, upto: k, sims: g.size === 9 ? (GPU.ok ? 1600 : 400) : (GPU.ok ? 800 : 100), seed: seed32() });
     }, function () { ana.pend = null; ana.err = 'The analysis could not load its net.'; renderAna(); });
   }
   function onAna(m) {
@@ -80,11 +84,12 @@
   }
   function anaRes() { var g = st.game; return ana.on && analysisOK(g) && g.ana ? g.ana[anaK()] || null : null; }
   function renderAna() {
-    var g = st.game, el = $('ana'), btn = $('anabtn'), ok = analysisOK(g);
+    var g = st.game, el = $('ana'), btn = $('anabtn'), ok = analysisOK(g), as = $('assist'), tr = !!g.self && g.live && !g.ended && !g.scoring;
+    as.hidden = !tr; as.disabled = !ok; as.textContent = !ok ? 'AI assist: 9×9 and 19×19' : ana.on ? 'AI assist on' : 'AI assist'; as.setAttribute('aria-pressed', ok && ana.on ? 'true' : 'false');
     btn.hidden = !ok; btn.textContent = ana.on ? 'Analysis on' : 'Analysis'; btn.setAttribute('aria-pressed', ana.on ? 'true' : 'false');
     el.hidden = !(ok && ana.on); if (el.hidden) return;
     var k = anaK(), r = anaRes(), body;
-    $('ana-head').textContent = 'Analysis · turn ' + (k + 1) + ', both sides to move';
+    $('ana-head').textContent = (tr && st.rv === null ? 'AI assist' : 'Analysis') + ' · turn ' + (k + 1) + ', both sides to move';
     if (displayAt(k).ended) body = '<p>The game is over at this position.</p>';
     else if (!r) body = ana.err ? '<p>' + esc(ana.err) + '</p>' : '<p>Searching…</p>';
     else {

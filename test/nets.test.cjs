@@ -19,6 +19,32 @@ module.exports = {
     ok(await p.locator('#anabtn').isVisible(), 'a finished 9×9 game offers the analysis');
     await p.locator('#anabtn').click(); await until(async () => /%/.test(await p.locator('#ana').innerText()), 'the analysis', 240000);
   },
+  'training on 9×9: AI assist shows the coach\'s moves for the side being chosen, turn after turn': async (t) => {
+    const p = await open(t); await p.locator('#new-open').click(); await p.locator('#vsseg [data-vs="bot"]').click();
+    await p.locator('#size-9').click(); await p.locator('#train-go').click(); await sleep(300);
+    const a = p.locator('#assist'); ok((await a.isVisible()) && !(await a.isDisabled()), 'the AI assist button');
+    ok(!(await p.locator('#ana').isVisible()), 'nothing shown before it is pressed');
+    await a.click(); has(await a.innerText(), /AI assist on/, 'the button says it is on');
+    await until(async () => /winning chance/i.test(await p.locator('#ana').innerText()), 'the assist at the first turn', 240000);
+    has(await p.locator('#ana-head').innerText(), /AI assist · turn 1/i, 'its head');
+    ok((await p.locator('#marks .anaspot.ab').count()) > 0, 'Black\'s moves on the board');
+    await click(p, 40); await until(async () => (await p.locator('#marks .anaspot.aw').count()) > 0, 'White\'s moves once Black has chosen');
+    await click(p, 30); await until(async () => (await rows(p)) === 1, 'the turn');
+    await until(async () => /AI assist · turn 2/i.test(await p.locator('#ana-head').innerText()) && /winning chance/i.test(await p.locator('#ana').innerText()), 'the assist at the second turn', 240000);
+    await a.click(); ok(!(await p.locator('#ana').isVisible()), 'off again');
+  },
+  'training on 19×19: AI assist asks the last net of the 19×19 line; back on 9×9 the coach\'s own net answers': async (t) => {
+    const p = await open(t); await p.locator('#new-open').click(); await p.locator('#vsseg [data-vs="bot"]').click();
+    await p.locator('#size-19').click(); await p.locator('#train-go').click(); await sleep(300);
+    const a = p.locator('#assist'); ok((await a.isVisible()) && !(await a.isDisabled()), 'the AI assist button on 19×19');
+    await a.click(); await until(async () => /winning chance/i.test(await p.locator('#ana').innerText()), 'the assist on 19×19', 300000);
+    ok((await p.locator('#marks .anaspot.ab').count()) > 0, 'Black\'s moves on the board');
+    ok(await p.evaluate(() => performance.getEntriesByType('resource').some((r) => /g31-19/.test(r.name))), 'the 19×19 net was fetched');
+    await click(p, 180); await click(p, 200); await until(async () => (await rows(p)) === 1, 'a turn on 19×19');
+    await until(async () => /AI assist · turn 2/i.test(await p.locator('#ana-head').innerText()) && /winning chance/i.test(await p.locator('#ana').innerText()), 'the assist at the second turn', 300000);
+    await p.locator('#new-open').click(); await p.locator('#size-9').click(); await p.locator('#train-go').click(); await sleep(300);
+    await until(async () => /AI assist · turn 1/i.test(await p.locator('#ana-head').innerText()) && /winning chance/i.test(await p.locator('#ana').innerText()), 'the assist on 9×9 after 19×19', 240000);
+  },
   'on a GPU the opponent\'s net and the coach\'s are held together: asking the coach while the bot thinks does not stop the GPU': async (t) => {
     // a GPU of the test's own: every net made on it is noted, with each device given back; a round on a device given back fails, as on a real one
     const p = await open(t, { init: () => {

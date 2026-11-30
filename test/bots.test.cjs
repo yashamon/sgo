@@ -15,6 +15,25 @@ module.exports = {
     await p.locator('#loadbtn').click(); await p.locator('#loadtext').fill(rec); await p.locator('#loadgo').click();
     await until(async () => /Loaded record/.test(await msg(p)), 'the record loaded back');
   },
+  'training: the user chooses both moves of a turn; the game is not saved; it comes back after a reload': async (t) => {
+    const p = await open(t); await p.locator('#new-open').click(); await p.locator('#vsseg [data-vs="bot"]').click();
+    await p.locator('#size-5').click(); await p.locator('#train-go').click(); await sleep(300);
+    has(await msg(p), /Turn 1 · choose Black’s move/, 'Black is chosen first');
+    ok(!(await p.locator('#ai').isVisible()), 'no opponent is thinking'); ok(!(await p.locator('#resign').isVisible()), 'nothing to resign');
+    ok(await p.locator('#assist').isVisible(), 'the AI assist button'); ok(await p.locator('#assist').isDisabled(), 'which is for 9×9');
+    has(await p.locator('#pl-w').innerText(), /You/, 'the user is White too');
+    await click(p, 12); has(await msg(p), /Black plays C3 · choose White’s move/, 'then White');
+    ok((await rows(p)) === 0, 'no turn yet');
+    await click(p, 7); await until(async () => (await rows(p)) === 1, 'the turn, played here');
+    has(await p.locator('#turns .row').first().innerText(), /C3[\s\S]*C2/, 'both moves in the list');
+    await click(p, 13); await click(p, 13); await until(async () => (await rows(p)) === 2, 'both on one point');
+    await p.locator('#pass').click(); has(await msg(p), /Black passes · choose White’s move/, 'a pass for Black');
+    await p.locator('#pass').click(); await until(async () => /Counting/.test(await msg(p)), 'both pass: the count');
+    await p.locator('#sc-resume').click(); await until(async () => /choose Black’s move/.test(await msg(p)), 'play resumed');
+    has(await p.locator('#glist').innerText(), /No saved games yet/, 'not among the saved games');
+    await p.reload(); await until(async () => /choose Black’s move/.test(await msg(p)), 'the training game after a reload');
+    ok((await rows(p)) === 3, 'with its turns'); await click(p, 6); has(await msg(p), /Black plays B2/, 'and it is still self play');
+  },
   'resign takes two clicks': async (t) => {
     const p = await open(t); await newBot(p, { size: 5 }); await play(p, [12]);
     await p.locator('#resign').click(); has(await p.locator('#resign').innerText(), /sure/i, 'the armed button');

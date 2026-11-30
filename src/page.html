@@ -365,7 +365,7 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .anacol ol { margin: 4px 0 0; padding-left: 22px; font-size: 13.5px; line-height: 1.5; }
 .anaside { font: inherit; font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; padding: 2px 10px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--muted); cursor: pointer; }
 .anaside.on { background: var(--fg); color: var(--bg); border-color: var(--fg); }
-#anabtn[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
+#anabtn[aria-pressed="true"], #assist[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
 .anaspot.ab circle { fill: #1c1a17; }
 .anaspot.aw circle { fill: #fbf8f1; stroke: #6b5a3e; stroke-width: .8; }
 .anaspot text { font-family: var(--font-mono); font-weight: 700; text-anchor: middle; }
@@ -483,7 +483,7 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
       <div class="msgs"><div id="msg" class="msg" aria-live="polite">Loading the engine…</div><div id="last" class="last"></div></div>
       <div class="acts">
         <div id="ai" class="ai"><span id="ai-text">thinking</span><span class="meter"><span id="ai-fill"></span></span></div>
-        <div class="btns"><button type="button" id="ask" class="btn coachbtn" hidden disabled>Ask coach</button><button type="button" id="resign" class="btn" title="Give the game up: your opponent wins" hidden>Resign</button><button type="button" id="endbtn" class="btn" title="Offer to end the game: mark the dead stones and count" hidden>End game</button><button type="button" id="pass" class="btn">Pass</button><button type="button" id="play" class="btn primary" disabled>Play</button></div>
+        <div class="btns"><button type="button" id="assist" class="btn coachbtn" aria-pressed="false" title="The coach’s search at this position: the moves it would play for each side, and Black’s winning chance" hidden>AI assist</button><button type="button" id="ask" class="btn coachbtn" hidden disabled>Ask coach</button><button type="button" id="resign" class="btn" title="Give the game up: your opponent wins" hidden>Resign</button><button type="button" id="endbtn" class="btn" title="Offer to end the game: mark the dead stones and count" hidden>End game</button><button type="button" id="pass" class="btn">Pass</button><button type="button" id="play" class="btn primary" disabled>Play</button></div>
       </div>
     </div>
     <div class="fired" id="fired" hidden aria-live="polite"><p class="fired-head" id="fired-head"></p><ul class="fired-list" id="fired-list"></ul></div>
@@ -607,7 +607,7 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
       <div class="loadrow"><button type="button" id="t-train" class="tog" aria-pressed="false" aria-labelledby="train-label">Off</button></div>
       <p class="hint" id="train-hint"></p>
     </div>
-    <div class="newgame" id="go-row"><button type="button" id="new" class="btn primary">Start game</button><button type="button" id="on-seek" class="btn primary" hidden disabled>Find opponent</button><button type="button" id="on-create" class="btn primary" hidden disabled>Create game</button></div>
+    <div class="newgame" id="go-row"><button type="button" id="new" class="btn primary">Start game</button><button type="button" id="train-go" class="btn" title="Self play on the chosen board: you choose both moves of every turn. AI assist shows what the coach would play for each side.">Training</button><button type="button" id="on-seek" class="btn primary" hidden disabled>Find opponent</button><button type="button" id="on-create" class="btn primary" hidden disabled>Create game</button></div>
     <p class="hint" id="on-status2" aria-live="polite" hidden></p>
     <details class="about" id="about-opps"><summary>About the opponents</summary><p class="note">The Elo values come from a depth ladder on 9×9: each agent played its neighbour on the ladder 96 games and the one after 32, fit by Bradley–Terry, with mc26 at 0, as in the paper. The random mover won 1 of 96 games against mc26, too few to place it. The nets g1–g48 are generations of one self-play line: a residual net of 10 blocks and 128 channels with global pooling, trained from scratch under these rules on a GPU, 56 generations in all. The Monte Carlo agents are the paper’s. The top of the ladder is far beyond them, so read the large numbers as rough: the gaps are measured between neighbours only, and the browser’s search, which evaluates several positions at a time, may play a little weaker than the ladder’s. The nets run the same 100-simulation search as on the ladder; when this browser has a fast GPU (WebGPU) they run on it, and g48+, the same net with 800 simulations, joins the list unrated; on a board seen earlier in the game they draw their move from the search visits instead of taking the most visited one. On 19×19 the nets of the 19×19 line play, every fourth generation and the last, unrated; on the other boards the Monte Carlo agents, unrated.</p></details>
   </div>

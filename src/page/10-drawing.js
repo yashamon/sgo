@@ -36,7 +36,10 @@
     (fx_.gone || []).forEach(function (gi) { html += stone(gi[0], gi[1], 'gone'); });
     if (fx_.burst >= 0) marks += '<circle class="burst" cx="' + fx(X(fx_.burst)) + '" cy="' + fx(Y(fx_.burst)) + '" r="' + fx(20 * SC) + '"/>';
     if (still && st.rv === null && g.live && !g.ended && !g.scoring) {
-      if (st.committed !== null && st.committed >= 0) marks += ghost(st.committed, g.userColor, 'sealed');
+      if (g.self) { // training: Black's held move, and the point selected for the side being chosen
+        if (st.self0 !== null && st.self0 >= 0) marks += ghost(st.self0, S.B, 'sealed');
+        if (st.sel >= 0) marks += ghost(st.sel, st.self0 === null ? S.B : S.W, 'chosen');
+      } else if (st.committed !== null && st.committed >= 0) marks += ghost(st.committed, g.userColor, 'sealed');
       else if (st.sel >= 0) marks += ghost(st.sel, g.userColor, 'chosen');
       var cc = st.coach;
       if (cc && cc.state === 'done' && cc.gid === g.id && cc.t === g.view.next && st.committed === null)
@@ -59,7 +62,7 @@
   function drawHover() {
     var g = st.game, out = '';
     if (g && canAct()) {
-      if (st.hover >= 0 && st.hover !== st.sel && !g.view.k[st.hover]) out += ghost(st.hover, g.userColor, 'hover');
+      if (st.hover >= 0 && st.hover !== st.sel && !g.view.k[st.hover]) out += ghost(st.hover, g.self && st.self0 !== null ? S.W : g.userColor, 'hover');
       if (st.kbd) out += '<rect class="cursor" x="' + fx(X(st.cursor) - 19 * SC) + '" y="' + fx(Y(st.cursor) - 19 * SC) + '" width="' + fx(38 * SC) + '" height="' + fx(38 * SC) + '" rx="' + fx(5 * SC) + '"/>';
     }
     $('hover').innerHTML = out;

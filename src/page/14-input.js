@@ -140,6 +140,8 @@
     $('resign').addEventListener('click', resign);
     document.addEventListener('visibilitychange', attended); window.addEventListener('focus', attended);
     $('new').addEventListener('click', function () { closeNew(); startFromPrefs(); });
+    $('train-go').addEventListener('click', function () { closeNew(); startTraining(); });
+    $('assist').addEventListener('click', function () { ana.on = !ana.on; renderAna(); drawCurrent(); });
     $('vsseg').addEventListener('click', function (e) { var b = e.target.closest('[data-vs]'); if (b) { st.vs = b.getAttribute('data-vs'); if (st.vs === 'person') netNeed(); renderSetup(); renderOnline(); } });
     $('pmseg').addEventListener('click', function (e) { var b = e.target.closest('[data-pm]'); if (b) { st.pm = b.getAttribute('data-pm'); renderSetup(); renderOnline(); if (st.pm === 'join' && !$('on-code').disabled) $('on-code').focus(); } });
     $('new-open').addEventListener('click', openNew);

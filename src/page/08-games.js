@@ -30,7 +30,7 @@
     g.clk = null;
     return g;
   }
-  function resetTurn() { st.sel = -1; st.committed = null; st.aiReady = false; st.aiFrac = 0; st.animating = false; st.hover = -1; st.anim++; st.askLeft = ASK_MAX; st.coach = null; st.review = null; }
+  function resetTurn() { st.sel = -1; st.committed = null; st.aiReady = false; st.aiFrac = 0; st.animating = false; st.hover = -1; st.anim++; st.askLeft = ASK_MAX; st.coach = null; st.review = null; st.self0 = null; }
   function startGame(rule, oppId, userColor, history, sid, size, ex) { // a live game against the opponent, continuing the given turns
     if (net.g && net.g.ref && !net.g.ref.result && st.game && st.game.online && !st.game.ended) { net.g.rs = true; netPublish(); } // leaving a rated game gives it up
     net.seek = null; netLeave();
@@ -38,7 +38,8 @@
     if (!kept) sid = null; // the turns could not be played: an empty game, which is another game (the saved one is not written over)
     st.game = kept || makeGame(rule, oppId, userColor, [], true, size);
     st.game.sid = sid || newId(); st.game.created = (sid && savedById(sid) && savedById(sid).created) || Date.now();
-    st.game.auto = !!(ex && ex.auto); // put up by the page itself, not asked for: zen mode does not begin in it (zenEnter)
+    st.game.auto = !!(ex && (ex.auto || ex.self)); // put up by the page itself, not asked for: zen mode does not begin in it (zenEnter); nor in a training game
+    if (ex && ex.self) { st.game.self = true; st.game.agent = { id: 'self', kind: 'self', elo: null }; ana.side = 0; } // training: the user plays both colors
     resetTurn(); st.rv = null; $('record').hidden = true;
     var ck = ex && ex.clock, c0 = ck ? newClock(ck.key, false) : null; // the user's clock: it starts when the first turn here is played
     if (c0 && !st.game.ended) { if (typeof ck.my === 'number' && ck.my > 0) c0.my = ck.my; st.game.clk = c0; }
@@ -59,6 +60,17 @@
   function startFromPrefs(auto) {
     var p = st.prefs;
     startGame(p.rule, p.opp, prefColor(), [], null, p.size, { clock: { key: p.clock }, auto: auto === true });
+  }
+  // training: self play. The user chooses Black's move, then White's; the turn is played here, with no opponent. The
+  // AI assist (the analysis of 04-coach.js) shows the coach's moves for the side being chosen.
+  function startTraining() { var p = st.prefs; startGame(p.rule, p.opp, S.B, [], null, p.size, { self: true }); }
+  function selfCommit(m) {
+    var g = st.game;
+    if (st.self0 === null) { st.self0 = m; st.sel = -1; ana.side = 1; render(); return; } // Black's move is held
+    var rec = playTurn(S, g.h, st.self0, m, placeOf(g.rule));
+    rec.after = { k: Array.from(g.h.k), s: Array.from(g.h.s), next: g.h.next, ended: g.h.ended };
+    st.self0 = null; ana.side = 0;
+    applyTurn(g, rec);
   }
   function playFromHere() { // continue the game on view after the turn on view, against the selected opponent
     var g = st.game, k = st.rv === null ? g.records.length : st.rv;
@@ -86,6 +98,7 @@
   }
   function commit(m) {
     var g = st.game; if (!canAct()) return;
+    if (g.self) { selfCommit(m); return; }
     st.committed = m; st.sel = -1;
     if (g.clk) clockMove(g.clk);
     if (g.online) netCommit(m); else send({ type: 'move', id: g.id, move: m });

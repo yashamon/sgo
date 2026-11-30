@@ -74,14 +74,16 @@ async function policyJudge(S, ZS, evaluate, g0, place, rng, n) {
   return own;
 }
 function makeCoach(post) {
-  var S = SGO, N = 81, F = 22 * 81;
-  var Z = { wasm: null, net: null, name: null, ready: null, gpu: false, seq: 0, wait: {} };
+  // the engine and the sizes of the board side of the net loaded ('load' names the side: 9 when it does not)
+  var ROOT = SGO, S = SGO, N = 81, F = 22 * 81, NA2 = 164;
+  function setSide(side) { S = ROOT.make(side); N = S.N; F = ZS.NF * N; NA2 = 2 * (N + 1); }
+  var Z = { wasm: null, net: null, name: null, side: 9, ready: null, gpu: false, seq: 0, wait: {} };
   function tick() { return new Promise(function (r) { setTimeout(r, 0); }); }
   function evaluate(x, k) {
     if (Z.gpu) return new Promise(function (res, rej) { var id = ++Z.seq; Z.wait[id] = function (m) { if (m.err) rej(new Error(m.err)); else res(m); };
-      post({ type: 'geval', seq: id, name: Z.name, x: x.slice(0, k * F), nb: k }); });
-    var L = new Float32Array(k * 164), V = new Float32Array(k);
-    for (var s = 0; s < k; s += 16) { var nb = Math.min(16, k - s), r = Z.net.run(x.subarray(s * F, (s + nb) * F), nb); L.set(r.logits, s * 164); V.set(r.value, s); }
+      post({ type: 'geval', seq: id, name: Z.name, side: Z.side, x: x.slice(0, k * F), nb: k }); });
+    var L = new Float32Array(k * NA2), V = new Float32Array(k);
+    for (var s = 0; s < k; s += 16) { var nb = Math.min(16, k - s), r = Z.net.run(x.subarray(s * F, (s + nb) * F), nb); L.set(r.logits, s * NA2); V.set(r.value, s); }
     return Promise.resolve({ logits: L, value: V });
   }
   function stateAt(history, upto, place) { var g = S.newGame(); for (var i = 0; i < upto && !g.ended; i++) S.turn(g, history[i][0], history[i][1], place); return g; }
@@ -159,8 +161,9 @@ function makeCoach(post) {
     if (msg.type === 'init') { Z.wasm = msg.wasm; }
     else if (msg.type === 'gres') { var f = Z.wait[msg.seq]; if (f) { delete Z.wait[msg.seq]; f(msg); } }
     else if (msg.type === 'load') {
-      Z.gpu = !!msg.gpu;
-      if (Z.name !== msg.name || (!Z.gpu && !Z.net)) { Z.name = msg.name; Z.net = null; Z.ready = Z.gpu ? Promise.resolve() : ZNet.create(Z.wasm, msg.bytes, 16).then(function (z) { Z.net = z; }); }
+      Z.gpu = !!msg.gpu; var side = msg.side || 9;
+      if (Z.name !== msg.name || Z.side !== side || (!Z.gpu && !Z.net)) { Z.name = msg.name; Z.side = side; setSide(side); Z.net = null;
+        Z.ready = Z.gpu ? Promise.resolve() : ZNet.create(Z.wasm, msg.bytes, 16, side).then(function (z) { if (Z.name === msg.name && Z.side === side) Z.net = z; }); }
     } else if (msg.type === 'advise' || msg.type === 'review') {
       var id = msg.id; cur = id; msg.alive = function () { return cur === id; };
       Promise.resolve(Z.ready).then(function () { return msg.type === 'advise' ? advise(msg) : review(msg); })

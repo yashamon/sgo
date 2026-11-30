@@ -365,7 +365,7 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .anacol ol { margin: 4px 0 0; padding-left: 22px; font-size: 13.5px; line-height: 1.5; }
 .anaside { font: inherit; font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; padding: 2px 10px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--muted); cursor: pointer; }
 .anaside.on { background: var(--fg); color: var(--bg); border-color: var(--fg); }
-#anabtn[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
+#anabtn[aria-pressed="true"], #assist[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
 .anaspot.ab circle { fill: #1c1a17; }
 .anaspot.aw circle { fill: #fbf8f1; stroke: #6b5a3e; stroke-width: .8; }
 .anaspot text { font-family: var(--font-mono); font-weight: 700; text-anchor: middle; }
@@ -483,7 +483,7 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
       <div class="msgs"><div id="msg" class="msg" aria-live="polite">Loading the engine…</div><div id="last" class="last"></div></div>
       <div class="acts">
         <div id="ai" class="ai"><span id="ai-text">thinking</span><span class="meter"><span id="ai-fill"></span></span></div>
-        <div class="btns"><button type="button" id="ask" class="btn coachbtn" hidden disabled>Ask coach</button><button type="button" id="resign" class="btn" title="Give the game up: your opponent wins" hidden>Resign</button><button type="button" id="endbtn" class="btn" title="Offer to end the game: mark the dead stones and count" hidden>End game</button><button type="button" id="pass" class="btn">Pass</button><button type="button" id="play" class="btn primary" disabled>Play</button></div>
+        <div class="btns"><button type="button" id="assist" class="btn coachbtn" aria-pressed="false" title="The coach’s search at this position: the moves it would play for each side, and Black’s winning chance" hidden>AI assist</button><button type="button" id="ask" class="btn coachbtn" hidden disabled>Ask coach</button><button type="button" id="resign" class="btn" title="Give the game up: your opponent wins" hidden>Resign</button><button type="button" id="endbtn" class="btn" title="Offer to end the game: mark the dead stones and count" hidden>End game</button><button type="button" id="pass" class="btn">Pass</button><button type="button" id="play" class="btn primary" disabled>Play</button></div>
       </div>
     </div>
     <div class="fired" id="fired" hidden aria-live="polite"><p class="fired-head" id="fired-head"></p><ul class="fired-list" id="fired-list"></ul></div>
@@ -607,7 +607,7 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
       <div class="loadrow"><button type="button" id="t-train" class="tog" aria-pressed="false" aria-labelledby="train-label">Off</button></div>
       <p class="hint" id="train-hint"></p>
     </div>
-    <div class="newgame" id="go-row"><button type="button" id="new" class="btn primary">Start game</button><button type="button" id="on-seek" class="btn primary" hidden disabled>Find opponent</button><button type="button" id="on-create" class="btn primary" hidden disabled>Create game</button></div>
+    <div class="newgame" id="go-row"><button type="button" id="new" class="btn primary">Start game</button><button type="button" id="train-go" class="btn" title="Self play on the chosen board: you choose both moves of every turn. AI assist shows what the coach would play for each side.">Training</button><button type="button" id="on-seek" class="btn primary" hidden disabled>Find opponent</button><button type="button" id="on-create" class="btn primary" hidden disabled>Create game</button></div>
     <p class="hint" id="on-status2" aria-live="polite" hidden></p>
     <details class="about" id="about-opps"><summary>About the opponents</summary><p class="note">The Elo values come from a depth ladder on 9×9: each agent played its neighbour on the ladder 96 games and the one after 32, fit by Bradley–Terry, with mc26 at 0, as in the paper. The random mover won 1 of 96 games against mc26, too few to place it. The nets g1–g48 are generations of one self-play line: a residual net of 10 blocks and 128 channels with global pooling, trained from scratch under these rules on a GPU, 56 generations in all. The Monte Carlo agents are the paper’s. The top of the ladder is far beyond them, so read the large numbers as rough: the gaps are measured between neighbours only, and the browser’s search, which evaluates several positions at a time, may play a little weaker than the ladder’s. The nets run the same 100-simulation search as on the ladder; when this browser has a fast GPU (WebGPU) they run on it, and g48+, the same net with 800 simulations, joins the list unrated; on a board seen earlier in the game they draw their move from the search visits instead of taking the most visited one. On 19×19 the nets of the 19×19 line play, every fourth generation and the last, unrated; on the other boards the Monte Carlo agents, unrated.</p></details>
   </div>
@@ -1310,14 +1310,16 @@ async function policyJudge(S, ZS, evaluate, g0, place, rng, n) {
   return own;
 }
 function makeCoach(post) {
-  var S = SGO, N = 81, F = 22 * 81;
-  var Z = { wasm: null, net: null, name: null, ready: null, gpu: false, seq: 0, wait: {} };
+  // the engine and the sizes of the board side of the net loaded ('load' names the side: 9 when it does not)
+  var ROOT = SGO, S = SGO, N = 81, F = 22 * 81, NA2 = 164;
+  function setSide(side) { S = ROOT.make(side); N = S.N; F = ZS.NF * N; NA2 = 2 * (N + 1); }
+  var Z = { wasm: null, net: null, name: null, side: 9, ready: null, gpu: false, seq: 0, wait: {} };
   function tick() { return new Promise(function (r) { setTimeout(r, 0); }); }
   function evaluate(x, k) {
     if (Z.gpu) return new Promise(function (res, rej) { var id = ++Z.seq; Z.wait[id] = function (m) { if (m.err) rej(new Error(m.err)); else res(m); };
-      post({ type: 'geval', seq: id, name: Z.name, x: x.slice(0, k * F), nb: k }); });
-    var L = new Float32Array(k * 164), V = new Float32Array(k);
-    for (var s = 0; s < k; s += 16) { var nb = Math.min(16, k - s), r = Z.net.run(x.subarray(s * F, (s + nb) * F), nb); L.set(r.logits, s * 164); V.set(r.value, s); }
+      post({ type: 'geval', seq: id, name: Z.name, side: Z.side, x: x.slice(0, k * F), nb: k }); });
+    var L = new Float32Array(k * NA2), V = new Float32Array(k);
+    for (var s = 0; s < k; s += 16) { var nb = Math.min(16, k - s), r = Z.net.run(x.subarray(s * F, (s + nb) * F), nb); L.set(r.logits, s * NA2); V.set(r.value, s); }
     return Promise.resolve({ logits: L, value: V });
   }
   function stateAt(history, upto, place) { var g = S.newGame(); for (var i = 0; i < upto && !g.ended; i++) S.turn(g, history[i][0], history[i][1], place); return g; }
@@ -1395,8 +1397,9 @@ function makeCoach(post) {
     if (msg.type === 'init') { Z.wasm = msg.wasm; }
     else if (msg.type === 'gres') { var f = Z.wait[msg.seq]; if (f) { delete Z.wait[msg.seq]; f(msg); } }
     else if (msg.type === 'load') {
-      Z.gpu = !!msg.gpu;
-      if (Z.name !== msg.name || (!Z.gpu && !Z.net)) { Z.name = msg.name; Z.net = null; Z.ready = Z.gpu ? Promise.resolve() : ZNet.create(Z.wasm, msg.bytes, 16).then(function (z) { Z.net = z; }); }
+      Z.gpu = !!msg.gpu; var side = msg.side || 9;
+      if (Z.name !== msg.name || Z.side !== side || (!Z.gpu && !Z.net)) { Z.name = msg.name; Z.side = side; setSide(side); Z.net = null;
+        Z.ready = Z.gpu ? Promise.resolve() : ZNet.create(Z.wasm, msg.bytes, 16, side).then(function (z) { if (Z.name === msg.name && Z.side === side) Z.net = z; }); }
     } else if (msg.type === 'advise' || msg.type === 'review') {
       var id = msg.id; cur = id; msg.alive = function () { return cur === id; };
       Promise.resolve(Z.ready).then(function () { return msg.type === 'advise' ? advise(msg) : review(msg); })
@@ -1859,7 +1862,9 @@ function sgoMain() {
   // ---------- assisted mode: the coach (coach.js in its own worker, net g48) evaluates a move the player is
   // considering, without proposing one; after a game it reviews every turn ----------
   var COACH_NET = 'g48', ASK_MAX = 2, MODE_NAME = 'Assisted mode';
-  var coach = { w: null, seq: 0, inited: false, loaded: null };
+  var coach = { w: null, seq: 0, inited: false, loaded: null, name: null };
+  function coachNet(size) { return size !== 9 && NETS[size] ? NETS[size][0].net : COACH_NET; } // on a side with a line of nets of its own: the last of the line
+  function coachSide(size) { return size !== 9 && NETS[size] ? size : 9; }
   function coachWorker() {
     if (coach.w) return coach.w;
     coach.w = scriptWorker(['sgo-engine', 'sgo-znet', 'sgo-coach'], ENGINE_TAIL + 'var coach = null;\nonmessage = function (e) { var m = e.data; if (m.type === "engine") { engine(m.bytes); coach = makeCoach(function (x) { postMessage(x); }); } else coach.handle(m); };\n');
@@ -1868,17 +1873,18 @@ function sgoMain() {
     coach.w.onerror = function (e) { if (e && e.preventDefault) e.preventDefault(); coachFail('The coach could not start in this browser.'); };
     return coach.w;
   }
-  function coachReady() { // the worker, its net and the choice of GPU or CPU
-    if (!coach.loaded) {
-      var w = coachWorker();
-      coach.loaded = Promise.all([netBytes(COACH_NET), Promise.race([gpuProbe(), new Promise(function (r) { setTimeout(function () { r(false); }, 6000); })])]).then(function (r) {
-        w.postMessage({ type: 'init', wasm: wasmBytes() }); w.postMessage({ type: 'load', name: COACH_NET, bytes: r[0], gpu: GPU.ok }); });
-      coach.loaded.then(null, function () { coach.loaded = null; });
+  function coachReady(size) { // the worker, the net of the board side (9 when not given) and the choice of GPU or CPU
+    var name = coachNet(size || 9), side = coachSide(size || 9);
+    if (!coach.loaded || coach.name !== name) {
+      var w = coachWorker(); coach.name = name;
+      var pr = coach.loaded = Promise.all([netBytes(name), Promise.race([gpuProbe(), new Promise(function (r) { setTimeout(function () { r(false); }, 6000); })])]).then(function (r) {
+        w.postMessage({ type: 'init', wasm: wasmBytes() }); w.postMessage({ type: 'load', name: name, side: side, bytes: r[0], gpu: GPU.ok }); });
+      pr.then(null, function () { if (coach.loaded === pr) coach.loaded = null; });
     }
     return coach.loaded;
   }
-  function trainOK(g) { return !!g && st.prefs.train && !g.online && g.size === 9 && g.rule === 'D'; }
-  function reviewOK(g) { return !!g && !g.online && g.size === 9 && g.rule === 'D' && (g.ended || !g.live) && g.history.length > 0 && (g.userColor === S.B || g.userColor === S.W); }
+  function trainOK(g) { return !!g && st.prefs.train && !g.online && !g.self && g.size === 9 && g.rule === 'D'; }
+  function reviewOK(g) { return !!g && !g.online && !g.self && g.size === 9 && g.rule === 'D' && (g.ended || !g.live) && g.history.length > 0 && (g.userColor === S.B || g.userColor === S.W); }
   function chance(q) { return Math.max(0, Math.min(1, (q + 1) / 2)); }
   function pct(q) { return Math.round(100 * chance(q)) + '%'; }
   function dropOf(qBest, q) { return Math.max(0, chance(qBest) - chance(q)); }
@@ -1916,19 +1922,20 @@ function sgoMain() {
       renderCoach(); if (m.type !== 'progress') { renderLog(); drawCurrent(); }
     }
   }
-  // ---------- analysis mode: on a finished game or a loaded record (never in live play), the coach's visit spread for
-  // both sides at the position on view; in a simultaneous game good play is a mix of moves, so it shows the spread,
+  // ---------- analysis mode: on a finished game or a loaded record (never in live play against an opponent), the
+  // coach's visit spread for both sides at the position on view; in a training game (self play, 08-games.js) it runs
+  // in live play too, as the AI assist: there it shows the side whose move is being chosen; in a simultaneous game good play is a mix of moves, so it shows the spread,
   // not one best move ----------
   var ana = { on: false, side: 0, pend: null, err: null };
-  function analysisOK(g) { return !!g && !g.online && g.size === 9 && g.rule === 'D' && (g.ended || !g.live) && g.records.length > 0; }
+  function analysisOK(g) { return !!g && !g.online && (g.size === 9 || !!NETS[g.size]) && g.rule === 'D' && (g.ended || !g.live || !!g.self) && (g.records.length > 0 || !!g.self); }
   function anaK() { return st.rv === null ? st.game.records.length : st.rv; }
   function analyse() {
     var g = st.game; if (!ana.on || !analysisOK(g) || ana.pend) return;
     var k = anaK(); g.ana = g.ana || {};
     if (g.ana[k] || displayAt(k).ended) return;
     var id = ++coach.seq; ana.pend = { id: id, g: g, k: k }; ana.err = null;
-    coachReady().then(function () {
-      coach.w.postMessage({ type: 'analyse', id: id, place: placeOf(g.rule), history: g.history, upto: k, sims: GPU.ok ? 1600 : 400, seed: seed32() });
+    coachReady(g.size).then(function () { // (on 19×19 a search costs several times more: fewer simulations)
+      coach.w.postMessage({ type: 'analyse', id: id, place: placeOf(g.rule), history: g.history, upto: k, sims: g.size === 9 ? (GPU.ok ? 1600 : 400) : (GPU.ok ? 800 : 100), seed: seed32() });
     }, function () { ana.pend = null; ana.err = 'The analysis could not load its net.'; renderAna(); });
   }
   function onAna(m) {
@@ -1938,11 +1945,12 @@ function sgoMain() {
   }
   function anaRes() { var g = st.game; return ana.on && analysisOK(g) && g.ana ? g.ana[anaK()] || null : null; }
   function renderAna() {
-    var g = st.game, el = $('ana'), btn = $('anabtn'), ok = analysisOK(g);
+    var g = st.game, el = $('ana'), btn = $('anabtn'), ok = analysisOK(g), as = $('assist'), tr = !!g.self && g.live && !g.ended && !g.scoring;
+    as.hidden = !tr; as.disabled = !ok; as.textContent = !ok ? 'AI assist: 9×9 and 19×19' : ana.on ? 'AI assist on' : 'AI assist'; as.setAttribute('aria-pressed', ok && ana.on ? 'true' : 'false');
     btn.hidden = !ok; btn.textContent = ana.on ? 'Analysis on' : 'Analysis'; btn.setAttribute('aria-pressed', ana.on ? 'true' : 'false');
     el.hidden = !(ok && ana.on); if (el.hidden) return;
     var k = anaK(), r = anaRes(), body;
-    $('ana-head').textContent = 'Analysis · turn ' + (k + 1) + ', both sides to move';
+    $('ana-head').textContent = (tr && st.rv === null ? 'AI assist' : 'Analysis') + ' · turn ' + (k + 1) + ', both sides to move';
     if (displayAt(k).ended) body = '<p>The game is over at this position.</p>';
     else if (!r) body = ana.err ? '<p>' + esc(ana.err) + '</p>' : '<p>Searching…</p>';
     else {
@@ -2068,6 +2076,7 @@ function sgoMain() {
   function scAgree() {
     var g = st.game, sc = g && g.scoring; if (!sc || sc.state !== 'marking') return;
     if (g.online) { sc.ok = true; netScoreOk(); render(); return; }
+    if (g.self) { finishAgreed(sc.dead); return; } // training: the marking is the user's own for both sides
     var sign = g.aiColor === S.B ? 1 : -1, mine = marginWith(g.view.k, sc.dead), its = marginWith(g.view.k, sc.give || sc.suggest || []);
     if (sign * mine >= sign * its) finishAgreed(sc.dead);
     else { toast(oppName(g) + ' does not agree: by its marking the count is ' + leadText(its) + '. Play resumes.'); resumePlay(); }
@@ -2101,7 +2110,7 @@ function sgoMain() {
   function renderScore() {
     var g = st.game, box = $('scorebox'), sc = g && g.scoring;
     $('endbtn').hidden = !(g && g.live && !g.watch && !g.ended && !sc);
-    var rb = $('resign'); rb.hidden = !(g && g.live && !g.watch && !g.ended && !sc && (!g.online || (net.g && (net.g.oppPeer || net.g.oppMoves.length))));
+    var rb = $('resign'); rb.hidden = !(g && g.live && !g.watch && !g.self && !g.ended && !sc && (!g.online || (net.g && (net.g.oppPeer || net.g.oppMoves.length))));
     rb.textContent = st.resignArm ? 'Resign: sure?' : 'Resign'; rb.classList.toggle('armed', !!st.resignArm);
     $('endbtn').disabled = !(canAct() && (!g.online || net.oppHere));
     box.hidden = !sc || st.rv !== null; if (box.hidden) return;
@@ -2186,7 +2195,7 @@ function sgoMain() {
     sel: -1, committed: null, aiReady: false, aiFrac: 0, animating: false, cursor: 40, kbd: false, hover: -1, rv: null, anim: 0 };
   var EMPTY_VIEW = { k: new Array(N).fill(0), s: new Array(N).fill(0), next: 1, ended: false };
   function loadSaved() { try { var raw = localStorage.getItem(KEY); return raw ? JSON.parse(raw) : null; } catch (e) { return null; } }
-  function snapGame() { var g = st.game; return g && !g.online ? { rule: g.rule, opp: g.agent.id, userColor: g.userColor, history: g.history.slice(), ended: g.ended, live: g.live, rv: st.rv, sid: g.sid || null, size: g.size, auto: g.auto ? 1 : 0,
+  function snapGame() { var g = st.game; return g && !g.online ? { rule: g.rule, opp: g.agent.id, userColor: g.userColor, history: g.history.slice(), ended: g.ended, live: g.live, rv: st.rv, sid: g.sid || null, size: g.size, auto: g.auto ? 1 : 0, self: g.self ? 1 : 0,
     resumes: (g.resumes || []).slice(), agreed: g.agreed || null, clock: g.clk ? { key: g.clk.key, my: Math.round(g.clk.my) } : null, time: g.reason === 'time' ? g.tloser : 0, resign: g.reason === 'resign' ? g.tloser : 0 } : null; }
   function save() { clearTimeout(saveT); try { localStorage.setItem(KEY, JSON.stringify({ prefs: st.prefs, game: snapGame() })); } catch (e) {} }
   var saveT = 0; function saveSoon() { clearTimeout(saveT); saveT = setTimeout(save, 250); } // while the replay slider is dragged: once, when it rests
@@ -2299,6 +2308,7 @@ function sgoMain() {
   }
   function sendNew() {
     var g = st.game, a = g.agent;
+    if (g.self) { g.loading = null; g.loadErr = null; send({ type: 'stop' }); return; } // a training game: no opponent to ask
     function go(opp) { send({ type: 'new', id: g.id, rule: g.rule, size: g.size, aiColor: g.aiColor, seed: seed32(), history: g.history, resumes: g.resumes || [], opp: opp }); }
     g.loadErr = null;
     if (a.kind !== 'net') { g.loading = null; go({ kind: 'mc', budget: a.budget }); return; }
@@ -2402,7 +2412,7 @@ function sgoMain() {
     g.clk = null;
     return g;
   }
-  function resetTurn() { st.sel = -1; st.committed = null; st.aiReady = false; st.aiFrac = 0; st.animating = false; st.hover = -1; st.anim++; st.askLeft = ASK_MAX; st.coach = null; st.review = null; }
+  function resetTurn() { st.sel = -1; st.committed = null; st.aiReady = false; st.aiFrac = 0; st.animating = false; st.hover = -1; st.anim++; st.askLeft = ASK_MAX; st.coach = null; st.review = null; st.self0 = null; }
   function startGame(rule, oppId, userColor, history, sid, size, ex) { // a live game against the opponent, continuing the given turns
     if (net.g && net.g.ref && !net.g.ref.result && st.game && st.game.online && !st.game.ended) { net.g.rs = true; netPublish(); } // leaving a rated game gives it up
     net.seek = null; netLeave();
@@ -2410,7 +2420,8 @@ function sgoMain() {
     if (!kept) sid = null; // the turns could not be played: an empty game, which is another game (the saved one is not written over)
     st.game = kept || makeGame(rule, oppId, userColor, [], true, size);
     st.game.sid = sid || newId(); st.game.created = (sid && savedById(sid) && savedById(sid).created) || Date.now();
-    st.game.auto = !!(ex && ex.auto); // put up by the page itself, not asked for: zen mode does not begin in it (zenEnter)
+    st.game.auto = !!(ex && (ex.auto || ex.self)); // put up by the page itself, not asked for: zen mode does not begin in it (zenEnter); nor in a training game
+    if (ex && ex.self) { st.game.self = true; st.game.agent = { id: 'self', kind: 'self', elo: null }; ana.side = 0; } // training: the user plays both colors
     resetTurn(); st.rv = null; $('record').hidden = true;
     var ck = ex && ex.clock, c0 = ck ? newClock(ck.key, false) : null; // the user's clock: it starts when the first turn here is played
     if (c0 && !st.game.ended) { if (typeof ck.my === 'number' && ck.my > 0) c0.my = ck.my; st.game.clk = c0; }
@@ -2431,6 +2442,17 @@ function sgoMain() {
   function startFromPrefs(auto) {
     var p = st.prefs;
     startGame(p.rule, p.opp, prefColor(), [], null, p.size, { clock: { key: p.clock }, auto: auto === true });
+  }
+  // training: self play. The user chooses Black's move, then White's; the turn is played here, with no opponent. The
+  // AI assist (the analysis of 04-coach.js) shows the coach's moves for the side being chosen.
+  function startTraining() { var p = st.prefs; startGame(p.rule, p.opp, S.B, [], null, p.size, { self: true }); }
+  function selfCommit(m) {
+    var g = st.game;
+    if (st.self0 === null) { st.self0 = m; st.sel = -1; ana.side = 1; render(); return; } // Black's move is held
+    var rec = playTurn(S, g.h, st.self0, m, placeOf(g.rule));
+    rec.after = { k: Array.from(g.h.k), s: Array.from(g.h.s), next: g.h.next, ended: g.h.ended };
+    st.self0 = null; ana.side = 0;
+    applyTurn(g, rec);
   }
   function playFromHere() { // continue the game on view after the turn on view, against the selected opponent
     var g = st.game, k = st.rv === null ? g.records.length : st.rv;
@@ -2458,6 +2480,7 @@ function sgoMain() {
   }
   function commit(m) {
     var g = st.game; if (!canAct()) return;
+    if (g.self) { selfCommit(m); return; }
     st.committed = m; st.sel = -1;
     if (g.clk) clockMove(g.clk);
     if (g.online) netCommit(m); else send({ type: 'move', id: g.id, move: m });
@@ -2508,7 +2531,7 @@ function sgoMain() {
   }
   function historyOf(rec) { var h = []; for (var i = 0; i + 1 < rec.moves.length; i += 2) h.push([rec.moves[i], rec.moves[i + 1]]); return h; }
   function persist(g) { // after each turn of a live game
-    if (!g || !g.live || !g.sid || !g.history.length) return;
+    if (!g || !g.live || !g.sid || !g.history.length || g.self) return; // (a training game is not kept among the saved games)
     var rec = recFor(g);
     if (acct.state === 'account') { rec.localOnly = false; localPut(rec); pushAcct(rec); }
     else { rec.localOnly = true; localPut(rec); renderGames(); }
@@ -2729,7 +2752,10 @@ function sgoMain() {
     (fx_.gone || []).forEach(function (gi) { html += stone(gi[0], gi[1], 'gone'); });
     if (fx_.burst >= 0) marks += '<circle class="burst" cx="' + fx(X(fx_.burst)) + '" cy="' + fx(Y(fx_.burst)) + '" r="' + fx(20 * SC) + '"/>';
     if (still && st.rv === null && g.live && !g.ended && !g.scoring) {
-      if (st.committed !== null && st.committed >= 0) marks += ghost(st.committed, g.userColor, 'sealed');
+      if (g.self) { // training: Black's held move, and the point selected for the side being chosen
+        if (st.self0 !== null && st.self0 >= 0) marks += ghost(st.self0, S.B, 'sealed');
+        if (st.sel >= 0) marks += ghost(st.sel, st.self0 === null ? S.B : S.W, 'chosen');
+      } else if (st.committed !== null && st.committed >= 0) marks += ghost(st.committed, g.userColor, 'sealed');
       else if (st.sel >= 0) marks += ghost(st.sel, g.userColor, 'chosen');
       var cc = st.coach;
       if (cc && cc.state === 'done' && cc.gid === g.id && cc.t === g.view.next && st.committed === null)
@@ -2752,7 +2778,7 @@ function sgoMain() {
   function drawHover() {
     var g = st.game, out = '';
     if (g && canAct()) {
-      if (st.hover >= 0 && st.hover !== st.sel && !g.view.k[st.hover]) out += ghost(st.hover, g.userColor, 'hover');
+      if (st.hover >= 0 && st.hover !== st.sel && !g.view.k[st.hover]) out += ghost(st.hover, g.self && st.self0 !== null ? S.W : g.userColor, 'hover');
       if (st.kbd) out += '<rect class="cursor" x="' + fx(X(st.cursor) - 19 * SC) + '" y="' + fx(Y(st.cursor) - 19 * SC) + '" width="' + fx(38 * SC) + '" height="' + fx(38 * SC) + '" rx="' + fx(5 * SC) + '"/>';
     }
     $('hover').innerHTML = out;
@@ -2815,6 +2841,7 @@ function sgoMain() {
     if (g.reason === 'resign') return 'Game over · ' + (g.tloser === g.userColor ? 'you resigned' : oppName(g) + ' resigned: you win');
     var m = marginOf(g);
     var why = { pass: 'both passed', still: 'the board stood still for two turns', full: 'the board is full', cap: 'turn ' + S.CAP, agreed: 'agreed count' }[g.reason] || '';
+    if (g.self) return 'Game over · ' + (m === 0 ? 'a draw' : (m > 0 ? 'Black' : 'White') + ' wins by ' + Math.abs(m)) + (why ? ' (' + why + ')' : '');
     var you = (m > 0 && g.userColor === S.B) || (m < 0 && g.userColor === S.W);
     return 'Game over · ' + (m === 0 ? 'a draw' : (you ? 'you win by ' : oppName(g) + ' wins by ') + Math.abs(m)) + (why ? ' (' + why + ')' : '');
   }
@@ -2823,16 +2850,16 @@ function sgoMain() {
     var opp = g.online || g.label ? esc(oppName(g)) + '<span class="elo">' + (g.online || g.label ? 'online' : '') + '</span>'
       : a.id + '<span class="elo">' + (a.elo ? '+' + a.elo : a.elo === 0 ? '0' : '—') + '</span>';
     $('pl-b').innerHTML = stoneIcon(1) + (wn ? esc(wn[0]) : g.userColor === S.B ? 'You' : opp) + '<span class="clk" id="clk-b" title="Time left" hidden></span>';
-    $('pl-w').innerHTML = stoneIcon(2) + (wn ? esc(wn[1]) : g.userColor === S.W ? 'You' : opp) + '<span class="clk" id="clk-w" title="Time left" hidden></span>';
+    $('pl-w').innerHTML = stoneIcon(2) + (wn ? esc(wn[1]) : g.userColor === S.W || g.self ? 'You' : opp) + '<span class="clk" id="clk-w" title="Time left" hidden></span>';
     $('pl-b').className = 'pl' + (!wn && g.userColor === S.B ? ' you' : '');
-    $('pl-w').className = 'pl' + (!wn && g.userColor === S.W ? ' you' : '');
+    $('pl-w').className = 'pl' + (!wn && (g.userColor === S.W || g.self) ? ' you' : '');
     var cur = shown(), dd = deadShown(), ar = dd ? areaWith(cur.k, dd) : areaOf(cur.k);
     $('score').innerHTML = '<span class="lbl">Area</span>' + ar.b + ' : ' + ar.w + '<span class="lead">' + leadText(ar.b - ar.w) + '</span>';
     renderClocks();
   }
   function renderAI() {
     var g = st.game, el = $('ai');
-    el.hidden = !g.live || g.ended || !!g.scoring || !!g.watch;
+    el.hidden = !g.live || g.ended || !!g.scoring || !!g.watch || !!g.self;
     $('ai-text').textContent = (!g.online && (g.loadErr || g.loading)) || (g.online && net.g && net.g.role === 'host' && !net.g.oppPeer ? 'Waiting for an opponent'
       : oppName(g) + (st.aiReady ? ' has chosen' : g.online ? (net.oppHere ? ' is choosing' : ' is away') : ' is thinking'));
     $('ai-fill').style.width = Math.round(100 * (st.aiReady ? 1 : st.aiFrac)) + '%';
@@ -2856,6 +2883,8 @@ function sgoMain() {
       else if (g.watch) msg = st.animating ? 'Turn ' + rec.t + ' revealed' : watchLine(g);
       else if (g.scoring) msg = g.scoring.state === 'judging' ? 'Counting · estimating the dead stones…' : 'Counting · mark the dead stones, then Agree or Resume play';
       else if (st.animating) msg = 'Turn ' + rec.t + ' revealed';
+      else if (g.self) msg = (st.self0 === null ? 'Turn ' + g.view.next : 'Black ' + (st.self0 < 0 ? 'passes' : 'plays ' + coord(st.self0))) + ' · ' +
+        (st.sel >= 0 ? coord(st.sel) + ' selected for ' + (st.self0 === null ? 'Black' : 'White') + ' · click it again or press Play' : 'choose ' + (st.self0 === null ? 'Black' : 'White') + '’s move');
       else if (st.committed !== null) msg = (st.committed < 0 ? 'You pass' : 'You play ' + coord(st.committed)) + (st.aiReady ? (g.online ? ' · revealing' : '') : ' · waiting for ' + oppName(g));
       else if (g.online && net.bad) msg = net.bad;
       else if (st.sel >= 0) msg = coord(st.sel) + ' selected · click it again or press Play';
@@ -2863,7 +2892,7 @@ function sgoMain() {
     }
     $('msg').textContent = msg;
     if (rec) $('last').innerHTML = turnLine(rec, g);
-    else $('last').textContent = st.rv !== null ? 'Step forward to see the first turn.' : g.watch ? 'A turn is shown when both players have made their move.' : 'Your choice stays hidden until both are in.';
+    else $('last').textContent = st.rv !== null ? 'Step forward to see the first turn.' : g.watch ? 'A turn is shown when both players have made their move.' : g.self ? 'Training: you choose both moves of a turn, Black’s first.' : 'Your choice stays hidden until both are in.';
     var ok = canAct();
     $('play').disabled = !(ok && st.sel >= 0);
     $('play').textContent = ok && st.sel >= 0 ? 'Play ' + coord(st.sel) : 'Play';
@@ -2906,7 +2935,7 @@ function sgoMain() {
     });
   }
   function isStaged() {
-    var g = st.game, p = st.prefs; if (!g || !g.live || g.ended || g.online) return false;
+    var g = st.game, p = st.prefs; if (!g || !g.live || g.ended || g.online || g.self) return false;
     return g.rule !== p.rule || g.size !== p.size || g.agent.id !== findAgent(p.rule, p.opp, p.size).id || g.userColor !== S.B ||
       (g.clk ? g.clk.key : 'none') !== p.clock;
   }
@@ -2938,7 +2967,7 @@ function sgoMain() {
     $('pm-field').hidden = !person; $('join-field').hidden = !join; $('open-field').hidden = !join;
     $('size-field').hidden = join; $('clock-field').hidden = join; $('go-row').hidden = join;
     $('bot-field').hidden = person; $('train-field').hidden = person; $('about-opps').hidden = person;
-    $('new').hidden = person; $('on-create').hidden = !person || find; $('on-seek').hidden = !find;
+    $('new').hidden = person; $('train-go').hidden = person; $('on-create').hidden = !person || find; $('on-seek').hidden = !find;
     // rated games: on the website, signed in, with a clock, under rule D
     var acctOn = !!(HOST && HOST.account.signedIn()), canRate = acctOn && p.clock !== 'none';
     $('rated-field').hidden = !HOST || !person || join;
@@ -4022,6 +4051,8 @@ function sgoMain() {
     $('resign').addEventListener('click', resign);
     document.addEventListener('visibilitychange', attended); window.addEventListener('focus', attended);
     $('new').addEventListener('click', function () { closeNew(); startFromPrefs(); });
+    $('train-go').addEventListener('click', function () { closeNew(); startTraining(); });
+    $('assist').addEventListener('click', function () { ana.on = !ana.on; renderAna(); drawCurrent(); });
     $('vsseg').addEventListener('click', function (e) { var b = e.target.closest('[data-vs]'); if (b) { st.vs = b.getAttribute('data-vs'); if (st.vs === 'person') netNeed(); renderSetup(); renderOnline(); } });
     $('pmseg').addEventListener('click', function (e) { var b = e.target.closest('[data-pm]'); if (b) { st.pm = b.getAttribute('data-pm'); renderSetup(); renderOnline(); if (st.pm === 'join' && !$('on-code').disabled) $('on-code').focus(); } });
     $('new-open').addEventListener('click', openNew);
@@ -4332,7 +4363,7 @@ function sgoMain() {
     try { if (c && c.rule === 'D' && Array.isArray(c.history) && c.history.length && (c.userColor === 1 || c.userColor === 2)) {
       var cs = SIZES.indexOf(c.size) >= 0 ? c.size : 9, csid = typeof c.sid === 'string' ? c.sid : null, isPt = function (x) { return Number.isInteger(x) && x >= 0 && x < cs * cs; };
       var cex = { resumes: Array.isArray(c.resumes) ? c.resumes.filter(Number.isInteger) : [], agreed: c.agreed && Array.isArray(c.agreed.dead) && c.agreed.dead.every(isPt) ? { dead: c.agreed.dead } : null,
-        clock: c.clock && typeof c.clock.key === 'string' ? c.clock : null, time: c.time === 1 || c.time === 2 ? c.time : 0, resign: c.resign === 1 || c.resign === 2 ? c.resign : 0 };
+        clock: c.clock && typeof c.clock.key === 'string' ? c.clock : null, time: c.time === 1 || c.time === 2 ? c.time : 0, resign: c.resign === 1 || c.resign === 2 ? c.resign : 0, self: c.self === 1 };
       if (c.live === false) ok = openRecord(c.rule, c.opp, c.userColor, c.history, c.rv, csid, cs, null, cex);
       else if (!c.ended) { startGame(c.rule, c.opp, c.userColor, c.history, csid, cs, cex); ok = true; if (typeof c.rv === 'number') goto(c.rv); }
     } } catch (e) { ok = false; }
