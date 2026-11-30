@@ -1,6 +1,7 @@
 //! The rules of SGo: the display calculus of the paper (kinds and time stamps), one turn with its end rules, and area
-//! scoring. A port of the app's first engine (engine.js), itself a port of sgo.cpp, a transcription of the Lean
-//! definitions. The two are tested in lockstep (engine/test).
+//! scoring. A port of the app's first engine (engine.js, since removed), itself a port of sgo.cpp, a transcription of
+//! the Lean definitions. The tests (engine/test) run this crate natively and as the WebAssembly module, and hold both
+//! to the stored hashes of that first engine's traces (golden.txt).
 //!
 //! `place` carries the placement rule in its low bits (4: rule A, the December 2025 wording; 3: the August wording;
 //! 1: rule B, every conflict yields a q-stone) and the extra capture route of rule D as the flag 16.
@@ -15,6 +16,7 @@ pub const W: i8 = 2;
 pub const R: i8 = 3;
 /// The flag of the extra capture route (rule D).
 pub const ORPHAN: i32 = 16;
+/// A pass, as a move of a turn. (The page's `PASS` is another thing: the pass's index, n * n, in a policy array.)
 pub const PASS: i32 = -1;
 
 /// The other color; a q-stone stays a q-stone.

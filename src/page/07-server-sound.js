@@ -29,7 +29,8 @@
     Promise.all([netBytes(a.net), probe]).then(function (r) {
       var bytes = r[0];
       if (st.game !== g || !g.live) return;
-      g.loading = null; go({ kind: 'net', name: a.net, bytes: bytes, sims: a.sims || 100, gpu: GPU.ok });
+      g.loading = null; if (g.ended || g.scoring) { render(); return; } // the game ended, or is being counted, while the net came: nobody to play (play resumed sends the game again)
+      go({ kind: 'net', name: a.net, bytes: bytes, sims: a.deep && !GPU.ok ? 100 : a.sims || 100, gpu: GPU.ok }); // (g48+ without the GPU it was offered for: the search of g48)
       if (st.committed !== null) send({ type: 'move', id: g.id, move: st.committed }); // a move played while the net loaded: the server had no game to take it
       render();
     }, function (e) {
@@ -40,7 +41,7 @@
   function onServer(m) {
     if (m.type === 'geval') { gpuEval(m); return; }
     if (m.type === 'judged') { onJudged(m); return; }
-    if (m.type === 'gpufail') { GPU.ok = false; try { localStorage.removeItem(GPU_KEY); } catch (e) {} var i = AGENTS.D.indexOf(DEEP); if (i >= 0) AGENTS.D.splice(i, 1); toast('The GPU stopped; the nets play on the CPU.'); renderSetup(); return; }
+    if (m.type === 'gpufail') { GPU.ok = false; gpuDropAll(); try { localStorage.removeItem(GPU_KEY); } catch (e) {} deepSet(false); toast('The GPU stopped; the nets play on the CPU.'); renderSetup(); return; }
     var g = st.game; if (!g || !g.live || g.online || m.id !== g.id) return;
     if (m.type === 'thinking') { if (!st.aiReady) { st.aiFrac = m.frac; renderAI(); } }
     else if (m.type === 'error') { g.loadErr = oppName(g) + ' stopped: ' + m.message; render(); }

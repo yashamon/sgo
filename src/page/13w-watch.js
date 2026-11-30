@@ -34,7 +34,7 @@
   function watchSync() {
     var w = wt, nr = w && w.nr; if (!nr) return;
     var peers = nr.peers().filter(function (p) { return validP(p.presence) && p.presence.code === w.code; });
-    var H = peers.filter(function (p) { var q = p.presence; return q.role === 'host' && AGENTS[q.rule] && SIZES.indexOf(q.size) >= 0 && typeof q.pair === 'string'; })[0] || null;
+    var H = peers.filter(function (p) { var q = p.presence; return q.role === 'host' && q.rule === 'D' && SIZES.indexOf(q.size) >= 0 && typeof q.pair === 'string'; })[0] || null;
     var pair = H ? H.presence.pair : w.pair;
     var G = peers.filter(function (p) { return p.presence.role === 'guest' && (p.peer === pair || (!!w.gby && p.by === w.gby)); })[0] || null; // the guest the host paired (back under another connection: the same browser)
     var ref = nr.ref ? nr.ref() : null;

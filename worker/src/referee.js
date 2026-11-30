@@ -13,9 +13,12 @@
 //     protocol (a reveal that does not match its seal, a changed seal, an occupied point);
 //   - before the first turn is complete nothing is rated: a resignation, a time-out or a player away for ABORT_MS
 //     aborts the game;
-//   - a count holds the clocks, so a player who stays away from a count for AWAY_MS loses on time.
+//   - a count holds the clocks, so a player who stays away from a count for AWAY_MS loses on time;
+//   - a sealed turn cannot be taken back: a player whose move is sealed cannot open a count (it may have seen the
+//     other move), and once both moves are sealed each player has REVEAL_MS to reveal its own (a page does so at
+//     once): the one who holds its move back, or left, loses on time.
 // The referee's board has the host as Black. A side is 0 (the host) or 1 (the guest).
-export const LATE = 1000, ABORT_MS = 20000, AWAY_MS = 120000, KEEP_MS = 3600000, PLACE = 20; // KEEP_MS: how long the room keeps a finished game; // PLACE: rule D, the rule of rated games
+export const LATE = 1000, ABORT_MS = 20000, AWAY_MS = 120000, REVEAL_MS = 120000, KEEP_MS = 3600000, PLACE = 20; // KEEP_MS: how long the room keeps a finished game; PLACE: the engine's number of the paper's rules
 const HEX32 = /^[0-9a-f]{32}$/, MV = /^([0-9a-z]{2}|--)$/, SALT = /^[0-9a-f]{16}$/, TC = /^(\d{1,3})\+(\d{1,3})$/;
 const dec = (s) => (s === '--' ? -1 : parseInt(s, 36));
 async function digest(str) { // as the pages seal: SHA-256, the first 128 bits in hex
@@ -48,7 +51,11 @@ export function tick(ref, now) {
     return away.length ? lose(ref, away[0], 'time', now) : false;
   }
   const over = [0, 1].map((i) => (ref.seal[i] ? ref.seal[i].t : now) - ref.t0 > ref.bank[i] + LATE);
-  if (!over[0] && !over[1]) return false;
+  if (!over[0] && !over[1]) {
+    if (!ref.seal[0] || !ref.seal[1] || now - Math.max(ref.seal[0].t, ref.seal[1].t) < REVEAL_MS) return false;
+    const held = [0, 1].filter((i) => !ref.rev[i]); // both moves were sealed long ago: who has not revealed its own
+    return held.length === 2 ? finish(ref, null, 'abort', 0, now) : held.length ? lose(ref, held[0], 'time', now) : false; // neither: nothing is rated
+  }
   return lose(ref, over[0] && over[1] ? (ref.bank[0] <= ref.bank[1] ? 0 : 1) : over[0] ? 0 : 1, 'time', now); // both: the one whose time ended first
 }
 // when tick should next be asked (null: never)
@@ -57,6 +64,7 @@ export function deadline(ref) {
   let t = Infinity;
   if (ref.k === 0) for (let i = 0; i < 2; i++) if (!ref.here[i] && ref.gone[i]) t = Math.min(t, ref.gone[i] + ABORT_MS);
   if (!ref.count) for (let i = 0; i < 2; i++) { if (!ref.seal[i]) t = Math.min(t, ref.t0 + ref.bank[i] + LATE + 20); }
+  if (!ref.count && ref.seal[0] && ref.seal[1]) t = Math.min(t, Math.max(ref.seal[0].t, ref.seal[1].t) + REVEAL_MS);
   else for (let i = 0; i < 2; i++) if (!ref.here[i] && ref.gone[i]) t = Math.min(t, ref.gone[i] + AWAY_MS);
   return t === Infinity ? null : t;
 }
@@ -77,6 +85,7 @@ export async function step(ref, i, p, now, E) {
   if ((p.ep || 0) !== ref.ep) return changed; // a page that has not heard of the resumption yet
   if (p.sc && p.sc.k === ref.k && Number.isInteger(p.sc.v) && typeof p.sc.d === 'string' && typeof p.sc.ok === 'boolean') {
     if (!ref.count) { // the count begins: the clocks stop here
+      if (ref.seal[i]) return changed; // not by a player whose move is sealed: that turn is played first
       for (let j = 0; j < 2; j++) ref.bank[j] = Math.max(0, ref.bank[j] - Math.max(0, (ref.seal[j] ? Math.min(ref.seal[j].t, now) : now) - ref.t0));
       ref.seal = [null, null]; ref.rev = [null, null]; ref.count = { t: now, sc: [null, null] };
     }

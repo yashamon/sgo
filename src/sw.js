@@ -1,16 +1,21 @@
-// The offline cache of the standalone site. The page: the network's copy when it answers within PAGE_WAIT ms, else the
-// cached copy (offline, or a slow connection: the page still opens at once, and the fresh copy is kept for the next
-// load). The nets, icons and fonts: cache first (a net's file never changes; a new net gets a new name). Online play (/ws) is
-// never cached. VERSION is stamped by tools/build.py.
+// The offline cache of the standalone site. The page (one file: its scripts are in it): the network's copy when it
+// answers within PAGE_WAIT ms, else the cached copy (offline, or a slow connection: the page still opens at once, and
+// the fresh copy is kept for the next load). The nets, icons and fonts: cache first (a file there is not rewritten: a
+// new net gets a new name); those the site no longer serves leave the cache when a new build takes over. Online play
+// (/ws) and the accounts (/api) are never cached. VERSION and SERVED are stamped by tools/build.py.
 var VERSION = '/*VERSION*/', PAGE = 'sgo-page-' + VERSION, FILES = 'sgo-files-v1', PAGE_WAIT = 2000;
-var SHELL = ['/', '/standalone.js', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png'];
+var SERVED = /*FILES*/; // the files of nets/, fonts/ and icons/ in this build
+var SHELL = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(PAGE).then(function (c) { return c.addAll(SHELL); }).then(function () { return self.skipWaiting(); }));
 });
 self.addEventListener('activate', function (e) {
   e.waitUntil(caches.keys().then(function (ks) {
     return Promise.all(ks.filter(function (k) { return k.indexOf('sgo-page-') === 0 && k !== PAGE; }).map(function (k) { return caches.delete(k); }));
-  }).then(function () { return self.clients.claim(); }));
+  }).then(function () { // the files of an earlier build that this one does not serve (megabytes each, for a net)
+    return caches.open(FILES).then(function (c) { return c.keys().then(function (reqs) {
+      return Promise.all(reqs.filter(function (r) { return SERVED.indexOf(new URL(r.url).pathname) < 0; }).map(function (r) { return c.delete(r); })); }); });
+  }).then(null, function () {}).then(function () { return self.clients.claim(); }));
 });
 self.addEventListener('fetch', function (e) {
   var req = e.request, url = new URL(req.url);
@@ -18,7 +23,8 @@ self.addEventListener('fetch', function (e) {
   if (/^\/(nets|icons|fonts)\//.test(url.pathname)) {
     e.respondWith(caches.open(FILES).then(function (c) {
       return c.match(req).then(function (hit) {
-        return hit || fetch(req).then(function (r) { if (r.ok) c.put(req, r.clone()); return r; });
+        // (kept past the answer: a net is megabytes, and a worker with nothing to wait for may be stopped; a full store is not an error of the page)
+        return hit || fetch(req).then(function (r) { if (r.ok) e.waitUntil(c.put(req, r.clone()).then(null, function () {})); return r; });
       });
     }));
     return;

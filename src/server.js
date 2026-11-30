@@ -20,7 +20,8 @@ function playTurn(SGO, g, m0, m1, place) {
     conflict: m0 >= 0 && m0 === m1 ? placed.k[m0] : 0, captured: cap, recolored: recolored, reason: reason, fired: fired };
 }
 
-// the engine's place argument for a rule letter: A three-tier (4), B one-tier (1), D = A with the extra capture route
+// the engine's place argument for a rule letter: D, the paper's rules (three-tier placement with the extra capture
+// route); A (three-tier alone) and B (one-tier) are the engine's variants, shown by the rules sheet's examples only
 function placeOf(rule) { return rule === 'B' ? 1 : rule === 'D' ? (4 | 16) : 4; }
 
 function makeServer(ROOT, post) {
@@ -36,25 +37,34 @@ function makeServer(ROOT, post) {
   function leads(c) { var m = SGO.margin(cur.g.k); return c === SGO.B ? m > 0 : m < 0; }
   // ---------- the nets: the forward pass in WebAssembly (znet.js), here and in helper workers that share each round of
   // leaves; Z.wasm and Z.helperSrc arrive with the 'init' message ----------
-  var Z = { wasm: null, helperSrc: null, net: null, name: null, ready: null, helpers: null, seq: 0, wait: {} };
-  var MAXB = 16;
+  var Z = { wasm: null, helperSrc: null, net: null, name: null, ready: null, helpers: null, seq: 0, wait: {}, idle: null };
+  var MAXB = 16, IDLE_MS = 60000; // IDLE_MS: how long the nets of the CPU path are kept with no net game to play (a 19x19 net is tens of megabytes in every helper)
   function startHelpers() {
     if (Z.helpers) return Z.helpers; Z.helpers = [];
     var hc = (typeof navigator !== 'undefined' && navigator.hardwareConcurrency) || 2, k = Math.max(0, Math.min(5, hc - 2));
-    if (!Z.helperSrc || typeof Worker === 'undefined' || typeof Blob === 'undefined' || typeof URL === 'undefined') return Z.helpers;
+    if (!k || !Z.helperSrc || typeof Worker === 'undefined' || typeof Blob === 'undefined' || typeof URL === 'undefined') return Z.helpers;
+    var url = URL.createObjectURL(new Blob([Z.helperSrc], { type: 'text/javascript' })); // one address for them all
     for (var i = 0; i < k; i++) {
-      try { var w = new Worker(URL.createObjectURL(new Blob([Z.helperSrc], { type: 'text/javascript' }))); w.name0 = null; w.ok = true;
-        w.onmessage = function (e) { var m = e.data, f = Z.wait[m.id]; if (f) { delete Z.wait[m.id]; f(m); } };
-        w.onerror = (function (ww) { return function (e) { if (e && e.preventDefault) e.preventDefault(); ww.ok = false; }; })(w);
+      try { var w = new Worker(url); w.name0 = null; w.ok = true; w.jobs = {};
+        w.onmessage = (function (ww) { return function (e) { var m = e.data, f = Z.wait[m.id]; delete ww.jobs[m.id]; if (f) { delete Z.wait[m.id]; f(m); } }; })(w);
+        // a helper that failed: its shares in flight come back as failed (this thread computes them), and it gets no more
+        w.onerror = (function (ww) { return function (e) { if (e && e.preventDefault) e.preventDefault(); ww.ok = false; try { ww.terminate(); } catch (x) {}
+          Object.keys(ww.jobs).forEach(function (id) { var f = Z.wait[id]; delete ww.jobs[id]; if (f) { delete Z.wait[id]; f({ id: +id, err: 'the helper failed' }); } }); }; })(w);
         Z.helpers.push(w); } catch (e) { break; }
     }
     return Z.helpers;
   }
   function loadNet(name, bytes) { // a net for the board side in play (the net is fully convolutional: one file, any side)
     var side = SGO.size, key = name + '|' + side;
-    if (Z.name !== key) { Z.net = null; Z.name = key; Z.ready = ZNet.create(Z.wasm, bytes, MAXB, side).then(function (z) { if (Z.name === key) Z.net = z; return z; }); }
+    if (Z.idle) { clearTimeout(Z.idle); Z.idle = null; }
+    if (Z.name !== key) { Z.net = null; Z.name = key;
+      Z.ready = ZNet.create(Z.wasm, bytes, MAXB, side).then(function (z) { if (Z.name === key) Z.net = z; return z; });
+      Z.ready.then(null, function () { if (Z.name === key) Z.name = null; }); } // a net that could not start is tried again when asked for again
     startHelpers().forEach(function (w) { if (w.ok && w.name0 !== key) { w.postMessage({ type: 'load', name: name, side: side, wasm: Z.wasm, bytes: bytes }); w.name0 = key; } });
   }
+  // no net game on the CPU path is being played: after a while its nets are let go, here and in the helpers
+  function dropNets() { Z.idle = null; Z.net = null; Z.name = null; Z.ready = null; (Z.helpers || []).forEach(function (w) { if (w.ok && w.name0) { w.postMessage({ type: 'drop' }); w.name0 = null; } }); }
+  function netsIdle() { if (!Z.idle && Z.name) Z.idle = setTimeout(dropNets, IDLE_MS); }
   // the GPU path (zgpu.js): the page's thread holds the GPU net; a round of leaves goes there ('geval') and comes back
   // ('gres').  A failure moves the game to the CPU path for good.
   function gpuEval(x, k) {
@@ -67,7 +77,7 @@ function makeServer(ROOT, post) {
     var parts = hs.length + 1, per = Math.ceil(k / parts), jobs = [], local0 = 0;
     for (var h = 0; h < hs.length && local0 + per < k; h++) {
       var a = local0, b = Math.min(k, a + per);
-      jobs.push(new Promise(function (res) { var id = ++Z.seq; Z.wait[id] = res; hs[h].postMessage({ type: 'eval', id: id, x: x.slice(a * F, b * F), nb: b - a }); })
+      jobs.push(new Promise(function (res) { var id = ++Z.seq; Z.wait[id] = res; hs[h].jobs[id] = 1; hs[h].postMessage({ type: 'eval', id: id, x: x.slice(a * F, b * F), nb: b - a }); })
         .then((function (a2, b2) { return function (m) { return { a: a2, b: b2, r: m }; }; })(a, b)));
       local0 = b;
     }
@@ -80,13 +90,15 @@ function makeServer(ROOT, post) {
       return { logits: logits, value: value };
     });
   }
-  async function netMove(c, id) {
-    var gpu = cur.gpu, batch;
-    if (gpu) batch = cur.sims > 200 ? 16 : 8;
+  // me: the game this move is for. A later 'new' makes another game object, even with the same id (the page sends the
+  // game again after a count, or when its worker failed): the thinking for the old one stops, and never plays in the new
+  async function netMove(c, me) {
+    var gpu = me.gpu, batch, id = me.id;
+    if (gpu) batch = me.sims > 200 ? 16 : 8;
     else {
-      loadNet(cur.netName, cur.netBytes);
-      try { await Z.ready; } catch (e) { post({ type: 'error', id: id, message: 'the net could not start: ' + (e && e.message || e) }); return null; }
-      if (!cur || cur.id !== id || !Z.net) return null;
+      loadNet(me.netName, me.netBytes);
+      try { await Z.ready; } catch (e) { if (cur === me) post({ type: 'error', id: id, message: 'the net could not start: ' + (e && e.message || e) }); return null; }
+      if (cur !== me || !Z.net) return null;
       batch = Math.max(4, Math.min(12, 2 * ((Z.helpers || []).length + 1)));
     }
     var s = new ZS.Search(SGO, cur.place, cur.rng), t0 = Date.now(), r;
@@ -94,12 +106,12 @@ function makeServer(ROOT, post) {
       var p = gpu ? gpuEval(x, k) : evaluate(x, k);
       if (Date.now() - t0 > 40) { t0 = Date.now(); return p.then(function (v) { return tick().then(function () { return v; }); }); } // let messages in
       return p;
-    }, batch, function () { return cur && cur.id === id; }, function (f) { post({ type: 'thinking', id: id, frac: f }); }); }
+    }, batch, function () { return cur === me; }, function (f) { post({ type: 'thinking', id: id, frac: f }); }); }
     catch (e) { // the GPU failed: this game goes on with the CPU
-      if (!gpu || !cur || cur.id !== id) return null;
-      cur.gpu = false; post({ type: 'gpufail', id: id, message: String(e && e.message || e) }); return netMove(c, id);
+      if (!gpu || cur !== me) return null;
+      me.gpu = false; post({ type: 'gpufail', id: id, message: String(e && e.message || e) }); return netMove(c, me);
     }
-    if (!r || !cur || cur.id !== id) return null;
+    if (!r || cur !== me) return null;
     var pol = c === SGO.B ? r.polB : r.polW, val = c === SGO.B ? r.value : -r.value;
     if (userPassed(c) && (leads(c) || val < -0.9)) return -1;
     // a decided game (|value| > 0.9: every move scores alike, the visits are near uniform): the choice is restricted to
@@ -115,23 +127,23 @@ function makeServer(ROOT, post) {
     var m = SGO.pick(pol, rep, cur.rng);
     return m === SGO.PASS ? -1 : m;
   }
-  async function mcMove(c, budget, id) { // the engine's Monte Carlo agent, in steps with pauses
-    var g = cur.g, rng = cur.rng;
+  async function mcMove(c, budget, me) { // the engine's Monte Carlo agent, in steps with pauses
+    var g = me.g, rng = me.rng, id = me.id;
     if (userPassed(c) && leads(c)) return -1;
     var mc = SGO.mcRun(g, c, budget, cur.place, rng), chunk = SGO.size <= 9 ? 8 : SGO.size <= 13 ? 2 : 1, t0 = Date.now();
     try {
       while (mc.result() === -2) {
         var done = mc.step(chunk);
-        if (Date.now() - t0 > 40) { post({ type: 'thinking', id: id, frac: done / mc.total }); await tick(); if (!cur || cur.id !== id) return null; t0 = Date.now(); }
+        if (Date.now() - t0 > 40) { post({ type: 'thinking', id: id, frac: done / mc.total }); await tick(); if (cur !== me) return null; t0 = Date.now(); }
       }
       return mc.result();
     } finally { mc.free(); }
   }
   async function think() {
-    var id = cur.id, c = cur.aiColor;
+    var me = cur, id = me.id, c = me.aiColor;
     post({ type: 'thinking', id: id, frac: 0 });
-    var m = cur.opp.kind === 'net' ? await netMove(c, id) : await mcMove(c, cur.opp.budget, id);
-    if (!cur || cur.id !== id || m === null) return;
+    var m = me.opp.kind === 'net' ? await netMove(c, me) : await mcMove(c, me.opp.budget, me);
+    if (cur !== me || m === null) return;
     cur.aiMove = m; post({ type: 'ready', id: id });
     maybeResolve();
   }
@@ -154,6 +166,7 @@ function makeServer(ROOT, post) {
         cur = { id: msg.id, place: place, g: SGO.newGame(), opp: msg.opp, aiColor: msg.aiColor, rng: new SGO.Rng(msg.seed),
           seen: new Set(), sims: msg.opp.sims || SIMS0, aiMove: null, userMove: null, history: [], netName: msg.opp.name, netBytes: msg.opp.bytes, gpu: !!msg.opp.gpu };
         if (msg.opp.kind === 'net' && !cur.gpu) { try { loadNet(msg.opp.name, msg.opp.bytes); } catch (e) { post({ type: 'error', id: cur.id, message: String(e && e.message || e) }); cur = null; return; } }
+        else netsIdle();
         // a restored game: replay its turns
         // (resumes: the turn counts after which the players resumed play instead of ending: the game goes on there)
         var rs = msg.resumes || [];
@@ -171,7 +184,7 @@ function makeServer(ROOT, post) {
         (msg.history || []).forEach(function (t, u) { E.turn(h, t[0], t[1], pl); if (rs2.indexOf(u + 1) >= 0) { h.ended = false; h.streak = 0; } });
         var own = E.ownership(h, pl, new E.Rng(msg.seed >>> 0), msg.n || 200);
         post({ type: 'judged', req: msg.req, own: Array.from(own) });
-      } else if (msg.type === 'stop') { cur = null; }
+      } else if (msg.type === 'stop') { cur = null; netsIdle(); }
     }
   };
 }

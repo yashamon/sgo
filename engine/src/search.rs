@@ -163,6 +163,8 @@ impl Search {
         }
     }
     pub fn finished(&self) -> bool { self.done >= self.sims }
+    /// The leaves of the last round that wait for the net's answer.
+    pub fn pending(&self) -> usize { self.leaves.len() }
     /// One round: up to `batch` leaves are gathered and their features written to xs (NF*n*n values each, in a random
     /// symmetry). Returns their count; 0 can happen (every path of the round ended in a finished game).
     pub fn collect(&mut self, e: &mut Engine, rng: &mut Rng, xs: &mut [f32]) -> usize {

@@ -7,7 +7,7 @@
       if (h.ended) return { recs: recs, h: h, bad: u, why: 'the game had already ended after turn ' + u };
       if (!t || t.length !== 2) return { recs: recs, h: h, bad: u, why: 'the turn cannot be read' };
       for (var j = 0; j < 2; j++) { var m = t[j];
-        if (m !== -1 && !(m >= 0 && m < N)) return { recs: recs, h: h, bad: u, why: 'a move is not a point of the board' };
+        if (m !== -1 && !(Number.isInteger(m) && m >= 0 && m < N)) return { recs: recs, h: h, bad: u, why: 'a move is not a point of the board' };
         if (m !== -1 && h.k[m] !== 0) return { recs: recs, h: h, bad: u, why: (j ? 'White' : 'Black') + '’s ' + coord(m) + ' is already occupied' }; }
       var rec = playTurn(S, h, t[0], t[1], place);
       rec.after = { k: Array.from(h.k), s: Array.from(h.s), next: h.next, ended: h.ended };
@@ -34,7 +34,9 @@
   function startGame(rule, oppId, userColor, history, sid, size, ex) { // a live game against the opponent, continuing the given turns
     if (net.g && net.g.ref && !net.g.ref.result && st.game && st.game.online && !st.game.ended) { net.g.rs = true; netPublish(); } // leaving a rated game gives it up
     net.seek = null; netLeave();
-    st.game = makeGame(rule, oppId, userColor, history || [], true, size, ex) || makeGame(rule, oppId, userColor, [], true, size);
+    var kept = makeGame(rule, oppId, userColor, history || [], true, size, ex);
+    if (!kept) sid = null; // the turns could not be played: an empty game, which is another game (the saved one is not written over)
+    st.game = kept || makeGame(rule, oppId, userColor, [], true, size);
     st.game.sid = sid || newId(); st.game.created = (sid && savedById(sid) && savedById(sid).created) || Date.now();
     st.game.auto = !!(ex && ex.auto); // put up by the page itself, not asked for: zen mode does not begin in it (zenEnter)
     resetTurn(); st.rv = null; $('record').hidden = true;
@@ -72,7 +74,7 @@
     if (ch.clock) p.clock = ch.clock;
     if (g && (!g.live || (g.online && !g.ended))) { save(); renderSetup(); renderReplay(); renderOnline(); return; } // a loaded record or an online game stays on view
     if (!g || g.ended || (g.history.length === 0 && st.committed === null)) startFromPrefs();
-    else { save(); renderSetup(); }
+    else { save(); renderSetup(); if (g.loadErr && !g.loading) { sendNew(); render(); } } // the game's net did not come: a choice asks for it again
   }
   function canAct() { var g = st.game; return !!g && g.live && !g.watch && !g.ended && !g.scoring && st.committed === null && !st.animating && st.rv === null; }
   function clickPoint(i) {
@@ -100,6 +102,6 @@
     st.rv = g.live && k === n ? null : k; // the end of a live game is the live view
     if (step && k === prev + 1 && !noMotion()) { playAnim(g.records[k - 1], render); renderPanels(); }
     else render();
-    save();
+    saveSoon();
   }
 

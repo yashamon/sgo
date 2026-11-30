@@ -55,6 +55,11 @@ impl Ctx {
 
 thread_local! { static CTX: RefCell<Ctx> = RefCell::new(Ctx::new()); }
 
+/// What a call may name. A panic aborts the module, and it answers nothing after that (the context stays borrowed),
+/// so an index off the board is refused here instead of reaching the rules: the call then does nothing.
+fn is_move(m: i32, nn: usize) -> bool { m < 0 || (m as usize) < nn } // a point, or a pass (-1)
+fn is_point(i: i32, nn: usize) -> bool { i >= 0 && (i as usize) < nn }
+
 /// The engine of side n is taken out of the context for the call and put back after it.
 fn with<T>(n: i32, f: impl FnOnce(&mut Ctx, &mut Engine) -> T) -> T {
     CTX.with(|c| { let mut c = c.borrow_mut(); let mut e = c.engine(n as usize); let r = f(&mut c, &mut e); let side = e.n; c.engines[side] = Some(e); r })
@@ -93,19 +98,20 @@ pub extern "C" fn sgo_buf(which: i32) -> *mut u8 {
 }
 
 #[no_mangle]
-pub extern "C" fn sgo_cap(n: i32) -> i32 { crate::rules::cap_of(n as usize) }
+pub extern "C" fn sgo_cap(n: i32) -> i32 { crate::rules::cap_of(n.clamp(1, 19) as usize) }
 
 /// One turn of the game in the buffers (-1: a pass). Returns the length of the record in INT (0 without `want_log`),
-/// or -1 if the record did not fit.
+/// or -2, with nothing played, if a move is no point of the board. A record too long for INT (only a board full of
+/// standing groups could make one) is cut at its last whole event: the turn itself is always played and returned.
 #[no_mangle]
 pub extern "C" fn sgo_turn(n: i32, m0: i32, m1: i32, place: i32, want_log: i32) -> i32 {
     with(n, |c, e| {
+        if !is_move(m0, e.nn) || !is_move(m1, e.nn) { return -2; }
         let mut g = c.game(e.nn);
         let log = e.turn(&mut g, m0, m1, place, want_log != 0);
         c.put_game(&g);
         let mut out = Vec::new();
-        if let Some(l) = log { encode_log(&l, &mut out); }
-        if out.len() > NINT { return -1; }
+        if let Some(l) = log { for ev in l.iter() { let at = out.len(); encode_log(std::slice::from_ref(ev), &mut out); if out.len() > NINT { out.truncate(at); break; } } }
         c.int[..out.len()].copy_from_slice(&out);
         out.len() as i32
     })
@@ -114,19 +120,19 @@ pub extern "C" fn sgo_turn(n: i32, m0: i32, m1: i32, place: i32, want_log: i32) 
 /// The stones of turn t go down on K and S; nothing is captured.
 #[no_mangle]
 pub extern "C" fn sgo_place_joint(n: i32, t: i32, m0: i32, m1: i32, place: i32) {
-    with(n, |c, e| { let nn = e.nn; let Ctx { k, s, .. } = c; e.place_joint(&mut k[..nn], &mut s[..nn], t, m0, m1, place); })
+    with(n, |c, e| { let nn = e.nn; if !is_move(m0, nn) || !is_move(m1, nn) { return; } let Ctx { k, s, .. } = c; e.place_joint(&mut k[..nn], &mut s[..nn], t, m0, m1, place); })
 }
 
 /// The stone a conflict at the empty point i would give on K: kind + 256 * why.
 #[no_mangle]
 pub extern "C" fn sgo_conflict_why(n: i32, i: i32, place: i32) -> i32 {
-    with(n, |c, e| { let nn = e.nn; let (k, w) = e.conflict_why(&mut c.k[..nn], i as usize, place);
+    with(n, |c, e| { let nn = e.nn; if !is_point(i, nn) { return 256 * 5; } let (k, w) = e.conflict_why(&mut c.k[..nn], i as usize, place);
         k as i32 + 256 * match w { ConflictWhy::RuleB => 0, ConflictWhy::Trap => 1, ConflictWhy::One => 2, ConflictWhy::Q => 3, ConflictWhy::Both => 4, ConflictWhy::None => 5 } })
 }
 
 #[no_mangle]
 pub extern "C" fn sgo_stone_trapped_any(n: i32, z: i32, attacker: i32) -> i32 {
-    with(n, |c, e| { let nn = e.nn; e.stone_trapped_any(&mut c.k[..nn], z as usize, attacker as i8) as i32 })
+    with(n, |c, e| { let nn = e.nn; if !is_point(z, nn) { return 0; } e.stone_trapped_any(&mut c.k[..nn], z as usize, attacker as i8) as i32 })
 }
 
 #[no_mangle]
@@ -137,7 +143,7 @@ pub extern "C" fn sgo_margin(n: i32) -> i32 { with(n, |c, e| e.margin(&c.k[..e.n
 pub extern "C" fn sgo_territory(n: i32) { with(n, |c, e| { let nn = e.nn; let Ctx { k, k2, .. } = c; e.territory(&k[..nn], &mut k2[..nn]); }) }
 
 #[no_mangle]
-pub extern "C" fn sgo_legal_policy(n: i32, color: i32, i: i32) -> i32 { with(n, |c, e| e.legal_policy(&c.k[..e.nn], color as i8, i as usize) as i32) }
+pub extern "C" fn sgo_legal_policy(n: i32, color: i32, i: i32) -> i32 { with(n, |c, e| if is_point(i, e.nn) { e.legal_policy(&c.k[..e.nn], color as i8, i as usize) as i32 } else { 0 }) }
 
 /// The policy moves of a color on K, into INT; their count.
 #[no_mangle]
@@ -202,7 +208,7 @@ pub extern "C" fn sgo_mc_free(h: i32) { CTX.with(|c| { if let Some(m) = c.borrow
 /// The features of the game in the buffers, into X at leaf `slot`.
 #[no_mangle]
 pub extern "C" fn sgo_features(n: i32, slot: i32) {
-    with(n, |c, e| { let g = c.game(e.nn); let f = NF * e.nn; let o = slot as usize * f; features(e, &g, &mut c.x[o..o + f]); })
+    with(n, |c, e| { if slot < 0 || slot as usize >= MAXB { return; } let g = c.game(e.nn); let f = NF * e.nn; let o = slot as usize * f; features(e, &g, &mut c.x[o..o + f]); })
 }
 
 /// The move from the distribution in F32 (n*n + 1 values, the pass last): its index.
@@ -227,11 +233,14 @@ pub extern "C" fn sgo_search_collect(h: i32) -> i32 {
     with(side as i32, |c, e| { let mut r = c.rng(); let mut s = c.searches[h as usize].take().unwrap(); let k = s.1.collect(e, &mut r, &mut c.x); c.searches[h as usize] = Some(s); c.put_rng(&r); k as i32 })
 }
 
-/// The net's answer for the k leaves of the last round, from LOGIT and VAL.
+/// The net's answer for the k leaves of the last round, from LOGIT and VAL. k is the count `sgo_search_collect` gave:
+/// a call with another count is ignored.
 #[no_mangle]
 pub extern "C" fn sgo_search_apply(h: i32, k: i32) {
     let Some(side) = search_side(h) else { return };
-    with(side as i32, |c, e| { let mut s = c.searches[h as usize].take().unwrap(); let na = e.nn + 1; let k = k as usize; s.1.apply(e, &c.logit[..k * 2 * na], &c.val[..k]); c.searches[h as usize] = Some(s); })
+    with(side as i32, |c, e| { let mut s = c.searches[h as usize].take().unwrap(); let na = e.nn + 1;
+        if k >= 0 && k as usize == s.1.pending() && k as usize <= MAXB { let k = k as usize; s.1.apply(e, &c.logit[..k * 2 * na], &c.val[..k]); }
+        c.searches[h as usize] = Some(s); })
 }
 
 /// The simulations done so far.

@@ -46,7 +46,7 @@
   function renderFired() {
     var g = st.game, el = $('fired'); if (!g || !el) return;
     var rec = st.rv === null ? g.records[g.records.length - 1] : (st.rv ? g.records[st.rv - 1] : null);
-    if (st.zen && st.animating) return; // (in zen mode the banner is shown when asked for: it keeps what it says while a turn lands)
+    if (st.zen && st.animating) { el.hidden = !st.zenRules; return; } // (in zen mode the banner is shown when asked for: it keeps what it says while a turn lands)
     var lines = rec && !st.animating ? firedLines(rec.fired, g.size, rec.after) : [];
     el.hidden = st.zen ? !st.zenRules : (!lines.length || !st.prefs.banner);
     if (lines.length) { $('fired-head').textContent = 'Turn ' + rec.t + ' · what the rules did'; $('fired-list').innerHTML = firedHtml(lines); }
@@ -179,6 +179,7 @@
       box.querySelector('.fired-list').innerHTML = lines.length ? firedHtml(lines) : '<li><span>Both stones are placed; nothing else happens.</span></li>';
       box.hidden = false; x.at = i + 1;
       var last = x.at >= x.r.recs.length;
+      btn.setAttribute('aria-label', last ? 'Turn ' + r.t + ' is played. Play ' + (x.r.recs.length > 1 ? 'the turns' : 'it') + ' again.' : exMoveText(x, x.at) + '. Play the turn.'); // what a click does now
       mv.innerHTML = esc(exMoveText(x, i)) + '. <span class="exhint">' + (last ? 'Click the board to play ' + (x.r.recs.length > 1 ? 'the turns' : 'it') + ' again.' : 'Click the board for turn ' + x.r.recs[x.at].t + ': Black ' + coordN(x.r.recs[x.at].m0, n) + ', White ' + coordN(x.r.recs[x.at].m1, n) + '.') + '</span>';
       if (!last) { var nx = x.r.recs[x.at], marks = moveMarks(nx); // the next turn's moves, marked on the board
         btn.innerHTML = miniBoard(n, r.after.k, r.after.s, marks, 'Before turn ' + nx.t); }
@@ -212,7 +213,7 @@
     box.querySelector('.fired-head').textContent = 'The count';
     box.querySelector('.fired-list').innerHTML = '<li><span class="rn static">6.2</span><span>' + esc(dead.map(function (p) { return coordN(p, n); }).join(' ')) + ' ' + (dead.length > 1 ? 'are' : 'is') + ' dead and ' + (dead.length > 1 ? 'come' : 'comes') + ' off. ' +
       'Black ' + (cnt[1] + terr[1]) + ': ' + cnt[1] + ' stones and ' + terr[1] + ' points. White ' + (cnt[2] + terr[2]) + ': ' + cnt[2] + ' stones and ' + terr[2] + ' points. The ' + q + ' q-stones count for nobody.</span></li>';
-    box.hidden = false; x.at = 1;
+    box.hidden = false; x.at = 1; btn.setAttribute('aria-label', 'The count. Show the final position again.');
     mv.innerHTML = '<span class="exhint">Click the board to show the position again.</span>';
   }
   var sheetDrawn = false;

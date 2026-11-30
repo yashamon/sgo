@@ -167,16 +167,38 @@ module.exports = {
     ok(await q.evaluate(() => sessionStorage.getItem('sgo-app') === '1'), 'remembered for the tab');
   },
   'the paper\'s rules only: no choice of rule, no hidden flag; a record of another rule is refused, one without a rule loads': async (t) => {
-    const p = await open(t);
+    const p = await open(t, { clipboard: true });
     await p.locator('#new-open').click(); ok((await p.locator('#rule-field').count()) === 0, 'no choice of rule in New game'); await p.locator('#newdlg-close').click();
-    await p.evaluate(() => { const t = document.getElementById('arena-title'); for (let i = 0; i < 6; i++) t.click(); }); await sleep(300);
-    await p.keyboard.press('Escape'); await sleep(200); ok(!(await p.evaluate(() => document.body.classList.contains('allrules'))), 'quick clicks on the title show nothing more');
+    await p.evaluate(() => { const t = document.getElementById('arena-title'); for (let i = 0; i < 6; i++) t.click(); }); await sleep(300); // (what once showed the other rules)
+    await p.keyboard.press('Escape'); await sleep(200); await p.locator('#new-open').click();
+    ok((await p.locator('#rule-field').count()) === 0 && (await p.locator('#newdlg').innerText()).search(/\brule [ABD]\b/i) < 0, 'quick clicks on the title bring no choice of rule'); await p.locator('#newdlg-close').click();
     await p.locator('#loadbtn').click(); await p.locator('#loadtext').fill('SGo 5x5, rule A. Black: you. White: mc26.\n1 C3 B2'); await p.locator('#loadgo').click();
     has(await p.locator('#loaderr').innerText(), /rule A, a variant of the paper that this site does not play/, 'rule A refused');
     await p.locator('#loadtext').fill('SGo 5x5. Black: you. White: mc26.\n1 C3 B2\n2 B4 D2'); await p.locator('#loadgo').click();
     await until(async () => /Loaded record/.test(await msg(p)), 'a record without a rule loads');
-    await p.locator('#copy').click().catch(() => {}); const rec = await p.evaluate(() => document.getElementById('record').value || '');
-    ok(!/rule/i.test(rec), 'and its copy names no rule');
+    const rec = await record(p);
+    has(rec, /Turn, Black, White:[\s\S]*C3/, 'its copy holds the turns'); ok(!/rule/i.test(rec), 'and names no rule: ' + rec.slice(0, 80));
+  },
+  'saved games and the game in progress are read from storage as text: markup in them is shown, not run; a game that cannot be read is left out': async (t) => {
+    // a saved game whose fields carry markup, and a game in progress whose fields are of the wrong kind
+    const p = await open(t, { init: () => { try {
+      if (localStorage.getItem('sgo-arena-games-v1')) return;
+      const bad = '"><img src=x onerror="window.__xss=1">';
+      localStorage.setItem('sgo-arena-games-v1', JSON.stringify([{ id: 'x1' + bad, v: 1, rule: 'D', size: 5, opp: 'mc26' + bad, userColor: 1, moves: [12, 7], turns: '<b>1</b>', ended: false, reason: '', margin: 0, created: 1, updated: 2, tc: '3+5' + bad, localOnly: true },
+        { id: 'broken', rule: 'D', moves: 'none' }, null, 7]));
+      localStorage.setItem('sgo-arena-v1', JSON.stringify({ prefs: { zen: false }, game: { rule: 'D', opp: 'mc26', userColor: 1, history: [[12, 7]], ended: true, live: false, rv: 1, sid: { a: 1 }, size: 5, resumes: 'x', agreed: { dead: 5 }, clock: 3, time: 'x' } }));
+    } catch (e) {} } });
+    has(await msg(p), /Loaded record|Replay/, 'the page starts, with the game on view');
+    ok((await p.locator('#glist li').count()) === 1, 'one saved game is listed: the entries that are no games are left out');
+    has(await p.locator('#glist').innerText(), /mc26"><img/, 'its fields show as text');
+    ok((await p.locator('#glist img').count()) === 0 && !(await p.evaluate(() => window.__xss)), 'no markup of a saved game reaches the page');
+    await p.locator('#glist button[data-act="review"]').click(); await until(async () => (await rows(p)) === 1, 'the saved game opens');
+  },
+  'the board\'s keys are bare keys: a combination is never a move': async (t) => {
+    const p = await open(t); await newBot(p, { size: 5, bot: 'random' });
+    await p.locator('#board').focus(); await p.keyboard.press('Alt+p'); await p.keyboard.press('Alt+Enter'); await sleep(500);
+    ok((await rows(p)) === 0 && !/passed|waiting/i.test(await msg(p)), 'Alt+P does not pass, Alt+Enter does not play: ' + (await msg(p)));
+    await p.keyboard.press('p'); await until(async () => (await rows(p)) === 1, 'P passes');
   },
   'the rules sheet opens with its diagrams, the citation closed': async (t) => {
     const p = await open(t); await p.locator('#rules-open').click(); await sleep(600);
@@ -186,9 +208,12 @@ module.exports = {
     const p = await open(t); await p.locator('#rules-open').click(); await sleep(600);
     const ex = p.locator('.ex[data-ex="p_cascade"]'), b = ex.locator('.exboard'), mv = () => ex.locator('.exmove').innerText();
     await b.scrollIntoViewIfNeeded(); has(await mv(), /Click the board to play turn 1 \(of 4\)/, 'turn 1 waits');
-    const t0 = Date.now(); for (let i = 0; i < 4; i++) { await b.click(); await sleep(220); } // four clicks while the turn lands (about a second)
+    // how often a turn began to land: the board is marked busy each time
+    await b.evaluate((el) => { window.__starts = 0; new MutationObserver((ms) => { for (const m of ms) if (el.getAttribute('aria-busy') === 'true' && m.oldValue !== 'true') window.__starts++; }).observe(el, { attributes: true, attributeFilter: ['aria-busy'], attributeOldValue: true }); });
+    for (let i = 0; i < 4; i++) { await b.click(); await sleep(220); } // four clicks while the turn lands (about a second)
     await until(async () => /Click the board for turn 2/.test(await mv()), 'turn 1 has played', 4000);
-    ok(Date.now() - t0 < 1600, 'once, from the first click: the others did not start it again (' + (Date.now() - t0) + ' ms)');
+    ok((await p.evaluate(() => window.__starts)) === 1, 'once, from the first click: the others did not start it again (' + (await p.evaluate(() => window.__starts)) + ' starts)');
+    has(await b.getAttribute('aria-label'), /^Turn 2: .*Play the turn\.$/, 'the board\'s label says what a click does now');
     await sleep(1500); has(await mv(), /Click the board for turn 2/, 'and no click was kept for later');
     await b.click(); await until(async () => /Click the board for turn 3/.test(await mv()), 'the next click plays turn 2', 4000);
   },

@@ -1,5 +1,5 @@
   // ---------- the nets: weight files next to the page (nets/<name>.txt: base64 of the half-precision .zn file), fetched on first use ----------
-  var netCache = {};
+  var netCache = {}, netUsed = [], NET_KEEP = 3; // the bytes of the nets used last (megabytes each: a net not among them is read again, from the browser's cache)
   // base64 text, as bytes, to the bytes it encodes; whitespace and padding are skipped
   function b64bytes(src) {
     var T = new Uint8Array(256).fill(255), A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/', i;
@@ -18,18 +18,22 @@
     if (!HOST || q8Missing[name]) return get(name + '.txt');
     return get(name + '.q8.txt').then(null, function () { q8Missing[name] = true; return get(name + '.txt'); });
   }
+  var decoderUrl = null; // the decoder's script, made once
   function decodeNet(buf) {
     return new Promise(function (res, rej) {
-      var w = new Worker(URL.createObjectURL(new Blob(['onmessage = function (e) { var r = (' + b64bytes.toString() + ')(new Uint8Array(e.data)); postMessage(r.buffer, [r.buffer]); };'], { type: 'text/javascript' })));
+      if (!decoderUrl) decoderUrl = URL.createObjectURL(new Blob(['onmessage = function (e) { var r = (' + b64bytes.toString() + ')(new Uint8Array(e.data)); postMessage(r.buffer, [r.buffer]); };'], { type: 'text/javascript' }));
+      var w = new Worker(decoderUrl);
       w.onmessage = function (e) { w.terminate(); res(new Uint8Array(e.data)); };
       w.onerror = function (e) { if (e && e.preventDefault) e.preventDefault(); w.terminate(); rej(new Error('no decoder')); };
       w.postMessage(buf, [buf]);
     });
   }
   function netBytes(name) {
-    if (!netCache[name]) netCache[name] = netText(name).then(function (buf) {
-      return decodeNet(buf).then(null, function () { return netText(name).then(function (b) { return b64bytes(new Uint8Array(b)); }); }); });
-    netCache[name].then(null, function () { delete netCache[name]; }); // a failed download is tried again next time
+    var i = netUsed.indexOf(name); if (i >= 0) netUsed.splice(i, 1);
+    netUsed.push(name); while (netUsed.length > NET_KEEP) delete netCache[netUsed.shift()];
+    if (!netCache[name]) { var p = netCache[name] = netText(name).then(function (buf) {
+        return decodeNet(buf).then(null, function () { return netText(name).then(function (b) { return b64bytes(new Uint8Array(b)); }); }); });
+      p.then(null, function () { if (netCache[name] === p) delete netCache[name]; }); } // a failed download is tried again next time
     return netCache[name];
   }
   var WASM = null;
@@ -48,13 +52,24 @@
 
   // ---------- the GPU (WebGPU, zgpu.js): a probe at start times a batch of 8 positions on a net of zeros; a GPU that
   // takes at most GPU_MS for it plays the nets (the game server sends its leaves here), and g48+ joins the ladder ----------
-  var GPU = { ok: false, ms: 0, probe: null, net: null, name: null }, GPU_MS = window.ZGPU_TEST_MS || 80; // ZGPU_TEST_MS: tests only
+  var GPU = { ok: false, ms: 0, probe: null, nets: {}, uses: 0 }, GPU_MS = window.ZGPU_TEST_MS || 80; // ZGPU_TEST_MS: tests only
   var GPU_KEY = 'sgo-gpu-v1', GPU_DAYS = 7; // the timing is kept in this browser for a week: a later visit skips the probe
   var DEEP = { id: 'g48+', kind: 'net', net: 'g48', gen: 48, elo: null, sims: 800, deep: true };
+  function gpuSeen() { // the timing kept by an earlier visit, while it holds (null: none)
+    var seen = null; try { seen = JSON.parse(localStorage.getItem(GPU_KEY) || 'null'); } catch (e) {}
+    return seen && seen.ua === navigator.userAgent && typeof seen.ms === 'number' && Date.now() - seen.at < GPU_DAYS * 86400000 && !window.ZGPU_TEST_MS ? seen : null;
+  }
+  // g48+ in the ladder or not. At start it is put there on the word of an earlier visit (gpuEarly), so that a game
+  // against it, or the choice of it, comes back as it was; the probe then confirms or takes it out
+  function deepSet(on) {
+    if ((AGENTS.D[0] === DEEP) === on) return false;
+    if (on) AGENTS.D.unshift(DEEP); else { AGENTS.D.shift(); if (st.prefs.opp === DEEP.id) st.prefs.opp = AGENTS.D[0].id; }
+    return true;
+  }
+  function gpuEarly() { var seen = gpuSeen(); if (seen && seen.ok && typeof ZGpu !== 'undefined' && navigator.gpu) { GPU.ms = seen.ms; deepSet(true); } }
   function gpuProbe() {
     if (GPU.probe) return GPU.probe;
-    var seen = null; try { seen = JSON.parse(localStorage.getItem(GPU_KEY) || 'null'); } catch (e) {}
-    if (!(seen && seen.ua === navigator.userAgent && typeof seen.ms === 'number' && Date.now() - seen.at < GPU_DAYS * 86400000) || window.ZGPU_TEST_MS) seen = null;
+    var seen = gpuSeen();
     GPU.probe = (typeof ZGpu === 'undefined' ? Promise.resolve(null) : ZGpu.adapter()).then(function (a) {
       if (!a) return false;
       if (seen) { GPU.ms = seen.ms; return !!seen.ok; }
@@ -65,27 +80,36 @@
         return z.run(x, 8).then(function () { return z.run(x, 8); }).then(function () { t = performance.now(); return z.run(x, 8); }).then(function () {
           GPU.ms = performance.now() - t; z.destroy();
           try { localStorage.setItem(GPU_KEY, JSON.stringify({ ok: GPU.ms <= GPU_MS, ms: GPU.ms, ua: navigator.userAgent, at: Date.now() })); } catch (e) {}
-          return GPU.ms <= GPU_MS; });
+          return GPU.ms <= GPU_MS; }, function (e) { z.destroy(); throw e; }); // (the probe's device is given back either way)
       });
-    }).then(function (ok) {
-      GPU.ok = !!ok;
-      if (GPU.ok && AGENTS.D[0] !== DEEP) { AGENTS.D.unshift(DEEP); renderSetup(); }
-      return GPU.ok;
-    }, function () { GPU.ok = false; return false; });
+    }).then(function (ok) { return !!ok; }, function () { return false; }).then(function (ok) {
+      var was = GPU.ok; GPU.ok = ok; if (deepSet(ok) || was !== ok) renderSetup(); // (the ladder's lines name the GPU's speed)
+      return ok;
+    });
     return GPU.probe;
   }
-  function gpuNet(name, side) { // one net on the GPU at a time, written for one board side
-    var key = name + '|' + (side || 9);
-    if (GPU.name === key && GPU.net) return GPU.net;
-    if (GPU.net) { var old = GPU.net; old.then(function (z) { if (z) z.destroy(); }, function () {}); }
-    GPU.name = key;
-    GPU.net = netBytes(name).then(function (b) { return ZGpu.create(b, 16, side || 9); }).then(function (z) { if (!z) throw new Error('no GPU'); return z; });
-    GPU.net.then(null, function () { if (GPU.name === key) { GPU.net = null; GPU.name = null; } });
-    return GPU.net;
+  // The nets on the GPU, each written for one board side: two at a time, the opponent's and the coach's (they are
+  // asked in turn while a move is considered). A third takes the place of the one used longest ago, whose device is
+  // given back once the rounds it still computes have come back (destroying it under them would fail them, and the
+  // game server takes a failed round for a GPU that stopped). An entry: { p: the promise of the net, busy: rounds in
+  // flight, at: its last use, gone: replaced }
+  var GPU_NETS = 2;
+  function gpuFree(e) { if (e.gone && !e.busy) e.p.then(function (z) { z.destroy(); }, function () {}); }
+  function gpuNet(name, side) {
+    var key = name + '|' + (side || 9), e = GPU.nets[key];
+    if (!e) {
+      var keys = Object.keys(GPU.nets).sort(function (a, b) { return GPU.nets[a].at - GPU.nets[b].at; });
+      while (keys.length >= GPU_NETS) { var old = GPU.nets[keys[0]]; delete GPU.nets[keys.shift()]; old.gone = true; gpuFree(old); }
+      e = GPU.nets[key] = { busy: 0, at: 0, gone: false, p: netBytes(name).then(function (b) { return ZGpu.create(b, 16, side || 9); }).then(function (z) { if (!z) throw new Error('no GPU'); return z; }) };
+      e.p.then(null, function () { if (GPU.nets[key] === e) delete GPU.nets[key]; }); // (asked for again: made again)
+    }
+    e.at = ++GPU.uses; return e;
   }
+  function gpuDropAll() { Object.keys(GPU.nets).forEach(function (k) { var e = GPU.nets[k]; delete GPU.nets[k]; e.gone = true; gpuFree(e); }); } // the GPU stopped, or is no longer used
   function gpuEval(m, reply) {
     reply = reply || send;
-    gpuNet(m.name, m.side).then(function (z) { return z.run(m.x, m.nb); }).then(function (r) { reply({ type: 'gres', seq: m.seq, logits: r.logits, value: r.value }); },
-      function (e) { reply({ type: 'gres', seq: m.seq, err: String(e && e.message || e) }); });
+    var e = gpuNet(m.name, m.side), done = function () { e.busy--; gpuFree(e); }; e.busy++;
+    e.p.then(function (z) { return z.run(m.x, m.nb); }).then(function (r) { done(); reply({ type: 'gres', seq: m.seq, logits: r.logits, value: r.value }); },
+      function (err) { done(); reply({ type: 'gres', seq: m.seq, err: String(err && err.message || err) }); });
   }
 

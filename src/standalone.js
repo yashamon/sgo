@@ -21,7 +21,7 @@
   var secret = get(SKEY); if (!/^[0-9a-f]{32}$/.test(secret || '')) { secret = hex(16); put(SKEY, secret); }
   function clean(n) { return String(n || '').replace(/[\u0000-\u001f\u007f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 20); }
   var name = clean(get(NKEY)); if (!name) { name = 'Player ' + hex(2).toUpperCase(); put(NKEY, name); }
-  var myId = null, names = {}, rooms = [];
+  var myId = null, names = {}, nameN = 0, rooms = [];
   var TKEY = 'sgo-session', token = get(TKEY), acct = null, watchers = [];
   if (!/^[A-Za-z0-9_-]{20,64}$/.test(token || '')) token = null;
   var WS = (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws';
@@ -29,11 +29,11 @@
   // one room: a socket that reconnects, the peers list as the page's room API gives it. watch: as a spectator of a
   // game's room, who hears it and says nothing (the server lists no spectators, only their number)
   function Room(rname, watch) {
-    var self = this, ws = null, peers = [], me = null, mine = null, subs = [], errs = [], tries = 0, opened = false, left = false, ping = null, ready = [], off = null, ref = null, nw = 0;
+    var self = this, ws = null, peers = [], me = null, mine = null, subs = [], errs = [], tries = 0, opened = false, left = false, ping = null, ready = [], off = null, ref = null, nw = 0, wsec = watch ? hex(16) : null; // wsec: a spectator's one-time secret (it is not named, and not linked to this browser)
     function emit() { subs.forEach(function (f) { try { f(); } catch (e) { setTimeout(function () { throw e; }); } }); }
     function connect() {
       if (left) return;
-      try { ws = new WebSocket(WS + '?room=' + encodeURIComponent(rname) + '&s=' + secret + '&n=' + encodeURIComponent(name) + (watch ? '&w=1' : '')); } catch (e) { return retry(); }
+      try { ws = new WebSocket(WS + '?room=' + encodeURIComponent(rname) + '&s=' + (watch ? wsec + '&w=1' : secret + '&n=' + encodeURIComponent(name))); } catch (e) { return retry(); }
       ws.onopen = function () { tries = 0; if (token && !watch) send({ t: 'a', a: token }); if (mine !== null && !watch) send({ t: 'p', p: mine }); clearInterval(ping); ping = setInterval(function () { if (ws && ws.readyState === 1) ws.send('ping'); }, 25000); };
       ws.onmessage = function (e) {
         if (e.data === 'pong') return;
@@ -41,7 +41,7 @@
         if (m.t === 'hello') { me = m.peer; myId = m.by; if (!opened) { opened = true; ready.splice(0).forEach(function (f) { f[0](self); }); } }
         else if (m.t === 'peers' && Array.isArray(m.list)) {
           if (typeof m.now === 'number') { var o = Date.now() - m.now; if (off === null || o < off) off = o; } // this clock minus the server's, plus the shortest delay seen
-          peers = m.list.map(function (p) { if (p.by && typeof p.name === 'string') names[p.by] = p.name;
+          peers = m.list.map(function (p) { if (p.by && typeof p.name === 'string') { if (!(p.by in names) && ++nameN > 2000) { names = {}; nameN = 1; } names[p.by] = p.name; } // (not of everyone ever seen: the list starts again when it grows long)
             return { peer: p.peer, by: p.by, name: p.name || '', kind: 'viewer', guest: false, sameTab: p.peer === me, isMe: p.by === myId, presence: p.p || null, st: p.st || null, acct: p.acct || null }; });
           ref = m.ref || null; nw = m.w > 0 ? m.w : 0;
           emit();
@@ -52,7 +52,8 @@
     }
     function retry() {
       tries++;
-      if (!opened && tries >= 3) { ready.splice(0).forEach(function (f) { f[1]({ code: 'unavailable' }); }); errs.forEach(function (f) { try { f({ code: 'unavailable' }); } catch (e) {} }); }
+      if (!opened && tries >= 3) { var gaveUp = ready.length > 0; ready.splice(0).forEach(function (f) { f[1]({ code: 'unavailable' }); }); errs.forEach(function (f) { try { f({ code: 'unavailable' }); } catch (e) {} });
+        if (gaveUp && rname !== 'lobby') { left = true; rooms = rooms.filter(function (r) { return r !== self; }); return; } } // a game's room that never opened: its caller was told, and nobody would leave it later
       setTimeout(connect, Math.min(30000, 600 * Math.pow(2, tries)) * (0.7 + 0.6 * Math.random()));
     }
     function send(m) { if (ws && ws.readyState === 1) { ws.send(JSON.stringify(m)); return true; } return false; }

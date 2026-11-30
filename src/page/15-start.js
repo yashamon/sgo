@@ -12,15 +12,19 @@
     if (st.prefs.kRules === st.prefs.kAsk) { st.prefs.kRules = KEYS.kRules; st.prefs.kAsk = KEYS.kAsk; }
     st.prefs.color = 'black';
     if (CLOCKS.indexOf(st.prefs.clock) < 0) st.prefs.clock = 'none';
+    gpuEarly(); // (before the opponent is looked up: g48+ is in the ladder only with a GPU)
     st.prefs.opp = findAgent(st.prefs.rule, st.prefs.opp, st.prefs.size).id;
     wire(); connect();
     var c = (hot && hot.game) || (saved && saved.game), ok = false;
-    if (c && AGENTS[c.rule] && Array.isArray(c.history) && c.history.length && (c.userColor === 1 || c.userColor === 2)) {
-      var cs = SIZES.indexOf(c.size) >= 0 ? c.size : 9;
-      var cex = { resumes: Array.isArray(c.resumes) ? c.resumes : [], agreed: c.agreed || null, clock: c.clock && typeof c.clock.key === 'string' ? c.clock : null, time: c.time || 0, resign: c.resign || 0 };
-      if (c.live === false) ok = openRecord(c.rule, c.opp, c.userColor, c.history, c.rv, c.sid, cs, null, cex);
-      else if (!c.ended) { startGame(c.rule, c.opp, c.userColor, c.history, c.sid, cs, cex); ok = true; if (typeof c.rv === 'number') goto(c.rv); }
-    }
+    // (what storage holds is read as text someone else may have written: each field is checked, and a game that
+    // still cannot be put up is left out, so the page starts whatever is there)
+    try { if (c && c.rule === 'D' && Array.isArray(c.history) && c.history.length && (c.userColor === 1 || c.userColor === 2)) {
+      var cs = SIZES.indexOf(c.size) >= 0 ? c.size : 9, csid = typeof c.sid === 'string' ? c.sid : null, isPt = function (x) { return Number.isInteger(x) && x >= 0 && x < cs * cs; };
+      var cex = { resumes: Array.isArray(c.resumes) ? c.resumes.filter(Number.isInteger) : [], agreed: c.agreed && Array.isArray(c.agreed.dead) && c.agreed.dead.every(isPt) ? { dead: c.agreed.dead } : null,
+        clock: c.clock && typeof c.clock.key === 'string' ? c.clock : null, time: c.time === 1 || c.time === 2 ? c.time : 0, resign: c.resign === 1 || c.resign === 2 ? c.resign : 0 };
+      if (c.live === false) ok = openRecord(c.rule, c.opp, c.userColor, c.history, c.rv, csid, cs, null, cex);
+      else if (!c.ended) { startGame(c.rule, c.opp, c.userColor, c.history, csid, cs, cex); ok = true; if (typeof c.rv === 'number') goto(c.rv); }
+    } } catch (e) { ok = false; }
     // a game in progress came back: zen mode is open to it. Nothing to resume: the page puts a game up by itself (no
     // zen mode in it), unless a game the user had just started, with no turn played yet, was on view
     if (!ok) startFromPrefs(!(c && c.auto === 0 && c.live !== false && !c.ended && Array.isArray(c.history) && !c.history.length));

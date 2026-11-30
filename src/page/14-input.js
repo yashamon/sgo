@@ -23,7 +23,7 @@
   // bring it back too (renderPanels). It begins only in a game the user started or resumed (New game, a game in
   // progress that came back, Resume, Play from here, a game online): a fresh game the page puts up by itself
   // (g.auto) keeps the whole page. ----------
-  var ZEN_VARS = ['--bw', '--zen-pad', '--zb-top', '--zb-right', '--zc-top', '--zc-left', '--zx-top', '--zx-bottom', '--zx-max'];
+  var ZEN_VARS = ['--bw', '--zen-pad', '--zb-top', '--zb-right', '--zc-top', '--zc-left', '--zx-top', '--zx-bottom', '--zx-max', '--zx-w'];
   function fitZen() {
     if (!st.zen) return;
     var t = document.querySelector('.table'), bar = $('zenbar'), zc = $('zenclock'), cs = getComputedStyle(document.body), iw = window.innerWidth, ih = window.innerHeight;
@@ -53,9 +53,12 @@
     var below = ih - top - bh - 18, above = top - 18, under = below >= 160 || below >= above;
     t.style.setProperty('--zx-top', under ? (top + bh + 8) + 'px' : 'auto'); t.style.setProperty('--zx-bottom', under ? 'auto' : (ih - top + 8) + 'px');
     t.style.setProperty('--zx-max', Math.max(80, under ? below : above) + 'px');
+    // beside the board they keep off it where the room at its right is enough to read in (else they lie over its edge)
+    var gap = Math.floor(iw - br.right - 20); t.style.setProperty('--zx-w', (side && gap >= 200 ? Math.min(340, gap) : 340) + 'px');
   }
   function setZen(on) {
     on = !!on; if (st.zen === on) return;
+    if (!on && $('zenbar').contains(document.activeElement)) { try { $('board').focus({ preventScroll: true }); } catch (e) {} } // the button in use goes: the keyboard stays on the board
     st.zen = on; st.zenRules = false; document.body.classList.toggle('zen', on); $('zenbar').hidden = !on; $('zen-rules').setAttribute('aria-pressed', 'false');
     var t = document.querySelector('.table');
     if (on) { fitZen(); window.scrollTo(0, 0); } else ZEN_VARS.forEach(function (v) { t.style.removeProperty(v); });
@@ -72,7 +75,7 @@
     else if (k === ' ') k = 'Space'; else if (k === 'Dead') return ''; else if (k.length === 1) k = k.toUpperCase();
     return (e.ctrlKey ? 'Ctrl+' : '') + (e.altKey ? 'Alt+' : '') + (e.shiftKey ? 'Shift+' : '') + (e.metaKey ? 'Meta+' : '') + k;
   }
-  var KEY_TAKEN = /^(Escape|Tab|Enter|Space|P|Arrow(Left|Right|Up|Down)|Home|End)$/; // the board's own keys, and Esc
+  var KEY_TAKEN = /^(Shift\+)?(Escape|Tab|Enter|Space|P|Arrow(Left|Right|Up|Down)|Home|End)$/; // the board's own keys, and Esc (the board reads them with Shift too)
   function zenKeys() { // the buttons name their keys
     var r = $('zen-rules'), a = $('zen-ask');
     r.innerHTML = 'What the rules did<span class="zk"> (' + esc(st.prefs.kRules) + ')</span>'; r.title = 'What the rules did on the last turn (' + st.prefs.kRules + ')';
@@ -100,6 +103,7 @@
     board.addEventListener('pointerleave', function () { st.hover = -1; drawHover(); });
     board.addEventListener('blur', function () { st.kbd = false; drawHover(); });
     board.addEventListener('keydown', function (e) {
+      if (e.ctrlKey || e.altKey || e.metaKey) return; // a combination is the browser's, or a key of zen mode: never a move (Ctrl+P prints, it does not pass)
       var g = st.game, n = g.records.length;
       if (st.rv !== null) { // the replay view: the arrows step through the turns
         var k = st.rv, used = true;
@@ -241,7 +245,7 @@
         if (!pop) { pop = document.createElement('div'); pop.className = 'rulepop'; pop.setAttribute('role', 'tooltip'); }
         var h = r.previousElementSibling; while (h && h.tagName !== 'H3') h = h.previousElementSibling;
         var lead = h && h.nextElementSibling ? h.nextElementSibling.querySelector('.rlead') : null; // the sentence that says how the section's rules combine
-        pop.innerHTML = (h ? '<p class="sec">' + esc(h.textContent) + '</p>' : '') + (lead && !r.contains(lead) ? '<p class="lead">' + lead.innerHTML + '</p>' : '') + '<p>' + r.innerHTML + '</p><p class="foot">Click the number for the rules sheet.</p>';
+        pop.innerHTML = (h ? '<p class="sec">' + esc(h.textContent) + '</p>' : '') + (lead && !r.contains(lead) ? '<p class="lead">' + lead.innerHTML + '</p>' : '') + '<p>' + r.innerHTML + '</p><p class="popfoot">Click the number for the rules sheet.</p>';
         (el.closest('dialog') || document.body).appendChild(pop); pop.hidden = false; // inside an open dialog, or it would lie under it
         var b = el.getBoundingClientRect(), w = pop.offsetWidth, hh = pop.offsetHeight, x = Math.max(12, Math.min(b.left, window.innerWidth - w - 12));
         var y = b.bottom + 6; if (y + hh > window.innerHeight - 8 && b.top - hh - 6 > 8) y = b.top - hh - 6;
@@ -332,18 +336,18 @@
         delArm = 0; $('acct-del').classList.remove('armed'); $('acct-del').textContent = 'Delete account';
         act(function () { return A.remove(); }, 'The account is deleted.');
       });
-      var bsize = 9, board = function () {
+      var bsize = 9, showRanks = function () { // the leaderboard of a board size
         $('boardseg').innerHTML = SIZES.map(function (n) { return '<button type="button" role="radio" data-b="' + n + '" aria-checked="' + (n === bsize) + '">' + n + '×' + n + '</button>'; }).join('');
         $('board-list').innerHTML = '<li class="empty">Loading…</li>'; $('board-note').textContent = '';
         var want = bsize;
         A.leaderboard(bsize).then(function (j) {
           if (want !== bsize) return;
-          $('board-list').innerHTML = j.list.map(function (x, i) { return '<li><span class="rk">' + (i + 1) + '</span><span class="nm">' + esc(x.name) + '</span><span class="rt">' + x.r + '</span><span class="gm">' + x.n + ' games</span></li>'; }).join('') || '<li class="empty">Nobody yet.</li>';
+          $('board-list').innerHTML = j.list.map(function (x, i) { return '<li><span class="rk">' + (i + 1) + '</span><span class="nm">' + esc(x.name) + '</span><span class="rt">' + (Math.round(+x.r) || 0) + '</span><span class="gm">' + (Math.round(+x.n) || 0) + ' games</span></li>'; }).join('') || '<li class="empty">Nobody yet.</li>';
           $('board-note').textContent = 'Glicko-2 ratings, as on Lichess. Listed: ' + j.rules.minGames + ' rated games or more on this board, a settled rating (no “?”), and a rated game in the last ' + j.rules.days + ' days.';
         }, function (e) { $('board-list').innerHTML = '<li class="empty">' + esc((e && e.message) || 'Not available.') + '</li>'; });
       };
-      $('board-open').addEventListener('click', function () { bsize = st.prefs.size; board(); openDlg($('boarddlg')); });
-      $('boardseg').addEventListener('click', function (e) { var b = e.target.closest('button[data-b]'); if (b) { bsize = +b.getAttribute('data-b'); board(); } });
+      $('board-open').addEventListener('click', function () { bsize = st.prefs.size; showRanks(); openDlg($('boarddlg')); });
+      $('boardseg').addEventListener('click', function (e) { var b = e.target.closest('button[data-b]'); if (b) { bsize = +b.getAttribute('data-b'); showRanks(); } });
       $('boarddlg-close').addEventListener('click', function () { closeDlg($('boarddlg')); });
       $('boarddlg').addEventListener('click', function (e) { if (e.target === this) closeDlg($('boarddlg')); });
       $('watch-open').hidden = false; // games in progress, to watch
@@ -415,7 +419,10 @@
   var toastTimer = 0;
   function inviteLink(code) { return location.origin + '/?join=' + code; }
   function copyText(text, msg) { // to the clipboard; where the browser refuses, the text is shown selected instead
-    function fallback() { var ta = $('record'); ta.hidden = false; ta.value = text; ta.focus(); ta.select(); toast('Select and copy the text'); }
+    function fallback() {
+      if (document.querySelector('dialog[open]')) { toast('This browser did not allow the copy. Select the text and copy it.'); return; } // (the record box is behind the dialog; the text is in the dialog itself)
+      var ta = $('record'); ta.hidden = false; ta.value = text; ta.focus(); ta.select(); toast('Select and copy the text');
+    }
     try { navigator.clipboard.writeText(text).then(function () { toast(msg); }, fallback); } catch (e) { fallback(); }
   }
   function toast(msg) { var el = $('toast'); el.textContent = msg; el.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(function () { el.hidden = true; }, 2600); }

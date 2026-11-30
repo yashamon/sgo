@@ -27,9 +27,12 @@ export default {
       const from = req.headers.get('Origin');
       if (req.method === 'POST' && from !== url.origin && !(from && LOCAL.test(from) && LOCAL.test(url.origin))) return json(403, { error: 'forbidden' });
       let body = null;
-      if (req.method === 'POST') { const text = await req.text(); if (text.length > 8000) return json(413, { error: 'too long' }); try { body = JSON.parse(text || '{}'); } catch (e) { return json(400, { error: 'not JSON' }); } }
+      if (req.method === 'POST') {
+        if (+req.headers.get('Content-Length') > 8000) return json(413, { error: 'too long' }); // (said so: not read at all)
+        const text = await req.text(); if (text.length > 8000) return json(413, { error: 'too long' }); try { body = JSON.parse(text || '{}'); } catch (e) { return json(400, { error: 'not JSON' }); } }
       const auth = req.headers.get('Authorization') || '';
-      const r = await accountsOf(env).api({ method: req.method, path: url.pathname, query: Object.fromEntries(url.searchParams), body, token: auth.startsWith('Bearer ') ? auth.slice(7) : null, origin: url.origin });
+      const r = await accountsOf(env).api({ method: req.method, path: url.pathname, query: Object.fromEntries(url.searchParams), body, token: auth.startsWith('Bearer ') ? auth.slice(7) : null, origin: url.origin,
+        ip: req.headers.get('CF-Connecting-IP') || '' }); // the visitor's address, for the limits per address
       return json(r.status, r.json);
     }
     if (url.pathname === '/ws') {
@@ -76,10 +79,14 @@ export class Room extends DurableObject {
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
     this.queue = Promise.resolve(); // one event of the room at a time
     this.ref = undefined; // the referee's state of a rated game, as kept in storage (undefined: not read yet)
-    this.liveSent = 'null'; // what this room last told the list of games in progress (JSON)
+    this.liveSent = undefined; // what this room last told the list of games in progress (JSON), as kept in storage (undefined: not read yet)
   }
   conns(except) { return this.ctx.getWebSockets().filter((w) => w !== except).map(wrap).filter((c) => c.att); }
-  run(f) { const p = this.queue.then(f, f); this.queue = p.then(() => {}, () => {}); return p; }
+  run(f) {
+    const p = this.queue.then(f, f);
+    this.queue = p.then(() => {}, (e) => { if (e instanceof WebAssembly.RuntimeError) ENGINE = null; }); // an engine that trapped is not used again: the next game makes a new one
+    return p;
+  }
   // what the room logic needs of the platform (room.js); code: the game's code, null in the lobby
   platform(code) {
     const st = this.ctx.storage, acc = accountsOf(this.env);
@@ -87,8 +94,15 @@ export class Room extends DurableObject {
       accounts: { session: (t, now) => acc.session(t, now), rate: (q) => acc.rate(q) },
       ref: { get: async () => (this.ref !== undefined ? this.ref : (this.ref = (await st.get('ref')) || null)), put: async (r) => { this.ref = r; await st.put('ref', r); }, del: async () => { this.ref = null; await st.delete('ref'); } },
       alarm: (t) => { if (t) st.setAlarm(t); else st.deleteAlarm(); },
-      // the list of games in progress (kept with the accounts): told only when it changes, or when asked to (force)
-      live: async (info, force) => { const s = JSON.stringify(info); if (!force && s === this.liveSent) return; this.liveSent = s; await acc.live({ code, info }); } };
+      // the list of games in progress (kept with the accounts): told only when it changes, or when asked to (force).
+      // What was told is kept in storage: a room that slept would otherwise forget that its game is listed, and leave it there
+      live: async (info, force) => {
+        const s = JSON.stringify(info);
+        if (this.liveSent === undefined) this.liveSent = (await st.get('live')) || 'null';
+        if (!force && s === this.liveSent) return;
+        this.liveSent = s; if (info) await st.put('live', s); else await st.delete('live');
+        await acc.live({ code, info });
+      } };
   }
   async fetch(req) {
     const url = new URL(req.url), room = url.searchParams.get('room') || '';
@@ -105,8 +119,8 @@ export class Room extends DurableObject {
   }
   async webSocketMessage(ws, data) {
     if (typeof data !== 'string') return;
-    const me = wrap(ws); if (!me.att) return;
-    await this.run(() => handle(me, data, () => this.conns(), this.platform(me.att.code || null)));
+    // (the attachment is read when the message's turn comes: an earlier message of this connection may still be changing it)
+    await this.run(() => { const me = wrap(ws); return me.att ? handle(me, data, () => this.conns(), this.platform(me.att.code || null)) : undefined; });
   }
   async gone(ws) { const att = ws.deserializeAttachment(); await this.run(() => closed(() => this.conns(ws), this.platform((att && att.code) || null))); }
   async webSocketClose(ws, code) {

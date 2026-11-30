@@ -1,7 +1,8 @@
 // The sgoz net's forward pass for the browser, compiled to WebAssembly with 128-bit SIMD.  The net is fully
 // convolutional: one file serves every board side, given to init() (3 to 19; 9 when none is given).
 // Weights: BatchNorm folded into the convolutions (tools/znet_pack.py); activations pixel-major [M][C], M = batch * NN.
-// Build: clang --target=wasm32 -O3 -msimd128 -mbulk-memory -nostdlib -Wl,--no-entry -o net.wasm net.c
+// Build, in this folder (the output's name goes into the module, so the same command gives the same bytes):
+//   clang --target=wasm32 -O3 -msimd128 -mbulk-memory -nostdlib -Wl,--no-entry -o net.wasm net.c
 #include <wasm_simd128.h>
 typedef unsigned long size_t;
 extern unsigned char __heap_base;
@@ -21,6 +22,7 @@ __attribute__((export_name("weights_ptr"))) float* weights_ptr(int floats) { hea
 __attribute__((export_name("init"))) int init(float* w, int maxbatch, int side) {
   SIDE = side >= 3 && side <= MAXSIDE ? side : 9; NN = SIDE * SIDE;
   int* hd = (int*)w; cin = hd[0]; ch = hd[1]; nblk = hd[2]; gpe = hd[3]; gch = hd[4]; hc = hd[5]; vh = hd[6]; maxb = maxbatch;
+  if (cin <= 0 || ch <= 0 || nblk < 0 || nblk > 32 || gpe < 0 || gch < 0 || hc <= 0 || vh <= 0 || vh > 256 || maxb <= 0) return 0; // a net this code has no room for (32 blocks, a value head of 256): nothing is read
   float* o = w + 8;
 #define TAKE(p, n) { p = o; o += (n); }
   TAKE(Wstem, 9 * cin * ch); TAKE(Bstem, ch);
@@ -95,7 +97,9 @@ static void gpool(const float* h, int C, float* g) {
 __attribute__((export_name("forward"))) void forward(int nb) {
   int M = nb * NN, Mp = (M + 3) & ~3;
   for (int i = M * 9 * (ch > cin ? ch : cin); i < Mp * 9 * (ch > cin ? ch : cin); i++) A[i] = 0;
-  im2col(X, cin, nb, A); gemm(A, Wstem, Bstem, H0, 0, Mp, 9 * cin, ch, 1);
+  im2col(X, cin, nb, A);
+  for (int i = M * 9 * cin; i < Mp * 9 * cin; i++) A[i] = 0; // the stem's rows are narrower: its padding rows lie elsewhere
+  gemm(A, Wstem, Bstem, H0, 0, Mp, 9 * cin, ch, 1);
   float *h = H0, *h2 = H1;
   for (int i = 0; i < nblk; i++) {
     im2col(h, ch, nb, A);

@@ -25,8 +25,9 @@ one example without rule 4.4 (rule A) to show a stage at work. A record that nam
   files by section and joined by the build in the order of their names), `engine_wasm.js` and
   `wasm/engine.wasm` (the engine, built from `engine/`), `znet.js`, `zgpu.js` and `wasm/net.wasm` (the nets' forward
   pass on the CPU and the GPU), `server.js` (the bots), `coach.js` (assisted and analysis modes). For the website:
-  `standalone.js` (the link to the game server, identity, offline cache of the nets), `sw.js` (the service worker),
-  `privacy.html`, `_headers`.
+  `standalone.js` (the link to the game server, identity, offline cache of the nets; the build puts it into the
+  site's page, so a page and its script are always of one build), `sw.js` (the service worker), `privacy.html`,
+  `_headers`.
 - `engine/`: the engine, in Rust: rules, scoring, random play, the Monte Carlo agents and the search of the nets. See
   "The Rust engine".
 - `web/`: the built website, with `web/nets/` (the nets' weights, base64) and `web/icons/`.
@@ -35,7 +36,8 @@ one example without rule 4.4 (rule A) to show a stage at work. A record that nam
 - `tools/`: `build.py` (builds `web/` and `dist/`), `devserver.mjs` (the website and the game server on your own
   computer, for testing), `make_icons.py`, `znet_pack.py` (packs a trainer checkpoint into a net file), `znet_q8.py`
   (a net file in 8 bits a weight), `get_fonts.mjs` (the fonts, to be served by the site itself).
-- `test/`: the browser tests.
+- `test/`: the tests. `run.cjs` plays the browser tests (`*.test.cjs`); `server.test.mjs` tests the game server's
+  logic without a browser.
 - `android/`: how to make and publish the Android app, and the store graphics.
 
 ## Build
@@ -88,8 +90,9 @@ WebSocket hibernation.
 
 ## Speed
 
-- The page paints before its fonts arrive: the font stylesheet is added by script, so a slow or blocked
-  `fonts.googleapis.com` does not hold the page back.
+- The page paints before its fonts arrive. The website serves its own font files (`web/fonts`, from
+  `tools/get_fonts.mjs`) and names them in the page. The claude.ai artifact takes them from Google Fonts: there the
+  font stylesheet is added by script, so a slow or blocked `fonts.googleapis.com` does not hold the page back.
 - A net is megabytes of text. It is decoded in a worker, and the board's wood grain is drawn in one, so the page stays
   responsive while they load.
 - The service worker answers with the cached page when the network takes more than two seconds, and at once when
@@ -109,12 +112,16 @@ random secret kept in the browser; the server shows the others only a hash of it
 player's seat. Moves are sealed: each player first publishes a hash of the move with a random salt, and reveals it
 only when both have sealed. The server relays; it stores nothing once the players disconnect.
 
+A sealed turn cannot be taken back. A page whose move is sealed neither asks for a count nor resumes play, and a
+reload keeps the sealed move. A page that does either after the other move was revealed has seen that move: a casual
+game stops there (the other page takes nothing more from it), and a rated game is ruled by the referee (below).
+
 Every player is Black on its own board, against a bot and against a person. The rules treat the two colors alike
 (463,502 random turns under rules A, B and D, played with the colors swapped, gave mirror positions every time), so
 no color is chosen, and the two boards of an online game are mirror images in the colors.
 
-At the count the site marks the stones it judges dead, and the players may change the marks. On 9×9 under rule D
-the net g48 judges, alone. It plays the position out up to fifty times: twice with search, as g48+ plays, and 48
+At the count the site marks the stones it judges dead, and the players may change the marks. On 9×9 the net g48
+judges, alone. It plays the position out up to fifty times: twice with search, as g48+ plays, and 48
 times by its policy (fewer on an emptier board where there is no GPU; a count late in a game has them all). Neither
 side passes while it has a move, and a group is marked dead where its points went to the other side in at least 98%
 of the playouts. On the other boards, and where the net cannot be loaded or has no answer within forty seconds,
@@ -159,7 +166,7 @@ passkey's signature from the last ten minutes: a session alone is not enough, an
 A passkey belongs to the site's address: moving the site to another domain later orphans the passkeys, unless the
 old and new addresses are linked (`/.well-known/webauthn`, "related origins").
 
-New game, Person, Rated: needs an account, a clock and rule D. Find opponent then pairs rated seekers, the nearest
+New game, Person, Rated: needs an account and a clock. Find opponent then pairs rated seekers, the nearest
 rating first, with a window that widens while you wait (150 points, 60 more a second, anyone after twenty seconds).
 An invited game can be rated too. A player without an account cannot join a rated game.
 
@@ -167,7 +174,14 @@ The server referees a rated game (`worker/src/referee.js`) from the same message
 every reveal against its seal, plays the turns on its own board with the Rust engine, keeps the clock, and decides
 the result: a count both agree to, the rules' own endings, a resignation, time, or a broken protocol. Nothing is rated
 before the first turn is complete: leaving then aborts the game (after twenty seconds away). After that, leaving
-loses: starting a new game resigns the rated one. A player away from a count for two minutes loses.
+loses: starting a new game resigns the rated one. A player away from a count for two minutes loses. The referee
+opens no count for a player whose move is sealed, and takes no resumption without a count. Once both moves are
+sealed, each player has two minutes to reveal its own (a page does so at once): the one who holds its move back, or
+left, loses on time; if neither revealed, nothing is rated.
+
+The server limits what one address may ask of the accounts: 40 sign-ups, sign-ins, link codes and recovery keys in
+ten minutes, and 10 new accounts an hour (`PER_IP` in `accounts.js`). The list of games in progress holds 500 games
+at most; a rated game takes the place of a casual one.
 
 Ratings are Glicko-2 with Lichess's settings (1500 at the start, deviation 500, a "?" while the deviation is over
 110), one rating per board size (`worker/src/accounts.js`). The leaderboard lists settled ratings with five rated
@@ -277,7 +291,7 @@ The net is fully convolutional: one file serves every board side, and the page g
 `src/wasm/net.c`, sides 3 to 19). Only the global pooling depends on the side (KataGo's `mean * (side - 14) / 10`).
 The engine's features and search already took any side.
 
-On 19×19 under rule D the opponents are the nets of the 19×19 line: every fourth generation and the last (g4, g8,
+On 19×19 the opponents are the nets of the 19×19 line: every fourth generation and the last (g4, g8,
 … g28, g31; files `nets/g31-19.txt` and so on). The Monte Carlo agents are not offered there: on 19×19 they take
 seconds a move and play far weaker. A saved 19×19 game against one of them resumes against g31. The 19×19 line is the same net, trained from scratch on
 19×19 by the 9×9 recipe; its training stopped at generation 31 and goes on later. The nets are unrated: there is no
@@ -315,8 +329,13 @@ To build the module: `rustup target add wasm32-unknown-unknown`, then in `engine
     cargo build --profile wasm --target wasm32-unknown-unknown
     cp target/wasm32-unknown-unknown/wasm/sgo_engine.wasm ../src/wasm/engine.wasm
 
-GitHub Actions can do the same on every push that touches the engine: copy `engine/ci/engine.yml` to
-`.github/workflows/engine.yml`. It builds, runs the tests on the module, and commits `src/wasm/engine.wasm`.
+The module is built on one's own computer, as above, and kept in the repository. A rebuild from the same sources
+with the same Rust gives the same bytes. GitHub Actions could do it instead, on every push that touches the engine:
+copy `engine/ci/engine.yml` to `.github/workflows/engine.yml` (the repository has no workflow so far). It builds, runs
+the tests on the module, and commits `src/wasm/engine.wasm`.
+
+The engine's functions refuse a call that names no point of the board (a move, a point, a leaf slot): a panic would
+stop the module for good, as it aborts with the context still in use. The page's binding refuses the same first.
 
 Against the JavaScript engine, in the same browser engine (V8): the Monte Carlo agents and the dead-stone estimate ran
 1.5 to 2 times faster, the search's own bookkeeping 3 times; the nets' forward pass is unchanged.

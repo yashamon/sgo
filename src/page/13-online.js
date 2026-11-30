@@ -2,7 +2,7 @@
   // game in the lobby; the guest joins its named room. Each turn both publish a commitment (a hash of the turn, their
   // role, their move and a random salt) before either reveals the move, so neither sees the other's choice first. The
   // presence objects carry everything (absolute state, re-sent on reconnect); a reload resumes from this browser. ----------
-  var net = { room: null, user: null, state: 'idle', lobby: [], nr: null, g: null, op: null, oppHere: false, bad: '', msg: '' };
+  var net = { room: null, user: null, state: 'idle', lobby: [], nr: null, g: null, op: null, oppHere: false, bad: '', halt: false, msg: '' };
   var NKEY = 'sgo-arena-online-v1', CODE_RE = /^[a-z0-9]{6}$/, MS_RE = /^([0-9a-z]{2}|--)*$/;
   function encMv(m) { return m < 0 ? '--' : (m < 36 ? '0' : '') + m.toString(36); }
   function decMv(s) { return s === '--' ? -1 : parseInt(s, 36); }
@@ -16,7 +16,7 @@
   }
   function commitText(g, k, role, mv, salt) { return 'sgo|' + g.code + '|' + k + '|' + role + '|' + mv + '|' + salt + (g.ep ? '|e' + g.ep : ''); }
   var TC_RE = /^\d{1,3}\+\d{1,3}$/;
-  function validOpen(o) { return o && typeof o === 'object' && CODE_RE.test(o.code) && AGENTS[o.rule] && SIZES.indexOf(o.size) >= 0 && (o.hc === 'b' || o.hc === 'w') && (o.q === undefined || o.q === 1) && (o.rt === undefined || o.rt === 1) && (o.tc === undefined || o.tc === null || (typeof o.tc === 'string' && TC_RE.test(o.tc))); }
+  function validOpen(o) { return o && typeof o === 'object' && CODE_RE.test(o.code) && o.rule === 'D' && SIZES.indexOf(o.size) >= 0 && (o.hc === 'b' || o.hc === 'w') && (o.q === undefined || o.q === 1) && (o.rt === undefined || o.rt === 1) && (o.tc === undefined || o.tc === null || (typeof o.tc === 'string' && TC_RE.test(o.tc))); }
   function validP(p) {
     if (!p || p.v !== 1 || (p.role !== 'host' && p.role !== 'guest') || typeof p.code !== 'string') return false;
     if (typeof p.ms !== 'string' || !MS_RE.test(p.ms) || p.ms.length > 1200) return false;
@@ -34,7 +34,7 @@
   }
   function netSave() {
     var g = net.g; try { if (!g || g.finished) localStorage.removeItem(NKEY); else localStorage.setItem(NKEY, JSON.stringify({ code: g.code, role: g.role, rule: g.rule, size: g.size, myColor: g.myColor,
-      myMoves: g.myMoves, oppMoves: g.oppMoves, ck: g.ck, rv: g.rv, oppCk: g.oppCk, oppBy: g.oppBy, oppMs: g.oppMs, sid: g.sid, created: g.created, ep: g.ep || 0, resumes: g.resumes || [], clk: g.clk || null, sv: g.sv || null, quick: !!g.quick, rated: !!g.rated, at: Date.now() })); } catch (e) {}
+      myMoves: g.myMoves, oppMoves: g.oppMoves, ck: g.ck, rv: g.rv, oppCk: g.oppCk, oppBy: g.oppBy, sid: g.sid, created: g.created, ep: g.ep || 0, resumes: g.resumes || [], clk: g.clk || null, sv: g.sv || null, quick: !!g.quick, rated: !!g.rated, at: Date.now() })); } catch (e) {}
   }
   function netPublish() {
     var g = net.g; if (!g || !net.nr) return;
@@ -63,7 +63,7 @@
       net.room = r[0]; net.user = r[1];
       if (!net.room) { net.state = 'none'; renderOnline(); return; }
       net.state = 'ready';
-      net.room.onPeers(function () { net.lobby = net.room.peers().filter(function (p) { return !p.sameTab && p.kind === 'viewer' && p.presence && validOpen(p.presence.open); })
+      net.room.onPeers(function () { if (net.state === 'none') net.state = 'ready'; net.lobby = net.room.peers().filter(function (p) { return !p.sameTab && p.kind === 'viewer' && p.presence && validOpen(p.presence.open); })
         .map(function (p) { var o = p.presence.open; return { code: o.code, rule: o.rule, size: o.size, hc: o.hc, tc: o.tc || null, q: !!o.q, rt: !!o.rt, acct: p.acct || null, by: p.by, guest: p.guest }; });
         nameLookup(net.lobby.map(function (x) { return x.by; })); seekStep(); renderOnline(); }, function () { net.state = 'none'; renderOnline(); });
       renderOnline();
@@ -72,6 +72,7 @@
   }
   function nameLookup(ids) {
     ids = ids.filter(function (id) { return id && !(id in net.names); }); if (!ids.length || !net.user || !net.user.profiles) return;
+    if (Object.keys(net.names).length > 2000) net.names = {}; // (not of everyone ever seen)
     ids.forEach(function (id) { net.names[id] = ''; });
     net.user.profiles(ids).then(function (ps) { ids.forEach(function (id) { net.names[id] = (ps && ps[id] && ps[id].name) || ''; }); renderOnline(); if (st.game && st.game.online) { syncOppName(); render(); } }, function () {});
   }
@@ -111,6 +112,7 @@
     st.game.online = true; st.game.agent = { id: 'online', kind: 'human', name: '' }; st.game.sid = g.sid; st.game.created = g.created;
     st.game.clk = g.clk || null; // the game's clock is the online game's own (kept by netSave)
     syncOppName(); resetTurn(); st.rv = null; $('record').hidden = true;
+    if (g.ck && g.ck.k === st.game.history.length && Number.isInteger(g.ck.m)) st.committed = g.ck.m; // a move sealed before the page was reloaded is still this turn's move (a seal cannot be changed)
     var g0 = st.game; if (g0.ended && g0.reason === 'pass') { g0.ended = false; enterScoring('pass'); } // back during a count
     render();
   }
@@ -127,14 +129,14 @@
     netLeave(); var p = st.prefs, c = prefColor(), rated = quick === true && net.seek ? !!net.seek.rated : ratedWanted();
     var code = randHex(6).replace(/[^a-z0-9]/g, '').slice(0, 6); while (code.length < 6) code += randHex(1)[0];
     net.g = { code: code, role: 'host', rule: p.rule, size: p.size, myColor: c, myMoves: [], oppMoves: [], ck: null, rv: null, ep: 0, sc: null, resumes: [], oppCk: {}, oppPeer: null, oppBy: null, sid: newId(), created: Date.now(), clk: newClock(p.clock, true), quick: quick === true, rated: rated }; // the clock starts when a guest joins
-    net.bad = ''; net.msg = ''; onlineGame(net.g, []); netSave();
+    net.bad = ''; net.halt = false; net.msg = ''; onlineGame(net.g, []); netSave();
     joinRoom(net.g).then(function () { lobbyOpen(true); renderOnline(); render(); }, function (e) { net.msg = 'The game could not be opened (' + ((e && e.code) || 'error') + ').'; net.g = null; netSave(); renderOnline(); });
     renderOnline();
   }
   // ---------- matchmaking: Find opponent pairs two players who look for the same rule, board and clock. A seeker
   // joins an open game of those settings that another seeker opened; if there is none it opens one itself and waits.
   // Two seekers who open at the same moment see each other in the lobby: the one whose code comes later gives its
-  // game up and joins the other. There are no ratings: the next player who comes is the opponent. ----------
+  // game up and joins the other. A casual search takes the next player who comes. ----------
   // A rated search pairs rated seekers, the nearest rating first: a game is joined when its host's rating is within a
   // window that widens while I wait (150 points at once, 60 more every second; anyone after twenty seconds).
   function seekOf(rule, size, clock, rated) { return { rule: rule, size: size, clock: clock, rated: !!rated, key: rule + '|' + size + '|' + clock + (rated ? '|r' : ''), skip: {}, at: Date.now() }; }
@@ -173,7 +175,7 @@
     if (!net.room) return;
     netLeave(); net.msg = 'Joining ' + code + '…'; renderOnline();
     var g = { code: code, role: 'guest', rule: null, size: null, myColor: null, myMoves: [], oppMoves: [], ck: null, rv: null, ep: 0, sc: null, resumes: [], oppCk: {}, oppPeer: null, oppBy: null, sid: newId(), created: Date.now() };
-    net.g = g; net.bad = '';
+    net.g = g; net.bad = ''; net.halt = false;
     joinRoom(g).then(function () {
       setTimeout(function () { if (net.g === g && !g.rule) { net.msg = net.seek ? '' : 'No game with the code ' + code + ' is open here.'; seekSkip(code); netLeave(); seekStep(); renderOnline(); } }, g.seek ? 5000 : 12000);
     }, function (e) { net.msg = 'Could not join (' + ((e && e.code) || 'error') + ').'; net.g = null; renderOnline(); });
@@ -183,7 +185,6 @@
     var g = net.g; if (!g) return;
     if (net.nr) { try { net.nr.leave(); } catch (e) {} }
     if (g.role === 'host') lobbyOpen(false);
-    if (!g.finished && st.game && st.game.online && st.game.history.length === 0) g.finished = true; // nothing played: nothing to resume
     net.nr = null; net.op = null; net.oppHere = false; net.here = false; net.elsewhere = false; net.g = null;
     try { localStorage.removeItem(NKEY); } catch (e) {}
   }
@@ -194,15 +195,15 @@
   }
   function netResume() {
     var raw = null; try { raw = JSON.parse(localStorage.getItem(NKEY) || 'null'); } catch (e) {}
-    if (!raw || !CODE_RE.test(raw.code) || !AGENTS[raw.rule] || SIZES.indexOf(raw.size) < 0 || Date.now() - (raw.at || 0) > 3 * 86400000) return false;
+    if (!raw || !CODE_RE.test(raw.code) || raw.rule !== 'D' || SIZES.indexOf(raw.size) < 0 || Date.now() - (raw.at || 0) > 3 * 86400000) { try { localStorage.removeItem(NKEY); } catch (e) {} return false; } // (not kept: the page would connect for it on every load)
     var g = { code: raw.code, role: raw.role, rule: raw.rule, size: raw.size, myColor: raw.myColor, myMoves: raw.myMoves || [], oppMoves: raw.oppMoves || [], ck: raw.ck || null, rv: raw.rv || null,
-      oppCk: raw.oppCk || {}, oppPeer: null, oppBy: raw.oppBy || null, oppMs: raw.oppMs || '', sid: raw.sid || newId(), created: raw.created || Date.now(), resumed: true,
+      oppCk: raw.oppCk || {}, oppPeer: null, oppBy: raw.oppBy || null, sid: raw.sid || newId(), created: raw.created || Date.now(), resumed: true,
       ep: Number.isInteger(raw.ep) ? raw.ep : 0, resumes: Array.isArray(raw.resumes) ? raw.resumes : [], sc: null,
       clk: raw.clk && typeof raw.clk.key === 'string' && typeof raw.clk.my === 'number' && typeof raw.clk.op === 'number' && typeof raw.clk.ts === 'number' ? raw.clk : null, sv: raw.sv && typeof raw.sv === 'object' ? raw.sv : null, quick: !!raw.quick, rated: !!raw.rated };
     if (g.quick && g.role === 'host' && !g.myMoves.length && !g.oppBy) net.seek = seekOf(g.rule, g.size, g.clk ? g.clk.key : 'none', g.rated); // the search goes on
     var hist = []; for (var i = 0; i < Math.min(g.myMoves.length, g.oppMoves.length); i++) hist.push(g.myColor === S.B ? [g.myMoves[i], g.oppMoves[i]] : [g.oppMoves[i], g.myMoves[i]]);
     if (g.clk) g.clk.blind = true; // the page was away
-    net.g = g; net.bad = ''; net.here = false; onlineGame(g, hist);
+    net.g = g; net.bad = ''; net.halt = false; net.here = false; onlineGame(g, hist);
     joinRoom(g).then(function () { if (g.role === 'host' && !g.oppPeer && !hist.length) lobbyOpen(true); renderOnline(); }, function () { net.msg = 'The game in progress could not be reopened.'; renderOnline(); });
     return true;
   }
@@ -228,7 +229,7 @@
     } else {
       op = others.filter(function (p) { return p.presence.role === 'host' && !(g.oppBy && p.by && p.by !== g.oppBy); })[0] || null;
       var hp = op && op.presence; net.elsewhere = false;
-      if (op && !g.rule && (!AGENTS[hp.rule] || SIZES.indexOf(hp.size) < 0 || (hp.hc !== 'b' && hp.hc !== 'w'))) op = null;
+      if (op && !g.rule && (hp.rule !== 'D' || SIZES.indexOf(hp.size) < 0 || (hp.hc !== 'b' && hp.hc !== 'w'))) op = null;
       // the host paired someone else: a fresh guest leaves; a guest back from a reload waits to be paired again
       if (op && hp.pair && me && hp.pair !== me.peer) {
         if (!g.myMoves.length && !g.resumed) { net.msg = net.seek ? '' : 'That game already has two players.'; seekSkip(g.code); netLeave(); seekStep(); renderOnline(); render(); return; }
@@ -288,8 +289,16 @@
     netSave(); netPublish(); netStep();
   }
   function netScoreSync() {
-    var g = net.g, game = st.game, op = net.op; if (!g || !game || !game.online || game.ended || !op) return;
-    if ((op.ep || 0) > (g.ep || 0)) { // the other player resumed play
+    var g = net.g, game = st.game, op = net.op; if (!g || !game || !game.online || game.ended || !op || net.halt) return;
+    var k0 = game.history.length, ahead = (op.ep || 0) > (g.ep || 0), offer = !game.scoring && opScoreHere();
+    // A sealed turn cannot be taken back: a page whose move is sealed neither offers a count nor resumes play. One
+    // that does so after this page revealed its move has seen that move and asks to play the turn again. A rated
+    // game has the referee for it: it opens no count for a player whose move is sealed and takes no resumption
+    // without a count, so this page waits for the referee's word (the opponent reveals its move, or loses on time).
+    // A casual game has nobody to rule: it stops.
+    if (g.ref && !g.ref.result) { if ((ahead && g.ref.ep < op.ep) || (offer && !g.ref.count)) return; }
+    else if ((ahead || offer) && g.rv && g.rv.k === k0) return netFail(ahead ? 'The opponent restarted the turn after seeing your move. The game stops here.' : 'The opponent asked for a count after seeing your move. The game stops here.');
+    if (ahead) { // the other player resumed play
       g.ep = op.ep;
       if (game.scoring) resumePlay(true); else netScoreResume(true);
       return;
@@ -375,11 +384,13 @@
       g.ck = { k: k, m: m, s: salt, h: h }; if (g.clk && g.clk.mine !== null) g.ck.l = Math.round(g.clk.mine); netSave(); netPublish(); netStep();
     });
   }
-  function netFail(why) { net.bad = why; renderMsg(); renderOnline(); }
+  // the opponent's page broke the protocol. A casual game stops for good: nothing more is taken from that page
+  // (net.halt). A rated game goes on by the protocol, and the referee, which saw the same, ends it
+  function netFail(why) { net.bad = why; net.halt = !(net.g && net.g.ref && !net.g.ref.result); renderMsg(); renderOnline(); }
   function netStep() {
-    var g = net.g, game = st.game, op = net.op; if (!g || !game || !game.online || game.ended || game.scoring || !op || g.verifying) return;
-    var k = game.records.length;
-    if (op.ck && op.ck.k === k) {
+    var g = net.g, game = st.game, op = net.op; if (!g || !game || !game.online || game.ended || game.scoring || !op || g.verifying || net.halt) return;
+    var k = game.records.length, same = (op.ep || 0) === (g.ep || 0); // same: the opponent's page is on this resumption (its seal from before one is void)
+    if (same && op.ck && op.ck.k === k) {
       if (!(k in g.oppCk)) { g.oppCk[k] = op.ck.h; if (st.committed === null) attention('Opponent has chosen');
         var c = g.clk; if (c && c.ts && c.theirs === null) // the opponent's clock stops: its own figure, but no more than what was measured here allows (if this page watched the whole turn)
           c.theirs = Math.max(0, Math.min(op.cl && op.cl.k === k ? op.cl.l : Infinity, c.blind || Date.now() - tickAt > 1500 ? c.op : c.op - clockUsed(c) + GRACE));
@@ -388,12 +399,12 @@
     }
     var ready = k in g.oppCk; if (st.aiReady !== ready) { st.aiReady = ready; st.aiFrac = ready ? 1 : 0; renderAI(); renderMsg(); }
     if (g.ck && g.ck.k === k && ready && !(g.rv && g.rv.k === k)) { g.rv = { k: k, m: encMv(g.ck.m), s: g.ck.s }; netSave(); netPublish(); }
-    if (g.ck && g.ck.k === k && g.rv && g.rv.k === k && ready && op.rv && op.rv.k === k) {
+    if (g.ck && g.ck.k === k && g.rv && g.rv.k === k && ready && same && op.rv && op.rv.k === k) {
       var oppRole = g.role === 'host' ? 'guest' : 'host', om = decMv(op.rv.m), mine = g.ck.m;
       g.verifying = true;
       digest(commitText(g, k, oppRole, op.rv.m, op.rv.s)).then(function (h) {
         g.verifying = false;
-        if (net.g !== g || st.game !== game || game.records.length !== k) return;
+        if (net.g !== g || st.game !== game || game.records.length !== k || net.halt) return;
         if (h !== g.oppCk[k]) return netFail('The opponent’s move does not match its seal. The game stops here.');
         if (om !== -1 && !(om >= 0 && om < N && game.h.k[om] === 0)) return netFail('The opponent played an occupied point. The game stops here.');
         var m0 = g.myColor === S.B ? mine : om, m1 = g.myColor === S.B ? om : mine;

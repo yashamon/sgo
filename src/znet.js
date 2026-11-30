@@ -44,6 +44,8 @@ var ZNet = (function () {
   function build(inst, zn, maxBatch, side) {
     var ex = inst.exports, mem = ex.memory, N = side * side, NA2 = 2 * (N + 1);
     var hdr = new Int32Array(zn.buffer.slice(zn.byteOffset, zn.byteOffset + 32)), cin = hdr[0], ch = hdr[1], hc = hdr[5];
+    // what net.c has room for: 32 blocks, a value head of 256, and sizes its arithmetic holds
+    if (!(cin > 0 && cin <= 64 && ch > 0 && ch <= 512 && hdr[2] >= 0 && hdr[2] <= 32 && hdr[3] >= 0 && hdr[4] >= 0 && hdr[4] <= 512 && hc > 0 && hc <= 512 && hdr[6] > 0 && hdr[6] <= 256)) throw new Error('net file: not a net this page can run');
     var Wt = weights(zn), nf = Wt.length, need = (nf + 8) * 4 + (maxBatch * N + 4) * (cin + 9 * Math.max(ch, cin) + 4 * ch + 2 * hc) * 4 + (4 << 20);
     var wp = ex.weights_ptr(nf + 8);
     var have = mem.buffer.byteLength, want = wp + need; if (want > have) mem.grow(Math.ceil((want - have) / 65536));
@@ -60,16 +62,20 @@ var ZNet = (function () {
       return { logits: L.slice(0, nb * NA2), value: v };
     } };
   }
-  // the helper worker's message handler: 'load' a net (for a board side), 'eval' a share of leaves (replies { id, logits, value } or { id, err })
+  // the helper worker's message handler: 'load' a net (for a board side), 'eval' a share of leaves (replies { id, logits,
+  // value } or { id, err }), 'drop' the net. A share is a few positions, so the helper's net holds HB at a time (its
+  // memory grows with that); the net before is let go before the next is made, so the two are never held together
   function helper(self) {
-    var net = null, ready = Promise.resolve(), F = 22 * 81, NA2 = 164;
+    var net = null, ready = Promise.resolve(), F = 22 * 81, NA2 = 164, HB = 4, loads = 0;
     self.onmessage = function (e) {
       var m = e.data;
-      if (m.type === 'load') { var sd = m.side || 9; F = 22 * sd * sd; NA2 = 2 * (sd * sd + 1); ready = create(m.wasm, m.bytes, 16, sd).then(function (z) { net = z; }, function () { net = null; }); }
+      if (m.type === 'drop') { loads++; net = null; ready = Promise.resolve(); }
+      else if (m.type === 'load') { var sd = m.side || 9, mine = ++loads; net = null;
+        ready = create(m.wasm, m.bytes, HB, sd).then(function (z) { if (mine === loads) { net = z; F = 22 * sd * sd; NA2 = 2 * (sd * sd + 1); } }, function () { if (mine === loads) net = null; }); }
       else if (m.type === 'eval') ready.then(function () {
         try { if (!net) throw new Error('no net');
           var L = new Float32Array(m.nb * NA2), V = new Float32Array(m.nb);
-          for (var s = 0; s < m.nb; s += 16) { var nb = Math.min(16, m.nb - s), r = net.run(m.x.subarray(s * F, (s + nb) * F), nb); L.set(r.logits, s * NA2); V.set(r.value, s); }
+          for (var s = 0; s < m.nb; s += HB) { var nb = Math.min(HB, m.nb - s), r = net.run(m.x.subarray(s * F, (s + nb) * F), nb); L.set(r.logits, s * NA2); V.set(r.value, s); }
           self.postMessage({ id: m.id, logits: L, value: V }, [L.buffer, V.buffer]);
         } catch (err) { self.postMessage({ id: m.id, err: String(err) }); } });
     };

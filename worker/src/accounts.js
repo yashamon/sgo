@@ -28,11 +28,15 @@
 export const RATING = { r: 1500, rd: 500, vol: 0.09, tau: 0.75, minRd: 45, maxRd: 500, provisional: 110, perDay: 0.21436 };
 export const POOLS = [5, 7, 9, 11, 13, 19];
 const GAME_MAX = 500, GAME_RE = /^[0-9a-z]{6,24}$/;
+const ASKS = ['/api/register/begin', '/api/login/begin', '/api/link/begin', '/api/recover/begin'];
 const LINK_MS = 10 * 60000;
 const FRESH_MS = 10 * 60000, B32 = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 const SCALE = 173.7178, CH_MS = 5 * 60000, SESSION_MS = 90 * 86400000, NAME_RE = /^[A-Za-z][A-Za-z0-9_-]{2,19}$/;
 export const BOARD = { minGames: 5, days: 30, top: 20 }; // the leaderboard: settled ratings of players seen lately
-export const LIVE = { ms: 3 * 3600000, top: 60 }; // the games in progress: an entry no room renewed for this long is dropped; how many are listed
+export const LIVE = { ms: 3 * 3600000, top: 60, max: 500, cache: 3000 }; // the games in progress: an entry no room renewed for this long is dropped; how many are listed; how many are kept; how long a list made is served
+// what one address may ask for (q.ip: the platform gives it; none, as on the test server: no limit): [how many, in how long]
+// ask: the requests that make the server keep something or try a secret (a sign-up, a sign-in, a link code, a recovery key); reg: the accounts made
+export const PER_IP = { ask: [40, 10 * 60000], reg: [10, 3600000] };
 
 // ---------- Glicko-2 (Glickman, "Example of the Glicko-2 system"). results: [{ r, rd, s }] (the opponents before the
 // period, s = 1 win, 0.5 draw, 0 loss); periods: how many rating periods passed since the player's last one ----------
@@ -136,9 +140,17 @@ function cleanGame(g, now) {
 // ---------- the accounts over a store ----------
 export function makeAccounts(store) {
   const err = (status, message) => ({ status, json: { error: message } }), ok = (json) => ({ status: 200, json });
-  let board = {}; // the leaderboards, kept for a minute
+  let board = null; // the leaderboards of all boards, made in one pass over the accounts and kept for a minute
+  let swept = 0; // when the challenges nobody answered were last removed
+  const hits = new Map(); // the limits per address: 'kind|address' -> [count, the start of its window] (in memory: a restart forgets them)
+  function limited(kind, ip, now) { // counts one request; true when the address is over its limit
+    if (!ip) return false;
+    const [max, ms] = PER_IP[kind], key = kind + '|' + ip; let h = hits.get(key);
+    if (!h || now - h[1] >= ms) { if (hits.size > 20000) hits.clear(); h = [0, now]; hits.set(key, h); }
+    return ++h[0] > max;
+  }
   async function challenge(rec, now) {
-    if (Math.random() < 0.02) for (const [k, v] of await store.list('h:')) if (v.exp < now) await store.delete(k); // now and then: the challenges nobody answered
+    if (now - swept > CH_MS) { swept = now; for (const [k, v] of await store.list('h:')) if (v.exp < now) await store.delete(k); } // the challenges nobody answered
     const c = random(32); await store.put('h:' + c, Object.assign({ exp: now + CH_MS }, rec)); return c;
   }
   async function takeChallenge(c, kind, now) {
@@ -190,32 +202,43 @@ export function makeAccounts(store) {
     return key;
   }
   async function leaderboard(size, now) {
-    if (board[size] && now - board[size].at < 60000) return board[size].list;
-    const list = [];
-    for (const [, u] of await store.list('u:')) { const x = u.rt && u.rt[size];
-      if (x && x.n >= BOARD.minGames && x.rd <= RATING.provisional && now - x.at < BOARD.days * 86400000) list.push({ name: u.name, r: Math.round(x.r), rd: Math.round(x.rd), n: x.n }); }
-    list.sort((a, b) => b.r - a.r || a.name.localeCompare(b.name));
-    board[size] = { at: now, list: list.slice(0, BOARD.top) }; return board[size].list;
+    if (board && now - board.at < 60000) return board.lists[size] || [];
+    const lists = {};
+    for (const [, u] of await store.list('u:')) for (const [sz, x] of Object.entries(u.rt || {}))
+      if (x && x.n >= BOARD.minGames && x.rd <= RATING.provisional && now - x.at < BOARD.days * 86400000) (lists[sz] || (lists[sz] = [])).push({ name: u.name, r: Math.round(x.r), rd: Math.round(x.rd), n: x.n });
+    for (const sz of Object.keys(lists)) lists[sz] = lists[sz].sort((a, b) => b.r - a.r || a.name.localeCompare(b.name)).slice(0, BOARD.top);
+    board = { at: now, lists }; return lists[size] || [];
   }
 
   // ---------- the games in progress, for the site's list (Watch): kept as v:<code>. The game's room (room.js) says
   // when its game begins and when it is over; the list is ordered by the players' rating, the highest first (the
-  // mean of the two; of the one, where only one has an account; games between players without accounts come last) ----------
+  // mean of the two; of the one, where only one has an account; games between players without accounts come last).
+  // Anyone can open rooms, so the list holds LIVE.max games at most (a rated game takes the place of a casual one);
+  // the list made for one reader serves the readers of the next seconds ----------
+  let liveCodes = null, liveMade = null; // the codes kept (code -> rated; read from the store once); the last list made { at, out }
+  async function codes() { if (!liveCodes) { liveCodes = new Map(); for (const [k, g] of await store.list('v:')) liveCodes.set(k.slice(2), g.rated ? 1 : 0); } return liveCodes; }
   async function live(q) {
     if (!q || !/^[0-9a-z]{6}$/.test(q.code || '')) return;
-    const i = q.info;
-    if (!i) { await store.delete('v:' + q.code); return; }
+    const i = q.info, have = await codes();
+    if (!i) { if (have.delete(q.code)) { await store.delete('v:' + q.code); liveMade = null; } return; }
+    if (!have.has(q.code) && have.size >= LIVE.max) { // full: a rated game takes the place of a casual one; a casual game is not listed
+      const out = i.rated ? [...have].find(([, rated]) => !rated) : null; if (!out) return;
+      have.delete(out[0]); await store.delete('v:' + out[0]);
+    }
+    have.set(q.code, i.rated ? 1 : 0); liveMade = null;
     await store.put('v:' + q.code, { code: q.code, size: i.size, rule: i.rule, tc: i.tc || null, rated: i.rated ? 1 : 0, name: [String(i.name[0]), String(i.name[1])], rt: [i.rt[0] || null, i.rt[1] || null], at: q.now || Date.now() });
   }
   async function liveList(now) {
-    const out = [];
-    for (const [k, g] of await store.list('v:')) { if (now - g.at > LIVE.ms) await store.delete(k); else out.push(g); }
+    if (liveMade && now - liveMade.at < LIVE.cache && now >= liveMade.at) return liveMade.out;
+    const all = [], have = await codes();
+    for (const [k, g] of await store.list('v:')) { if (now - g.at > LIVE.ms) { await store.delete(k); have.delete(k.slice(2)); } else all.push(g); }
     const key = (g) => { const r = g.rt.filter(Boolean).map((x) => x[0]); return r.length ? r.reduce((a, b) => a + b, 0) / r.length : -1; };
-    out.sort((a, b) => key(b) - key(a) || b.at - a.at || (a.code < b.code ? -1 : 1));
-    return out.slice(0, LIVE.top).map((g) => ({ code: g.code, size: g.size, rule: g.rule, tc: g.tc, rated: g.rated, name: g.name, rt: g.rt.map((x) => (x ? [Math.round(x[0]), Math.round(x[1])] : null)), at: g.at }));
+    all.sort((a, b) => key(b) - key(a) || b.at - a.at || (a.code < b.code ? -1 : 1));
+    const out = all.slice(0, LIVE.top).map((g) => ({ code: g.code, size: g.size, rule: g.rule, tc: g.tc, rated: g.rated, name: g.name, rt: g.rt.map((x) => (x ? [Math.round(x[0]), Math.round(x[1])] : null)), at: g.at }));
+    liveMade = { at: now, out }; return out;
   }
 
-  // one request of the site: { method, path, body, token, origin } -> { status, json }
+  // one request of the site: { method, path, body, token, origin, ip } -> { status, json }
   async function api(q) {
     const now = q.now || Date.now(), b = q.body && typeof q.body === 'object' ? q.body : {};
     try {
@@ -228,6 +251,7 @@ export function makeAccounts(store) {
         return ok({ games: list.slice(0, 200) });
       }
       if (q.method !== 'POST') return err(404, 'not found');
+      if (ASKS.indexOf(q.path) >= 0 && limited('ask', q.ip, now)) return err(429, 'Too many tries from this address. Wait a few minutes.');
       if (q.path === '/api/register/begin') {
         const name = String(b.name || '').trim();
         if (!NAME_RE.test(name)) return err(400, 'A name is 3 to 20 letters, digits, - or _, starting with a letter.');
@@ -237,6 +261,7 @@ export function makeAccounts(store) {
       if (q.path === '/api/register/finish') {
         const ch = await takeChallenge(b.challenge, 'reg', now); if (!ch) return err(400, 'The sign-up took too long. Try again.');
         if (await store.get('n:' + ch.name.toLowerCase())) return err(409, 'That name is taken.');
+        if (limited('reg', q.ip, now)) return err(429, 'Too many accounts were made from this address. Try again in an hour.');
         const u = { uid: ch.uid, name: ch.name, created: now, creds: [], sess: [], rt: {} };
         await addCredential(u, b, q.origin, b.challenge, now);
         if (await store.get('n:' + u.name.toLowerCase())) { await store.delete('c:' + b.credId); return err(409, 'That name is taken.'); } // taken meanwhile
@@ -277,6 +302,7 @@ export function makeAccounts(store) {
         await addCredential(u, b, q.origin, b.challenge, now);
         for (const c of old) await store.delete('c:' + c);
         for (const h of sess) await store.delete('s:' + h);
+        if (u.link) { await store.delete('l:' + u.link); delete u.link; } // and a link code one of those sessions made
         u.sess = []; const key = await setRecovery(u, now);
         return ok({ token: await newSession(u, now, b.credId), me: await me(u, b.credId), key });
       }
@@ -325,6 +351,7 @@ export function makeAccounts(store) {
         if (u.creds.length < 2) return err(400, 'This is the account\'s only passkey. Add another one first.');
         u.creds = u.creds.filter((c) => c !== b.target); await store.delete('c:' + b.target);
         const keep = []; for (const h of u.sess || []) { const x = await store.get('s:' + h); if (x && x.cred === b.target) await store.delete('s:' + h); else keep.push(h); }
+        if (u.link) { await store.delete('l:' + u.link); delete u.link; } // a link code waiting to be used may be that passkey's work
         u.sess = keep; await store.put('u:' + u.uid, u);
         return ok({ me: await me(u, here), out: here === b.target }); // out: this session went with it
       }
@@ -339,7 +366,7 @@ export function makeAccounts(store) {
         for (const k of (await store.list('k:' + u.uid + ':')).keys()) await store.delete(k); // its saved games
         if (u.link) await store.delete('l:' + u.link);
         if (u.rec) await store.delete('r:' + u.rec.h);
-        await store.delete('n:' + u.name.toLowerCase()); await store.delete('u:' + u.uid); board = {};
+        await store.delete('n:' + u.name.toLowerCase()); await store.delete('u:' + u.uid); board = null;
         return ok({});
       }
       return err(404, 'not found');
@@ -356,7 +383,7 @@ export function makeAccounts(store) {
     if (ua) { ua.rt[size] = na; await store.put('u:' + ua.uid, ua); }
     if (ub) { ub.rt[size] = nb; await store.put('u:' + ub.uid, ub); }
     const out = [{ before: pub(ra), after: pub(na) }, { before: pub(rb), after: pub(nb) }];
-    await store.put(id, { at: now, size: q.size, a: q.a, b: q.b, score: q.score, out }); board = {};
+    await store.put(id, { at: now, size: q.size, a: q.a, b: q.b, score: q.score, out }); board = null;
     return out;
   }
   return { api, session, rate, live };

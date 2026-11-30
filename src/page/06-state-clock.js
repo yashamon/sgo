@@ -10,7 +10,8 @@
   function loadSaved() { try { var raw = localStorage.getItem(KEY); return raw ? JSON.parse(raw) : null; } catch (e) { return null; } }
   function snapGame() { var g = st.game; return g && !g.online ? { rule: g.rule, opp: g.agent.id, userColor: g.userColor, history: g.history.slice(), ended: g.ended, live: g.live, rv: st.rv, sid: g.sid || null, size: g.size, auto: g.auto ? 1 : 0,
     resumes: (g.resumes || []).slice(), agreed: g.agreed || null, clock: g.clk ? { key: g.clk.key, my: Math.round(g.clk.my) } : null, time: g.reason === 'time' ? g.tloser : 0, resign: g.reason === 'resign' ? g.tloser : 0 } : null; }
-  function save() { try { localStorage.setItem(KEY, JSON.stringify({ prefs: st.prefs, game: snapGame() })); } catch (e) {} }
+  function save() { clearTimeout(saveT); try { localStorage.setItem(KEY, JSON.stringify({ prefs: st.prefs, game: snapGame() })); } catch (e) {} }
+  var saveT = 0; function saveSoon() { clearTimeout(saveT); saveT = setTimeout(save, 250); } // while the replay slider is dragged: once, when it rests
 
   // ---------- the clock (a choice of a new game): each player has a bank of time and gains an increment with every
   // turn, as in online chess. Both clocks run from the start of a turn until that player's move is played (sealed,
@@ -56,10 +57,11 @@
     put(mine, a, am, 'clk'); put(theirs, b, bm, 'clk');
     // zen mode's own clocks, large, beside the board (fitZen places them): the opponent's above the user's, each with
     // a dot of its color when there are two
-    var zc = $('zenclock'), zm = $('zc-my'), zo = $('zc-op'), was = zc.hidden + '|' + zc.className, kb = g.userColor === S.B;
+    var zc = $('zenclock'), zm = $('zc-my'), zo = $('zc-op'), kb = g.userColor === S.B;
+    var shape = function () { return zc.hidden + '|' + zc.className + '|' + zm.textContent.length + '|' + zo.textContent.length; }, was = shape(); // (a longer figure is a wider clock)
     put(zm, a, am, 'zc' + (g.watch ? '' : ' you') + (kb ? ' kb' : ' kw')); put(zo, b, bm, 'zc' + (kb ? ' kw' : ' kb'));
     zc.hidden = zm.hidden && zo.hidden; zc.className = 'zenclock' + (!zm.hidden && !zo.hidden ? ' two' : '');
-    if (st.zen && was !== zc.hidden + '|' + zc.className) fitZen();
+    if (st.zen && was !== shape()) fitZen();
   }
   // a game lost on time ('time') or given up ('resign'): g.tloser is the losing color. Online the loss or the claim
   // is published by the caller's fields (net.g.tl, net.g.tw, net.g.rs)

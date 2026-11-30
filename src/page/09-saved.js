@@ -2,14 +2,15 @@
   // games/<user id>/g/<game id>); without an account (signed out, a view-only share, a copy outside claude.ai) to this
   // browser's storage, and those games move to the account when it becomes available ----------
   var LKEY = 'sgo-arena-games-v1', MAXLOCAL = 60;
-  var acct = { state: 'connecting', db: null, uid: null, col: null, list: null, writing: {}, dirty: {}, profileDone: false, slow: false };
+  var acct = { state: 'connecting', db: null, uid: null, col: null, list: null, writing: {}, dirty: {}, gone: {}, profileDone: false, slow: false }; // gone: deleted while a write of it was on its way
   var confirmDel = null;
   function newId() { return Date.now().toString(36) + Math.floor(Math.random() * 1e9).toString(36); }
   var localList = null; // the parsed list; another tab's change (the storage event, in wire) drops it
   function localGames() {
-    if (!localList) { try { var a = JSON.parse(localStorage.getItem(LKEY) || '[]'); localList = Array.isArray(a) ? a : []; } catch (e) { localList = []; } }
+    if (!localList) { try { var a = JSON.parse(localStorage.getItem(LKEY) || '[]'); localList = (Array.isArray(a) ? a : []).filter(savedOK); } catch (e) { localList = []; } }
     return localList;
   }
+  function savedOK(r) { return !!r && typeof r === 'object' && typeof r.id === 'string' && Array.isArray(r.moves); } // a record the list can show and open
   function localStore(a) { localList = a; try { localStorage.setItem(LKEY, JSON.stringify(a)); } catch (e) {} }
   function localPut(rec) { var a = localGames().filter(function (r) { return r.id !== rec.id; }); a.unshift(rec); localStore(a.slice(0, MAXLOCAL)); }
   function localDel(id) { localStore(localGames().filter(function (r) { return r.id !== id; })); }
@@ -34,28 +35,36 @@
     else { rec.localOnly = true; localPut(rec); renderGames(); }
   }
   function pushAcct(rec) { // one write at a time per game; a newer state waits for the one in flight
-    var id = rec.id;
+    var id = rec.id, col = acct.col; // (the account of now: a write still on its way when another account signs in stays the first one's)
     if (acct.writing[id]) { acct.dirty[id] = rec; return; }
     acct.writing[id] = true;
     var body = {}; Object.keys(rec).forEach(function (k) { if (k !== 'localOnly') body[k] = rec[k]; });
-    var go = function () { return acct.col.doc(id).set(body); };
+    var go = function () { return col.doc(id).set(body); };
     var first = acct.profileDone ? Promise.resolve() : acct.db.doc('games/' + acct.uid).set({ updated: Date.now() }).then(function () { acct.profileDone = true; }, function () {});
     first.then(go).then(null, function (e) {
       if (e && e.code === 'unavailable') return new Promise(function (r) { setTimeout(r, 800 + Math.random() * 800); }).then(go);
       throw e;
     }).then(function () { done(); }, function (e) {
-      if (e && (e.code === 'invalid_argument' || e.code === 'not_granted' || e.code === 'revoked' || e.code === 'quota_exceeded')) {
+      if (acct.col === col && e && (e.code === 'invalid_argument' || e.code === 'not_granted' || e.code === 'revoked' || e.code === 'quota_exceeded')) {
         acct.state = 'local'; acct.note = e.code === 'quota_exceeded' ? 'The account store is full; delete some games. New turns are kept in this browser.' : '';
-        rec.localOnly = true; localPut(rec); renderGames();
+        var last = acct.dirty[id] || rec; delete acct.dirty[id]; last.localOnly = true; localPut(last); renderGames(); // (the latest state of the game, if a newer one waited)
       }
       done();
     });
-    function done() { acct.writing[id] = false; var d = acct.dirty[id]; if (d) { delete acct.dirty[id]; pushAcct(d); } }
+    function done() { if (acct.col !== col) return; acct.writing[id] = false; flush(id); }
+  }
+  // a write of this game has settled: the game deleted meanwhile is deleted again (the write may have landed after
+  // the deletion); otherwise the newer state that waited is written. True when there was something to do
+  function flush(id) {
+    var d = acct.dirty[id]; delete acct.dirty[id];
+    if (acct.gone[id]) { delete acct.gone[id]; if (acct.col) acct.col.doc(id).delete().then(null, function () {}); return true; }
+    if (d && acct.state === 'account') { pushAcct(d); return true; }
+    return false;
   }
   function watchGames() { // the account's games, kept up to date; its first answer moves this browser's own games to the account
     var timer = setTimeout(function () { acct.slow = true; renderGames(); }, 10000);
     return acct.col.orderBy('updated', 'desc').limit(200).onSnapshot(function (snap) {
-      acct.list = snap.docs.map(function (d) { return d.data(); }).filter(function (x) { return x && Array.isArray(x.moves); });
+      acct.list = snap.docs.map(function (d) { return d.data(); }).filter(savedOK);
       if (!snap.metadata.fromCache) { clearTimeout(timer); acct.slow = false; }
       if (acct.state !== 'account') { acct.state = 'account'; migrate(); }
       renderGames();
@@ -82,6 +91,7 @@
     var A = HOST.account, me = A.me(), uid = A.signedIn() && me ? me.uid : null;
     if (uid === acct.uid && (uid || acct.state === 'local')) return;
     if (acct.unsub) { acct.unsub(); acct.unsub = null; }
+    acct.writing = {}; acct.dirty = {}; acct.gone = {}; // another account, or none: what waited was the first one's
     if (!uid) {
       if (acct.uid && !A.signedIn()) localStore(localGames().filter(function (r) { return r.localOnly; }));
       acct.uid = null; acct.db = null; acct.col = null; acct.list = null; acct.state = 'local'; acct.note = ''; acct.slow = false; renderGames(); return;
@@ -89,56 +99,65 @@
     acct.uid = uid; acct.db = A.games; acct.col = A.games.collection(); acct.profileDone = true; acct.list = null; acct.state = 'connecting'; renderGames();
     acct.unsub = watchGames();
   }
-  function migrate() { // games played without the account move to it, oldest first, one write at a time
+  // games played without the account move to it, oldest first, one write at a time. A game the account holds too
+  // (played on another device meanwhile) keeps the later of its two states
+  function migrate() {
     var todo = localGames().filter(function (r) { return r.localOnly; }).reverse(), known = {};
-    (acct.list || []).forEach(function (r) { known[r.id] = 1; });
+    (acct.list || []).forEach(function (r) { known[r.id] = r.updated || 1; });
     (function next() {
       var rec = todo.shift(); if (!rec) return;
       rec.localOnly = false; localPut(rec);
-      if (known[rec.id]) return next();
+      if (known[rec.id] >= (rec.updated || 0) || acct.writing[rec.id]) return next(); // (being written: a turn played just now, newer than this)
       acct.writing[rec.id] = true;
       var body = {}; Object.keys(rec).forEach(function (k) { if (k !== 'localOnly') body[k] = rec[k]; });
-      acct.col.doc(rec.id).set(body).then(function () { acct.writing[rec.id] = false; next(); }, function () { acct.writing[rec.id] = false; rec.localOnly = true; localPut(rec); });
+      var id = rec.id, settle = function (ok) { acct.writing[id] = false; if (!flush(id) && !ok) { rec.localOnly = true; localPut(rec); } if (ok) next(); };
+      acct.col.doc(id).set(body).then(function () { settle(true); }, function () { settle(false); });
     })();
   }
   function deleteSaved(id) {
-    localDel(id);
-    if (acct.state === 'account') acct.col.doc(id).delete().then(null, function () {});
+    localDel(id); delete acct.dirty[id];
+    if (acct.state === 'account') { if (acct.writing[id]) acct.gone[id] = true; acct.col.doc(id).delete().then(null, function () {}); }
     if (st.game && st.game.sid === id) st.game.sid = newId(); // the open game, if played on, is saved afresh
     renderGames();
   }
   function openSaved(id, mode) {
-    var rec = savedById(id); if (!rec || !AGENTS[rec.rule]) return;
-    var h = historyOf(rec), size = SIZES.indexOf(rec.size) >= 0 ? rec.size : 9;
-    var ex = { resumes: Array.isArray(rec.resumes) ? rec.resumes : [], agreed: rec.reason === 'agreed' && Array.isArray(rec.dead) ? { dead: rec.dead } : null,
-      clock: typeof rec.tc === 'string' ? { key: rec.tc, my: rec.cl } : null, time: rec.reason === 'time' ? rec.tl : 0, resign: rec.reason === 'resign' ? rec.tl : 0 };
-    if (mode === 'resume' && !rec.ended && rec.opp !== 'online') { setPrefsFor(rec.rule, size, rec.opp); startGame(rec.rule, rec.opp, rec.userColor, h, rec.id, size, ex); }
-    else openRecord(rec.rule, rec.opp, rec.userColor, h, h.length, rec.id, size, rec.opp === 'online' ? (rec.oppName || 'Opponent') : null, ex);
+    var rec = savedById(id); if (!rec || rec.rule !== 'D') return;
+    // (a record is text from storage or from the account: each field is checked before it is played)
+    var h = historyOf(rec), size = SIZES.indexOf(rec.size) >= 0 ? rec.size : 9, me = rec.userColor === S.W ? S.W : S.B, tl = rec.tl === 1 || rec.tl === 2 ? rec.tl : 0;
+    var isPt = function (x) { return Number.isInteger(x) && x >= 0 && x < size * size; };
+    var ex = { resumes: Array.isArray(rec.resumes) ? rec.resumes.filter(Number.isInteger) : [], agreed: rec.reason === 'agreed' && Array.isArray(rec.dead) && rec.dead.every(isPt) ? { dead: rec.dead } : null,
+      clock: typeof rec.tc === 'string' ? { key: rec.tc, my: rec.cl } : null, time: rec.reason === 'time' ? tl : 0, resign: rec.reason === 'resign' ? tl : 0 };
+    if (mode === 'resume' && !rec.ended && rec.opp !== 'online') { setPrefsFor(rec.rule, size, rec.opp); startGame(rec.rule, rec.opp, me, h, rec.id, size, ex); }
+    else openRecord(rec.rule, rec.opp, me, h, h.length, rec.id, size, rec.opp === 'online' ? (rec.oppName || 'Opponent') : null, ex);
     renderGames();
     try { $('board').scrollIntoView({ block: 'nearest', behavior: reduceMotion ? 'auto' : 'smooth' }); } catch (e) {}
   }
   function savedResult(rec) {
-    if (!rec.ended) return 'In progress · turn ' + (rec.turns + 1);
+    if (!rec.ended) return 'In progress · turn ' + (Math.floor(rec.moves.length / 2) + 1);
     if (rec.reason === 'time') return rec.tl === rec.userColor ? 'Lost on time' : 'Won on time';
     if (rec.reason === 'resign') return rec.tl === rec.userColor ? 'Resigned' : 'Won by resignation';
     var m = rec.margin || 0, you = rec.userColor === S.B ? m : -m;
     return m === 0 ? 'Draw' : (you > 0 ? 'Won by ' + you : 'Lost by ' + (-you));
   }
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  function whenText(ms) { try { return new Date(ms).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } }
+  var whenFmt = null; // made once: a formatter costs far more than its use, and the list has one date a game
+  function whenText(ms) { try { whenFmt = whenFmt || new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }); return whenFmt.format(new Date(ms)); } catch (e) { return ''; } }
+  var glistHtml = null;
   function renderGames() {
     var el = $('glist'); if (!el) return;
-    var list = savedGames().filter(function (r) { return !!AGENTS[r.rule]; }), cur = st.game && st.game.sid, html = ''; // (games of the old variants A and B are not shown)
+    var list = savedGames().filter(function (r) { return r.rule === 'D'; }), cur = st.game && st.game.sid, html = ''; // (games of the old variants A and B are not shown)
     list.forEach(function (r) {
       var res = savedResult(r), cls = !r.ended ? 'live' : (/^Won/.test(res) ? 'won' : /^Lost/.test(res) ? 'lost' : 'draw');
-      var asking = confirmDel === r.id;
-      html += '<li' + (r.id === cur ? ' aria-current="true"' : '') + '><div class="gm"><span class="res ' + cls + '">' + res + '</span>' +
-        '<span class="meta">' + (r.size || 9) + '×' + (r.size || 9) + ' · ' + (r.opp === 'online' ? esc(r.oppName || 'Opponent') + ' (online)' : r.opp) + (r.userColor === S.W ? ' · you White' : '') + (r.tc ? ' · clock ' + esc(String(r.tc)) : '') + ' · ' + r.turns + (r.turns === 1 ? ' turn' : ' turns') + ' · ' + whenText(r.updated) + '</span></div>' +
-        '<div class="gacts">' + (!r.ended && r.opp !== 'online' && !(r.id === cur && st.game.live) ? '<button type="button" class="ghostbtn" data-act="resume" data-id="' + r.id + '">Resume</button>' : '') +
-        '<button type="button" class="ghostbtn" data-act="review" data-id="' + r.id + '">Review</button>' +
-        '<button type="button" class="ghostbtn del' + (asking ? ' ask' : '') + '" data-act="del" data-id="' + r.id + '">' + (asking ? 'Delete?' : 'Delete') + '</button></div></li>';
+      // (every field of a record is text from storage or from the account: none goes into the page as markup)
+      var asking = confirmDel === r.id, id = esc(r.id), side = SIZES.indexOf(r.size) >= 0 ? r.size : 9, turns = Math.floor(r.moves.length / 2);
+      html += '<li' + (r.id === cur ? ' aria-current="true"' : '') + '><div class="gm"><span class="res ' + cls + '">' + esc(res) + '</span>' +
+        '<span class="meta">' + side + '×' + side + ' · ' + (r.opp === 'online' ? esc(r.oppName || 'Opponent') + ' (online)' : esc(r.opp)) + (r.userColor === S.W ? ' · you White' : '') + (r.tc ? ' · clock ' + esc(r.tc) : '') + ' · ' + turns + (turns === 1 ? ' turn' : ' turns') + ' · ' + esc(whenText(r.updated)) + '</span></div>' +
+        '<div class="gacts">' + (!r.ended && r.opp !== 'online' && !(r.id === cur && st.game.live) ? '<button type="button" class="ghostbtn" data-act="resume" data-id="' + id + '">Resume</button>' : '') +
+        '<button type="button" class="ghostbtn" data-act="review" data-id="' + id + '">Review</button>' +
+        '<button type="button" class="ghostbtn del' + (asking ? ' ask' : '') + '" data-act="del" data-id="' + id + '">' + (asking ? 'Delete?' : 'Delete') + '</button></div></li>';
     });
-    el.innerHTML = html || '<li class="empty">' + (acct.state === 'connecting' ? 'Loading your games…' : 'No saved games yet. Every game you play is saved here after its first turn.') + '</li>';
+    html = html || '<li class="empty">' + (acct.state === 'connecting' ? 'Loading your games…' : 'No saved games yet. Every game you play is saved here after its first turn.') + '</li>';
+    if (html !== glistHtml) { el.innerHTML = html; glistHtml = html; } // (asked for after every turn: the list is rebuilt only when it changed)
     var sub = acct.state === 'account' ? (acct.slow ? 'saved to your account · not reachable yet, may be out of date' : 'saved to your account')
       : acct.state === 'local' ? (acct.note || 'saved in this browser only' + (HOST && !HOST.account.signedIn() ? ' · sign in to keep them with your account' : '')) : '';
     $('games-sub').textContent = sub;

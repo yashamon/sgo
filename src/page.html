@@ -110,7 +110,7 @@ body.zen .zenclock:not([hidden]) { display: grid; }
 .keyset { display: grid; gap: 6px; justify-items: end; } .keyline { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
 .optrow .keybtn { min-width: 6.5em; font-family: var(--font-mono); font-size: 12px; } .keybtn.cap { border-color: var(--accent); color: var(--fg); }
 .btn.zenbtn { min-height: 30px; padding: 3px 10px; font-size: 13px; } .btn.zenbtn[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
-body.zen #fired, body.zen #coach { position: fixed; top: var(--zx-top, auto); bottom: var(--zx-bottom, auto); right: calc(env(safe-area-inset-right, 0px) + var(--zb-right, 10px)); width: min(340px, calc(100vw - 20px)); max-height: var(--zx-max, 50vh); overflow: auto; z-index: 6; box-shadow: 0 16px 40px -18px var(--shadow); }
+body.zen #fired, body.zen #coach { position: fixed; top: var(--zx-top, auto); bottom: var(--zx-bottom, auto); right: calc(env(safe-area-inset-right, 0px) + var(--zb-right, 10px)); width: min(var(--zx-w, 340px), calc(100vw - 20px)); max-height: var(--zx-max, 50vh); overflow: auto; z-index: 6; box-shadow: 0 16px 40px -18px var(--shadow); }
 
 /* the title */
 .brand { display: flex; align-items: center; gap: 12px; }
@@ -235,7 +235,7 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .rulepop .sec { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
 .rulepop .lead { color: var(--muted); margin-bottom: 6px; }
 .rulepop b { font-family: var(--font-mono); font-weight: 600; margin-right: .55em; color: var(--accent); }
-.rulepop .foot { font-size: 11px; color: var(--muted); margin-top: 6px; }
+.rulepop .popfoot { font-size: 11px; color: var(--muted); margin-top: 6px; }
 .keyin { width: 17em; text-transform: uppercase; font-family: var(--font-mono); }
 .keybox { border: 1px solid var(--accent); border-radius: 10px; padding: 10px 12px; margin: 10px 0; }
 .keybox p { margin: 0 0 6px; font-size: 13px; }
@@ -297,7 +297,6 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .record { width: 100%; font-family: var(--font-mono); font-size: 12px; color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px; resize: vertical; }
 
 /* the rules */
-.nw { white-space: nowrap; }
 
 /* the board drawing */
 #board .grid line { stroke: var(--grid); stroke-width: 1.1; }
@@ -399,8 +398,6 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .sheet-body:focus { outline: none; }
 .sheet-body h3 { font-family: var(--font-display); font-weight: 600; font-size: 1.2rem; margin: 24px 0 6px; }
 .sheet-body p { margin: 8px 0; max-width: 66ch; font-size: 15px; }
-.sheet-body .lede { color: var(--muted); }
-.sheet-body .note { color: var(--muted); font-size: 14px; }
 .rl { scroll-margin-top: 12px; }
 .rl b { font-family: var(--font-mono); font-weight: 600; margin-right: .55em; color: var(--accent); }
 .rl.sub { margin-left: 1.4em; }
@@ -492,7 +489,7 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
     <div class="fired" id="fired" hidden aria-live="polite"><p class="fired-head" id="fired-head"></p><ul class="fired-list" id="fired-list"></ul></div>
     <div class="fired coachbox scorebox" id="scorebox" hidden aria-live="polite"><p class="fired-head" id="sc-head"></p><div id="sc-body"></div><div class="loadrow sc-acts"><button type="button" id="sc-agree" class="btn primary">Agree</button><button type="button" id="sc-resume" class="btn">Resume play</button></div></div>
     <div class="fired coachbox" id="coach" hidden aria-live="polite"><p class="fired-head" id="coach-head"></p><div id="coach-body"></div></div>
-    <div class="fired coachbox anabox" id="ana" hidden aria-live="polite"><p class="fired-head" id="ana-head"></p><div id="ana-body"></div></div>
+    <div class="fired coachbox" id="ana" hidden aria-live="polite"><p class="fired-head" id="ana-head"></p><div id="ana-body"></div></div>
     <div class="bar replay" id="replaybar" hidden>
       <div class="rp-nav" role="group" aria-label="Replay">
         <button type="button" class="rp" id="rp-first" aria-label="Empty board" title="Empty board">«</button>
@@ -690,7 +687,7 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
     <p class="hint" id="watch-note"></p>
   </div>
 </dialog>
-<dialog id="donatedlg" class="sheet newdlg donatedlg" aria-labelledby="donatedlg-title">
+<dialog id="donatedlg" class="sheet newdlg" aria-labelledby="donatedlg-title">
   <div class="sheet-head"><h2 id="donatedlg-title">Donate</h2><button type="button" id="donatedlg-close" class="btn">Close</button></div>
   <div class="sheet-body setup">
     <p class="hint">SGo is free, with no ads and no paid features. A donation supports its development and its server. It buys nothing in the game.</p>
@@ -712,7 +709,7 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
     <div class="field" id="don-btc">
       <span class="label">Or Bitcoin</span>
       <div class="loadrow"><code id="don-btc-addr" class="btcaddr">bc1quu5yf02cjz4w7jgu62aj7agjp5tl7vt3pqylhr</code><button type="button" id="don-btc-copy" class="btn">Copy</button></div>
-      <div id="don-btc-qr" class="qrbox btcqr"></div>
+      <div id="don-btc-qr" class="qrbox"></div>
       <p class="hint">Bitcoin only, sent on the Bitcoin network. The sender pays the network’s fee.</p>
     </div>
   </div>

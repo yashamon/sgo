@@ -4,7 +4,7 @@
   python3 tools/build.py            both
   python3 tools/build.py artifact   dist/sgo-arena.html: the claude.ai artifact (no document skeleton: the Artifact tool
                                     adds it); its nets are published next to it as nets/<name>.txt
-  python3 tools/build.py web        web/: the standalone site (index.html, standalone.js, sw.js, manifest, privacy page);
+  python3 tools/build.py web        web/: the standalone site (index.html, sw.js, manifest, privacy page);
                                     web/nets/ and web/icons/ are not built here (tools/make_icons.py; the nets are the
                                     trainer's checkpoints packed by tools/znet_pack.py)
 
@@ -60,6 +60,7 @@ def web():
         head = head[:a] + '<style>/* the fonts: files of this site (tools/get_fonts.mjs) */\n' + open(fonts, encoding='utf-8').read() + '</style>\n' + head[b:]
         assert 'googleapis' not in head
     head = head.replace('<meta name="claude:viewport-fit-sides" content="cover">\n', '')
+    site = rd('qr.js') + rd('standalone.js'); assert '</script' not in site.lower()
     skel = ('<!doctype html>\n<html lang="en"><head><meta charset="utf-8">\n'
             '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">\n' + head +
             '<link rel="manifest" href="/manifest.webmanifest">\n'
@@ -70,12 +71,18 @@ def web():
             f'<meta name="apple-mobile-web-app-title" content="{SHORT}">\n'
             '<style>:root{box-sizing:border-box}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif}'
             'img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>\n'
-            '<script src="/standalone.js"></script>\n</head><body>\n' + body + '\n</body></html>\n')
+            # the site's script (with its QR code maker) is part of the page, so that a page and its script are
+            # always of the same build (as two files, a cached page could meet the script of a later one)
+            '<script>\n' + site + '</script>\n</head><body>\n' + body + '\n</body></html>\n')
     wr(os.path.join(WEB, 'index.html'), skel)
-    ver = hashlib.sha256((skel + rd('qr.js') + rd('standalone.js') + rd('sw.js')).encode()).hexdigest()[:12]
-    sw = rd('sw.js'); assert sw.count('/*VERSION*/') == 1
+    old = os.path.join(WEB, 'standalone.js') # (the script as a file of its own, from before)
+    if os.path.exists(old): os.remove(old)
+    files = sorted(os.path.join(d, f).replace(os.sep, '/') for d in ('nets', 'fonts', 'icons') for f in (os.listdir(os.path.join(WEB, d)) if os.path.isdir(os.path.join(WEB, d)) else []))
+    sw = rd('sw.js'); assert sw.count('/*VERSION*/') == 1 and sw.count('/*FILES*/') == 1
+    # the files the site serves from nets/, fonts/ and icons/: the service worker drops the others from its cache
+    sw = sw.replace('/*FILES*/', json.dumps(['/' + f for f in files]))
+    ver = hashlib.sha256((skel + sw).encode()).hexdigest()[:12]
     wr(os.path.join(WEB, 'sw.js'), sw.replace('/*VERSION*/', ver))
-    wr(os.path.join(WEB, 'standalone.js'), rd('qr.js') + rd('standalone.js')) # the site's script, with its QR code maker
     priv = rd('privacy.html'); assert priv.count('<!--FONTS-->') == 1
     wr(os.path.join(WEB, 'privacy.html'), priv.replace('<!--FONTS-->', '' if own else
        '<p>The page takes its fonts from Google Fonts: Google sees that request (your IP address and browser), as for any font it serves.</p>\n'))

@@ -5,8 +5,8 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { glicko2, makeAccounts, b64u, RATING, LIVE } from '../worker/src/accounts.js';
-import { newRef, step, tick, deadline, present, LATE, ABORT_MS, AWAY_MS, KEEP_MS } from '../worker/src/referee.js';
+import { glicko2, makeAccounts, b64u, RATING, LIVE, PER_IP } from '../worker/src/accounts.js';
+import { newRef, step, tick, deadline, present, LATE, ABORT_MS, AWAY_MS, REVEAL_MS, KEEP_MS } from '../worker/src/referee.js';
 import { newAttachment, admits, opened, handle, closed, alarmed, liveOf, LIMITS } from '../worker/src/room.js';
 import SGOW from '../worker/src/engine_gen.js';
 
@@ -124,6 +124,29 @@ await test('accounts: a link code lets another browser make its own passkey, onc
   ok((await post(acc, '/api/delete', {}, a.token)).status === 200 && ![...st.m.keys()].some((k) => k.startsWith('l:')), 'no code is left behind');
 });
 
+await test('accounts: a recovery, or the removal of a passkey, voids a link code that waits to be used', async () => {
+  const st = memStore(), acc = makeAccounts(st), a = await signUp(acc, 'Uma'), links = () => [...st.m.keys()].filter((k) => k.startsWith('l:')).length;
+  const key = (await post(acc, '/api/recovery/new', {}, a.token)).json.key, code = (await post(acc, '/api/link/new', {}, a.token)).json.code;
+  ok((await post(acc, '/api/link/begin', { code })).status === 200 && links() === 1, 'a link code, good for ten minutes');
+  const k2 = passkey(), rb = await post(acc, '/api/recover/begin', { key }), rf = await post(acc, '/api/recover/finish', k2.create(rb.json.challenge)); ok(rf.status === 200, 'the account is recovered');
+  ok((await post(acc, '/api/link/begin', { code })).status === 401 && links() === 0, 'the link code made before the recovery opens nothing');
+  const k3 = passkey(), pb = await post(acc, '/api/passkey/begin', {}, rf.json.token); ok((await post(acc, '/api/passkey/finish', k3.create(pb.json.challenge), rf.json.token)).status === 200, 'a second passkey');
+  const c2 = (await post(acc, '/api/link/new', {}, rf.json.token)).json.code; ok(links() === 1, 'another link code');
+  ok((await post(acc, '/api/passkey/remove', { target: k3.id }, rf.json.token)).status === 200 && (await post(acc, '/api/link/begin', { code: c2 })).status === 401 && links() === 0, 'nor does one made before a passkey was removed');
+});
+await test('accounts: an address is limited in what it may ask for, and in the accounts it may make', async () => {
+  const st = memStore(), acc = makeAccounts(st), t0 = 2e12, from = (ip, p, body, now) => acc.api({ method: 'POST', path: p, body, origin: ORIGIN, query: {}, ip, now });
+  for (let i = 0; i < PER_IP.ask[0]; i++) ok((await from('1.2.3.4', '/api/login/begin', {}, t0 + i)).status === 200, 'request ' + i);
+  ok((await from('1.2.3.4', '/api/login/begin', {}, t0 + 100)).status === 429 && (await from('1.2.3.4', '/api/recover/begin', { key: 'x' }, t0 + 100)).status === 429, 'one more is refused, whatever it asks for');
+  ok((await from('5.6.7.8', '/api/login/begin', {}, t0 + 100)).status === 200 && (await from('', '/api/login/begin', {}, t0 + 100)).status === 200, 'another address is served; so is a request without an address (the test server)');
+  ok((await from('1.2.3.4', '/api/login/begin', {}, t0 + PER_IP.ask[1])).status === 200, 'and the first address again, ' + PER_IP.ask[1] / 60000 + ' minutes later');
+  const t1 = t0 + 2 * 3600000; let made = 0, last = null;
+  for (let i = 0; i <= PER_IP.reg[0]; i++) { const b = await from('9.9.9.9', '/api/register/begin', { name: 'User' + i }, t1 + i); last = await from('9.9.9.9', '/api/register/finish', passkey().create(b.json.challenge), t1 + i); if (last.status === 200) made++; }
+  ok(made === PER_IP.reg[0] && last.status === 429, PER_IP.reg[0] + ' accounts from one address in an hour, not one more: ' + made + ', ' + JSON.stringify(last.json));
+  const b = await from('9.9.9.9', '/api/register/begin', { name: 'Later' }, t1 + PER_IP.reg[1]); ok((await from('9.9.9.9', '/api/register/finish', passkey().create(b.json.challenge), t1 + PER_IP.reg[1])).status === 200, 'an hour later: again');
+  // the challenges nobody answered do not pile up
+  ok([...st.m.keys()].filter((k) => k.startsWith('h:')).length <= 2, 'the unanswered challenges of two hours ago are gone: ' + [...st.m.keys()].filter((k) => k.startsWith('h:')).length);
+});
 await test('accounts: saved games are kept per account, checked, capped, and deleted with the account', async () => {
   const st = memStore(), acc = makeAccounts(st), a = await signUp(acc, 'Mia'), b = await signUp(acc, 'Ned');
   const get = async (t) => (await acc.api({ method: 'GET', path: '/api/games', token: t, query: {} })).json.games;
@@ -230,6 +253,24 @@ await test('referee: resignation, time, and nothing rated before the first turn'
   ok(tick(ref, 10000 + AWAY_MS) && ref.result.why === 'time' && ref.result.w === 1, 'away from a count for too long: lost');
   ok(deadline(ref) === ref.result.at + KEEP_MS, 'a finished game is kept for an hour');
 });
+await test('referee: a sealed turn is not taken back: no count for a player whose move is sealed; a move held back loses', async () => {
+  const sealed = async () => { const ref = fresh(), pl = players(ref); await pl.turn(12, 7, 5000);
+    pl.seal(0, 6); await step(ref, 0, pl.P[0], 6000, E.make(5)); pl.seal(1, 8); await step(ref, 1, pl.P[1], 7000, E.make(5)); return [ref, pl]; };
+  let [ref, pl] = await sealed();
+  pl.reveal(0); await step(ref, 0, pl.P[0], 7100, E.make(5)); ok(ref.rev[0] && !ref.rev[1], 'the host revealed its move');
+  // the guest has seen it. Instead of revealing its own it asks for a count, then says a count ended and play resumed
+  pl.P[1].sc = { k: 1, v: 0, d: '', ok: false }; await step(ref, 1, pl.P[1], 7200, E.make(5));
+  ok(!ref.count && ref.seal[1] && ref.rev[0], 'no count opens for a player whose move is sealed');
+  pl.P[1].sc = null; pl.P[1].ep = 1; await step(ref, 1, pl.P[1], 7300, E.make(5)); ok(ref.ep === 0 && ref.seal[1] && ref.k === 1, 'and there is no resumption without a count');
+  ok(deadline(ref) === 7000 + REVEAL_MS && !tick(ref, 7000 + REVEAL_MS - 1) && !ref.result, 'the alarm: the time to reveal, from the second seal: ' + deadline(ref));
+  ok(tick(ref, 7000 + REVEAL_MS) && ref.result.why === 'time' && ref.result.w === 0, 'the player who held its move back loses on time: ' + JSON.stringify(ref.result));
+  [ref, pl] = await sealed();
+  pl.reveal(0); await step(ref, 0, pl.P[0], 7100, E.make(5)); pl.reveal(1); await step(ref, 1, pl.P[1], 7000 + REVEAL_MS - 1, E.make(5)); ok(ref.k === 2 && !ref.result, 'a reveal within the time plays the turn');
+  [ref, pl] = await sealed();
+  ok(tick(ref, 7000 + REVEAL_MS) && ref.result.w === null, 'neither revealed: nothing is rated');
+  ref = fresh(); pl = players(ref); await pl.turn(12, 7, 5000); pl.seal(0, 6); await step(ref, 0, pl.P[0], 6000, E.make(5));
+  pl.P[1].sc = { k: 1, v: 0, d: '', ok: false }; await step(ref, 1, pl.P[1], 6500, E.make(5)); ok(ref.count && !ref.seal[0], 'a player who has not sealed may ask for a count: the other seal is void');
+});
 
 // ---------- a rated game through the room logic: two connections, as the platform holds them ----------
 await test('room: a rated game from pairing to the new ratings; a casual game has no referee', async () => {
@@ -318,6 +359,61 @@ await test('room and accounts: the games in progress are listed while they last,
   ok(L.map((x) => x.code).join(' ') === 'cccccc dddddd bbbbbb aaaaaa', 'the highest rated first, the unrated last: ' + L.map((x) => x.code).join(' '));
   await acc.live({ code: 'bbbbbb', info: null });
   ok((await list(t0 + 10)).length === 3 && (await list(t0 + LIVE.ms + 6)).length === 0 && ![...st.m.keys()].some((k) => k.startsWith('v:')), 'an entry goes when its room says so, or after ' + LIVE.ms / 3600000 + ' hours');
+});
+await test('accounts: the list of games in progress holds no more than LIVE.max; a rated game takes the place of a casual one', async () => {
+  const st = memStore(), acc = makeAccounts(st), code = (i) => ('00000' + i.toString(36)).slice(-6), n = () => [...st.m.keys()].filter((k) => k.startsWith('v:')).length;
+  const put = (a, c, rated) => a.live({ code: c, now: 1e12, info: { size: 9, rule: 'D', tc: null, rated, name: ['a', 'b'], rt: [null, null] } });
+  for (let i = 0; i < LIVE.max; i++) await put(acc, code(i), 0);
+  await put(acc, 'zzzzzz', 0); ok(n() === LIVE.max && !st.m.has('v:zzzzzz'), 'full: one more casual game is not listed');
+  st.m.delete('v:' + code(3)); await put(acc, code(3), 0); ok(st.m.has('v:' + code(3)), 'a game already listed is written again');
+  await put(acc, 'rrrrrr', 1); ok(n() === LIVE.max && st.m.has('v:rrrrrr') && !st.m.has('v:' + code(0)), 'a rated game takes the place of a casual one');
+  await acc.live({ code: code(5), info: null }); await put(acc, 'zzzzzz', 0); ok(st.m.has('v:zzzzzz') && n() === LIVE.max, 'a place that came free is taken');
+  const again = makeAccounts(st); await put(again, 'yyyyyy', 0); ok(!st.m.has('v:yyyyyy') && n() === LIVE.max, 'a server that starts again counts what the store holds');
+  // the list made for one reader serves the readers of the next seconds, until a game comes or goes
+  let reads = 0; const list0 = st.list; st.list = (pre) => { reads++; return list0(pre); };
+  const list = async (now) => (await acc.api({ method: 'GET', path: '/api/live', query: {}, now })).json.games;
+  ok((await list(1e12 + 10)).length === LIVE.top && reads === 1, 'the list shows ' + LIVE.top);
+  await list(1e12 + 20); await list(1e12 + 10 + LIVE.cache - 1); ok(reads === 1, 'read once for the readers of the next seconds: ' + reads);
+  await list(1e12 + 10 + LIVE.cache); ok(reads === 2, 'and again after them');
+  await acc.live({ code: 'rrrrrr', info: null }); ok(!(await list(1e12 + 10 + LIVE.cache + 1)).some((g) => g.code === 'rrrrrr') && reads === 3, 'a game that ended is off the list at once');
+});
+
+// ---------- the engine's module, called as a page with a mistake in it would call it ----------
+await test('engine: a call that names no point of the board is refused, and the module goes on answering', async () => {
+  const bytes = fs.readFileSync(path.join(HERE, '..', 'worker', 'src', 'engine.wasm'));
+  const X = new WebAssembly.Instance(new WebAssembly.Module(bytes), {}).exports, P = [0, 1, 2].map((i) => X.sgo_buf(i));
+  // (the views are made anew for each use: the module's memory can grow, which detaches the old ones)
+  const K = () => new Int8Array(X.memory.buffer, P[0], 81), hdr = () => new Int32Array(X.memory.buffer, P[2], 4), empty = () => K().every((x) => x === 0);
+  const fresh = () => { K().fill(0); new Int16Array(X.memory.buffer, P[1], 81).fill(0); hdr().set([1, 0, 0, 0]); };
+  fresh(); ok(X.sgo_turn(9, 81, -1, 20, 0) === -2 && X.sgo_turn(9, 4, 5000, 20, 1) === -2 && empty() && hdr()[0] === 1, 'a move off the board: no turn is played');
+  X.sgo_place_joint(9, 1, 81, 3, 20); ok(empty(), 'nor are stones placed');
+  ok(X.sgo_conflict_why(9, 81, 20) === 256 * 5 && X.sgo_conflict_why(9, -3, 20) === 256 * 5 && X.sgo_stone_trapped_any(9, 400, 1) === 0 && X.sgo_legal_policy(9, 1, 81) === 0, 'a point off the board: the questions about it answer "nothing"');
+  X.sgo_features(9, 16); X.sgo_features(9, -1); ok(X.sgo_cap(40) === X.sgo_cap(19) && X.sgo_cap(19) === 500, 'a leaf slot or a side the module has no room for');
+  const h = X.sgo_search_begin(9, 20, 8, 4, -1, -1), k = X.sgo_search_collect(h); X.sgo_search_apply(h, k + 3); X.sgo_search_apply(h, 99); X.sgo_search_apply(h, -1);
+  ok(k > 0 && X.sgo_search_done(h) === 0, 'a net\'s answer for another count of leaves than the round\'s is ignored'); X.sgo_search_free(h);
+  fresh(); ok(X.sgo_turn(9, 40, 41, 20, 1) >= 0 && K()[40] === 1 && K()[41] === 2 && hdr()[0] === 2 && X.sgo_margin(9) === 0, 'and after all that the module still plays a turn and counts');
+  // the page's binding refuses the same before the module is asked
+  const g = E.make(9).newGame(); let threw = 0;
+  for (const f of [() => E.make(9).turn(g, 81, -1, 20), () => E.make(9).turn(g, 1.5, -1, 20), () => E.make(9).placeJoint(g.k, g.s, 1, -2, 3, 20), () => E.make(9).conflictKind(g.k, 81, 20), () => E.make(20), () => E.make(1)]) { try { f(); } catch (e) { if (e instanceof RangeError) threw++; } }
+  ok(threw === 6 && g.next === 1, 'the binding throws a RangeError for each: ' + threw);
+});
+
+// ---------- the site's service worker (web/sw.js, as built), run here over a cache made of maps ----------
+await test('the service worker: a new build drops the page of the build before, and the files the site no longer serves', async () => {
+  const src = fs.readFileSync(path.join(HERE, '..', 'web', 'sw.js'), 'utf8'), on = {}, store = new Map(), waits = [];
+  const cacheOf = (name) => { if (!store.has(name)) store.set(name, new Map()); const m = store.get(name);
+    return { keys: async () => [...m.keys()].map((u) => ({ url: u })), delete: async (r) => m.delete(r.url), put: async (r, v) => { m.set(typeof r === 'string' ? 'https://sgo.example' + r : r.url, v); }, match: async (r) => m.get(typeof r === 'string' ? 'https://sgo.example' + r : r.url), addAll: async () => {} }; };
+  const caches = { open: async (n) => cacheOf(n), keys: async () => [...store.keys()], delete: async (n) => store.delete(n) };
+  const self = { addEventListener: (k, f) => { on[k] = f; }, skipWaiting: async () => {}, clients: { claim: async () => {} } };
+  new Function('self', 'caches', 'location', 'URL', 'fetch', src)(self, caches, { origin: 'https://sgo.example' }, URL, async () => { throw new Error('offline'); });
+  const served = JSON.parse(/var SERVED = (\[.*?\]);/.exec(src)[1]), ver = /var VERSION = '([0-9a-f]{12})'/.exec(src)[1];
+  ok(served.includes('/icons/icon-192.png') && served.some((f) => /^\/nets\/g48(\.q8)?\.txt$/.test(f)) && served.every((f) => /^\/(nets|fonts|icons)\//.test(f)), 'the build names the files it serves: ' + served.length);
+  await (await caches.open('sgo-page-000000000000')).put('/', 'old'); await (await caches.open('sgo-page-' + ver)).put('/', 'new'); await (await caches.open('another-cache')).put('/', 'x');
+  const files = await caches.open('sgo-files-v1'); await files.put('/nets/g48.q8.txt', 'kept'); await files.put('/icons/icon-192.png', 'kept'); await files.put('/nets/g7-gone.txt', 'old'); await files.put('/fonts/old.woff2', 'old');
+  on.activate({ waitUntil: (p) => waits.push(p) }); await Promise.all(waits);
+  ok(!store.has('sgo-page-000000000000') && store.has('sgo-page-' + ver) && store.has('another-cache'), 'the page of the build before is gone; this build\'s stays');
+  const left = (await files.keys()).map((r) => new URL(r.url).pathname).sort().join(' ');
+  ok(left === '/icons/icon-192.png /nets/g48.q8.txt', 'the files no longer served are gone, the others stay: ' + left);
 });
 
 // ---------- the count's playouts (src/coach.js): one eye is no life ----------

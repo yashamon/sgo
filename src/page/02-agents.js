@@ -21,7 +21,8 @@
   function setPrefsFor(rule, size, opp) { // the setup follows the game on view
     var p = st.prefs; p.size = size; p.rule = 'D'; p.opp = findAgent('D', opp, size).id;
   }
-  // off 9x9 the nets do not play and nothing is rated: the Monte Carlo agents, up to a budget the side allows
+  // off 9×9 nothing is rated. A side with a line of nets of its own (NETS, below) has those; the others have the Monte
+  // Carlo agents, up to a budget the side allows
   var MC_ALL = [{ id: 'mc3277', kind: 'mc', budget: 3277 }, { id: 'mc819', kind: 'mc', budget: 819 }, { id: 'mc205', kind: 'mc', budget: 205 },
     { id: 'mc26', kind: 'mc', budget: 26 }, { id: 'mc3', kind: 'mc', budget: 3 }, { id: 'random', kind: 'mc', budget: 0 }];
   var MAXBUDGET = { 5: 3277, 7: 3277, 11: 819, 13: 819, 19: 205 }, PLAYOUT_MS = { 5: 0.07, 7: 0.2, 9: 0.5, 11: 0.9, 13: 1.6, 19: 6.3 };

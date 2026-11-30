@@ -106,10 +106,13 @@ struct P { c: u32, relu: u32 };
     return a;
   }
   async function create(zn, maxBatch, side) {
-    side = side || 9;
-    var SH = shaders(side), CONV = SH.CONV, GPOOL = SH.GPOOL, DENSE = SH.DENSE, ADDV = SH.ADDV, ASM = SH.ASM, N = SH.N, NA2 = SH.NA2;
     var a = await adapter(); if (!a) return null;
-    var dev = await a.requestDevice(); var lost = false; dev.lost.then(function () { lost = true; });
+    var dev = await a.requestDevice();
+    try { return build(a, dev, zn, maxBatch, side || 9); } catch (e) { try { dev.destroy(); } catch (x) {} throw e; } // (a net that cannot be written gives its device back)
+  }
+  function build(a, dev, zn, maxBatch, side) {
+    var SH = shaders(side), CONV = SH.CONV, GPOOL = SH.GPOOL, DENSE = SH.DENSE, ADDV = SH.ADDV, ASM = SH.ASM, N = SH.N, NA2 = SH.NA2;
+    var lost = false; dev.lost.then(function () { lost = true; });
     var hdr = new Int32Array(zn.buffer.slice(zn.byteOffset, zn.byteOffset + 32)), cin = hdr[0], ch = hdr[1], nblk = hdr[2], gpe = hdr[3], gch = hdr[4], hc = hdr[5], vh = hdr[6];
     var W = ZNet.weights(zn), o = 0; // float32, from either format of the file (znet.js)
     var SU = GPUBufferUsage.STORAGE, CD = GPUBufferUsage.COPY_DST, CS = GPUBufferUsage.COPY_SRC;

@@ -1,5 +1,5 @@
 // The nets (needs web/nets/): a game against g48, the coach of assisted mode, the review and the analysis; a 19×19 net.
-const { ok, has, until, sleep, open, msg, rows, click, free, play } = require('./lib.cjs');
+const { ok, has, until, sleep, open, msg, rows, click, free, play, newBot } = require('./lib.cjs');
 module.exports = {
   'a turn against g48; the coach rates a move; review and analysis after the game': async (t) => {
     const p = await open(t);
@@ -13,11 +13,55 @@ module.exports = {
     for (const j of [22, 58]) { const r = await rows(p), k = await free(p, [j]); await click(p, k); await click(p, k); await until(async () => (await rows(p)) > r, 'a turn', 180000); }
     await p.locator('#endbtn').click(); await until(async () => /Click a group/.test(await p.locator('#sc-body').innerText()), 'the count', 120000);
     has(await p.locator('#sc-body').innerText(), /The net g48 played the position out \d+ times|marked as random playouts judge them/, 'the count says who judged (the net, or the playouts alone when the net took over twenty seconds)');
-    await p.locator('#sc-agree').click(); await sleep(800);
-    if (!/Game over/.test(await msg(p))) return; // the net did not agree to the count: nothing more to check here
+    await p.locator('#sc-agree').click(); await until(async () => /Game over/.test(await msg(p)), 'the count as the site marked it is agreed: the game is over');
     await p.locator('#reviewbtn').click(); await sleep(1000);
     await p.locator('#rp-prev').click(); await sleep(300);
-    if (await p.locator('#anabtn').isVisible()) { await p.locator('#anabtn').click(); await until(async () => /%/.test(await p.locator('#ana').innerText()), 'the analysis', 240000); }
+    ok(await p.locator('#anabtn').isVisible(), 'a finished 9×9 game offers the analysis');
+    await p.locator('#anabtn').click(); await until(async () => /%/.test(await p.locator('#ana').innerText()), 'the analysis', 240000);
+  },
+  'on a GPU the opponent\'s net and the coach\'s are held together: asking the coach while the bot thinks does not stop the GPU': async (t) => {
+    // a GPU of the test's own: every net made on it is noted, with each device given back; a round on a device given back fails, as on a real one
+    const p = await open(t, { init: () => {
+      window.ZGPU_TEST_MS = 1e9; window.__gpu = { made: [], gone: [] };
+      const fake = { adapter: async () => ({}), create: async (zn, mb, side) => { side = side || 9; const N = side * side, id = window.__gpu.made.push(side) - 1; let dead = false;
+        return { gpu: true, side, maxBatch: mb, destroy: () => { dead = true; window.__gpu.gone.push(id); },
+          run: (x, nb) => new Promise((res, rej) => setTimeout(() => (dead ? rej(new Error('the device was destroyed')) : res({ logits: new Float32Array(nb * 2 * (N + 1)), value: new Float32Array(nb) })), 30)) }; } };
+      Object.defineProperty(window, 'ZGpu', { configurable: true, get: () => fake, set: () => {} }); // (the page's own is not taken)
+    } });
+    const gpu = () => p.evaluate(() => ({ made: window.__gpu.made.length, gone: window.__gpu.gone.filter((id) => id > 0).length })), toast = () => p.locator('#toast').innerText().catch(() => '');
+    await p.locator('#new-open').click(); await p.locator('#size-9').click();
+    await until(async () => (await p.locator('#ladder button[data-id="g48+"]').count()) === 1, 'the GPU is found: g48+ is offered');
+    await p.locator('#ladder button[data-id="g16"]').click(); if ((await p.locator('#t-train').getAttribute('aria-pressed')) !== 'true') await p.locator('#t-train').click();
+    await p.locator('#new').click(); await sleep(300);
+    // each turn: a point is selected, the coach is asked, and the move is played at once: the coach's search of that
+    // question goes on while the bot thinks about the next turn
+    for (const j of [40, 22, 58]) { const r = await rows(p), k = await free(p, [j]); await click(p, k); await p.locator('#ask').click(); await sleep(150); await click(p, k);
+      await until(async () => (await rows(p)) > r, 'a turn against g16 on the GPU', 60000); }
+    let g = await gpu(); ok(g.made === 3 && g.gone === 0, 'two nets are on the GPU (after the probe\'s), and neither was taken from under the other: ' + JSON.stringify(g));
+    ok(!/GPU stopped/.test(await toast()), 'the GPU did not "stop"');
+    // a third net takes the place of the one used longest ago, once its rounds are back
+    await p.locator('#new-open').click(); await p.locator('#ladder button[data-id="g8"]').click(); await p.locator('#new').click(); await sleep(300);
+    const r1 = await rows(p), k1 = await free(p, [40]); await click(p, k1); await click(p, k1); await until(async () => (await rows(p)) > r1, 'a turn against g8', 60000);
+    g = await gpu(); ok(g.made === 4 && g.gone === 1, 'a third net: one of the two before is given back: ' + JSON.stringify(g));
+    await p.locator('#new-open').click(); ok((await p.locator('#ladder button[data-id="g48+"]').count()) === 1 && !/GPU stopped/.test(await toast()), 'and the GPU is still in use');
+  },
+  'a net whose 8-bit file is missing is read from the full file': async (t) => {
+    const p = await open(t); let asked = 0, full = 0;
+    await p.route('**/nets/g4.q8.txt', (r) => { asked++; return r.fulfill({ status: 404, body: 'not found' }); });
+    p.on('request', (r) => { if (/\/nets\/g4\.txt$/.test(r.url())) full++; });
+    await p.locator('#new-open').click(); await p.locator('#size-9').click(); await p.locator('#ladder button[data-id="g4"]').click(); await p.locator('#new').click();
+    const i = await free(p, [40]); await click(p, i);
+    await until(async () => (await rows(p)) === 1, 'the turn against the net', 120000);
+    ok(asked >= 1 && full >= 1, 'the 8-bit file was asked for (' + asked + '), then the full one (' + full + ')');
+  },
+  'the site offline: the service worker keeps the page, with its script, and a game against a bot plays': async (t) => {
+    const p = await open(t, { sw: true });
+    await p.evaluate(() => navigator.serviceWorker.ready); await p.reload(); // (the second load is the worker's)
+    await p.waitForFunction(() => !!navigator.serviceWorker.controller && /Turn \d/.test(document.getElementById('msg').textContent), null, { timeout: 30000 });
+    await p.context().setOffline(true); await p.reload();
+    await p.waitForFunction(() => /Turn \d|Game over|Loaded|Replay/.test(document.getElementById('msg').textContent), null, { timeout: 30000 });
+    ok(await p.evaluate(() => !!window.SGO_STANDALONE), 'the page came back with the site\'s script');
+    await newBot(p, { size: 5, bot: 'mc26' }); const r0 = await rows(p); await click(p, 12); await until(async () => (await rows(p)) > r0, 'a turn against a bot, offline');
   },
   'a 19×19 game against a net of the 19×19 line: its nets every fourth generation, unrated, no Monte Carlo agent; the net answers a move': async (t) => {
     const p = await open(t);

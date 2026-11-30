@@ -87,6 +87,29 @@ module.exports = {
     await W.locator('#watchdlg-close').click(); await W.locator('#on-status .on-unwatch').click();
     await until(async () => !/Watching/.test(await st(W).catch(() => '')) && /Turn 1/.test(await msg(W)) && (await W.locator('#pass').isVisible()), 'Stop watching: back to a game of one\'s own');
   },
+  'a move sealed before a reload stays this turn\'s move: no other can be chosen in its place': async (t) => {
+    const A = await open(t), B = await open(t); await pair(A, B, { size: 5 }); await turn(A, B, 12, 7);
+    await click(A, 6); await sleep(600); // A's move is sealed; B has not moved
+    await A.reload(); await until(async () => /playing/.test(await st(A).catch(() => '')), 'A is back in the game');
+    has(await msg(A), /You play B2 · waiting/, 'and its move is still the move of this turn');
+    await click(A, 8); await sleep(600); // (another point: before, this sealed a second move, and the game stopped as "a sealed move was changed")
+    await click(B, 16); await until(async () => (await rows(A)) === 2 && (await rows(B)) === 2, 'the turn is played');
+    const occ = (await board(A)).occ; ok(6 in occ && !(8 in occ), 'with the move sealed before the reload: ' + JSON.stringify(Object.keys(occ)));
+    ok(!/sealed move|stops here/.test(await st(A) + (await st(B)) + (await msg(B))), 'and nobody is accused');
+    await turn(A, B, 18, 2);
+  },
+  'a sealed turn is not taken back: a count asked for after the other move was revealed stops a casual game': async (t) => {
+    // B's page is changed: where it should reveal its sealed move, it asks for a count instead (it has seen A's move by then)
+    const A = await open(t), B = await open(t, { init: () => { const send = WebSocket.prototype.send; WebSocket.prototype.send = function (d) {
+      try { if (window.__hold && typeof d === 'string' && d.charAt(0) === '{') { const m = JSON.parse(d);
+        if (m.t === 'p' && m.p && m.p.rv && m.p.ck && m.p.rv.k === m.p.ck.k) { m.p.sc = { k: m.p.rv.k, v: 0, d: '', ok: false }; m.p.rv = null; d = JSON.stringify(m); } } } catch (e) {}
+      return send.call(this, d); }; } });
+    await pair(A, B, { size: 5 }); await turn(A, B, 12, 7);
+    await B.evaluate(() => { window.__hold = true; });
+    await click(A, 6); await click(B, 8);
+    await until(async () => /asked for a count after seeing your move/.test(await st(A)), 'A\'s page refuses the count and stops the game');
+    ok((await rows(A)) === 1 && (await A.locator('#scorebox').isHidden()), 'A is not taken into a count, and the turn is not played again: ' + (await rows(A)) + ' turns, ' + (await msg(A)));
+  },
   'the rules banner: a rule number shows its rule on hover and opens it in the rules sheet on a click': async (t) => {
     const H = await open(t), G = await open(t); await pair(H, G, { size: 5 });
     await turn(H, G, 1, 0); await turn(H, G, 5, 12); // the guest's stone in the corner is taken

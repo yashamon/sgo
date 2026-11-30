@@ -8,9 +8,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // a page of its own browser profile; opt: clock (fake timers, time still flows), clipboard, init (a script run first), path,
 // passkey (the page gets an authenticator of its own that makes and uses passkeys without asking), ctx (more options
-// of the browser context: its time zone, its language)
+// of the browser context: its time zone, its language), sw (the site's service worker is let in; the tests run without it)
 async function open(t, opt = {}) {
-  const c = await t.browser.newContext({ viewport: { width: 1300, height: 1000 }, serviceWorkers: 'block', permissions: opt.clipboard ? ['clipboard-read', 'clipboard-write'] : [], ...(opt.ctx || {}) });
+  const c = await t.browser.newContext({ viewport: { width: 1300, height: 1000 }, serviceWorkers: opt.sw ? 'allow' : 'block', permissions: opt.clipboard ? ['clipboard-read', 'clipboard-write'] : [], ...(opt.ctx || {}) });
   const p = await c.newPage(); p.errs = []; p.on('pageerror', (e) => p.errs.push(String(e)));
   if (opt.clock) await p.clock.install();
   if (opt.init) await p.addInitScript(opt.init);

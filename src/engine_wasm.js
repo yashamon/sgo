@@ -47,7 +47,9 @@ var SGOW = (function () {
     Rng.prototype.unit = function () { return this.next() / 4294967296; };
 
     var CACHE = {};
-    function make(n) { n = n | 0; return CACHE[n] || (CACHE[n] = makeSGO(n)); }
+    // (the module's buffers hold a board of side 19 at most; a call it cannot answer makes it stop for good, so what
+    // would do that is refused here: a side it has no room for, a move that is no point of the board)
+    function make(n) { n = n | 0; if (!(n >= 2 && n <= 19)) throw new RangeError('engine: no board of side ' + n); return CACHE[n] || (CACHE[n] = makeSGO(n)); }
     function makeSGO(n) {
       var N = n * n, NA = N + 1, NBR = [];
       for (var i = 0; i < N; i++) { var x = (i / n) | 0, y = i % n, a = []; if (x > 0) a.push(i - n); if (x + 1 < n) a.push(i + n); if (y > 0) a.push(i - 1); if (y + 1 < n) a.push(i + 1); NBR.push(a); }
@@ -55,6 +57,8 @@ var SGOW = (function () {
       function putG(g) { i8(P[0], N).set(g.k); i16(P[1], N).set(g.s); var h = i32(P[2], 4); h[0] = g.next; h[1] = g.streak; h[2] = g.ended ? 1 : 0; }
       function getG(g) { g.k.set(i8(P[0], N)); g.s.set(i16(P[1], N)); var h = i32(P[2], 4); g.next = h[0]; g.streak = h[1]; g.ended = !!h[2]; }
       function newGame() { return { k: new Int8Array(N), s: new Int16Array(N), next: 1, streak: 0, ended: false }; }
+      function mv(m) { if (!(m === -1 || (Number.isInteger(m) && m >= 0 && m < N))) throw new RangeError('engine: ' + m + ' is no move on this board (a point, or -1 to pass)'); }
+      function pt(i) { if (!(Number.isInteger(i) && i >= 0 && i < N)) throw new RangeError('engine: ' + i + ' is no point of this board'); }
       function copyGame(g) { return { k: g.k.slice(), s: g.s.slice(), next: g.next, streak: g.streak, ended: g.ended }; }
       var E = {
         size: n, make: make, EMPTY: 0, B: 1, W: 2, R: 3, N: N, NA: NA, PASS: N, CAP: X.sgo_cap(n), NBR: NBR, ORPHAN: 16, Rng: Rng,
@@ -62,20 +66,20 @@ var SGOW = (function () {
         newGame: newGame, copyGame: copyGame, _putG: putG,
         // one turn (-1: a pass; m0 Black, m1 White); `log`, when an array, receives what the rules did
         turn: function (g, m0, m1, place, log) {
-          putG(g); var len = X.sgo_turn(n, m0, m1, place, log ? 1 : 0);
-          if (len < 0) throw new Error('engine: the record of the turn is too long');
+          mv(m0); mv(m1); putG(g); var len = X.sgo_turn(n, m0, m1, place, log ? 1 : 0);
+          if (len < 0) throw new Error('engine: the turn was refused (' + len + ')'); // (-2: a move off the board; checked above, so not reached)
           getG(g); if (log) decode(i32(P[3], len), len, log);
         },
         placeJoint: function (K, S, t, m0, m1, place) {
-          putK(K); i16(P[1], N).set(S); X.sgo_place_joint(n, t, m0, m1, place);
+          mv(m0); mv(m1); putK(K); i16(P[1], N).set(S); X.sgo_place_joint(n, t, m0, m1, place);
           var k2 = i8(P[0], N), s2 = i16(P[1], N); for (var p = 0; p < N; p++) { K[p] = k2[p]; S[p] = s2[p]; }
         },
-        conflictKind: function (K, i, place) { putK(K); return X.sgo_conflict_why(n, i, place) & 255; },
-        conflictWhy: function (K, i, place) { putK(K); var r = X.sgo_conflict_why(n, i, place); return { k: r & 255, w: WHY[r >> 8] }; },
-        stoneTrappedAny: function (K, z, attacker) { putK(K); return !!X.sgo_stone_trapped_any(n, z, attacker); },
+        conflictKind: function (K, i, place) { pt(i); putK(K); return X.sgo_conflict_why(n, i, place) & 255; },
+        conflictWhy: function (K, i, place) { pt(i); putK(K); var r = X.sgo_conflict_why(n, i, place); return { k: r & 255, w: WHY[r >> 8] }; },
+        stoneTrappedAny: function (K, z, attacker) { pt(z); putK(K); return !!X.sgo_stone_trapped_any(n, z, attacker); },
         margin: function (K) { putK(K); return X.sgo_margin(n); },
         territory: function (K) { putK(K); X.sgo_territory(n); return new Int8Array(i8(P[9], N)); },
-        legalPolicy: function (K, c, i) { putK(K); return !!X.sgo_legal_policy(n, c, i); },
+        legalPolicy: function (K, c, i) { pt(i); putK(K); return !!X.sgo_legal_policy(n, c, i); },
         policyMoves: function (K, c) { putK(K); var cnt = X.sgo_policy_moves(n, c); return Array.from(i32(P[3], cnt)); },
         randomMove: function (K, c, rng) { putK(K); putR(rng); var m = X.sgo_random_move(n, c); getR(rng); return m; },
         playout: function (g, place, rng) { putG(g); putR(rng); var m = X.sgo_playout(n, place); getR(rng); return m; },
