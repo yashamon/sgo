@@ -1,0 +1,49 @@
+// The life and death puzzles of Training (src/page/08p-puzzles.js plays them; test/life.node.cjs checks every one).
+// The user is Black and moves alone: White only passes. Life is as src/life.js defines it.
+//   rows: the position, from the top row down ('.' empty, B, W, q a q-stone)
+//   kind 'judge':   mark every safe group; safe: one point of each safe group (the answer)
+//   kind 'capture': capture the groups of the points in mark within `moves` moves
+//   kind 'live':    make the groups of the points in mark alive within `moves` moves; no mark: any black group
+//   sol: a solution of `moves` moves, the least number there is
+var SGOP = [
+  { id: 'two-eyes', kind: 'judge', title: 'Two eyes', rows: ['.B.B.', 'BBBBB', '.....', 'WWWWW', '.WWWW'], safe: ['B4'],
+    text: 'Which groups are safe? A group is safe when the other side, moving alone, can never capture it. Click each safe group, then Check.',
+    after: 'The black group has two eyes. A white stone placed in either is captured at once. The white group has one eye: Black fills the outside, then the eye.' },
+  { id: 'one-eye', kind: 'capture', title: 'One eye', rows: ['.WB..', 'WWB..', 'BBB..', '.....', '.....'], mark: ['B4'], moves: 1, sol: ['A5'],
+    text: 'White only passes. Capture the marked group in one move.',
+    after: 'A stone placed on the last liberty captures, though it has no liberty itself (rule 4.5).' },
+  { id: 'three-in-a-row', kind: 'capture', title: 'One hole', rows: ['...WB', 'WWWWB', 'BBBBB', '.....', '.....'], mark: ['A4'], moves: 3, sol: ['A5', 'B5', 'C5'],
+    text: 'White only passes. Capture the marked group in three moves.',
+    after: 'One hole is not enough, however large. Three stones fill it, and the last one captures.' },
+  { id: 'vital-point', kind: 'live', title: 'The vital point', rows: ['...BW', 'BBBBW', 'WWWWW', '.....', '.....'], mark: ['A4'], moves: 1, sol: ['B5'],
+    text: 'White only passes. Make the marked group alive in one move. Alive: the group has two holes, and every point of each hole is next to it.',
+    after: 'The middle point cuts the hole into two eyes. A white stone placed in either is captured at once.' },
+  { id: 'bulky-five', kind: 'live', title: 'Five points', rows: ['BBBBBW.', 'B..BBW.', 'B...BW.', 'BBBBBW.', 'WWWWWW.', '.......', '.......'], mark: ['A7'], moves: 1, sol: ['C5'],
+    text: 'Make the marked group alive in one move.',
+    after: 'C5 is next to three points of the hole. It leaves a hole of three points and a hole of one, and every point of both is next to the group.' },
+  { id: 'square-four', kind: 'live', title: 'A square', rows: ['..BW.', '..BW.', 'BBBW.', 'WWWW.', '.....'], mark: ['C5'], moves: 2, sol: ['A5', 'B4'],
+    text: 'Make the marked group alive in two moves.',
+    after: 'Two stones on a diagonal leave two eyes. One move is not enough: a square hole has no vital point.' },
+  { id: 'wide-hole', kind: 'judge', title: 'A hole too wide', rows: ['..BWB..', '.BBWBBB', 'BBWWB..', '.BWWBBB', 'BBWWWWW', 'WWWWWWW', '.W.WWWW'], safe: ['E7', 'D7'],
+    text: 'Which groups are safe? Click each safe group, then Check.',
+    after: 'The black group on the right has two holes of two points, and every point of them is next to it. The black group on the left has a hole of three points in the corner, but the corner A7 is not next to the group: that hole does not count, and one eye is left. White has two eyes.' },
+  { id: 'bent-corner', kind: 'capture', title: 'The corner point', rows: ['..WB.', '.WWB.', 'WWBB.', '.WB..', 'WWB..'], mark: ['B4'], moves: 3, sol: ['B5', 'A4', 'A2'],
+    text: 'White only passes. Capture the marked group in three moves.',
+    after: 'The corner is not next to the white group. Black fills the other two points of the hole and leaves the corner empty: his stones keep it as their liberty. Then the eye.' },
+  { id: 'cross', kind: 'capture', title: 'A cross', rows: ['WWWWWWW', 'WW.WWWW', 'W...W.W', 'WW.WWWW', 'WWWWWWW', 'BBBBBBB', '.......'], mark: ['A7'], moves: 5, sol: ['C6', 'B5', 'D5', 'C4', 'F5'],
+    text: 'Capture the marked group in five moves.',
+    after: 'The center of the cross is not next to the white group. The four arms keep it as their liberty. A stone in the center would be lost with them.' },
+  { id: 'red-wall', kind: 'judge', title: 'A red stone in the wall', rows: ['.BW..', 'qBW..', '.BW..', 'BBW..', 'WWW..'], safe: ['B5'],
+    text: 'Which groups are safe? A q-stone (red) is a stone: its point is a liberty for no group, and it is never captured.',
+    after: 'The q-stone closes both eyes of the black group. So the group has two holes. The white wall has none.' },
+  { id: 'red-link', kind: 'judge', title: 'A red link', rows: ['.BW..', 'BBW..', 'qW...', 'BBW..', '.BW..'], safe: [],
+    text: 'Which groups are safe? Click each safe group, then Check.',
+    after: 'None. The q-stone joins nothing: each black half is a group of its own, with one eye. The next puzzle captures such halves.' },
+  { id: 'two-halves', kind: 'capture', title: 'Two halves', rows: ['.WB..', 'WWB..', 'qB...', 'WWB..', '.WB..'], mark: ['B4', 'B2'], moves: 2, sol: ['A5', 'A1'],
+    text: 'White only passes. Capture both marked groups in two moves.',
+    after: 'When the first half is removed, the q-stone next to it turns black (rule 5.2).' },
+  { id: 'corner-life', kind: 'live', title: 'Life in the corner', rows: ['.....', '.....', '.....', '.....', '.....'], mark: [], moves: 6, sol: ['B1', 'B2', 'A2', 'B3', 'B4', 'A4'],
+    text: 'The board is empty and White only passes. Build an alive group with six stones.',
+    after: 'Six stones and two eyes: eight points. No alive group is smaller, and only a corner allows it.' }
+];
+if (typeof module !== 'undefined' && module.exports) module.exports = SGOP;

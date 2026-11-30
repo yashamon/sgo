@@ -4,11 +4,11 @@
   // rv: null = the live view; k = the replay view, the display after turn k (0 = the empty board).
   // the keys of zen mode's buttons, as the options hold them (comboOf): what the page starts with, and their names
   var KEYS = { kRules: 'Alt+W', kAsk: 'Alt+A' }, KEY_NAMES = { kRules: 'What the rules did', kAsk: 'Ask coach' };
-  var st = { prefs: { rule: 'D', opp: 'g48', color: 'black', size: 9, stamps: false, area: false, train: false, rated: false, cyan: false, oneclick: true, anim: false, sound: false, banner: true, zen: true, kRules: 'Alt+W', kAsk: 'Alt+A', clock: 'none', pv: 2 }, game: null, zen: false, zenRules: false, vs: 'bot', pm: 'find', seq: 0, askLeft: 2, coach: null, review: null,
+  var st = { prefs: { rule: 'D', opp: 'g48', color: 'black', size: 9, stamps: false, area: false, train: false, rated: false, cyan: false, oneclick: true, anim: false, sound: false, banner: true, zen: true, kRules: 'Alt+W', kAsk: 'Alt+A', clock: 'none', pv: 2, puz: {} }, game: null, zen: false, zenRules: false, vs: 'bot', pm: 'find', seq: 0, askLeft: 2, coach: null, review: null,
     sel: -1, committed: null, aiReady: false, aiFrac: 0, animating: false, cursor: 40, kbd: false, hover: -1, rv: null, anim: 0 };
   var EMPTY_VIEW = { k: new Array(N).fill(0), s: new Array(N).fill(0), next: 1, ended: false };
   function loadSaved() { try { var raw = localStorage.getItem(KEY); return raw ? JSON.parse(raw) : null; } catch (e) { return null; } }
-  function snapGame() { var g = st.game; return g && !g.online ? { rule: g.rule, opp: g.agent.id, userColor: g.userColor, history: g.history.slice(), ended: g.ended, live: g.live, rv: st.rv, sid: g.sid || null, size: g.size, auto: g.auto ? 1 : 0, self: g.self ? 1 : 0,
+  function snapGame() { var g = st.game; return g && !g.online && !g.puzzle ? { rule: g.rule, opp: g.agent.id, userColor: g.userColor, history: g.history.slice(), ended: g.ended, live: g.live, rv: st.rv, sid: g.sid || null, size: g.size, auto: g.auto ? 1 : 0, self: g.self ? 1 : 0,
     resumes: (g.resumes || []).slice(), agreed: g.agreed || null, clock: g.clk ? { key: g.clk.key, my: Math.round(g.clk.my) } : null, time: g.reason === 'time' ? g.tloser : 0, resign: g.reason === 'resign' ? g.tloser : 0 } : null; }
   function save() { clearTimeout(saveT); try { localStorage.setItem(KEY, JSON.stringify({ prefs: st.prefs, game: snapGame() })); } catch (e) {} }
   var saveT = 0; function saveSoon() { clearTimeout(saveT); saveT = setTimeout(save, 250); } // while the replay slider is dragged: once, when it rests

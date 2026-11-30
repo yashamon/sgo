@@ -199,6 +199,9 @@ body.zen #fired, body.zen #coach { position: fixed; top: var(--zx-top, auto); bo
 .play { display: grid; gap: 6px; min-width: 0; }
 .bigbtn { width: 100%; min-height: 48px; font-size: 16px; }
 .widebtn { width: 100%; }
+.trainsub { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.trainsub[hidden] { display: none; }
+#train-open[aria-expanded="true"] { border-color: var(--good); }
 .foot { display: grid; gap: 8px; justify-items: end; text-align: right; align-self: end; color: var(--muted); font-size: 13px; }
 .foot p { margin: 0; } .foot a { color: var(--accent); }
 .donatebtn { min-height: 42px; padding: 8px 24px; font-size: 15px; }
@@ -377,6 +380,11 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .deadx { stroke: var(--accent); stroke-linecap: round; fill: none; pointer-events: none; }
 .scorebox p { margin: 4px 0; }
 .sc-acts { margin-top: 6px; }
+.puzmark { fill: none; stroke: var(--accent); stroke-width: 2.2; pointer-events: none; }
+.safemark { fill: none; stroke: var(--good); stroke-width: 3; pointer-events: none; }
+.puzbox .ok { color: var(--good); } .puzbox .no { color: var(--accent); }
+.newdlg #puz-list { max-height: 340px; }
+.glist .res .tick { color: var(--good); margin-left: 6px; }
 .bestring { fill: none; stroke: var(--good); stroke-width: 2.6; stroke-dasharray: 5 3; }
 .coachbtn { border-color: var(--good); }
 .fired { width: min(100%, var(--bw)); border: 1px solid var(--line); border-left: 3px solid var(--accent); background: var(--surface); border-radius: 8px; padding: 8px 12px; }
@@ -488,6 +496,7 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
     </div>
     <div class="fired" id="fired" hidden aria-live="polite"><p class="fired-head" id="fired-head"></p><ul class="fired-list" id="fired-list"></ul></div>
     <div class="fired coachbox scorebox" id="scorebox" hidden aria-live="polite"><p class="fired-head" id="sc-head"></p><div id="sc-body"></div><div class="loadrow sc-acts"><button type="button" id="sc-agree" class="btn primary">Agree</button><button type="button" id="sc-resume" class="btn">Resume play</button></div></div>
+    <div class="fired coachbox puzbox" id="puzbox" hidden aria-live="polite"><p class="fired-head" id="puz-head"></p><div id="puz-body"></div><div class="loadrow sc-acts"><button type="button" id="puz-check" class="btn primary" hidden>Check</button><button type="button" id="puz-retry" class="btn">Retry</button><button type="button" id="puz-next" class="btn">Next puzzle</button><button type="button" id="puz-all" class="btn" aria-haspopup="dialog">All puzzles</button></div></div>
     <div class="fired coachbox" id="coach" hidden aria-live="polite"><p class="fired-head" id="coach-head"></p><div id="coach-body"></div></div>
     <div class="fired coachbox" id="ana" hidden aria-live="polite"><p class="fired-head" id="ana-head"></p><div id="ana-body"></div></div>
     <div class="bar replay" id="replaybar" hidden>
@@ -510,6 +519,8 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 
   <section class="play" aria-label="Play">
     <button type="button" id="new-open" class="btn primary bigbtn" aria-haspopup="dialog">New game</button>
+    <button type="button" id="train-open" class="btn widebtn" aria-expanded="false" aria-controls="train-sub">Training</button>
+    <div class="trainsub" id="train-sub" hidden><button type="button" id="train-sandbox" class="btn">Sandbox</button><button type="button" id="train-puzzles" class="btn" aria-haspopup="dialog" title="Life and death puzzles: you move alone, White only passes">Puzzles</button></div>
     <button type="button" id="watch-open" class="btn widebtn" aria-haspopup="dialog" hidden>Watch a game</button>
     <p class="hint" id="on-status" aria-live="polite" hidden></p>
   </section>
@@ -607,7 +618,7 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
       <div class="loadrow"><button type="button" id="t-train" class="tog" aria-pressed="false" aria-labelledby="train-label">Off</button></div>
       <p class="hint" id="train-hint"></p>
     </div>
-    <div class="newgame" id="go-row"><button type="button" id="new" class="btn primary">Start game</button><button type="button" id="train-go" class="btn" title="Self play on the chosen board: you choose both moves of every turn. AI assist shows what the coach would play for each side.">Training</button><button type="button" id="on-seek" class="btn primary" hidden disabled>Find opponent</button><button type="button" id="on-create" class="btn primary" hidden disabled>Create game</button></div>
+    <div class="newgame" id="go-row"><button type="button" id="new" class="btn primary">Start game</button><button type="button" id="on-seek" class="btn primary" hidden disabled>Find opponent</button><button type="button" id="on-create" class="btn primary" hidden disabled>Create game</button></div>
     <p class="hint" id="on-status2" aria-live="polite" hidden></p>
     <details class="about" id="about-opps"><summary>About the opponents</summary><p class="note">The Elo values come from a depth ladder on 9×9: each agent played its neighbour on the ladder 96 games and the one after 32, fit by Bradley–Terry, with mc26 at 0, as in the paper. The random mover won 1 of 96 games against mc26, too few to place it. The nets g1–g48 are generations of one self-play line: a residual net of 10 blocks and 128 channels with global pooling, trained from scratch under these rules on a GPU, 56 generations in all. The Monte Carlo agents are the paper’s. The top of the ladder is far beyond them, so read the large numbers as rough: the gaps are measured between neighbours only, and the browser’s search, which evaluates several positions at a time, may play a little weaker than the ladder’s. The nets run the same 100-simulation search as on the ladder; when this browser has a fast GPU (WebGPU) they run on it, and g48+, the same net with 800 simulations, joins the list unrated; on a board seen earlier in the game they draw their move from the search visits instead of taking the most visited one. On 19×19 the nets of the 19×19 line play, every fourth generation and the last, unrated; on the other boards the Monte Carlo agents, unrated.</p></details>
   </div>
@@ -712,6 +723,14 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
       <div id="don-btc-qr" class="qrbox"></div>
       <p class="hint">Bitcoin only, sent on the Bitcoin network. The sender pays the network’s fee.</p>
     </div>
+  </div>
+</dialog>
+<dialog id="puzdlg" class="sheet newdlg" aria-labelledby="puzdlg-title">
+  <div class="sheet-head"><h2 id="puzdlg-title">Puzzles</h2><button type="button" id="puzdlg-close" class="btn">Close</button></div>
+  <div class="sheet-body setup">
+    <p class="hint">Life and death. You are Black and move alone: White only passes. A group is safe when the other side, moving alone, can never capture it. It is safe when it is alive: it has two holes, and every point of each hole is next to it.</p>
+    <ol class="glist" id="puz-list"></ol>
+    <p class="hint" id="puz-note"></p>
   </div>
 </dialog>
 <dialog id="boarddlg" class="sheet newdlg" aria-labelledby="boarddlg-title">
@@ -819,6 +838,9 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 </script>
 <script id="sgo-zgpu">
 /*ZGPU*/
+</script>
+<script id="sgo-life">
+/*LIFE*/
 </script>
 <script id="sgo-coach" type="text/plain">
 /*COACH*/

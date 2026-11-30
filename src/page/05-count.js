@@ -143,8 +143,8 @@
   function countText(d) { var n = (d || []).length; return n === 0 ? 'no stones' : n === 1 ? 'one stone' : n + ' stones'; }
   function renderScore() {
     var g = st.game, box = $('scorebox'), sc = g && g.scoring;
-    $('endbtn').hidden = !(g && g.live && !g.watch && !g.ended && !sc);
-    var rb = $('resign'); rb.hidden = !(g && g.live && !g.watch && !g.self && !g.ended && !sc && (!g.online || (net.g && (net.g.oppPeer || net.g.oppMoves.length))));
+    $('endbtn').hidden = !(g && g.live && !g.watch && !g.puzzle && !g.ended && !sc);
+    var rb = $('resign'); rb.hidden = !(g && g.live && !g.watch && !g.self && !g.puzzle && !g.ended && !sc && (!g.online || (net.g && (net.g.oppPeer || net.g.oppMoves.length))));
     rb.textContent = st.resignArm ? 'Resign: sure?' : 'Resign'; rb.classList.toggle('armed', !!st.resignArm);
     $('endbtn').disabled = !(canAct() && (!g.online || net.oppHere));
     box.hidden = !sc || st.rv !== null; if (box.hidden) return;

@@ -1,5 +1,5 @@
 // Games against the bots: turns, the count, records, resignation, the clock, the page-thread fallback.
-const { ok, has, until, sleep, open, msg, rows, click, play, newBot, record, clockOf } = require('./lib.cjs');
+const { ok, has, until, sleep, open, msg, rows, click, play, newBot, sandbox, record, clockOf } = require('./lib.cjs');
 module.exports = {
   'a game, the count, the record and its reload': async (t) => {
     const p = await open(t); await newBot(p, { size: 5 });
@@ -15,9 +15,12 @@ module.exports = {
     await p.locator('#loadbtn').click(); await p.locator('#loadtext').fill(rec); await p.locator('#loadgo').click();
     await until(async () => /Loaded record/.test(await msg(p)), 'the record loaded back');
   },
-  'training: the user chooses both moves of a turn; the game is not saved; it comes back after a reload': async (t) => {
-    const p = await open(t); await p.locator('#new-open').click(); await p.locator('#vsseg [data-vs="bot"]').click();
-    await p.locator('#size-5').click(); await p.locator('#train-go').click(); await sleep(300);
+  'training, sandbox: the user chooses both moves of a turn; the game is not saved; it comes back after a reload': async (t) => {
+    const p = await open(t);
+    ok(!(await p.locator('#train-sub').isVisible()), 'the sub-buttons of Training are folded at first');
+    await p.locator('#train-open').click(); ok((await p.locator('#train-sandbox').isVisible()) && (await p.locator('#train-puzzles').isVisible()), 'Training opens Sandbox and Puzzles');
+    await p.locator('#new-open').click(); ok((await p.locator('#train-go').count()) === 0, 'no Training button in the New game dialog'); await p.locator('#newdlg-close').click();
+    await sandbox(p, 5);
     has(await msg(p), /Turn 1 · choose Black’s move/, 'Black is chosen first');
     ok(!(await p.locator('#ai').isVisible()), 'no opponent is thinking'); ok(!(await p.locator('#resign').isVisible()), 'nothing to resign');
     ok(await p.locator('#assist').isVisible(), 'the AI assist button'); ok(await p.locator('#assist').isDisabled(), 'which is for 9×9');

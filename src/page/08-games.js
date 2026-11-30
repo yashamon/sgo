@@ -1,7 +1,9 @@
   // ---------- games ----------
   // the records of a list of turns, each with the display after it; bad = the first turn that cannot be played (or -1)
-  function replay(rule, history, resumes) {
+  // init: the stones a game starts from (a puzzle), { k, s }
+  function replay(rule, history, resumes, init) {
     var place = placeOf(rule), h = S.newGame(), recs = [];
+    if (init) { h.k.set(init.k); h.s.set(init.s); }
     for (var u = 0; u < history.length; u++) {
       var t = history[u];
       if (h.ended) return { recs: recs, h: h, bad: u, why: 'the game had already ended after turn ' + u };
@@ -20,14 +22,14 @@
   // a game ended by agreement }
   function makeGame(rule, oppId, userColor, history, live, size, ex) {
     setSize(size || 9); ex = ex || {};
-    var r = replay(rule, history, ex.resumes); if (r.bad >= 0) return null;
+    var r = replay(rule, history, ex.resumes, ex.init); if (r.bad >= 0) return null;
     var g = { id: ++st.seq, rule: rule, size: NS, h: r.h, agent: findAgent(rule, oppId, NS), userColor: userColor, aiColor: S.opp(userColor), history: history.slice(),
       records: r.recs, view: { k: Array.from(r.h.k), s: Array.from(r.h.s), next: r.h.next, ended: r.h.ended }, ended: r.h.ended,
       reason: r.recs.length ? r.recs[r.recs.length - 1].reason : '', live: live, resumes: (ex.resumes || []).slice(), scoring: null, agreed: null };
     if (ex.agreed && ex.agreed.dead) { g.ended = true; g.reason = 'agreed'; g.agreed = { dead: ex.agreed.dead.slice(), margin: marginWith(g.view.k, ex.agreed.dead) }; }
     if (ex.time === 1 || ex.time === 2) { g.ended = true; g.reason = 'time'; g.tloser = ex.time; } // lost on time by that color
     if (ex.resign === 1 || ex.resign === 2) { g.ended = true; g.reason = 'resign'; g.tloser = ex.resign; } // given up by that color
-    g.clk = null;
+    g.clk = null; g.init = ex.init ? { k: Array.from(ex.init.k), s: Array.from(ex.init.s), next: 1, ended: false } : null;
     return g;
   }
   function resetTurn() { st.sel = -1; st.committed = null; st.aiReady = false; st.aiFrac = 0; st.animating = false; st.hover = -1; st.anim++; st.askLeft = ASK_MAX; st.coach = null; st.review = null; st.self0 = null; }
@@ -38,7 +40,8 @@
     if (!kept) sid = null; // the turns could not be played: an empty game, which is another game (the saved one is not written over)
     st.game = kept || makeGame(rule, oppId, userColor, [], true, size);
     st.game.sid = sid || newId(); st.game.created = (sid && savedById(sid) && savedById(sid).created) || Date.now();
-    st.game.auto = !!(ex && (ex.auto || ex.self)); // put up by the page itself, not asked for: zen mode does not begin in it (zenEnter); nor in a training game
+    st.game.auto = !!(ex && (ex.auto || ex.self || ex.puzzle)); // put up by the page itself, not asked for: zen mode does not begin in it (zenEnter); nor in a training game or a puzzle
+    if (ex && ex.puzzle) { st.game.puzzle = ex.puzzle; st.game.agent = { id: 'White', kind: 'self', elo: null }; } // a puzzle: the user moves alone (08p-puzzles.js)
     if (ex && ex.self) { st.game.self = true; st.game.agent = { id: 'self', kind: 'self', elo: null }; ana.side = 0; } // training: the user plays both colors
     resetTurn(); st.rv = null; $('record').hidden = true;
     var ck = ex && ex.clock, c0 = ck ? newClock(ck.key, false) : null; // the user's clock: it starts when the first turn here is played
@@ -61,8 +64,8 @@
     var p = st.prefs;
     startGame(p.rule, p.opp, prefColor(), [], null, p.size, { clock: { key: p.clock }, auto: auto === true });
   }
-  // training: self play. The user chooses Black's move, then White's; the turn is played here, with no opponent. The
-  // AI assist (the analysis of 04-coach.js) shows the coach's moves for the side being chosen.
+  // the sandbox of Training: self play. The user chooses Black's move, then White's; the turn is played here, with no
+  // opponent. The AI assist (the analysis of 04-coach.js) shows the coach's moves for the side being chosen.
   function startTraining() { var p = st.prefs; startGame(p.rule, p.opp, S.B, [], null, p.size, { self: true }); }
   function selfCommit(m) {
     var g = st.game;
@@ -92,12 +95,14 @@
   function clickPoint(i) {
     var g = st.game;
     if (g && g.scoring && st.rv === null) { toggleDead(i); return; }
+    if (g && g.puzzle && g.puzzle.P.kind === 'judge') { puzzleToggle(i); return; }
     if (!canAct() || i < 0 || g.view.k[i]) return;
     if (st.sel === i || (st.prefs.oneclick && !trainOK(g))) commit(i); // one-click moves; assisted mode keeps the selection, which Ask coach reads
     else { st.sel = i; drawCurrent(); drawHover(); renderMsg(); renderCoach(); }
   }
   function commit(m) {
     var g = st.game; if (!canAct()) return;
+    if (g.puzzle) { puzzleCommit(m); return; }
     if (g.self) { selfCommit(m); return; }
     st.committed = m; st.sel = -1;
     if (g.clk) clockMove(g.clk);
@@ -106,7 +111,7 @@
   }
 
   // ---------- replay ----------
-  function displayAt(k) { return k === 0 ? EMPTY_VIEW : st.game.records[k - 1].after; }
+  function displayAt(k) { return k === 0 ? st.game.init || EMPTY_VIEW : st.game.records[k - 1].after; }
   function shown() { return st.rv === null ? st.game.view : displayAt(st.rv); }
   function goto(k, step) { // show the display after turn k; step: animate a single step forward
     var g = st.game, n = g.records.length, prev = st.rv === null ? n : st.rv;

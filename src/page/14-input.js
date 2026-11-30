@@ -140,7 +140,17 @@
     $('resign').addEventListener('click', resign);
     document.addEventListener('visibilitychange', attended); window.addEventListener('focus', attended);
     $('new').addEventListener('click', function () { closeNew(); startFromPrefs(); });
-    $('train-go').addEventListener('click', function () { closeNew(); startTraining(); });
+    // Training, under New game: its two sub-buttons. Sandbox: self play. Puzzles: the list of the life and death puzzles
+    $('train-open').addEventListener('click', function () { var sub = $('train-sub'); sub.hidden = !sub.hidden; this.setAttribute('aria-expanded', String(!sub.hidden)); });
+    $('train-sandbox').addEventListener('click', startTraining);
+    $('train-puzzles').addEventListener('click', puzOpen);
+    $('puzdlg-close').addEventListener('click', function () { closeDlg($('puzdlg')); });
+    $('puzdlg').addEventListener('click', function (e) { if (e.target === this) closeDlg($('puzdlg')); });
+    $('puz-list').addEventListener('click', function (e) { var b = e.target.closest('button[data-puz]'); if (b) { closeDlg($('puzdlg')); startPuzzle(+b.getAttribute('data-puz')); } });
+    $('puz-check').addEventListener('click', puzzleCheck);
+    $('puz-retry').addEventListener('click', function () { var z = st.game && st.game.puzzle; if (z) startPuzzle(z.i); });
+    $('puz-next').addEventListener('click', function () { var z = st.game && st.game.puzzle; if (z) startPuzzle(z.i + 1); });
+    $('puz-all').addEventListener('click', puzOpen);
     $('assist').addEventListener('click', function () { ana.on = !ana.on; renderAna(); drawCurrent(); });
     $('vsseg').addEventListener('click', function (e) { var b = e.target.closest('[data-vs]'); if (b) { st.vs = b.getAttribute('data-vs'); if (st.vs === 'person') netNeed(); renderSetup(); renderOnline(); } });
     $('pmseg').addEventListener('click', function (e) { var b = e.target.closest('[data-pm]'); if (b) { st.pm = b.getAttribute('data-pm'); renderSetup(); renderOnline(); if (st.pm === 'join' && !$('on-code').disabled) $('on-code').focus(); } });

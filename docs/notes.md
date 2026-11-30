@@ -24,7 +24,8 @@ one example without rule 4.4 (rule A) to show a stage at work. A record that nam
 - `src/`: the page. `page.html` (layout, styles, rules sheet), `page/*.js` (the page code: one function, cut into
   files by section and joined by the build in the order of their names), `engine_wasm.js` and
   `wasm/engine.wasm` (the engine, built from `engine/`), `znet.js`, `zgpu.js` and `wasm/net.wasm` (the nets' forward
-  pass on the CPU and the GPU), `server.js` (the bots), `coach.js` (assisted and analysis modes). For the website:
+  pass on the CPU and the GPU), `server.js` (the bots), `coach.js` (assisted and analysis modes), `life.js` and `puzzles.js` (life and death: the alive sets, and the puzzles
+  of Training). For the website:
   `standalone.js` (the link to the game server, identity, offline cache of the nets; the build puts it into the
   site's page, so a page and its script are always of one build), `sw.js` (the service worker), `privacy.html`,
   `_headers`.
@@ -58,11 +59,12 @@ node tools/devserver.mjs        # then open http://localhost:8787 in two browser
 The browser tests play through the app: bot games, the count, records, resignation, the clock, options, the rules
 sheet, online play between two to four browsers (find opponent, invite, join, the invite link, the clock by the
 server's stamps, time-outs), accounts with passkeys and rated games (a virtual authenticator),
-a net game and the coach. They need Playwright once (`npm i -D playwright`, `npx playwright install chromium`).
+a net game and the coach, the sandbox and the puzzles. They need Playwright once (`npm i -D playwright`, `npx playwright install chromium`).
 
 ```
 node test/run.cjs               # all; a name selects (node test/run.cjs clock); --slow adds a three-minute test
 node test/server.test.mjs       # the server alone: Glicko-2, passkey checks, the referee (no browser needed)
+node test/life.node.cjs         # life and the puzzles (no browser needed; "Training: life and the puzzles")
 sh engine/test/run.sh src/wasm/engine.wasm      # the engine (needs Rust; see "The Rust engine")
 ```
 
@@ -229,12 +231,14 @@ is taken by keyboard extensions of browsers (there r reloads the page), and the 
 Alt+R and Alt+Z; a combination another program holds never reaches the page. The board's own keys and Esc are
 refused, and so is the other button's key. The browser tests run with the option off, except the tests of zen mode.
 
-Training (the button next to Start game) is self play: the user chooses both moves of every turn, Black's first, and the
+Training is a button under New game with two sub-buttons, Sandbox and Puzzles ("Training" below).
+
+The sandbox is self play on the board last chosen in New game: the user chooses both moves of every turn, Black's first, and the
 turn is played in the page (`selfCommit`, 08-games.js); no bot is asked, there is no clock and nothing to resign. The
 AI assist button turns the analysis of `coach.js` on in live play: the coach's moves for both sides and Black's
 winning chance, with the board showing the side whose move is being chosen. The coach follows the board side: on 9×9
 its net is g48, on 19×19 the last net of the 19×19 line (`coachNet`), with fewer simulations; the analysis of a
-finished 19×19 game uses it too. Assisted mode and the review stay on 9×9. A training game comes back after a reload
+finished 19×19 game uses it too. Assisted mode and the review stay on 9×9. A sandbox game comes back after a reload
 (`self` in the stored game) and is not kept among the saved games, whose records name an opponent.
 
 Zen mode begins only in a game the user started or resumed: New game, a game in progress that comes back when the
@@ -242,6 +246,38 @@ page loads, Resume, Play from here, a game online. The page also puts a fresh ga
 last chosen (g48 at first): when it loads with no game to resume, and when an online search, an online game or a game
 watched is left. Such a game (`auto` on the game) keeps the whole page: a click on its board plays and nothing else.
 Once it has a turn and the page is loaded again, it is a game resumed.
+
+## Training: life and the puzzles
+
+`src/life.js` is life as the Lean formalization of the paper defines it (`SgoLife.Alive`). A set of stones of one
+color, with q-stones, is alive when holes hold it up. A hole is a region of the points outside the set, closed, with
+only empty points and stones of the other color in it, one empty point at least. Every group of the set needs two
+holes with all of their points next to the group. A q-stone of the set needs its neighbors that are q-stones or stones
+of the color in the set, and a stone of the color next to it, or two holes of its own. `SGOL.alive(k, NBR, c)` returns
+the largest alive set of a color: it starts from all the stones and takes away what the definition refuses, until
+nothing changes.
+
+Two theorems of the formalization say what this is good for. The stones of an alive set are never captured while the
+other side moves alone, in any position (`alive_white_run`). Without q-stones, where every group has a liberty, the
+converse holds: a stone outside every alive set is captured by the other side alone, and all of them together
+(`SgoSolo.safe_iff_alive`, `converse_sgo`). So "safe" (the other side alone never captures it) and "alive" are the
+same there. With q-stones, or groups standing without a liberty, alive still implies safe, but not the reverse.
+
+The puzzles (`src/puzzles.js`, played by `src/page/08p-puzzles.js`) are life and death in this sense. The user is
+Black and moves alone: White only passes, so a move is a whole turn, played in the page. A puzzle starts from stones
+set on the board (`init` on the game; the replay starts there too). Three kinds: capture the marked groups within a
+number of moves; make the marked group alive within a number of moves (or, on an empty board, build an alive group);
+judge which groups are safe (a click marks a group, Check compares the marks with the alive sets of both colors). The
+puzzles solved are kept with the options (`prefs.puz`). A puzzle in progress is not kept: a reload leaves it.
+
+    node test/life.node.cjs      # needs no browser
+
+checks the module and the puzzles: the Lean examples; on random positions, that the set returned meets the
+definition word for word, for both colors, with and without q-stones; on random positions without q-stones where
+every group has a liberty (4×4 to 6×6), that every black stone outside the set is captured by White alone, by moves
+of the engine found by search; and for every puzzle, that its solution solves it, that no shorter one exists (every
+shorter sequence is tried), and that the groups outside the alive sets of a judge puzzle are captured by the other
+side alone.
 
 ## Donations
 

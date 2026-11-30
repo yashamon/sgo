@@ -29,7 +29,7 @@
   }
   function historyOf(rec) { var h = []; for (var i = 0; i + 1 < rec.moves.length; i += 2) h.push([rec.moves[i], rec.moves[i + 1]]); return h; }
   function persist(g) { // after each turn of a live game
-    if (!g || !g.live || !g.sid || !g.history.length || g.self) return; // (a training game is not kept among the saved games)
+    if (!g || !g.live || !g.sid || !g.history.length || g.self || g.puzzle) return; // (a training game or a puzzle is not kept among the saved games)
     var rec = recFor(g);
     if (acct.state === 'account') { rec.localOnly = false; localPut(rec); pushAcct(rec); }
     else { rec.localOnly = true; localPut(rec); renderGames(); }

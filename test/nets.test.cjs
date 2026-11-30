@@ -1,5 +1,5 @@
 // The nets (needs web/nets/): a game against g48, the coach of assisted mode, the review and the analysis; a 19×19 net.
-const { ok, has, until, sleep, open, msg, rows, click, free, play, newBot } = require('./lib.cjs');
+const { ok, has, until, sleep, open, msg, rows, click, free, play, newBot, sandbox } = require('./lib.cjs');
 module.exports = {
   'a turn against g48; the coach rates a move; review and analysis after the game': async (t) => {
     const p = await open(t);
@@ -20,8 +20,7 @@ module.exports = {
     await p.locator('#anabtn').click(); await until(async () => /%/.test(await p.locator('#ana').innerText()), 'the analysis', 240000);
   },
   'training on 9×9: AI assist shows the coach\'s moves for the side being chosen, turn after turn': async (t) => {
-    const p = await open(t); await p.locator('#new-open').click(); await p.locator('#vsseg [data-vs="bot"]').click();
-    await p.locator('#size-9').click(); await p.locator('#train-go').click(); await sleep(300);
+    const p = await open(t); await sandbox(p, 9);
     const a = p.locator('#assist'); ok((await a.isVisible()) && !(await a.isDisabled()), 'the AI assist button');
     ok(!(await p.locator('#ana').isVisible()), 'nothing shown before it is pressed');
     await a.click(); has(await a.innerText(), /AI assist on/, 'the button says it is on');
@@ -34,15 +33,14 @@ module.exports = {
     await a.click(); ok(!(await p.locator('#ana').isVisible()), 'off again');
   },
   'training on 19×19: AI assist asks the last net of the 19×19 line; back on 9×9 the coach\'s own net answers': async (t) => {
-    const p = await open(t); await p.locator('#new-open').click(); await p.locator('#vsseg [data-vs="bot"]').click();
-    await p.locator('#size-19').click(); await p.locator('#train-go').click(); await sleep(300);
+    const p = await open(t); await sandbox(p, 19);
     const a = p.locator('#assist'); ok((await a.isVisible()) && !(await a.isDisabled()), 'the AI assist button on 19×19');
     await a.click(); await until(async () => /winning chance/i.test(await p.locator('#ana').innerText()), 'the assist on 19×19', 300000);
     ok((await p.locator('#marks .anaspot.ab').count()) > 0, 'Black\'s moves on the board');
     ok(await p.evaluate(() => performance.getEntriesByType('resource').some((r) => /g31-19/.test(r.name))), 'the 19×19 net was fetched');
     await click(p, 180); await click(p, 200); await until(async () => (await rows(p)) === 1, 'a turn on 19×19');
     await until(async () => /AI assist · turn 2/i.test(await p.locator('#ana-head').innerText()) && /winning chance/i.test(await p.locator('#ana').innerText()), 'the assist at the second turn', 300000);
-    await p.locator('#new-open').click(); await p.locator('#size-9').click(); await p.locator('#train-go').click(); await sleep(300);
+    await sandbox(p, 9);
     await until(async () => /AI assist · turn 1/i.test(await p.locator('#ana-head').innerText()) && /winning chance/i.test(await p.locator('#ana').innerText()), 'the assist on 9×9 after 19×19', 240000);
   },
   'on a GPU the opponent\'s net and the coach\'s are held together: asking the coach while the bot thinks does not stop the GPU': async (t) => {

@@ -22,8 +22,8 @@
     }
     return coach.loaded;
   }
-  function trainOK(g) { return !!g && st.prefs.train && !g.online && !g.self && g.size === 9 && g.rule === 'D'; }
-  function reviewOK(g) { return !!g && !g.online && !g.self && g.size === 9 && g.rule === 'D' && (g.ended || !g.live) && g.history.length > 0 && (g.userColor === S.B || g.userColor === S.W); }
+  function trainOK(g) { return !!g && st.prefs.train && !g.online && !g.self && !g.puzzle && g.size === 9 && g.rule === 'D'; }
+  function reviewOK(g) { return !!g && !g.online && !g.self && !g.puzzle && g.size === 9 && g.rule === 'D' && (g.ended || !g.live) && g.history.length > 0 && (g.userColor === S.B || g.userColor === S.W); }
   function chance(q) { return Math.max(0, Math.min(1, (q + 1) / 2)); }
   function pct(q) { return Math.round(100 * chance(q)) + '%'; }
   function dropOf(qBest, q) { return Math.max(0, chance(qBest) - chance(q)); }
@@ -66,7 +66,7 @@
   // in live play too, as the AI assist: there it shows the side whose move is being chosen; in a simultaneous game good play is a mix of moves, so it shows the spread,
   // not one best move ----------
   var ana = { on: false, side: 0, pend: null, err: null };
-  function analysisOK(g) { return !!g && !g.online && (g.size === 9 || !!NETS[g.size]) && g.rule === 'D' && (g.ended || !g.live || !!g.self) && (g.records.length > 0 || !!g.self); }
+  function analysisOK(g) { return !!g && !g.online && !g.puzzle && (g.size === 9 || !!NETS[g.size]) && g.rule === 'D' && (g.ended || !g.live || !!g.self) && (g.records.length > 0 || !!g.self); }
   function anaK() { return st.rv === null ? st.game.records.length : st.rv; }
   function analyse() {
     var g = st.game; if (!ana.on || !analysisOK(g) || ana.pend) return;
