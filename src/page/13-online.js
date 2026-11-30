@@ -86,7 +86,7 @@
   // play as in a casual game; where the referee ends the game first (an abort, a time-out the page did not see, a
   // broken protocol), the page ends it by the referee's word. The ratings change by the referee's result alone. ----------
   function myUid() { var me = HOST && HOST.account.me(); return me ? me.uid : null; }
-  function ratedWanted() { var p = st.prefs; return !!(HOST && HOST.account.signedIn() && p.rated && p.clock !== 'none' && p.rule === 'D'); }
+  function ratedWanted() { var p = st.prefs; return !!(HOST && HOST.account.signedIn() && p.rated && p.clock !== 'none'); }
   function verdict(ref) {
     var g = net.g, game = st.game, me = g.role === 'host' ? 0 : 1, r = ref.result;
     if (game && game.online && !game.ended) {
@@ -410,7 +410,7 @@
   }
   function seekers() { // who looks for a game now, for the dialog
     var by = {}, n = 0, mine = net.g ? net.g.code : '';
-    net.lobby.forEach(function (x) { if (!x.q || x.code === mine) return; n++; var k = (x.rule !== 'D' ? 'rule ' + x.rule + ', ' : '') + x.size + '×' + x.size + (x.tc ? ', clock ' + x.tc : ', no clock') + (x.rt ? ', rated' : ''); by[k] = (by[k] || 0) + 1; });
+    net.lobby.forEach(function (x) { if (!x.q || x.code === mine) return; n++; var k = x.size + '×' + x.size + (x.tc ? ', clock ' + x.tc : ', no clock') + (x.rt ? ', rated' : ''); by[k] = (by[k] || 0) + 1; });
     return n ? 'Looking now: ' + Object.keys(by).map(function (k) { return k + (by[k] > 1 ? ' (' + by[k] + ')' : ''); }).join('; ') + '.' : 'Nobody else is looking right now: your search stays open until someone comes.';
   }
   function renderOnline() {
@@ -419,12 +419,12 @@
     $('on-create').disabled = !ready; $('on-seek').disabled = !ready; $('on-join').disabled = !ready; $('on-code').disabled = !ready;
     $('on-note').textContent = net.state === 'connecting' || net.state === 'idle' ? 'Connecting…'
       : net.state === 'none' ? (HOST ? 'Online play needs a connection to the game server.' : 'Online play needs this page open on claude.ai while signed in. Your opponent needs it shared with them (Share, invite by email) and to be signed in too.')
-      : st.pm === 'find' ? 'You are paired with the next player who looks for the same ' + (st.prefs.rule !== 'D' ? 'rule, ' : '') + 'board and clock' + (ratedWanted() ? ', rated, the nearest rating first. ' : '. ') + seekers()
+      : st.pm === 'find' ? 'You are paired with the next player who looks for the same board and clock' + (ratedWanted() ? ', rated, the nearest rating first. ' : '. ') + seekers()
       : st.pm === 'join' ? 'Type the code of a game, or pick an open game.'
       : HOST ? 'Create the game, then share its code. Anyone on this site can also pick it from the open games.'
       : 'Create the game, then share its code. Your opponent opens this same page, signed in to claude.ai, with it shared with them.';
     var status = '';
-    if (net.seek) status = 'Looking for an opponent · ' + (net.seek.rated ? 'rated · ' : '') + (net.seek.rule !== 'D' ? 'rule ' + net.seek.rule + ' · ' : '') + net.seek.size + '×' + net.seek.size + (net.seek.clock !== 'none' ? ' · clock ' + net.seek.clock : '') + '. <button type="button" class="ghostbtn on-cancel">Cancel</button>';
+    if (net.seek) status = 'Looking for an opponent · ' + (net.seek.rated ? 'rated · ' : '') + net.seek.size + '×' + net.seek.size + (net.seek.clock !== 'none' ? ' · clock ' + net.seek.clock : '') + '. <button type="button" class="ghostbtn on-cancel">Cancel</button>';
     else if (g && game && game.online) {
       if (!net.oppHere && !g.oppPeer && g.role === 'host') status = 'Your game <b class="gcode">' + g.code.toUpperCase() + '</b> is open. It starts when someone joins: share the code' + (HOST ? ', or the link. <button type="button" class="ghostbtn on-link">Copy invite link</button>' : '.');
       else if (!net.oppHere) status = 'Game ' + g.code.toUpperCase() + ' · ' + (g.role === 'guest' && !g.rule ? 'looking for the host…' : net.elsewhere ? 'open in another tab of yours; play it there.' : 'the opponent is away; the game waits.');
@@ -439,7 +439,7 @@
     var mine = g ? g.code : '';
     net.lobby.filter(function (x) { return x.code !== mine; }).forEach(function (x) {
       var who = x.acct ? x.acct.name + ' (' + (x.acct.rt && x.acct.rt[x.size] ? rtShow(x.acct.rt[x.size][0], x.acct.rt[x.size][1]) : '1500?') + ')' : (x.by && net.names[x.by]) || 'Someone';
-      html += '<li><div class="gm"><span class="res">' + esc(who) + (x.guest ? ' (guest)' : '') + '</span><span class="meta">Rule ' + x.rule + ' · ' + x.size + '×' + x.size + (x.tc ? ' · clock ' + esc(x.tc) : '') + (x.rt ? ' · rated' : '') + (x.q ? ' · looking for an opponent' : '') + ' · ' + x.code.toUpperCase() + '</span></div>' +
+      html += '<li><div class="gm"><span class="res">' + esc(who) + (x.guest ? ' (guest)' : '') + '</span><span class="meta">' + x.size + '×' + x.size + (x.tc ? ' · clock ' + esc(x.tc) : '') + (x.rt ? ' · rated' : '') + (x.q ? ' · looking for an opponent' : '') + ' · ' + x.code.toUpperCase() + '</span></div>' +
         '<div class="gacts"><button type="button" class="ghostbtn" data-join="' + x.code + '">Join</button></div></li>';
     });
     $('on-list').innerHTML = html || '<li class="empty">' + (ready ? 'No open games right now.' : 'Not connected.') + '</li>';

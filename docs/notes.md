@@ -14,6 +14,11 @@ SGo comes in three forms, built from the same source:
 
 On an iPhone or a desktop, open the website; it can be added to the home screen and then works offline against the bots.
 
+The game is the paper's rules, which the code calls rule D; the page does not name them. The paper's variants A and B
+(section 8) are not played: the page offers no choice of rule, a record of another rule is refused, saved games of
+those rules are not listed, and the game server takes rule D only. The engine keeps them: the rules sheet replays
+one example without rule 4.4 (rule A) to show a stage at work. A record that names no rule is read under D.
+
 ## Layout
 
 - `src/`: the page. `page.html` (layout, styles, rules sheet), `page/*.js` (the page code: one function, cut into
@@ -272,8 +277,9 @@ The net is fully convolutional: one file serves every board side, and the page g
 `src/wasm/net.c`, sides 3 to 19). Only the global pooling depends on the side (KataGo's `mean * (side - 14) / 10`).
 The engine's features and search already took any side.
 
-On 19×19 under rule D the opponents are three nets of the 19×19 line (generations 31, 16 and 4; files
-`nets/g31-19.txt` and so on) and the Monte Carlo agents. The 19×19 line is the same net, trained from scratch on
+On 19×19 under rule D the opponents are the nets of the 19×19 line: every fourth generation and the last (g4, g8,
+… g28, g31; files `nets/g31-19.txt` and so on). The Monte Carlo agents are not offered there: on 19×19 they take
+seconds a move and play far weaker. A saved 19×19 game against one of them resumes against g31. The 19×19 line is the same net, trained from scratch on
 19×19 by the 9×9 recipe; its training stopped at generation 31 and goes on later. The nets are unrated: there is no
 19×19 ladder yet. On the CPU a 19×19 net takes about six seconds a move on one core (100 simulations), less with
 the helper workers of more cores. The count of a 19×19 game is by random playouts, as on the other sides off 9×9;

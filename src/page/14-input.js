@@ -140,9 +140,6 @@
     $('pmseg').addEventListener('click', function (e) { var b = e.target.closest('[data-pm]'); if (b) { st.pm = b.getAttribute('data-pm'); renderSetup(); renderOnline(); if (st.pm === 'join' && !$('on-code').disabled) $('on-code').focus(); } });
     $('new-open').addEventListener('click', openNew);
     $('newdlg-close').addEventListener('click', closeNew);
-    $('rule-A').addEventListener('click', function () { choose({ rule: 'A' }); });
-    $('rule-B').addEventListener('click', function () { choose({ rule: 'B' }); });
-    $('rule-D').addEventListener('click', function () { choose({ rule: 'D' }); });
     SIZES.forEach(function (n) { $('size-' + n).addEventListener('click', function () { choose({ size: n }); }); });
     // the rules sheet: the header button, the link in the summary, and the rule numbers of the banner
     $('rules-open').addEventListener('click', function () { openSheet(); });
@@ -415,8 +412,6 @@
     });
   }
 
-  // ---------- rules A and B behind the flag ----------
-  function applyRulesFlag() { document.body.classList.toggle('allrules', allRules); }
   var toastTimer = 0;
   function inviteLink(code) { return location.origin + '/?join=' + code; }
   function copyText(text, msg) { // to the clipboard; where the browser refuses, the text is shown selected instead
@@ -424,11 +419,4 @@
     try { navigator.clipboard.writeText(text).then(function () { toast(msg); }, fallback); } catch (e) { fallback(); }
   }
   function toast(msg) { var el = $('toast'); el.textContent = msg; el.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(function () { el.hidden = true; }, 2600); }
-  function setAllRules(on) {
-    allRules = on; try { localStorage.setItem(FLAG_KEY, on ? '1' : '0'); } catch (e) {}
-    applyRulesFlag(); sheetDrawn = false; if (!on) setPrefsFor(st.prefs.rule, st.prefs.size, st.prefs.opp);
-    toast(on ? 'Rules A and B are shown.' : 'Rule D only.'); save(); renderSetup();
-  }
-  var titleClicks = [];
-  function titleClick() { var t = Date.now(); titleClicks = titleClicks.filter(function (x) { return t - x < 3000; }); titleClicks.push(t); if (titleClicks.length >= 5) { titleClicks = []; setAllRules(!allRules); } }
 

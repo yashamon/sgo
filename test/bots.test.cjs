@@ -166,6 +166,18 @@ module.exports = {
     ok(await q.locator('.foot a').isVisible(), 'the source line in the app too'); ok(!(await q.locator('#donate-open').isVisible()), 'no Donate button in the app');
     ok(await q.evaluate(() => sessionStorage.getItem('sgo-app') === '1'), 'remembered for the tab');
   },
+  'the paper\'s rules only: no choice of rule, no hidden flag; a record of another rule is refused, one without a rule loads': async (t) => {
+    const p = await open(t);
+    await p.locator('#new-open').click(); ok((await p.locator('#rule-field').count()) === 0, 'no choice of rule in New game'); await p.locator('#newdlg-close').click();
+    await p.evaluate(() => { const t = document.getElementById('arena-title'); for (let i = 0; i < 6; i++) t.click(); }); await sleep(300);
+    await p.keyboard.press('Escape'); await sleep(200); ok(!(await p.evaluate(() => document.body.classList.contains('allrules'))), 'quick clicks on the title show nothing more');
+    await p.locator('#loadbtn').click(); await p.locator('#loadtext').fill('SGo 5x5, rule A. Black: you. White: mc26.\n1 C3 B2'); await p.locator('#loadgo').click();
+    has(await p.locator('#loaderr').innerText(), /rule A, a variant of the paper that this site does not play/, 'rule A refused');
+    await p.locator('#loadtext').fill('SGo 5x5. Black: you. White: mc26.\n1 C3 B2\n2 B4 D2'); await p.locator('#loadgo').click();
+    await until(async () => /Loaded record/.test(await msg(p)), 'a record without a rule loads');
+    await p.locator('#copy').click().catch(() => {}); const rec = await p.evaluate(() => document.getElementById('record').value || '');
+    ok(!/rule/i.test(rec), 'and its copy names no rule');
+  },
   'the rules sheet opens with its diagrams, the citation closed': async (t) => {
     const p = await open(t); await p.locator('#rules-open').click(); await sleep(600);
     ok((await p.locator('#sheet-body svg').count()) >= 12, 'the diagrams'); ok((await p.locator('#sheet .cite.open').count()) === 0, 'the citation is closed');

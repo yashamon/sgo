@@ -5,9 +5,8 @@
     if (saved && saved.prefs) Object.keys(st.prefs).forEach(function (k) {
       if (saved.prefs.pv !== 2 && (k === 'oneclick' || k === 'anim' || k === 'pv')) return; // stored before these two changed their defaults: the new defaults apply
       if (saved.prefs[k] !== undefined) st.prefs[k] = saved.prefs[k]; });
-    if (!AGENTS[st.prefs.rule] || (!allRules && st.prefs.rule !== 'D')) st.prefs.rule = 'D';
-    applyRulesFlag(); $('arena-title').addEventListener('click', titleClick);
-    window.addEventListener('hashchange', function () { if (/(^#|[#&])allrules\b/.test(location.hash) && !allRules) setAllRules(true); });
+    st.prefs.rule = 'D'; // the paper's rules: the only rules played (A and B are gone)
+    try { localStorage.removeItem('sgo-arena-allrules'); } catch (e) {} // the old flag of rules A and B
     if (SIZES.indexOf(st.prefs.size) < 0) st.prefs.size = 9;
     Object.keys(KEYS).forEach(function (k) { var v = st.prefs[k]; if (typeof v !== 'string' || !v || v.length > 40) st.prefs[k] = KEYS[k]; });
     if (st.prefs.kRules === st.prefs.kAsk) { st.prefs.kRules = KEYS.kRules; st.prefs.kAsk = KEYS.kAsk; }

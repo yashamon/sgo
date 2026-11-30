@@ -164,7 +164,6 @@ body.zen #fired, body.zen #coach { position: fixed; top: var(--zx-top, auto); bo
 .st.b { background: radial-gradient(circle at 35% 30%, var(--stone-b-hi), var(--stone-b) 70%); }
 .st.w { background: radial-gradient(circle at 35% 30%, var(--stone-w-hi), var(--stone-w) 75%); box-shadow: inset 0 0 0 1px var(--stone-w-edge); }
 .st.q { background: radial-gradient(circle at 35% 30%, var(--q-hi), var(--q) 70%); }
-.st.lo { background: radial-gradient(circle at 35% 30%, var(--stone-w-hi), var(--stone-w) 75%); box-shadow: inset 0 0 0 1px var(--stone-w-edge); opacity: .45; }
 .legendbar { font-size: 13px; color: var(--muted); justify-content: flex-start; gap: 6px 18px; }
 .legendbar span { display: inline-flex; align-items: center; }
 .st.cy { background: radial-gradient(circle at 35% 30%, var(--cy-hi), var(--cy) 60%, var(--cy-lo)); }
@@ -307,7 +306,6 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 #board .coords text { font-family: var(--font-mono); font-size: 12px; fill: var(--grid); opacity: .8; text-anchor: middle; dominant-baseline: central; }
 .shade { fill: var(--stone-shadow); }
 .face.k2 { stroke: var(--stone-w-edge); stroke-width: .6; }
-.body.left { opacity: .42; }
 .stamp { font-family: var(--font-mono); font-size: 13px; font-weight: 500; text-anchor: middle; pointer-events: none; }
 .stamp.on1, .stamp.on3 { fill: var(--on-dark); }
 .stamp.on2 { fill: var(--on-light); }
@@ -449,9 +447,6 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .codein::placeholder { text-transform: none; }
 .newdlg .glist { max-height: 220px; }
 
-/* rule D is the game; rules A and B show only with the hidden flag (body.allrules) */
-body:not(.allrules) .allrules-only { display: none !important; }
-body.allrules .donly { display: none !important; }
 .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 20; padding: 10px 16px; border-radius: 10px; background: var(--fg); color: var(--bg); font-size: 14px; box-shadow: 0 10px 30px -10px var(--shadow); }
 </style>
 
@@ -510,7 +505,6 @@ body.allrules .donly { display: none !important; }
       <div class="rp-acts"><button type="button" id="anabtn" class="btn" aria-pressed="false" hidden>Analysis</button><button type="button" id="rp-play" class="btn" hidden>Play from here</button><button type="button" id="rp-live" class="btn" hidden>Back to game</button></div>
     </div>
     <div class="bar legendbar" id="legend" hidden>
-      <span id="lg-left"><i class="st lo"></i>left over from a standoff (rule D captures these)</span>
       <span id="lg-cy" hidden><i class="st cy"></i>a q-stone that blocks a capture (rules 4.2, 4.4)</span>
     </div>
     <div class="zenclock" id="zenclock" role="timer" aria-label="Time left" hidden><span class="zc" id="zc-op" hidden></span><span class="zc you" id="zc-my" hidden></span></div>
@@ -526,8 +520,8 @@ body.allrules .donly { display: none !important; }
   <section class="log" aria-label="Turns">
     <div class="log-head"><span class="label">Turns</span><span class="log-acts"><button type="button" id="reviewbtn" class="ghostbtn" hidden>Review game</button><button type="button" id="loadbtn" class="ghostbtn" aria-expanded="false" aria-controls="loadpanel">Load record</button><button type="button" id="copy" class="ghostbtn">Copy record</button></span></div>
     <div id="loadpanel" class="loadpanel" hidden>
-      <label for="loadtext" class="hint">Paste a record in the Copy record format, or choose a text file. The header line with the rule and the players is optional.</label>
-      <textarea id="loadtext" rows="6" spellcheck="false" placeholder="SGo 9x9, rule D. Black: you. White: g48.&#10;1 C3 F5&#10;2 C7 H5"></textarea>
+      <label for="loadtext" class="hint">Paste a record in the Copy record format, or choose a text file. The header line with the board and the players is optional.</label>
+      <textarea id="loadtext" rows="6" spellcheck="false" placeholder="SGo 9x9. Black: you. White: g48.&#10;1 C3 F5&#10;2 C7 H5"></textarea>
       <div class="loadrow">
         <button type="button" id="loadgo" class="btn primary">Load</button>
         <input type="file" id="loadfile" class="vh" accept=".txt,text/plain"><label for="loadfile" class="btn filebtn">Choose file</label>
@@ -578,15 +572,6 @@ body.allrules .donly { display: none !important; }
       <span class="label" id="open-label">Open games</span>
       <ol class="glist" id="on-list" aria-labelledby="open-label"></ol>
     </div>
-    <div class="field allrules-only" id="rule-field">
-      <span class="label" id="rule-label">Rule</span>
-      <div class="seg" role="radiogroup" aria-labelledby="rule-label">
-        <button type="button" role="radio" id="rule-A" aria-checked="true">A · three-tier</button>
-        <button type="button" role="radio" id="rule-B" aria-checked="false">B · one-tier</button>
-        <button type="button" role="radio" id="rule-D" aria-checked="false">D · A + cleanup</button>
-      </div>
-      <p class="hint" id="rule-hint"></p>
-    </div>
     <div class="field" id="size-field">
       <span class="label" id="size-label">Board</span>
       <div class="seg" role="radiogroup" aria-labelledby="size-label">
@@ -627,7 +612,7 @@ body.allrules .donly { display: none !important; }
     </div>
     <div class="newgame" id="go-row"><button type="button" id="new" class="btn primary">Start game</button><button type="button" id="on-seek" class="btn primary" hidden disabled>Find opponent</button><button type="button" id="on-create" class="btn primary" hidden disabled>Create game</button></div>
     <p class="hint" id="on-status2" aria-live="polite" hidden></p>
-    <details class="about" id="about-opps"><summary>About the opponents</summary><p class="note"><span class="donly">The Elo values come from a depth ladder on 9×9: each agent played its neighbour on the ladder 96 games and the one after 32, fit by Bradley–Terry, with mc26 at 0, as in the paper. The random mover won 1 of 96 games against mc26, too few to place it. The nets g1–g48 are generations of one self-play line: a residual net of 10 blocks and 128 channels with global pooling, trained from scratch under these rules on a GPU, 56 generations in all. The Monte Carlo agents are the paper’s. The top of the ladder is far beyond them, so read the large numbers as rough: the gaps are measured between neighbours only, and the browser’s search, which evaluates several positions at a time, may play a little weaker than the ladder’s.</span><span class="allrules-only">Under rules A and B only the Monte Carlo agents play, with the Elo values of the round-robin tournaments of those rules (random mover at 0); the nets learned rule D only.</span> The nets play 9×9 only and run the same 100-simulation search as on the ladder; when this browser has a fast GPU (WebGPU) they run on it, and g48+, the same net with 800 simulations, joins the list unrated; on a board seen earlier in the game they draw their move from the search visits instead of taking the most visited one. On the other boards the Monte Carlo agents play, unrated.</p></details>
+    <details class="about" id="about-opps"><summary>About the opponents</summary><p class="note">The Elo values come from a depth ladder on 9×9: each agent played its neighbour on the ladder 96 games and the one after 32, fit by Bradley–Terry, with mc26 at 0, as in the paper. The random mover won 1 of 96 games against mc26, too few to place it. The nets g1–g48 are generations of one self-play line: a residual net of 10 blocks and 128 channels with global pooling, trained from scratch under these rules on a GPU, 56 generations in all. The Monte Carlo agents are the paper’s. The top of the ladder is far beyond them, so read the large numbers as rough: the gaps are measured between neighbours only, and the browser’s search, which evaluates several positions at a time, may play a little weaker than the ladder’s. The nets run the same 100-simulation search as on the ladder; when this browser has a fast GPU (WebGPU) they run on it, and g48+, the same net with 800 simulations, joins the list unrated; on a board seen earlier in the game they draw their move from the search visits instead of taking the most visited one. On 19×19 the nets of the 19×19 line play, every fourth generation and the last, unrated; on the other boards the Monte Carlo agents, unrated.</p></details>
   </div>
 </dialog>
 <dialog id="optdlg" class="sheet newdlg" aria-labelledby="optdlg-title">
@@ -744,8 +729,7 @@ body.allrules .donly { display: none !important; }
   <div class="sheet-head"><h2 id="sheet-title">The rules of SGo<sup class="cite"><a href="#ref-1" data-ref="ref-1" aria-describedby="citepop-1">[1]</a><span class="citepop" id="citepop-1" role="tooltip">For a theoretical motivation of the game, see Yasha Savelyev, <a href="https://yashamon.github.io/web2/papers/sgo.pdf" target="_blank" rel="noopener"><i>Simultaneous Go via objective quantum reduction</i></a>.</span></sup></h2><button type="button" id="sheet-close" class="btn">Close</button></div>
   <div class="sheet-body" id="sheet-body" tabindex="-1" autofocus>
     <p class="lede">SGo is Go in which both players move at the same moment. When both choose the same point, the stone placed there may be a q-stone <svg class="sw" viewBox="-10 -10 20 20" aria-hidden="true"><circle r="9" fill="url(#gQ)"/></svg>: a third kind of stone, thought of as black and white at once. Captures follow Go, with extra conditions for what simultaneous moves make possible.</p>
-    <p class="note donly">These are the rules of the SGo paper. Rule 6.3 is this site’s.</p>
-    <p class="note allrules-only">These are the rules of the SGo paper; this page calls them rule D. Rules A and B change one rule each (section 8). Rule 6.3 is this site’s.</p>
+    <p class="note">These are the rules of the SGo paper. Rule 6.3 is this site’s.</p>
 
     <h3>1 · The board, the turn and the stones</h3>
     <p class="rl" id="r-1.1"><b>1.1</b> Black and White play on an empty square board. Two points are next to each other when a line of the board joins them directly.</p>
@@ -781,7 +765,7 @@ body.allrules .donly { display: none !important; }
     <div class="ex" data-ex="e43"></div>
     <p class="note">Two groups of different colors next to each other can both be trapped on the same turn. While both stay trapped, 4.3 fails for both, and so does 4.4 below. Only 4.5 can then capture one of them. This is a standoff: each group blocks the capture of the other.</p>
     <div class="ex" data-ex="estand"></div>
-    <p class="rl" id="r-4.4"><b>4.4</b> No black stone or q-stone next to the group is trapped by White. Unlike 4.3, this names no turn. It takes a group left without liberties on an earlier turn or stage, once no stone next to it blocks the capture. Without 4.4 such a group could stand for the rest of the game.<span class="allrules-only"> Rule D only.</span></p>
+    <p class="rl" id="r-4.4"><b>4.4</b> No black stone or q-stone next to the group is trapped by White. Unlike 4.3, this names no turn. It takes a group left without liberties on an earlier turn or stage, once no stone next to it blocks the capture. Without 4.4 such a group could stand for the rest of the game.</p>
     <div class="ex" data-ex="e44" data-rule="D"></div>
     <p class="rl" id="r-4.5"><b>4.5</b> Suicidal capture. The group is trapped on this turn. None of its stones has this turn’s stamp. Every group or q-group next to it that is trapped on this turn holds a black stone with this turn’s stamp. So a trapped q-group next to it makes 4.5 fail. As in Go, a stone placed where it has no liberty can capture this way.</p>
     <div class="ex" data-ex="e45"></div>
@@ -792,7 +776,7 @@ body.allrules .donly { display: none !important; }
     <p class="rl" id="r-5.2"><b>5.2</b> Then each q-stone next to a removed white group turns black, and each q-stone next to a removed black group turns white. By 4.2 no q-stone is next to removed groups of both colors. The stone keeps its stamp.</p>
     <div class="ex" data-ex="e52"></div>
     <p class="rl" id="r-5.3"><b>5.3</b> Rule 4 and 5.1–5.2 are applied again until nothing changes.</p>
-    <p class="rl" id="r-5.4"><b>5.4</b> Stages. So far this is stage 1. Stage 2 repeats rule 4 and 5.1–5.3 with every “this turn” read as the turn before. Stage 3 reads it as the turn before that, and so on, each stage once. The first stage that removes nothing ends the turn. The paper calls the whole resolution the objective reduction. <span class="donly">The diagram replays the turn of the 4.4 example without 4.4, to show a stage at work: stage 2 takes the stone instead.</span><span class="allrules-only">The diagram replays the turn of the 4.4 example under rule A, where 4.4 does not exist: stage 2 takes the stone instead.</span></p>
+    <p class="rl" id="r-5.4"><b>5.4</b> Stages. So far this is stage 1. Stage 2 repeats rule 4 and 5.1–5.3 with every “this turn” read as the turn before. Stage 3 reads it as the turn before that, and so on, each stage once. The first stage that removes nothing ends the turn. The paper calls the whole resolution the objective reduction. The diagram replays the turn of the 4.4 example without 4.4, to show a stage at work: stage 2 takes the stone instead.</p>
     <div class="ex" data-ex="e44" data-rule="A"></div>
 
     <h3>6 · The end and the score</h3>
@@ -821,12 +805,6 @@ body.allrules .donly { display: none !important; }
     <p>The players have agreed to end the game, with the white stone E6 dead. It comes off before the count. White has 7 stones and 3 empty points: 10. The five q-stones count for neither player. No empty point is neutral, so Black has the rest: 7 × 7 − 10 − 5 = 34.</p>
     <div class="ex" data-ex="p_count"></div>
 
-    <div class="allrules-only">
-    <h3>8 · Rules D, A and B</h3>
-    <p class="rl" id="r-D"><b>D</b> All of the above: the paper’s rules.</p>
-    <p class="rl" id="r-A"><b>A</b> Rule D without 4.4. A group left without liberties when its standoff partner frees itself can stay on the board for good; it is drawn faded.</p>
-    <p class="rl" id="r-B"><b>B</b> Rule A with a q-stone at every conflict, in place of 2.2.</p>
-    </div>
 
     <h3>About this page</h3>
     <p class="note">Click a turn in the log, or use the arrows under the board, to step through a game; Play from here continues it from the turn on view. Every game is saved after each turn, to your account when you are signed in to claude.ai, otherwise in this browser; Your games resumes or reviews them. Online games go through claude.ai: each move is sealed with a hash before either player’s move is shown. The games play in your browser. The rules engine is a port of the paper’s C++ engine and matched it on every turn of 600 test games on 9×9 and of 670 on the other boards.</p>

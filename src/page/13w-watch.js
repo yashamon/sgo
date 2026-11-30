@@ -187,7 +187,7 @@
     watchList.games.forEach(function (x) {
       var who = [0, 1].map(function (i) { return esc(String(x.name[i] || 'Player')) + (x.rt[i] ? ' (' + rtShow(x.rt[i][0], x.rt[i][1]) + ')' : ''); }).join(' – ');
       var now = wt && wt.code === x.code;
-      html += '<li' + (now ? ' aria-current="true"' : '') + '><div class="gm"><span class="res">' + who + '</span><span class="meta">' + (x.rule !== 'D' ? 'Rule ' + esc(String(x.rule)) + ' · ' : '') + (+x.size) + '×' + (+x.size) +
+      html += '<li' + (now ? ' aria-current="true"' : '') + '><div class="gm"><span class="res">' + who + '</span><span class="meta">' + (+x.size) + '×' + (+x.size) +
         (x.tc ? ' · clock ' + esc(String(x.tc)) : ' · no clock') + (x.rated ? ' · rated' : ' · casual') + '</span></div>' +
         '<div class="gacts">' + (x.code === mine ? '<span class="meta">your game</span>' : now ? '<span class="meta">watching</span>' : '<button type="button" class="ghostbtn" data-watch="' + x.code + '">Watch</button>') + '</div></li>';
     });

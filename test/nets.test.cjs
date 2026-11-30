@@ -19,12 +19,12 @@ module.exports = {
     await p.locator('#rp-prev').click(); await sleep(300);
     if (await p.locator('#anabtn').isVisible()) { await p.locator('#anabtn').click(); await until(async () => /%/.test(await p.locator('#ana').innerText()), 'the analysis', 240000); }
   },
-  'a 19×19 game against a net of the 19×19 line: three unrated nets above the Monte Carlo agents; the net answers a move': async (t) => {
+  'a 19×19 game against a net of the 19×19 line: its nets every fourth generation, unrated, no Monte Carlo agent; the net answers a move': async (t) => {
     const p = await open(t);
     await p.locator('#new-open').click(); await p.locator('#size-19').click();
     const ids = await p.locator('#ladder .rung').evaluateAll((bs) => bs.map((b) => b.getAttribute('data-id') + ':' + b.querySelector('.elo').textContent));
-    ok(ids.slice(0, 3).join(' ') === 'g31:— g16:— g4:—' && ids.length > 3, 'the three nets first, unrated (' + ids.join(' ') + ')');
-    has(await p.locator('#size-hint').innerText(), /three nets of the 19×19 line/, 'the hint');
+    ok(ids.join(' ') === 'g31:— g28:— g24:— g20:— g16:— g12:— g8:— g4:—', 'the nets of the line, unrated, and nothing else (' + ids.join(' ') + ')');
+    has(await p.locator('#size-hint').innerText(), /nets of the 19×19 line, every fourth generation/, 'the hint');
     await p.locator('#ladder button[data-id="g4"]').click(); has(await p.locator('#opp-detail').innerText(), /g4: self-play net of the 19×19 line, generation 4.*Unrated/, 'its description');
     await p.locator('#new').click(); await sleep(500);
     await play(p, [180], 240000); ok((await rows(p)) === 1, 'the net answered the first move');

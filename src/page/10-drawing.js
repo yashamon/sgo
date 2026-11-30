@@ -14,27 +14,6 @@
     for (var i = 0; i < N; i++) { if (k[i] === 1 || own[i] === 1) b++; else if (k[i] === 2 || own[i] === 2) w++; }
     return { b: b, w: w, own: own };
   }
-  // the stones without liberties: 1 = in a standoff (next to opponent stones, or a q-stone, without liberties either; or
-  // held by a q-stone as in condition (2)), 2 = left over (no such neighbour: rules A and B keep them, rule D captures them)
-  function libertyMarks(k) {
-    var mark = new Int8Array(N), cid = new Int16Array(N).fill(-1), comps = [], K = Int8Array.from(k), i;
-    for (i = 0; i < N; i++) { if (!k[i] || cid[i] >= 0) continue;
-      var c = { kind: k[i], cells: [], libs: false }, st = [i]; cid[i] = comps.length;
-      while (st.length) { var u = st.pop(); c.cells.push(u);
-        S.NBR[u].forEach(function (q) { if (!k[q]) c.libs = true; else if (k[q] === c.kind && cid[q] < 0) { cid[q] = comps.length; st.push(q); } }); }
-      comps.push(c); }
-    comps.forEach(function (c, ci) {
-      if (c.libs || c.kind === 3) return;
-      var o = 3 - c.kind, partner = false;
-      c.cells.forEach(function (p) { S.NBR[p].forEach(function (q) {
-        if (partner || !k[q] || cid[q] === ci) return;
-        if (k[q] === o && !comps[cid[q]].libs) partner = true;
-        else if (k[q] === 3) {
-          if (S.stoneTrappedAny(K, q, c.kind)) partner = true;
-          else S.NBR[q].forEach(function (z) { if (k[z] === o && !comps[cid[z]].libs) partner = true; }); } }); });
-      c.cells.forEach(function (p) { mark[p] = partner ? 1 : 2; }); });
-    return mark;
-  }
   function drawBoard(disp, fxo) {
     var fx_ = fxo || {};
     var g = st.game, k = disp.k, s = disp.s, html = '', marks = '', area = '', i;
@@ -46,11 +25,10 @@
       for (i = 0; i < N; i++) if (own[i]) area += '<rect class="terr k' + own[i] + '" x="' + fx(X(i) - tw / 2) + '" y="' + fx(Y(i) - tw / 2) + '" width="' + tw + '" height="' + tw + '" rx="1.5"/>';
     }
     var flip = {}; (fx_.flip || []).forEach(function (f) { flip[f[0]] = 1; });
-    var lm = still && g.rule !== 'D' ? libertyMarks(k) : null, nLeft = 0, cy = st.prefs.cyan ? blockedQ(NS, k) : {}, nCy = 0; // rule D leaves no leftover stones
+    var cy = st.prefs.cyan ? blockedQ(NS, k) : {}, nCy = 0;
     for (i = 0; i < N; i++) {
       var kk = k[i]; if (!kk) continue;
-      var m = lm ? lm[i] : 0; if (m === 2) nLeft++;
-      html += stone(i, kk, (fx_.fresh && s[i] === fx_.fresh ? 'pop' : (flip[i] ? 'flip' : '')) + (m === 2 ? ' left' : '') + (deadAt[i] ? ' dead' : ''), cy[i]); if (cy[i]) nCy++;
+      html += stone(i, kk, (fx_.fresh && s[i] === fx_.fresh ? 'pop' : (flip[i] ? 'flip' : '')) + (deadAt[i] ? ' dead' : ''), cy[i]); if (cy[i]) nCy++;
       if (deadAt[i]) { var dx = 6.5 * SC; marks += '<path class="deadx" style="stroke-width:' + fx(2.6 * SC) + '" d="M' + fx(X(i) - dx) + ' ' + fx(Y(i) - dx) + 'L' + fx(X(i) + dx) + ' ' + fx(Y(i) + dx) + 'M' + fx(X(i) + dx) + ' ' + fx(Y(i) - dx) + 'L' + fx(X(i) - dx) + ' ' + fx(Y(i) + dx) + '"/>'; }
       if (st.prefs.stamps) marks += '<text class="stamp on' + kk + (s[i] === lastT && !fx_.fresh ? ' last' : '') + '" x="' + fx(X(i)) + '" y="' + fx(Y(i) + 4.5 * SC) + '" style="font-size:' + fx(13 * Math.max(SC, 0.55)) + 'px">' + s[i] + '</text>';
       else if (still && lastT > 0 && s[i] === lastT) marks += '<circle class="lastm on' + kk + '" cx="' + fx(X(i)) + '" cy="' + fx(Y(i)) + '" r="' + fx(5.5 * SC) + '"/>';
@@ -75,7 +53,7 @@
       if (rb.best >= 0 && rb.best !== mine && !k[rb.best]) marks += '<circle class="bestring" cx="' + fx(X(rb.best)) + '" cy="' + fx(Y(rb.best)) + '" r="' + fx(21 * SC) + '"/>';
     }
     $('area').innerHTML = area; $('stones').innerHTML = html; $('marks').innerHTML = marks;
-    if (still) { $('lg-left').hidden = !nLeft; $('lg-cy').hidden = !nCy; $('legend').hidden = !nLeft && !nCy; }
+    if (still) { $('lg-cy').hidden = !nCy; $('legend').hidden = !nCy; }
   }
   function drawCurrent() { if (st.rv === null) drawBoard(st.game.view); else drawBoard(displayAt(st.rv), { lastT: st.rv }); }
   function drawHover() {

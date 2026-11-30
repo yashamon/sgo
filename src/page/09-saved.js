@@ -128,12 +128,12 @@
   function whenText(ms) { try { return new Date(ms).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } }
   function renderGames() {
     var el = $('glist'); if (!el) return;
-    var list = savedGames(), cur = st.game && st.game.sid, html = '';
+    var list = savedGames().filter(function (r) { return !!AGENTS[r.rule]; }), cur = st.game && st.game.sid, html = ''; // (games of the old variants A and B are not shown)
     list.forEach(function (r) {
       var res = savedResult(r), cls = !r.ended ? 'live' : (/^Won/.test(res) ? 'won' : /^Lost/.test(res) ? 'lost' : 'draw');
       var asking = confirmDel === r.id;
       html += '<li' + (r.id === cur ? ' aria-current="true"' : '') + '><div class="gm"><span class="res ' + cls + '">' + res + '</span>' +
-        '<span class="meta">Rule ' + r.rule + ((r.size || 9) !== 9 ? ' · ' + r.size + '×' + r.size : '') + ' · ' + (r.opp === 'online' ? esc(r.oppName || 'Opponent') + ' (online)' : r.opp) + (r.userColor === S.W ? ' · you White' : '') + (r.tc ? ' · clock ' + esc(String(r.tc)) : '') + ' · ' + r.turns + (r.turns === 1 ? ' turn' : ' turns') + ' · ' + whenText(r.updated) + '</span></div>' +
+        '<span class="meta">' + (r.size || 9) + '×' + (r.size || 9) + ' · ' + (r.opp === 'online' ? esc(r.oppName || 'Opponent') + ' (online)' : r.opp) + (r.userColor === S.W ? ' · you White' : '') + (r.tc ? ' · clock ' + esc(String(r.tc)) : '') + ' · ' + r.turns + (r.turns === 1 ? ' turn' : ' turns') + ' · ' + whenText(r.updated) + '</span></div>' +
         '<div class="gacts">' + (!r.ended && r.opp !== 'online' && !(r.id === cur && st.game.live) ? '<button type="button" class="ghostbtn" data-act="resume" data-id="' + r.id + '">Resume</button>' : '') +
         '<button type="button" class="ghostbtn" data-act="review" data-id="' + r.id + '">Review</button>' +
         '<button type="button" class="ghostbtn del' + (asking ? ' ask' : '') + '" data-act="del" data-id="' + r.id + '">' + (asking ? 'Delete?' : 'Delete') + '</button></div></li>';
@@ -158,7 +158,7 @@
     var n = out.size || st.prefs.size;
     for (var li = 0; li < lines.length; li++) {
       var line = lines[li].trim(); if (!line) continue;
-      var mr = /\brule\s+([ABD])\b/i.exec(line), mb = /\bblack:\s*([A-Za-z0-9]+)/i.exec(line), mw = /\bwhite:\s*([A-Za-z0-9]+)/i.exec(line);
+      var mr = /\brule\s+([A-Z])\b/i.exec(line), mb = /\bblack:\s*([A-Za-z0-9]+)/i.exec(line), mw = /\bwhite:\s*([A-Za-z0-9]+)/i.exec(line);
       if (mr) out.rule = mr[1].toUpperCase();
       if (mb) out.black = mb[1].toLowerCase();
       if (mw) out.white = mw[1].toLowerCase();
@@ -180,13 +180,14 @@
   }
   function loadRecord(text) { // returns an error message, or null when the record is open
     var p = parseRecord(text); if (p.err) return p.err;
-    var rule = p.rule || st.prefs.rule, size = p.size || st.prefs.size;
+    if (p.rule && p.rule !== 'D') return 'This record is of rule ' + p.rule + ', a variant of the paper that this site does not play.';
+    var rule = 'D', size = p.size || st.prefs.size; // the paper's rules (the code's rule D): records name no rule, or rule D
     var userColor = p.white === 'you' ? S.W : p.black === 'you' ? S.B : S.B;
     var name = userColor === S.B ? p.white : p.black, known = agentsFor(rule, size).some(function (a) { return a.id === name; });
     var opp = known ? name : findAgent(rule, st.prefs.opp, size).id;
     var prev = st.game; setSize(size);
     var r = replay(rule, p.hist, p.resumes);
-    if (r.bad >= 0) { if (prev) setSize(prev.size); return 'Turn ' + (r.bad + 1) + ': ' + r.why + (p.rule ? '' : '. The record names no rule, so it was read under rule ' + rule) + '.'; }
+    if (r.bad >= 0) { if (prev) setSize(prev.size); return 'Turn ' + (r.bad + 1) + ': ' + r.why + '.'; }
     setPrefsFor(rule, size, opp);
     openRecord(rule, opp, userColor, p.hist, undefined, null, size, null, { resumes: p.resumes, agreed: p.dead ? { dead: p.dead } : null, time: p.time, resign: p.resign });
     return null;

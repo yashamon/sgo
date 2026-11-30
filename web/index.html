@@ -180,7 +180,6 @@ body.zen #fired, body.zen #coach { position: fixed; top: var(--zx-top, auto); bo
 .st.b { background: radial-gradient(circle at 35% 30%, var(--stone-b-hi), var(--stone-b) 70%); }
 .st.w { background: radial-gradient(circle at 35% 30%, var(--stone-w-hi), var(--stone-w) 75%); box-shadow: inset 0 0 0 1px var(--stone-w-edge); }
 .st.q { background: radial-gradient(circle at 35% 30%, var(--q-hi), var(--q) 70%); }
-.st.lo { background: radial-gradient(circle at 35% 30%, var(--stone-w-hi), var(--stone-w) 75%); box-shadow: inset 0 0 0 1px var(--stone-w-edge); opacity: .45; }
 .legendbar { font-size: 13px; color: var(--muted); justify-content: flex-start; gap: 6px 18px; }
 .legendbar span { display: inline-flex; align-items: center; }
 .st.cy { background: radial-gradient(circle at 35% 30%, var(--cy-hi), var(--cy) 60%, var(--cy-lo)); }
@@ -323,7 +322,6 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 #board .coords text { font-family: var(--font-mono); font-size: 12px; fill: var(--grid); opacity: .8; text-anchor: middle; dominant-baseline: central; }
 .shade { fill: var(--stone-shadow); }
 .face.k2 { stroke: var(--stone-w-edge); stroke-width: .6; }
-.body.left { opacity: .42; }
 .stamp { font-family: var(--font-mono); font-size: 13px; font-weight: 500; text-anchor: middle; pointer-events: none; }
 .stamp.on1, .stamp.on3 { fill: var(--on-dark); }
 .stamp.on2 { fill: var(--on-light); }
@@ -465,9 +463,6 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .codein::placeholder { text-transform: none; }
 .newdlg .glist { max-height: 220px; }
 
-/* rule D is the game; rules A and B show only with the hidden flag (body.allrules) */
-body:not(.allrules) .allrules-only { display: none !important; }
-body.allrules .donly { display: none !important; }
 .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 20; padding: 10px 16px; border-radius: 10px; background: var(--fg); color: var(--bg); font-size: 14px; box-shadow: 0 10px 30px -10px var(--shadow); }
 </style>
 
@@ -526,7 +521,6 @@ body.allrules .donly { display: none !important; }
       <div class="rp-acts"><button type="button" id="anabtn" class="btn" aria-pressed="false" hidden>Analysis</button><button type="button" id="rp-play" class="btn" hidden>Play from here</button><button type="button" id="rp-live" class="btn" hidden>Back to game</button></div>
     </div>
     <div class="bar legendbar" id="legend" hidden>
-      <span id="lg-left"><i class="st lo"></i>left over from a standoff (rule D captures these)</span>
       <span id="lg-cy" hidden><i class="st cy"></i>a q-stone that blocks a capture (rules 4.2, 4.4)</span>
     </div>
     <div class="zenclock" id="zenclock" role="timer" aria-label="Time left" hidden><span class="zc" id="zc-op" hidden></span><span class="zc you" id="zc-my" hidden></span></div>
@@ -542,8 +536,8 @@ body.allrules .donly { display: none !important; }
   <section class="log" aria-label="Turns">
     <div class="log-head"><span class="label">Turns</span><span class="log-acts"><button type="button" id="reviewbtn" class="ghostbtn" hidden>Review game</button><button type="button" id="loadbtn" class="ghostbtn" aria-expanded="false" aria-controls="loadpanel">Load record</button><button type="button" id="copy" class="ghostbtn">Copy record</button></span></div>
     <div id="loadpanel" class="loadpanel" hidden>
-      <label for="loadtext" class="hint">Paste a record in the Copy record format, or choose a text file. The header line with the rule and the players is optional.</label>
-      <textarea id="loadtext" rows="6" spellcheck="false" placeholder="SGo 9x9, rule D. Black: you. White: g48.&#10;1 C3 F5&#10;2 C7 H5"></textarea>
+      <label for="loadtext" class="hint">Paste a record in the Copy record format, or choose a text file. The header line with the board and the players is optional.</label>
+      <textarea id="loadtext" rows="6" spellcheck="false" placeholder="SGo 9x9. Black: you. White: g48.&#10;1 C3 F5&#10;2 C7 H5"></textarea>
       <div class="loadrow">
         <button type="button" id="loadgo" class="btn primary">Load</button>
         <input type="file" id="loadfile" class="vh" accept=".txt,text/plain"><label for="loadfile" class="btn filebtn">Choose file</label>
@@ -594,15 +588,6 @@ body.allrules .donly { display: none !important; }
       <span class="label" id="open-label">Open games</span>
       <ol class="glist" id="on-list" aria-labelledby="open-label"></ol>
     </div>
-    <div class="field allrules-only" id="rule-field">
-      <span class="label" id="rule-label">Rule</span>
-      <div class="seg" role="radiogroup" aria-labelledby="rule-label">
-        <button type="button" role="radio" id="rule-A" aria-checked="true">A · three-tier</button>
-        <button type="button" role="radio" id="rule-B" aria-checked="false">B · one-tier</button>
-        <button type="button" role="radio" id="rule-D" aria-checked="false">D · A + cleanup</button>
-      </div>
-      <p class="hint" id="rule-hint"></p>
-    </div>
     <div class="field" id="size-field">
       <span class="label" id="size-label">Board</span>
       <div class="seg" role="radiogroup" aria-labelledby="size-label">
@@ -643,7 +628,7 @@ body.allrules .donly { display: none !important; }
     </div>
     <div class="newgame" id="go-row"><button type="button" id="new" class="btn primary">Start game</button><button type="button" id="on-seek" class="btn primary" hidden disabled>Find opponent</button><button type="button" id="on-create" class="btn primary" hidden disabled>Create game</button></div>
     <p class="hint" id="on-status2" aria-live="polite" hidden></p>
-    <details class="about" id="about-opps"><summary>About the opponents</summary><p class="note"><span class="donly">The Elo values come from a depth ladder on 9×9: each agent played its neighbour on the ladder 96 games and the one after 32, fit by Bradley–Terry, with mc26 at 0, as in the paper. The random mover won 1 of 96 games against mc26, too few to place it. The nets g1–g48 are generations of one self-play line: a residual net of 10 blocks and 128 channels with global pooling, trained from scratch under these rules on a GPU, 56 generations in all. The Monte Carlo agents are the paper’s. The top of the ladder is far beyond them, so read the large numbers as rough: the gaps are measured between neighbours only, and the browser’s search, which evaluates several positions at a time, may play a little weaker than the ladder’s.</span><span class="allrules-only">Under rules A and B only the Monte Carlo agents play, with the Elo values of the round-robin tournaments of those rules (random mover at 0); the nets learned rule D only.</span> The nets play 9×9 only and run the same 100-simulation search as on the ladder; when this browser has a fast GPU (WebGPU) they run on it, and g48+, the same net with 800 simulations, joins the list unrated; on a board seen earlier in the game they draw their move from the search visits instead of taking the most visited one. On the other boards the Monte Carlo agents play, unrated.</p></details>
+    <details class="about" id="about-opps"><summary>About the opponents</summary><p class="note">The Elo values come from a depth ladder on 9×9: each agent played its neighbour on the ladder 96 games and the one after 32, fit by Bradley–Terry, with mc26 at 0, as in the paper. The random mover won 1 of 96 games against mc26, too few to place it. The nets g1–g48 are generations of one self-play line: a residual net of 10 blocks and 128 channels with global pooling, trained from scratch under these rules on a GPU, 56 generations in all. The Monte Carlo agents are the paper’s. The top of the ladder is far beyond them, so read the large numbers as rough: the gaps are measured between neighbours only, and the browser’s search, which evaluates several positions at a time, may play a little weaker than the ladder’s. The nets run the same 100-simulation search as on the ladder; when this browser has a fast GPU (WebGPU) they run on it, and g48+, the same net with 800 simulations, joins the list unrated; on a board seen earlier in the game they draw their move from the search visits instead of taking the most visited one. On 19×19 the nets of the 19×19 line play, every fourth generation and the last, unrated; on the other boards the Monte Carlo agents, unrated.</p></details>
   </div>
 </dialog>
 <dialog id="optdlg" class="sheet newdlg" aria-labelledby="optdlg-title">
@@ -760,8 +745,7 @@ body.allrules .donly { display: none !important; }
   <div class="sheet-head"><h2 id="sheet-title">The rules of SGo<sup class="cite"><a href="#ref-1" data-ref="ref-1" aria-describedby="citepop-1">[1]</a><span class="citepop" id="citepop-1" role="tooltip">For a theoretical motivation of the game, see Yasha Savelyev, <a href="https://yashamon.github.io/web2/papers/sgo.pdf" target="_blank" rel="noopener"><i>Simultaneous Go via objective quantum reduction</i></a>.</span></sup></h2><button type="button" id="sheet-close" class="btn">Close</button></div>
   <div class="sheet-body" id="sheet-body" tabindex="-1" autofocus>
     <p class="lede">SGo is Go in which both players move at the same moment. When both choose the same point, the stone placed there may be a q-stone <svg class="sw" viewBox="-10 -10 20 20" aria-hidden="true"><circle r="9" fill="url(#gQ)"/></svg>: a third kind of stone, thought of as black and white at once. Captures follow Go, with extra conditions for what simultaneous moves make possible.</p>
-    <p class="note donly">These are the rules of the SGo paper. Rule 6.3 is this site’s.</p>
-    <p class="note allrules-only">These are the rules of the SGo paper; this page calls them rule D. Rules A and B change one rule each (section 8). Rule 6.3 is this site’s.</p>
+    <p class="note">These are the rules of the SGo paper. Rule 6.3 is this site’s.</p>
 
     <h3>1 · The board, the turn and the stones</h3>
     <p class="rl" id="r-1.1"><b>1.1</b> Black and White play on an empty square board. Two points are next to each other when a line of the board joins them directly.</p>
@@ -797,7 +781,7 @@ body.allrules .donly { display: none !important; }
     <div class="ex" data-ex="e43"></div>
     <p class="note">Two groups of different colors next to each other can both be trapped on the same turn. While both stay trapped, 4.3 fails for both, and so does 4.4 below. Only 4.5 can then capture one of them. This is a standoff: each group blocks the capture of the other.</p>
     <div class="ex" data-ex="estand"></div>
-    <p class="rl" id="r-4.4"><b>4.4</b> No black stone or q-stone next to the group is trapped by White. Unlike 4.3, this names no turn. It takes a group left without liberties on an earlier turn or stage, once no stone next to it blocks the capture. Without 4.4 such a group could stand for the rest of the game.<span class="allrules-only"> Rule D only.</span></p>
+    <p class="rl" id="r-4.4"><b>4.4</b> No black stone or q-stone next to the group is trapped by White. Unlike 4.3, this names no turn. It takes a group left without liberties on an earlier turn or stage, once no stone next to it blocks the capture. Without 4.4 such a group could stand for the rest of the game.</p>
     <div class="ex" data-ex="e44" data-rule="D"></div>
     <p class="rl" id="r-4.5"><b>4.5</b> Suicidal capture. The group is trapped on this turn. None of its stones has this turn’s stamp. Every group or q-group next to it that is trapped on this turn holds a black stone with this turn’s stamp. So a trapped q-group next to it makes 4.5 fail. As in Go, a stone placed where it has no liberty can capture this way.</p>
     <div class="ex" data-ex="e45"></div>
@@ -808,7 +792,7 @@ body.allrules .donly { display: none !important; }
     <p class="rl" id="r-5.2"><b>5.2</b> Then each q-stone next to a removed white group turns black, and each q-stone next to a removed black group turns white. By 4.2 no q-stone is next to removed groups of both colors. The stone keeps its stamp.</p>
     <div class="ex" data-ex="e52"></div>
     <p class="rl" id="r-5.3"><b>5.3</b> Rule 4 and 5.1–5.2 are applied again until nothing changes.</p>
-    <p class="rl" id="r-5.4"><b>5.4</b> Stages. So far this is stage 1. Stage 2 repeats rule 4 and 5.1–5.3 with every “this turn” read as the turn before. Stage 3 reads it as the turn before that, and so on, each stage once. The first stage that removes nothing ends the turn. The paper calls the whole resolution the objective reduction. <span class="donly">The diagram replays the turn of the 4.4 example without 4.4, to show a stage at work: stage 2 takes the stone instead.</span><span class="allrules-only">The diagram replays the turn of the 4.4 example under rule A, where 4.4 does not exist: stage 2 takes the stone instead.</span></p>
+    <p class="rl" id="r-5.4"><b>5.4</b> Stages. So far this is stage 1. Stage 2 repeats rule 4 and 5.1–5.3 with every “this turn” read as the turn before. Stage 3 reads it as the turn before that, and so on, each stage once. The first stage that removes nothing ends the turn. The paper calls the whole resolution the objective reduction. The diagram replays the turn of the 4.4 example without 4.4, to show a stage at work: stage 2 takes the stone instead.</p>
     <div class="ex" data-ex="e44" data-rule="A"></div>
 
     <h3>6 · The end and the score</h3>
@@ -837,12 +821,6 @@ body.allrules .donly { display: none !important; }
     <p>The players have agreed to end the game, with the white stone E6 dead. It comes off before the count. White has 7 stones and 3 empty points: 10. The five q-stones count for neither player. No empty point is neutral, so Black has the rest: 7 × 7 − 10 − 5 = 34.</p>
     <div class="ex" data-ex="p_count"></div>
 
-    <div class="allrules-only">
-    <h3>8 · Rules D, A and B</h3>
-    <p class="rl" id="r-D"><b>D</b> All of the above: the paper’s rules.</p>
-    <p class="rl" id="r-A"><b>A</b> Rule D without 4.4. A group left without liberties when its standoff partner frees itself can stay on the board for good; it is drawn faded.</p>
-    <p class="rl" id="r-B"><b>B</b> Rule A with a q-stone at every conflict, in place of 2.2.</p>
-    </div>
 
     <h3>About this page</h3>
     <p class="note">Click a turn in the log, or use the arrows under the board, to step through a game; Play from here continues it from the turn on view. Every game is saved after each turn, in this browser; Your games resumes or reviews them. Online games go through this site’s game server: each move is sealed with a hash before either player’s move is shown. The games play in your browser. The rules engine is a port of the paper’s C++ engine and matched it on every turn of 600 test games on 9×9 and of 670 on the other boards.</p>
@@ -1686,20 +1664,13 @@ function sgoMain() {
   try { reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
   function noMotion() { return reduceMotion || !st.prefs.anim; } // the game board does not animate: the system asks for less motion, or the Animation option is off (the default)
 
-  // ---------- the opponents, by ladder Elo (random = 0) ----------
-  // rule D: the nets of the GPU line (sgoz: 10 residual blocks of 128 channels, trained from scratch under rule D) at
-  // 100 simulations a move and the paper's Monte Carlo agents, rated on that line's depth ladder as the paper prints it
-  // (section 7.1: Bradley-Terry, 96 games a neighbouring pair and 32 a second neighbour, mc26 = 0; random is not placed).  Rules A and B: the Monte Carlo
-  // agents only, with their ratings from the tournaments of those rules.
+  // ---------- the opponents, by ladder Elo (mc26 = 0) ----------
+  // the game is the paper's rules (the code's rule D; the paper's variants A and B are not offered). The nets of the GPU
+  // line (sgoz: 10 residual blocks of 128 channels, trained from scratch under these rules) at 100 simulations a move
+  // and the paper's Monte Carlo agents, rated on that line's depth ladder as the paper prints it (section 7.1:
+  // Bradley-Terry, 96 games a neighbouring pair and 32 a second neighbour, mc26 = 0; random is not placed). The rule
+  // letter stays in games, records and messages: a record or game of another rule is refused.
   var AGENTS = {
-    A: [
-      { id: 'mc3277', kind: 'mc', budget: 3277, elo: 841 }, { id: 'mc205', kind: 'mc', budget: 205, elo: 691 },
-      { id: 'mc26', kind: 'mc', budget: 26, elo: 478 }, { id: 'random', kind: 'mc', budget: 0, elo: 0 }
-    ],
-    B: [
-      { id: 'mc3277', kind: 'mc', budget: 3277, elo: 1022 }, { id: 'mc205', kind: 'mc', budget: 205, elo: 867 },
-      { id: 'mc26', kind: 'mc', budget: 26, elo: 599 }, { id: 'random', kind: 'mc', budget: 0, elo: 0 }
-    ],
     D: [
       { id: 'g48', kind: 'net', net: 'g48', gen: 48, elo: 2809 },
       { id: 'g16', kind: 'net', net: 'g16', gen: 16, elo: 2336 },
@@ -1713,38 +1684,27 @@ function sgoMain() {
       { id: 'random', kind: 'mc', budget: 0, elo: null } // not placed: it won 1 of 96 games against mc26
     ]
   };
-  // rules A and B stay behind a hidden flag: five quick clicks on the title, or #allrules in the address, toggle it
-  var FLAG_KEY = 'sgo-arena-allrules', allRules = false;
-  try { allRules = localStorage.getItem(FLAG_KEY) === '1'; } catch (e) {}
-  try { if (/(^#|[#&])allrules\b/.test(location.hash)) { allRules = true; localStorage.setItem(FLAG_KEY, '1'); } } catch (e) {}
-  function setPrefsFor(rule, size, opp) { // the setup follows the game on view; with the flag off it stays on rule D
-    var p = st.prefs; p.size = size;
-    if (allRules || rule === 'D') { p.rule = rule; p.opp = findAgent(rule, opp, size).id; } else { p.rule = 'D'; p.opp = findAgent('D', opp, size).id; }
+  function setPrefsFor(rule, size, opp) { // the setup follows the game on view
+    var p = st.prefs; p.size = size; p.rule = 'D'; p.opp = findAgent('D', opp, size).id;
   }
   // off 9x9 the nets do not play and nothing is rated: the Monte Carlo agents, up to a budget the side allows
   var MC_ALL = [{ id: 'mc3277', kind: 'mc', budget: 3277 }, { id: 'mc819', kind: 'mc', budget: 819 }, { id: 'mc205', kind: 'mc', budget: 205 },
     { id: 'mc26', kind: 'mc', budget: 26 }, { id: 'mc3', kind: 'mc', budget: 3 }, { id: 'random', kind: 'mc', budget: 0 }];
   var MAXBUDGET = { 5: 3277, 7: 3277, 11: 819, 13: 819, 19: 205 }, PLAYOUT_MS = { 5: 0.07, 7: 0.2, 9: 0.5, 11: 0.9, 13: 1.6, 19: 6.3 };
-  // 19×19 under rule D: three nets of the 19×19 line (the same net, trained from scratch on 19×19 by the 9×9 recipe;
-  // its training stopped at generation 31 and goes on later), unrated: there is no 19×19 ladder yet. The net files are
-  // named by generation and side (nets/g31-19.txt); the ids are the generations, as on 9×9, within the side's list
-  var NETS = { 19: [{ id: 'g31', kind: 'net', net: 'g31-19', gen: 31, elo: null, line: 19 }, { id: 'g16', kind: 'net', net: 'g16-19', gen: 16, elo: null, line: 19 },
-    { id: 'g4', kind: 'net', net: 'g4-19', gen: 4, elo: null, line: 19 }] };
+  // 19×19 under rule D: the nets of the 19×19 line, every fourth generation and the last (the same net, trained from
+  // scratch on 19×19 by the 9×9 recipe; its training stopped at generation 31 and goes on later), unrated: there is no
+  // 19×19 ladder yet. No Monte Carlo agent there: on 19×19 they take seconds a move and play far weaker. The net files
+  // are named by generation and side (nets/g31-19.txt); the ids are the generations, as on 9×9, within the side's list
+  function line(side, gens) { return gens.map(function (k) { return { id: 'g' + k, kind: 'net', net: 'g' + k + '-' + side, gen: k, elo: null, line: side }; }); }
+  var NETS = { 19: line(19, [31, 28, 24, 20, 16, 12, 8, 4]) };
   function agentsFor(rule, size) {
-    if ((size || 9) === 9) return AGENTS[rule];
-    var mc = MC_ALL.filter(function (a) { return a.budget <= (MAXBUDGET[size] || 205); });
-    return rule === 'D' && NETS[size] ? NETS[size].concat(mc) : mc;
+    if ((size || 9) === 9) return AGENTS.D;
+    if (NETS[size]) return NETS[size];
+    return MC_ALL.filter(function (a) { return a.budget <= (MAXBUDGET[size] || 205); });
   }
-  var RULE_HINT = {
-    A: 'Same point: the stone takes the color of the stones next to it when they are all one color, and becomes a <span class="nw">q-stone</span> when it touches both colors, no stone or a <span class="nw">q-stone</span>, or would take a group’s last liberty.',
-    B: 'Same point: the stone is always a <span class="nw">q-stone</span>.',
-    D: 'The paper’s rules: rule A plus one more way to capture (4.4 in the rules sheet). A group without liberties is also captured on a later turn when none of the opposing stones next to it is trapped. It removes the stones a standoff leaves behind. The nets learned these rules from scratch, by self play.'
-  };
   function findAgent(rule, id, size) {
     var list = agentsFor(rule, size), i;
     for (i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
-    var m = /^[gb](\d+)$/.exec(id || '');
-    if (m) { var alt = (rule === 'B' && +m[1] >= 17 ? 'b' : 'g') + m[1]; for (i = 0; i < list.length; i++) if (list[i].id === alt) return list[i]; }
     return list[0];
   }
   function kindOf(a) { if (a.kind === 'net') return 'self-play net'; return a.budget ? 'Monte Carlo' : 'random mover'; }
@@ -2610,12 +2570,12 @@ function sgoMain() {
   function whenText(ms) { try { return new Date(ms).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } }
   function renderGames() {
     var el = $('glist'); if (!el) return;
-    var list = savedGames(), cur = st.game && st.game.sid, html = '';
+    var list = savedGames().filter(function (r) { return !!AGENTS[r.rule]; }), cur = st.game && st.game.sid, html = ''; // (games of the old variants A and B are not shown)
     list.forEach(function (r) {
       var res = savedResult(r), cls = !r.ended ? 'live' : (/^Won/.test(res) ? 'won' : /^Lost/.test(res) ? 'lost' : 'draw');
       var asking = confirmDel === r.id;
       html += '<li' + (r.id === cur ? ' aria-current="true"' : '') + '><div class="gm"><span class="res ' + cls + '">' + res + '</span>' +
-        '<span class="meta">Rule ' + r.rule + ((r.size || 9) !== 9 ? ' · ' + r.size + '×' + r.size : '') + ' · ' + (r.opp === 'online' ? esc(r.oppName || 'Opponent') + ' (online)' : r.opp) + (r.userColor === S.W ? ' · you White' : '') + (r.tc ? ' · clock ' + esc(String(r.tc)) : '') + ' · ' + r.turns + (r.turns === 1 ? ' turn' : ' turns') + ' · ' + whenText(r.updated) + '</span></div>' +
+        '<span class="meta">' + (r.size || 9) + '×' + (r.size || 9) + ' · ' + (r.opp === 'online' ? esc(r.oppName || 'Opponent') + ' (online)' : r.opp) + (r.userColor === S.W ? ' · you White' : '') + (r.tc ? ' · clock ' + esc(String(r.tc)) : '') + ' · ' + r.turns + (r.turns === 1 ? ' turn' : ' turns') + ' · ' + whenText(r.updated) + '</span></div>' +
         '<div class="gacts">' + (!r.ended && r.opp !== 'online' && !(r.id === cur && st.game.live) ? '<button type="button" class="ghostbtn" data-act="resume" data-id="' + r.id + '">Resume</button>' : '') +
         '<button type="button" class="ghostbtn" data-act="review" data-id="' + r.id + '">Review</button>' +
         '<button type="button" class="ghostbtn del' + (asking ? ' ask' : '') + '" data-act="del" data-id="' + r.id + '">' + (asking ? 'Delete?' : 'Delete') + '</button></div></li>';
@@ -2640,7 +2600,7 @@ function sgoMain() {
     var n = out.size || st.prefs.size;
     for (var li = 0; li < lines.length; li++) {
       var line = lines[li].trim(); if (!line) continue;
-      var mr = /\brule\s+([ABD])\b/i.exec(line), mb = /\bblack:\s*([A-Za-z0-9]+)/i.exec(line), mw = /\bwhite:\s*([A-Za-z0-9]+)/i.exec(line);
+      var mr = /\brule\s+([A-Z])\b/i.exec(line), mb = /\bblack:\s*([A-Za-z0-9]+)/i.exec(line), mw = /\bwhite:\s*([A-Za-z0-9]+)/i.exec(line);
       if (mr) out.rule = mr[1].toUpperCase();
       if (mb) out.black = mb[1].toLowerCase();
       if (mw) out.white = mw[1].toLowerCase();
@@ -2662,13 +2622,14 @@ function sgoMain() {
   }
   function loadRecord(text) { // returns an error message, or null when the record is open
     var p = parseRecord(text); if (p.err) return p.err;
-    var rule = p.rule || st.prefs.rule, size = p.size || st.prefs.size;
+    if (p.rule && p.rule !== 'D') return 'This record is of rule ' + p.rule + ', a variant of the paper that this site does not play.';
+    var rule = 'D', size = p.size || st.prefs.size; // the paper's rules (the code's rule D): records name no rule, or rule D
     var userColor = p.white === 'you' ? S.W : p.black === 'you' ? S.B : S.B;
     var name = userColor === S.B ? p.white : p.black, known = agentsFor(rule, size).some(function (a) { return a.id === name; });
     var opp = known ? name : findAgent(rule, st.prefs.opp, size).id;
     var prev = st.game; setSize(size);
     var r = replay(rule, p.hist, p.resumes);
-    if (r.bad >= 0) { if (prev) setSize(prev.size); return 'Turn ' + (r.bad + 1) + ': ' + r.why + (p.rule ? '' : '. The record names no rule, so it was read under rule ' + rule) + '.'; }
+    if (r.bad >= 0) { if (prev) setSize(prev.size); return 'Turn ' + (r.bad + 1) + ': ' + r.why + '.'; }
     setPrefsFor(rule, size, opp);
     openRecord(rule, opp, userColor, p.hist, undefined, null, size, null, { resumes: p.resumes, agreed: p.dead ? { dead: p.dead } : null, time: p.time, resign: p.resign });
     return null;
@@ -2690,27 +2651,6 @@ function sgoMain() {
     for (var i = 0; i < N; i++) { if (k[i] === 1 || own[i] === 1) b++; else if (k[i] === 2 || own[i] === 2) w++; }
     return { b: b, w: w, own: own };
   }
-  // the stones without liberties: 1 = in a standoff (next to opponent stones, or a q-stone, without liberties either; or
-  // held by a q-stone as in condition (2)), 2 = left over (no such neighbour: rules A and B keep them, rule D captures them)
-  function libertyMarks(k) {
-    var mark = new Int8Array(N), cid = new Int16Array(N).fill(-1), comps = [], K = Int8Array.from(k), i;
-    for (i = 0; i < N; i++) { if (!k[i] || cid[i] >= 0) continue;
-      var c = { kind: k[i], cells: [], libs: false }, st = [i]; cid[i] = comps.length;
-      while (st.length) { var u = st.pop(); c.cells.push(u);
-        S.NBR[u].forEach(function (q) { if (!k[q]) c.libs = true; else if (k[q] === c.kind && cid[q] < 0) { cid[q] = comps.length; st.push(q); } }); }
-      comps.push(c); }
-    comps.forEach(function (c, ci) {
-      if (c.libs || c.kind === 3) return;
-      var o = 3 - c.kind, partner = false;
-      c.cells.forEach(function (p) { S.NBR[p].forEach(function (q) {
-        if (partner || !k[q] || cid[q] === ci) return;
-        if (k[q] === o && !comps[cid[q]].libs) partner = true;
-        else if (k[q] === 3) {
-          if (S.stoneTrappedAny(K, q, c.kind)) partner = true;
-          else S.NBR[q].forEach(function (z) { if (k[z] === o && !comps[cid[z]].libs) partner = true; }); } }); });
-      c.cells.forEach(function (p) { mark[p] = partner ? 1 : 2; }); });
-    return mark;
-  }
   function drawBoard(disp, fxo) {
     var fx_ = fxo || {};
     var g = st.game, k = disp.k, s = disp.s, html = '', marks = '', area = '', i;
@@ -2722,11 +2662,10 @@ function sgoMain() {
       for (i = 0; i < N; i++) if (own[i]) area += '<rect class="terr k' + own[i] + '" x="' + fx(X(i) - tw / 2) + '" y="' + fx(Y(i) - tw / 2) + '" width="' + tw + '" height="' + tw + '" rx="1.5"/>';
     }
     var flip = {}; (fx_.flip || []).forEach(function (f) { flip[f[0]] = 1; });
-    var lm = still && g.rule !== 'D' ? libertyMarks(k) : null, nLeft = 0, cy = st.prefs.cyan ? blockedQ(NS, k) : {}, nCy = 0; // rule D leaves no leftover stones
+    var cy = st.prefs.cyan ? blockedQ(NS, k) : {}, nCy = 0;
     for (i = 0; i < N; i++) {
       var kk = k[i]; if (!kk) continue;
-      var m = lm ? lm[i] : 0; if (m === 2) nLeft++;
-      html += stone(i, kk, (fx_.fresh && s[i] === fx_.fresh ? 'pop' : (flip[i] ? 'flip' : '')) + (m === 2 ? ' left' : '') + (deadAt[i] ? ' dead' : ''), cy[i]); if (cy[i]) nCy++;
+      html += stone(i, kk, (fx_.fresh && s[i] === fx_.fresh ? 'pop' : (flip[i] ? 'flip' : '')) + (deadAt[i] ? ' dead' : ''), cy[i]); if (cy[i]) nCy++;
       if (deadAt[i]) { var dx = 6.5 * SC; marks += '<path class="deadx" style="stroke-width:' + fx(2.6 * SC) + '" d="M' + fx(X(i) - dx) + ' ' + fx(Y(i) - dx) + 'L' + fx(X(i) + dx) + ' ' + fx(Y(i) + dx) + 'M' + fx(X(i) + dx) + ' ' + fx(Y(i) - dx) + 'L' + fx(X(i) - dx) + ' ' + fx(Y(i) + dx) + '"/>'; }
       if (st.prefs.stamps) marks += '<text class="stamp on' + kk + (s[i] === lastT && !fx_.fresh ? ' last' : '') + '" x="' + fx(X(i)) + '" y="' + fx(Y(i) + 4.5 * SC) + '" style="font-size:' + fx(13 * Math.max(SC, 0.55)) + 'px">' + s[i] + '</text>';
       else if (still && lastT > 0 && s[i] === lastT) marks += '<circle class="lastm on' + kk + '" cx="' + fx(X(i)) + '" cy="' + fx(Y(i)) + '" r="' + fx(5.5 * SC) + '"/>';
@@ -2751,7 +2690,7 @@ function sgoMain() {
       if (rb.best >= 0 && rb.best !== mine && !k[rb.best]) marks += '<circle class="bestring" cx="' + fx(X(rb.best)) + '" cy="' + fx(Y(rb.best)) + '" r="' + fx(21 * SC) + '"/>';
     }
     $('area').innerHTML = area; $('stones').innerHTML = html; $('marks').innerHTML = marks;
-    if (still) { $('lg-left').hidden = !nLeft; $('lg-cy').hidden = !nCy; $('legend').hidden = !nLeft && !nCy; }
+    if (still) { $('lg-cy').hidden = !nCy; $('legend').hidden = !nCy; }
   }
   function drawCurrent() { if (st.rv === null) drawBoard(st.game.view); else drawBoard(displayAt(st.rv), { lastT: st.rv }); }
   function drawHover() {
@@ -2917,11 +2856,9 @@ function sgoMain() {
   }
   function renderSetup() {
     var p = st.prefs, g = st.game, html = '';
-    ['A', 'B', 'D'].forEach(function (r) { $('rule-' + r).setAttribute('aria-checked', String(p.rule === r)); });
     SIZES.forEach(function (n) { $('size-' + n).setAttribute('aria-checked', String(p.size === n)); });
-    $('size-hint').textContent = p.size === 9 ? 'The nets play 9×9 and 19×19.' : (p.size === 19 && p.rule === 'D' ? 'On 19×19: three nets of the 19×19 line and the Monte Carlo agents, all unrated.' : 'Off 9×9 and 19×19 the opponents are the Monte Carlo agents, unrated.') + ' Turn cap ' + SGO.make(p.size).CAP + '.';
-    $('opp-sub').textContent = p.size !== 9 ? 'unrated on ' + p.size + '×' + p.size : p.rule === 'D' ? 'ladder Elo, mc26 = 0' : 'tournament Elo, random = 0';
-    $('rule-hint').innerHTML = RULE_HINT[p.rule];
+    $('size-hint').textContent = p.size === 9 ? 'The nets play 9×9 and 19×19.' : (p.size === 19 ? 'On 19×19 the opponents are the nets of the 19×19 line, every fourth generation and the last, unrated.' : 'Off 9×9 and 19×19 the opponents are the Monte Carlo agents, unrated.') + ' Turn cap ' + SGO.make(p.size).CAP + '.';
+    $('opp-sub').textContent = p.size !== 9 ? 'unrated on ' + p.size + '×' + p.size : 'ladder Elo, mc26 = 0';
     var list = agentsFor(p.rule, p.size), top = Math.max.apply(null, [1600].concat(list.map(function (a) { return a.elo || 0; }))); // the bar of the top agent fills its track
     list.forEach(function (a) {
       var sel = a.id === p.opp, now = g && g.live && !g.online && !g.ended && g.rule === p.rule && g.size === p.size && g.agent.id === a.id && !sel;
@@ -2933,7 +2870,7 @@ function sgoMain() {
     $('opp-detail').textContent = describeAgent(p.rule, findAgent(p.rule, p.opp, p.size), p.size);
     Array.prototype.forEach.call($('clockseg').querySelectorAll('[data-clock]'), function (b) { b.setAttribute('aria-checked', String(b.getAttribute('data-clock') === p.clock)); });
     $('t-train').setAttribute('aria-pressed', String(!!p.train)); $('t-train').textContent = p.train ? 'On' : 'Off';
-    $('train-hint').textContent = p.size !== 9 || p.rule !== 'D' ? 'The coach plays 9×9 under rule D only.'
+    $('train-hint').textContent = p.size !== 9 ? 'The coach plays 9×9 only.'
       : p.train ? 'Select a point, then Ask coach: it rates your move and shows ' + 'what the opponent is likely to play. Two questions a turn. It never proposes a move.'
       : 'A coach (net g48) rates the move you are considering, without proposing one. After any game, Review marks your mistakes.';
     var cur = findAgent(p.rule, p.opp, p.size);
@@ -2943,14 +2880,14 @@ function sgoMain() {
     Array.prototype.forEach.call($('vsseg').querySelectorAll('[data-vs]'), function (b) { b.setAttribute('aria-checked', String(b.getAttribute('data-vs') === st.vs)); });
     Array.prototype.forEach.call($('pmseg').querySelectorAll('[data-pm]'), function (b) { b.setAttribute('aria-checked', String(b.getAttribute('data-pm') === st.pm)); });
     $('pm-field').hidden = !person; $('join-field').hidden = !join; $('open-field').hidden = !join;
-    $('rule-field').hidden = join; $('size-field').hidden = join; $('clock-field').hidden = join; $('go-row').hidden = join;
+    $('size-field').hidden = join; $('clock-field').hidden = join; $('go-row').hidden = join;
     $('bot-field').hidden = person; $('train-field').hidden = person; $('about-opps').hidden = person;
     $('new').hidden = person; $('on-create').hidden = !person || find; $('on-seek').hidden = !find;
     // rated games: on the website, signed in, with a clock, under rule D
-    var acctOn = !!(HOST && HOST.account.signedIn()), canRate = acctOn && p.clock !== 'none' && p.rule === 'D';
+    var acctOn = !!(HOST && HOST.account.signedIn()), canRate = acctOn && p.clock !== 'none';
     $('rated-field').hidden = !HOST || !person || join;
     $('t-rated').disabled = !canRate; $('t-rated').setAttribute('aria-pressed', String(canRate && !!p.rated)); $('t-rated').textContent = canRate && p.rated ? 'On' : 'Off';
-    $('rated-hint').textContent = !acctOn ? 'Sign in to play rated games (the Sign in button, at the top).' : p.rule !== 'D' ? 'Rated games are played under rule D.' : p.clock === 'none' ? 'A rated game needs a clock.'
+    $('rated-hint').textContent = !acctOn ? 'Sign in to play rated games (the Sign in button, at the top).' : p.clock === 'none' ? 'A rated game needs a clock.'
       : 'The server referees the game and both ratings change by its result. Your ' + p.size + '×' + p.size + ' rating: ' + ratingText(HOST.account.me(), p.size) + '. Leaving after the first turn loses.';
     if (person) $('size-hint').textContent = 'Turn cap ' + SGO.make(p.size).CAP + '.';
     $('clock-hint').textContent = 'Minutes for the game, plus seconds added after every turn. Both clocks run from the start of a turn until the move is played. A player out of time loses. ' +
@@ -2964,7 +2901,7 @@ function sgoMain() {
     var g = st.game, on = oppName(g).replace(/[^A-Za-z0-9]+/g, '') || 'opponent';
     var b = g.userColor === S.B ? 'you' : on, w = g.userColor === S.W ? 'you' : on;
     if (g.watch) { b = watchSide(g, S.B).replace(/[^A-Za-z0-9]+/g, '') || 'Black'; w = watchSide(g, S.W).replace(/[^A-Za-z0-9]+/g, '') || 'White'; }
-    var lines = ['SGo ' + g.size + 'x' + g.size + ', rule ' + g.rule + '. Black: ' + b + '. White: ' + w + '. Turn, Black, White:'];
+    var lines = ['SGo ' + g.size + 'x' + g.size + '. Black: ' + b + '. White: ' + w + '. Turn, Black, White:'];
     g.records.forEach(function (r) { lines.push(r.t + ' ' + coord(r.m0) + ' ' + coord(r.m1)); if ((g.resumes || []).indexOf(r.t) >= 0) lines.push('Resume'); });
     if (g.agreed) lines.push('Dead: ' + (g.agreed.dead.length ? g.agreed.dead.map(coord).join(' ') : 'none'));
     if (g.ended && (g.reason === 'time' || g.reason === 'resign')) lines.push('Result: ' + (g.tloser === S.B ? 'W' : 'B') + '+' + g.reason + '.');
@@ -3007,8 +2944,7 @@ function sgoMain() {
     (ev || []).forEach(function (e) {
       if (e.e === 'conflict') {
         var at = coordN(e.i, n);
-        if (e.why === 'B') out.push({ r: 'B', t: 'Both played ' + at + '. Under rule B every conflict gives a q-stone.' });
-        else if (e.why === 'trap') out.push({ r: '2.2a', t: 'Both played ' + at + '. A black or a white stone there would take the last liberty of a group of the other color, so a q-stone is placed.' });
+        if (e.why === 'trap') out.push({ r: '2.2a', t: 'Both played ' + at + '. A black or a white stone there would take the last liberty of a group of the other color, so a q-stone is placed.' });
         else if (e.why === 'one') out.push({ r: '2.2b', t: 'Both played ' + at + '. It is next to ' + CL[e.k] + ' stones, and to no ' + CL[3 - e.k] + ' stone or q-stone, so a ' + CL[e.k] + ' stone is placed.' });
         else out.push({ r: '2.2c', t: 'Both played ' + at + '. It is next to ' + (e.why === 'q' ? 'a q-stone' : e.why === 'both' ? 'stones of both colors' : 'no stone') + ', so a q-stone is placed.' });
       } else if (e.e === 'cap') {
@@ -3020,7 +2956,7 @@ function sgoMain() {
       else if (e.e === 'stand') {
         if (e.why.r === 'c2') out.push({ r: '4.2', t: CN[e.c] + ' ' + pts(e.cells, n) + ' has no liberties but stays: the q-stone ' + coordN(e.why.q, n) + ' next to it is also next to the trapped ' + CN[e.why.o] + ' ' + pts(e.why.oc, n) + '.' });
         else stands.push(e);
-      } else if (e.e === 'left') out.push({ r: '4.4', t: CN[e.c] + ' ' + pts(e.cells, n) + ' stays without liberties for good: nothing next to it is trapped any more. Rule D would capture it.' });
+      } else if (e.e === 'left') out.push({ r: '4.4', t: CN[e.c] + ' ' + pts(e.cells, n) + ' stays without liberties for good: nothing next to it is trapped any more. Rule 4.4 would capture it.' });
       else if (e.e === 'end') out.push({ r: '6.1', t: 'Game over: ' + ({ pass: 'both passed', still: 'the board stayed the same for two turns', full: 'the board is full', cap: 'the turn cap' }[e.why] || 'the end') + '.' });
     });
     // components trapped on this turn that block each other: one standoff line; the others one line each
@@ -3159,7 +3095,7 @@ function sgoMain() {
     }
     var i = x.at, rec = x.r.recs[i], d = i === 0 ? x.r.start : x.r.recs[i - 1].after, marks = moveMarks(rec);
     btn.innerHTML = miniBoard(n, d.k, d.s, marks, 'Before turn ' + rec.t, { tri: i === 0 ? x.tri : [] });
-    var many = x.r.recs.length > 1, text = esc(exMoveText(x, i)) + (x.rule !== 'D' ? (allRules ? ' · rule ' + x.rule : ' · without 4.4') : '') + '. Numbers are stamps.';
+    var many = x.r.recs.length > 1, text = esc(exMoveText(x, i)) + (x.rule !== 'D' ? ' · without 4.4' : '') + '. Numbers are stamps.';
     btn.setAttribute('aria-label', exMoveText(x, i) + '. Play the turn.');
     mv.innerHTML = text + ' <span class="exhint">' + (many ? 'Click the board to play turn ' + rec.t + (i ? '' : ' (of ' + x.r.recs.length + ')') : 'Click the board to play the turn') + '.</span>';
   }
@@ -3320,7 +3256,7 @@ function sgoMain() {
   // play as in a casual game; where the referee ends the game first (an abort, a time-out the page did not see, a
   // broken protocol), the page ends it by the referee's word. The ratings change by the referee's result alone. ----------
   function myUid() { var me = HOST && HOST.account.me(); return me ? me.uid : null; }
-  function ratedWanted() { var p = st.prefs; return !!(HOST && HOST.account.signedIn() && p.rated && p.clock !== 'none' && p.rule === 'D'); }
+  function ratedWanted() { var p = st.prefs; return !!(HOST && HOST.account.signedIn() && p.rated && p.clock !== 'none'); }
   function verdict(ref) {
     var g = net.g, game = st.game, me = g.role === 'host' ? 0 : 1, r = ref.result;
     if (game && game.online && !game.ended) {
@@ -3644,7 +3580,7 @@ function sgoMain() {
   }
   function seekers() { // who looks for a game now, for the dialog
     var by = {}, n = 0, mine = net.g ? net.g.code : '';
-    net.lobby.forEach(function (x) { if (!x.q || x.code === mine) return; n++; var k = (x.rule !== 'D' ? 'rule ' + x.rule + ', ' : '') + x.size + '×' + x.size + (x.tc ? ', clock ' + x.tc : ', no clock') + (x.rt ? ', rated' : ''); by[k] = (by[k] || 0) + 1; });
+    net.lobby.forEach(function (x) { if (!x.q || x.code === mine) return; n++; var k = x.size + '×' + x.size + (x.tc ? ', clock ' + x.tc : ', no clock') + (x.rt ? ', rated' : ''); by[k] = (by[k] || 0) + 1; });
     return n ? 'Looking now: ' + Object.keys(by).map(function (k) { return k + (by[k] > 1 ? ' (' + by[k] + ')' : ''); }).join('; ') + '.' : 'Nobody else is looking right now: your search stays open until someone comes.';
   }
   function renderOnline() {
@@ -3653,12 +3589,12 @@ function sgoMain() {
     $('on-create').disabled = !ready; $('on-seek').disabled = !ready; $('on-join').disabled = !ready; $('on-code').disabled = !ready;
     $('on-note').textContent = net.state === 'connecting' || net.state === 'idle' ? 'Connecting…'
       : net.state === 'none' ? (HOST ? 'Online play needs a connection to the game server.' : 'Online play needs this page open on claude.ai while signed in. Your opponent needs it shared with them (Share, invite by email) and to be signed in too.')
-      : st.pm === 'find' ? 'You are paired with the next player who looks for the same ' + (st.prefs.rule !== 'D' ? 'rule, ' : '') + 'board and clock' + (ratedWanted() ? ', rated, the nearest rating first. ' : '. ') + seekers()
+      : st.pm === 'find' ? 'You are paired with the next player who looks for the same board and clock' + (ratedWanted() ? ', rated, the nearest rating first. ' : '. ') + seekers()
       : st.pm === 'join' ? 'Type the code of a game, or pick an open game.'
       : HOST ? 'Create the game, then share its code. Anyone on this site can also pick it from the open games.'
       : 'Create the game, then share its code. Your opponent opens this same page, signed in to claude.ai, with it shared with them.';
     var status = '';
-    if (net.seek) status = 'Looking for an opponent · ' + (net.seek.rated ? 'rated · ' : '') + (net.seek.rule !== 'D' ? 'rule ' + net.seek.rule + ' · ' : '') + net.seek.size + '×' + net.seek.size + (net.seek.clock !== 'none' ? ' · clock ' + net.seek.clock : '') + '. <button type="button" class="ghostbtn on-cancel">Cancel</button>';
+    if (net.seek) status = 'Looking for an opponent · ' + (net.seek.rated ? 'rated · ' : '') + net.seek.size + '×' + net.seek.size + (net.seek.clock !== 'none' ? ' · clock ' + net.seek.clock : '') + '. <button type="button" class="ghostbtn on-cancel">Cancel</button>';
     else if (g && game && game.online) {
       if (!net.oppHere && !g.oppPeer && g.role === 'host') status = 'Your game <b class="gcode">' + g.code.toUpperCase() + '</b> is open. It starts when someone joins: share the code' + (HOST ? ', or the link. <button type="button" class="ghostbtn on-link">Copy invite link</button>' : '.');
       else if (!net.oppHere) status = 'Game ' + g.code.toUpperCase() + ' · ' + (g.role === 'guest' && !g.rule ? 'looking for the host…' : net.elsewhere ? 'open in another tab of yours; play it there.' : 'the opponent is away; the game waits.');
@@ -3673,7 +3609,7 @@ function sgoMain() {
     var mine = g ? g.code : '';
     net.lobby.filter(function (x) { return x.code !== mine; }).forEach(function (x) {
       var who = x.acct ? x.acct.name + ' (' + (x.acct.rt && x.acct.rt[x.size] ? rtShow(x.acct.rt[x.size][0], x.acct.rt[x.size][1]) : '1500?') + ')' : (x.by && net.names[x.by]) || 'Someone';
-      html += '<li><div class="gm"><span class="res">' + esc(who) + (x.guest ? ' (guest)' : '') + '</span><span class="meta">Rule ' + x.rule + ' · ' + x.size + '×' + x.size + (x.tc ? ' · clock ' + esc(x.tc) : '') + (x.rt ? ' · rated' : '') + (x.q ? ' · looking for an opponent' : '') + ' · ' + x.code.toUpperCase() + '</span></div>' +
+      html += '<li><div class="gm"><span class="res">' + esc(who) + (x.guest ? ' (guest)' : '') + '</span><span class="meta">' + x.size + '×' + x.size + (x.tc ? ' · clock ' + esc(x.tc) : '') + (x.rt ? ' · rated' : '') + (x.q ? ' · looking for an opponent' : '') + ' · ' + x.code.toUpperCase() + '</span></div>' +
         '<div class="gacts"><button type="button" class="ghostbtn" data-join="' + x.code + '">Join</button></div></li>';
     });
     $('on-list').innerHTML = html || '<li class="empty">' + (ready ? 'No open games right now.' : 'Not connected.') + '</li>';
@@ -3868,7 +3804,7 @@ function sgoMain() {
     watchList.games.forEach(function (x) {
       var who = [0, 1].map(function (i) { return esc(String(x.name[i] || 'Player')) + (x.rt[i] ? ' (' + rtShow(x.rt[i][0], x.rt[i][1]) + ')' : ''); }).join(' – ');
       var now = wt && wt.code === x.code;
-      html += '<li' + (now ? ' aria-current="true"' : '') + '><div class="gm"><span class="res">' + who + '</span><span class="meta">' + (x.rule !== 'D' ? 'Rule ' + esc(String(x.rule)) + ' · ' : '') + (+x.size) + '×' + (+x.size) +
+      html += '<li' + (now ? ' aria-current="true"' : '') + '><div class="gm"><span class="res">' + who + '</span><span class="meta">' + (+x.size) + '×' + (+x.size) +
         (x.tc ? ' · clock ' + esc(String(x.tc)) : ' · no clock') + (x.rated ? ' · rated' : ' · casual') + '</span></div>' +
         '<div class="gacts">' + (x.code === mine ? '<span class="meta">your game</span>' : now ? '<span class="meta">watching</span>' : '<button type="button" class="ghostbtn" data-watch="' + x.code + '">Watch</button>') + '</div></li>';
     });
@@ -4018,9 +3954,6 @@ function sgoMain() {
     $('pmseg').addEventListener('click', function (e) { var b = e.target.closest('[data-pm]'); if (b) { st.pm = b.getAttribute('data-pm'); renderSetup(); renderOnline(); if (st.pm === 'join' && !$('on-code').disabled) $('on-code').focus(); } });
     $('new-open').addEventListener('click', openNew);
     $('newdlg-close').addEventListener('click', closeNew);
-    $('rule-A').addEventListener('click', function () { choose({ rule: 'A' }); });
-    $('rule-B').addEventListener('click', function () { choose({ rule: 'B' }); });
-    $('rule-D').addEventListener('click', function () { choose({ rule: 'D' }); });
     SIZES.forEach(function (n) { $('size-' + n).addEventListener('click', function () { choose({ size: n }); }); });
     // the rules sheet: the header button, the link in the summary, and the rule numbers of the banner
     $('rules-open').addEventListener('click', function () { openSheet(); });
@@ -4293,8 +4226,6 @@ function sgoMain() {
     });
   }
 
-  // ---------- rules A and B behind the flag ----------
-  function applyRulesFlag() { document.body.classList.toggle('allrules', allRules); }
   var toastTimer = 0;
   function inviteLink(code) { return location.origin + '/?join=' + code; }
   function copyText(text, msg) { // to the clipboard; where the browser refuses, the text is shown selected instead
@@ -4302,13 +4233,6 @@ function sgoMain() {
     try { navigator.clipboard.writeText(text).then(function () { toast(msg); }, fallback); } catch (e) { fallback(); }
   }
   function toast(msg) { var el = $('toast'); el.textContent = msg; el.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(function () { el.hidden = true; }, 2600); }
-  function setAllRules(on) {
-    allRules = on; try { localStorage.setItem(FLAG_KEY, on ? '1' : '0'); } catch (e) {}
-    applyRulesFlag(); sheetDrawn = false; if (!on) setPrefsFor(st.prefs.rule, st.prefs.size, st.prefs.opp);
-    toast(on ? 'Rules A and B are shown.' : 'Rule D only.'); save(); renderSetup();
-  }
-  var titleClicks = [];
-  function titleClick() { var t = Date.now(); titleClicks = titleClicks.filter(function (x) { return t - x < 3000; }); titleClicks.push(t); if (titleClicks.length >= 5) { titleClicks = []; setAllRules(!allRules); } }
 
   // ---------- start: a game in progress or a loaded record comes back (after an update of the page, or from this
   // browser's storage) ----------
@@ -4317,9 +4241,8 @@ function sgoMain() {
     if (saved && saved.prefs) Object.keys(st.prefs).forEach(function (k) {
       if (saved.prefs.pv !== 2 && (k === 'oneclick' || k === 'anim' || k === 'pv')) return; // stored before these two changed their defaults: the new defaults apply
       if (saved.prefs[k] !== undefined) st.prefs[k] = saved.prefs[k]; });
-    if (!AGENTS[st.prefs.rule] || (!allRules && st.prefs.rule !== 'D')) st.prefs.rule = 'D';
-    applyRulesFlag(); $('arena-title').addEventListener('click', titleClick);
-    window.addEventListener('hashchange', function () { if (/(^#|[#&])allrules\b/.test(location.hash) && !allRules) setAllRules(true); });
+    st.prefs.rule = 'D'; // the paper's rules: the only rules played (A and B are gone)
+    try { localStorage.removeItem('sgo-arena-allrules'); } catch (e) {} // the old flag of rules A and B
     if (SIZES.indexOf(st.prefs.size) < 0) st.prefs.size = 9;
     Object.keys(KEYS).forEach(function (k) { var v = st.prefs[k]; if (typeof v !== 'string' || !v || v.length > 40) st.prefs[k] = KEYS[k]; });
     if (st.prefs.kRules === st.prefs.kAsk) { st.prefs.kRules = KEYS.kRules; st.prefs.kAsk = KEYS.kAsk; }

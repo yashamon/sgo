@@ -121,7 +121,7 @@ async function verifySignature(cred, clientData, authData, sig) {
 // a saved game as a page sends it: only the fields the page uses, each checked (null: not a game)
 function cleanGame(g, now) {
   const int = (x, lo, hi) => Number.isInteger(x) && x >= lo && x <= hi, ints = (a, lo, hi, n) => Array.isArray(a) && a.length <= n && a.every((x) => int(x, lo, hi));
-  if (!g || typeof g !== 'object' || !GAME_RE.test(g.id || '') || !ints(g.moves, -1, 360, 1200) || g.moves.length % 2 || POOLS.indexOf(g.size) < 0 || ['A', 'B', 'D'].indexOf(g.rule) < 0) return null;
+  if (!g || typeof g !== 'object' || !GAME_RE.test(g.id || '') || !ints(g.moves, -1, 360, 1200) || g.moves.length % 2 || POOLS.indexOf(g.size) < 0 || g.rule !== 'D') return null;
   const text = (t, n) => String(t || '').replace(/[\u0000-\u001f\u007f<>]/g, '').slice(0, n);
   const o = { id: g.id, v: 1, rule: g.rule, size: g.size, opp: text(g.opp, 24), userColor: g.userColor === 2 ? 2 : 1, moves: g.moves, turns: g.moves.length / 2, ended: !!g.ended, reason: text(g.reason, 12),
     margin: int(g.margin, -400, 400) ? g.margin : 0, created: int(g.created, 0, now) ? g.created : now, updated: int(g.updated, 0, now + 60000) ? g.updated : now };

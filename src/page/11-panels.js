@@ -137,11 +137,9 @@
   }
   function renderSetup() {
     var p = st.prefs, g = st.game, html = '';
-    ['A', 'B', 'D'].forEach(function (r) { $('rule-' + r).setAttribute('aria-checked', String(p.rule === r)); });
     SIZES.forEach(function (n) { $('size-' + n).setAttribute('aria-checked', String(p.size === n)); });
-    $('size-hint').textContent = p.size === 9 ? 'The nets play 9×9 and 19×19.' : (p.size === 19 && p.rule === 'D' ? 'On 19×19: three nets of the 19×19 line and the Monte Carlo agents, all unrated.' : 'Off 9×9 and 19×19 the opponents are the Monte Carlo agents, unrated.') + ' Turn cap ' + SGO.make(p.size).CAP + '.';
-    $('opp-sub').textContent = p.size !== 9 ? 'unrated on ' + p.size + '×' + p.size : p.rule === 'D' ? 'ladder Elo, mc26 = 0' : 'tournament Elo, random = 0';
-    $('rule-hint').innerHTML = RULE_HINT[p.rule];
+    $('size-hint').textContent = p.size === 9 ? 'The nets play 9×9 and 19×19.' : (p.size === 19 ? 'On 19×19 the opponents are the nets of the 19×19 line, every fourth generation and the last, unrated.' : 'Off 9×9 and 19×19 the opponents are the Monte Carlo agents, unrated.') + ' Turn cap ' + SGO.make(p.size).CAP + '.';
+    $('opp-sub').textContent = p.size !== 9 ? 'unrated on ' + p.size + '×' + p.size : 'ladder Elo, mc26 = 0';
     var list = agentsFor(p.rule, p.size), top = Math.max.apply(null, [1600].concat(list.map(function (a) { return a.elo || 0; }))); // the bar of the top agent fills its track
     list.forEach(function (a) {
       var sel = a.id === p.opp, now = g && g.live && !g.online && !g.ended && g.rule === p.rule && g.size === p.size && g.agent.id === a.id && !sel;
@@ -153,7 +151,7 @@
     $('opp-detail').textContent = describeAgent(p.rule, findAgent(p.rule, p.opp, p.size), p.size);
     Array.prototype.forEach.call($('clockseg').querySelectorAll('[data-clock]'), function (b) { b.setAttribute('aria-checked', String(b.getAttribute('data-clock') === p.clock)); });
     $('t-train').setAttribute('aria-pressed', String(!!p.train)); $('t-train').textContent = p.train ? 'On' : 'Off';
-    $('train-hint').textContent = p.size !== 9 || p.rule !== 'D' ? 'The coach plays 9×9 under rule D only.'
+    $('train-hint').textContent = p.size !== 9 ? 'The coach plays 9×9 only.'
       : p.train ? 'Select a point, then Ask coach: it rates your move and shows ' + 'what the opponent is likely to play. Two questions a turn. It never proposes a move.'
       : 'A coach (net g48) rates the move you are considering, without proposing one. After any game, Review marks your mistakes.';
     var cur = findAgent(p.rule, p.opp, p.size);
@@ -163,14 +161,14 @@
     Array.prototype.forEach.call($('vsseg').querySelectorAll('[data-vs]'), function (b) { b.setAttribute('aria-checked', String(b.getAttribute('data-vs') === st.vs)); });
     Array.prototype.forEach.call($('pmseg').querySelectorAll('[data-pm]'), function (b) { b.setAttribute('aria-checked', String(b.getAttribute('data-pm') === st.pm)); });
     $('pm-field').hidden = !person; $('join-field').hidden = !join; $('open-field').hidden = !join;
-    $('rule-field').hidden = join; $('size-field').hidden = join; $('clock-field').hidden = join; $('go-row').hidden = join;
+    $('size-field').hidden = join; $('clock-field').hidden = join; $('go-row').hidden = join;
     $('bot-field').hidden = person; $('train-field').hidden = person; $('about-opps').hidden = person;
     $('new').hidden = person; $('on-create').hidden = !person || find; $('on-seek').hidden = !find;
     // rated games: on the website, signed in, with a clock, under rule D
-    var acctOn = !!(HOST && HOST.account.signedIn()), canRate = acctOn && p.clock !== 'none' && p.rule === 'D';
+    var acctOn = !!(HOST && HOST.account.signedIn()), canRate = acctOn && p.clock !== 'none';
     $('rated-field').hidden = !HOST || !person || join;
     $('t-rated').disabled = !canRate; $('t-rated').setAttribute('aria-pressed', String(canRate && !!p.rated)); $('t-rated').textContent = canRate && p.rated ? 'On' : 'Off';
-    $('rated-hint').textContent = !acctOn ? 'Sign in to play rated games (the Sign in button, at the top).' : p.rule !== 'D' ? 'Rated games are played under rule D.' : p.clock === 'none' ? 'A rated game needs a clock.'
+    $('rated-hint').textContent = !acctOn ? 'Sign in to play rated games (the Sign in button, at the top).' : p.clock === 'none' ? 'A rated game needs a clock.'
       : 'The server referees the game and both ratings change by its result. Your ' + p.size + '×' + p.size + ' rating: ' + ratingText(HOST.account.me(), p.size) + '. Leaving after the first turn loses.';
     if (person) $('size-hint').textContent = 'Turn cap ' + SGO.make(p.size).CAP + '.';
     $('clock-hint').textContent = 'Minutes for the game, plus seconds added after every turn. Both clocks run from the start of a turn until the move is played. A player out of time loses. ' +
@@ -184,7 +182,7 @@
     var g = st.game, on = oppName(g).replace(/[^A-Za-z0-9]+/g, '') || 'opponent';
     var b = g.userColor === S.B ? 'you' : on, w = g.userColor === S.W ? 'you' : on;
     if (g.watch) { b = watchSide(g, S.B).replace(/[^A-Za-z0-9]+/g, '') || 'Black'; w = watchSide(g, S.W).replace(/[^A-Za-z0-9]+/g, '') || 'White'; }
-    var lines = ['SGo ' + g.size + 'x' + g.size + ', rule ' + g.rule + '. Black: ' + b + '. White: ' + w + '. Turn, Black, White:'];
+    var lines = ['SGo ' + g.size + 'x' + g.size + '. Black: ' + b + '. White: ' + w + '. Turn, Black, White:'];
     g.records.forEach(function (r) { lines.push(r.t + ' ' + coord(r.m0) + ' ' + coord(r.m1)); if ((g.resumes || []).indexOf(r.t) >= 0) lines.push('Resume'); });
     if (g.agreed) lines.push('Dead: ' + (g.agreed.dead.length ? g.agreed.dead.map(coord).join(' ') : 'none'));
     if (g.ended && (g.reason === 'time' || g.reason === 'resign')) lines.push('Result: ' + (g.tloser === S.B ? 'W' : 'B') + '+' + g.reason + '.');

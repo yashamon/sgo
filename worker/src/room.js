@@ -132,7 +132,7 @@ async function referee(me, conns, env, now) {
 // a casual game while the host has paired a guest, both are here and neither says the game is over; a rated game
 // while its referee has no result. null: no game to watch here. force: say it even if nothing changed (a spectator
 // came: a list entry left over from a room that died is cleared then). ----------
-const RULES = ['A', 'B', 'D'];
+const RULES = ['D']; // the paper's rules: the only rules the site plays (its variants A and B are gone)
 export function liveOf(conns, ref, code) {
   if (ref) return ref.result ? null : { code, size: ref.size, rule: 'D', tc: ref.tc, rated: 1, name: ref.name, rt: ref.rt };
   const at = (c, role) => !!c && !c.att.w && !!c.att.p && c.att.p.role === role && c.att.p.code === code;
