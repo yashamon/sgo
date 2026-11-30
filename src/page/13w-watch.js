@@ -7,7 +7,7 @@
   var wt = null; // the game watched: { code, nr: its room, hp, gp: the host's and the guest's presence as last heard, hs, gs: their stamps, here, names, short, sealed, msg }
   var watchList = { games: [], state: 'idle', timer: null };
   function watchLeave() { var w = wt; if (!w) return; wt = null; clearTimeout(w.timer); if (w.nr) { try { w.nr.leave(); } catch (e) {} } }
-  function watchStop() { watchLeave(); startFromPrefs(); renderOnline(); }
+  function watchStop() { watchLeave(); startFromPrefs(true); renderOnline(); }
   function watchStart(code) {
     if (!HOST || !HOST.watch) return;
     if (net.g && st.game && st.game.online && !st.game.watch && !st.game.ended && (net.g.oppPeer || net.g.oppMoves.length)) { toast('Finish your own game first.'); return; }

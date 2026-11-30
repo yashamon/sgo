@@ -17,25 +17,39 @@
     showLoad(false);
   }
   // ---------- zen mode (an option, on by default): a click on the board of a game in play leaves the board alone,
-  // as large as the window allows, and two small buttons in the window's upper right corner: Rules (R) shows what
-  // the rules did on the last turn, in the banner, under the buttons; Exit (Esc) brings the page back. A count and
-  // the end of the game bring it back too (renderPanels). ----------
+  // as large as the window allows, and two small buttons at the right: "What the rules did" (R) shows the banner of
+  // the last turn, next to the buttons; "Exit zen mode" (Esc) brings the page back. A count and the end of the game
+  // bring it back too (renderPanels). It begins only in a game the user started or resumed (New game, a game in
+  // progress that came back, Resume, Play from here, a game online): a fresh game the page puts up by itself
+  // (g.auto) keeps the whole page. ----------
+  var ZEN_VARS = ['--bw', '--zen-pad', '--zb-top', '--zb-right', '--zx-top', '--zx-bottom', '--zx-max'];
   function fitZen() {
     if (!st.zen) return;
-    var t = document.querySelector('.table'), cs = getComputedStyle(document.body);
-    var W = window.innerWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), H = window.innerHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 2;
-    var top = (window.innerWidth - Math.min(W, H)) / 2 < $('zenbar').offsetWidth + 24 ? 40 : 0; // the buttons: beside the board where there is room, else above it
-    t.style.setProperty('--zen-top', top + 'px'); t.style.setProperty('--bw', Math.max(240, Math.floor(Math.min(W, H - top))) + 'px');
+    var t = document.querySelector('.table'), bar = $('zenbar'), cs = getComputedStyle(document.body), iw = window.innerWidth, ih = window.innerHeight;
+    var W = iw - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), H = ih - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 2;
+    // the buttons: a column at mid height beside the board where the window is wide enough for both, else a row
+    // under the board (the corners of a window are where other programs draw their own overlays). Beside it the
+    // board stays in the middle when the buttons fit at its right, else it moves left by what they need (--zen-pad).
+    bar.classList.add('side'); var bs = bar.offsetWidth + 20, b0 = Math.max(240, Math.floor(Math.min(W, H))), pl = parseFloat(cs.paddingLeft);
+    var side = iw - pl - b0 >= bs; bar.classList.toggle('side', side);
+    var bw = side ? b0 : Math.max(240, Math.floor(Math.min(W, H - bar.offsetHeight - 10)));
+    t.style.setProperty('--bw', bw + 'px'); t.style.setProperty('--zen-pad', (side ? Math.max(0, Math.ceil(W - 2 * (iw - bs - bw / 2 - pl))) : 0) + 'px');
+    var br = $('board').getBoundingClientRect(), bh = bar.offsetHeight, top = Math.round(side ? (ih - bh) / 2 : br.bottom + 6);
+    t.style.setProperty('--zb-top', top + 'px'); t.style.setProperty('--zb-right', (side ? 10 : Math.max(10, Math.round(iw - br.right))) + 'px');
+    // the banner and the coach's answer: under the buttons where there is room, else above them
+    var below = ih - top - bh - 18, above = top - 18, under = below >= 160 || below >= above;
+    t.style.setProperty('--zx-top', under ? (top + bh + 8) + 'px' : 'auto'); t.style.setProperty('--zx-bottom', under ? 'auto' : (ih - top + 8) + 'px');
+    t.style.setProperty('--zx-max', Math.max(80, under ? below : above) + 'px');
   }
   function setZen(on) {
     on = !!on; if (st.zen === on) return;
     st.zen = on; st.zenRules = false; document.body.classList.toggle('zen', on); $('zenbar').hidden = !on; $('zen-rules').setAttribute('aria-pressed', 'false');
     var t = document.querySelector('.table');
-    if (on) { fitZen(); window.scrollTo(0, 0); } else { t.style.removeProperty('--bw'); t.style.removeProperty('--zen-top'); }
+    if (on) { fitZen(); window.scrollTo(0, 0); } else ZEN_VARS.forEach(function (v) { t.style.removeProperty(v); });
     renderFired();
   }
   function zenRules(on) { if (!st.zen) return; st.zenRules = on === undefined ? !st.zenRules : !!on; $('zen-rules').setAttribute('aria-pressed', String(st.zenRules)); renderFired(); renderCoach(); }
-  function zenEnter() { var g = st.game; if (st.prefs.zen && !st.zen && g && g.live && !g.ended && !g.scoring && st.rv === null) setZen(true); }
+  function zenEnter() { var g = st.game; if (st.prefs.zen && !st.zen && g && g.live && !g.auto && !g.ended && !g.scoring && st.rv === null) setZen(true); }
   function wire() {
     var board = $('board');
     board.addEventListener('click', function (e) { st.kbd = false; var i = pointAt(e); if (st.zen) zenRules(false); else zenEnter(); clickPoint(i); drawHover(); }); // (the point is read before the board moves)

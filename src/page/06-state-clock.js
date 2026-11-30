@@ -6,7 +6,7 @@
     sel: -1, committed: null, aiReady: false, aiFrac: 0, animating: false, cursor: 40, kbd: false, hover: -1, rv: null, anim: 0 };
   var EMPTY_VIEW = { k: new Array(N).fill(0), s: new Array(N).fill(0), next: 1, ended: false };
   function loadSaved() { try { var raw = localStorage.getItem(KEY); return raw ? JSON.parse(raw) : null; } catch (e) { return null; } }
-  function snapGame() { var g = st.game; return g && !g.online ? { rule: g.rule, opp: g.agent.id, userColor: g.userColor, history: g.history.slice(), ended: g.ended, live: g.live, rv: st.rv, sid: g.sid || null, size: g.size,
+  function snapGame() { var g = st.game; return g && !g.online ? { rule: g.rule, opp: g.agent.id, userColor: g.userColor, history: g.history.slice(), ended: g.ended, live: g.live, rv: st.rv, sid: g.sid || null, size: g.size, auto: g.auto ? 1 : 0,
     resumes: (g.resumes || []).slice(), agreed: g.agreed || null, clock: g.clk ? { key: g.clk.key, my: Math.round(g.clk.my) } : null, time: g.reason === 'time' ? g.tloser : 0, resign: g.reason === 'resign' ? g.tloser : 0 } : null; }
   function save() { try { localStorage.setItem(KEY, JSON.stringify({ prefs: st.prefs, game: snapGame() })); } catch (e) {} }
 

@@ -36,6 +36,7 @@
     net.seek = null; netLeave();
     st.game = makeGame(rule, oppId, userColor, history || [], true, size, ex) || makeGame(rule, oppId, userColor, [], true, size);
     st.game.sid = sid || newId(); st.game.created = (sid && savedById(sid) && savedById(sid).created) || Date.now();
+    st.game.auto = !!(ex && ex.auto); // put up by the page itself, not asked for: zen mode does not begin in it (zenEnter)
     resetTurn(); st.rv = null; $('record').hidden = true;
     var ck = ex && ex.clock, c0 = ck ? newClock(ck.key, false) : null; // the user's clock: it starts when the first turn here is played
     if (c0 && !st.game.ended) { if (typeof ck.my === 'number' && ck.my > 0) c0.my = ck.my; st.game.clk = c0; }
@@ -51,9 +52,11 @@
     $('record').hidden = true; save(); render(); return true;
   }
   function prefColor() { return S.B; } // you are Black in every new game: the rules treat the colors alike, so the choice carried nothing
-  function startFromPrefs() {
+  // auto: the page puts the game up by itself (nothing to resume when it loads; an online game, a search or a game
+  // watched was left). Such a game keeps the whole page: zen mode begins only in a game the user started or resumed.
+  function startFromPrefs(auto) {
     var p = st.prefs;
-    startGame(p.rule, p.opp, prefColor(), [], null, p.size, { clock: { key: p.clock } });
+    startGame(p.rule, p.opp, prefColor(), [], null, p.size, { clock: { key: p.clock }, auto: auto === true });
   }
   function playFromHere() { // continue the game on view after the turn on view, against the selected opponent
     var g = st.game, k = st.rv === null ? g.records.length : st.rv;

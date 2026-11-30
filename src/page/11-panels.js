@@ -177,7 +177,7 @@
       (person ? 'The clocks start when the opponent joins.' : 'Only your clock runs, and it starts after the first turn.');
     $('new-open').classList.toggle('nudge', !!g && (g.ended || isStaged()));
   }
-  function renderPanels() { if (st.zen && (!st.prefs.zen || !st.game.live || st.game.ended || st.game.scoring)) setZen(false); /* zen mode lasts while a game is in play; a count needs the page */ renderTop(); renderAI(); renderMsg(); renderReplay(); renderLog(); renderSetup(); renderGames(); renderFired(); renderOnline(); renderCoach(); renderAna(); renderScore(); }
+  function renderPanels() { if (st.zen && (!st.prefs.zen || !st.game.live || st.game.auto || st.game.ended || st.game.scoring)) setZen(false); /* zen mode lasts while a game is in play; a count needs the page */ renderTop(); renderAI(); renderMsg(); renderReplay(); renderLog(); renderSetup(); renderGames(); renderFired(); renderOnline(); renderCoach(); renderAna(); renderScore(); }
   function render() { if (!st.game) return; drawCurrent(); drawHover(); renderPanels(); }
 
   function recordText() {

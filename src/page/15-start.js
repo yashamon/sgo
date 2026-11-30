@@ -20,7 +20,9 @@
       if (c.live === false) ok = openRecord(c.rule, c.opp, c.userColor, c.history, c.rv, c.sid, cs, null, cex);
       else if (!c.ended) { startGame(c.rule, c.opp, c.userColor, c.history, c.sid, cs, cex); ok = true; if (typeof c.rv === 'number') goto(c.rv); }
     }
-    if (!ok) startFromPrefs();
+    // a game in progress came back: zen mode is open to it. Nothing to resume: the page puts a game up by itself (no
+    // zen mode in it), unless a game the user had just started, with no turn played yet, was on view
+    if (!ok) startFromPrefs(!(c && c.auto === 0 && c.live !== false && !c.ended && Array.isArray(c.history) && !c.history.length));
     initAccount(); gpuProbe();
     var left = null; try { left = localStorage.getItem(NKEY); } catch (e) {}
     var inv = HOST ? /[?&]join=([0-9a-z]{6})(&|$)/i.exec(location.search) : null;

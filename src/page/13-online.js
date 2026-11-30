@@ -164,7 +164,7 @@
   function seekStop() {
     var g = net.g, was = net.seek; net.seek = null; net.msg = '';
     if (was && g && g.role === 'guest' && !g.rule) netLeave(); // on the way into a game: the board still shows the game before
-    else if (was && g && g.role === 'host' && g.quick && !g.oppPeer) { netLeave(); startFromPrefs(); }
+    else if (was && g && g.role === 'host' && g.quick && !g.oppPeer) { netLeave(); startFromPrefs(true); }
     renderOnline();
   }
   function netJoin(code, info) {
@@ -190,7 +190,7 @@
   function standDown() { // the same game opened in a newer tab of this account: that tab plays it; this one steps back and keeps the saved state
     var g = net.g; if (net.nr) { try { net.nr.leave(); } catch (e) {} }
     net.nr = null; net.op = null; net.oppHere = false; net.elsewhere = false; net.g = null; net.away = g.code;
-    startFromPrefs(); renderOnline();
+    startFromPrefs(true); renderOnline();
   }
   function netResume() {
     var raw = null; try { raw = JSON.parse(localStorage.getItem(NKEY) || 'null'); } catch (e) {}
