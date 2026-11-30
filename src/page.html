@@ -503,7 +503,7 @@ body.allrules .donly { display: none !important; }
       <span id="lg-left"><i class="st lo"></i>left over from a standoff (rule D captures these)</span>
       <span id="lg-cy" hidden><i class="st cy"></i>a q-stone that blocks a capture (rules 4.2, 4.4)</span>
     </div>
-    <div class="zenbar" id="zenbar" hidden><button type="button" id="zen-ask" class="btn zenbtn coachbtn" title="Ask the coach about the point you selected" hidden disabled>Ask coach</button><button type="button" id="zen-rules" class="btn zenbtn" aria-pressed="false" title="What the rules did on the last turn (R)">What the rules did<span class="zk"> (R)</span></button><button type="button" id="zen-exit" class="btn zenbtn" title="Leave zen mode (Esc)">Exit zen mode<span class="zk"> (Esc)</span></button></div>
+    <div class="zenbar" id="zenbar" hidden><button type="button" id="zen-ask" class="btn zenbtn coachbtn" title="Ask the coach about the point you selected (A)" hidden disabled>Ask coach</button><button type="button" id="zen-rules" class="btn zenbtn" aria-pressed="false" title="What the rules did on the last turn (R)">What the rules did<span class="zk"> (R)</span></button><button type="button" id="zen-exit" class="btn zenbtn" title="Leave zen mode (Esc)">Exit zen mode<span class="zk"> (Esc)</span></button></div>
   </section>
 
   <section class="play" aria-label="Play">
@@ -638,7 +638,7 @@ body.allrules .donly { display: none !important; }
       <div class="optrow"><div><span class="optname" id="opt-anim">Animation</span><p class="hint">Show the stones landing, then the captures. <b class="warn">Slower: every turn then takes about half a second longer, a full second with captures.</b> Off: the turn appears at once.</p></div><button type="button" class="tog" data-pref="anim" aria-pressed="false" aria-labelledby="opt-anim">Off</button></div>
       <div class="optrow"><div><span class="optname" id="opt-sound">Sound</span><p class="hint">A knock when the stones land, and a lower one for a capture.</p></div><button type="button" class="tog" data-pref="sound" aria-pressed="false" aria-labelledby="opt-sound">Off</button></div>
       <div class="optrow"><div><span class="optname" id="opt-banner">Rules banner</span><p class="hint">Under the board, say which rules acted on the turn.</p></div><button type="button" class="tog" data-pref="banner" aria-pressed="false" aria-labelledby="opt-banner">Off</button></div>
-      <div class="optrow"><div><span class="optname" id="opt-zen">Zen mode</span><p class="hint">A click on the board leaves the board alone, as large as the window allows, with two small buttons at the right: What the rules did (or the key R) shows the banner of the last turn, Exit zen mode (or Esc) brings the page back. In assisted mode a third button asks the coach. A count and the end of the game bring the page back too. This holds in a game you started or resumed. A fresh game the page puts up by itself keeps the whole page.</p></div><button type="button" class="tog" data-pref="zen" aria-pressed="false" aria-labelledby="opt-zen">Off</button></div>
+      <div class="optrow"><div><span class="optname" id="opt-zen">Zen mode</span><p class="hint">A click on the board leaves the board alone, as large as the window allows, with two small buttons at the right: What the rules did (or the key R) shows the banner of the last turn, Exit zen mode (or Esc) brings the page back. In assisted mode a third button, Ask coach (or the key A), asks about the point you selected. A count and the end of the game bring the page back too. This holds in a game you started or resumed. A fresh game the page puts up by itself keeps the whole page.</p></div><button type="button" class="tog" data-pref="zen" aria-pressed="false" aria-labelledby="opt-zen">Off</button></div>
     </div>
     <div class="field" id="on-name-row" hidden>
       <label class="label" for="on-name">Your name online</label>
@@ -697,7 +697,15 @@ body.allrules .donly { display: none !important; }
   <div class="sheet-body setup">
     <p class="hint">SGo is free, with no ads and no paid features. A donation supports its development and its server. It buys nothing in the game.</p>
     <p class="hint" id="don-note">On PayPal’s page you choose the amount and how often: one time, monthly or yearly. You can pay with a PayPal account or with a card. A monthly or yearly donation can be cancelled at any time in your PayPal account, under automatic payments.</p>
-    <div class="loadrow"><a id="don-go" class="btn primary" href="https://www.paypal.com/donate/?hosted_button_id=WDGQAJ5A8H4WG" target="_blank" rel="noopener">Continue to PayPal</a></div>
+    <div class="field">
+      <span class="label" id="don-cur-label">Currency</span>
+      <div class="seg" id="don-cur" role="radiogroup" aria-labelledby="don-cur-label">
+        <button type="button" role="radio" data-cur="USD" data-href="https://www.paypal.com/donate/?hosted_button_id=EWNX83CMA5RZU" aria-checked="true">US dollars</button>
+        <button type="button" role="radio" data-cur="MXN" data-href="https://www.paypal.com/donate/?hosted_button_id=WDGQAJ5A8H4WG" aria-checked="false">Mexican pesos</button>
+      </div>
+      <p class="hint">If you pay from another currency, PayPal converts it.</p>
+    </div>
+    <div class="loadrow"><a id="don-go" class="btn primary" href="https://www.paypal.com/donate/?hosted_button_id=EWNX83CMA5RZU" target="_blank" rel="noopener">Continue to PayPal</a></div>
     <div class="field" id="don-btc">
       <span class="label">Or Bitcoin</span>
       <div class="loadrow"><code id="don-btc-addr" class="btcaddr">bc1quu5yf02cjz4w7jgu62aj7agjp5tl7vt3pqylhr</code><button type="button" id="don-btc-copy" class="btn">Copy</button></div>

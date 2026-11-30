@@ -102,15 +102,21 @@ module.exports = {
     await p.keyboard.press('Escape'); await p.locator('#resign').click(); await p.locator('#resign').click(); await until(async () => /you resigned/.test(await msg(p)), 'the game given up');
     await p.reload(); await until(async () => /Turn 1/.test(await msg(p)), 'a fresh game after the reload'); ok((await rows(p)) === 0, 'no turns'); await play(p, [12]); ok(!(await zen()) && (await rows(p)) === 1, 'nothing to resume: the page puts a game up, without zen mode');
   },
-  'the footer: the source link everywhere; the Donate button on the site, and not inside the Android app': async (t) => {
-    const p = await open(t);
+  'the footer: the source link everywhere; the Donate button on the site, with a choice of currency, and not inside the Android app': async (t) => {
+    const p = await open(t, { ctx: { timezoneId: 'Europe/Berlin', locale: 'en-US' } });
     has(await p.locator('.foot').innerText(), /free and open source/, 'the line'); has(await p.locator('.foot a').getAttribute('href'), /^https:\/\/github\.com\/\w+\/\w+$/, 'the repository');
     await p.locator('#donate-open').click();
-    has(await p.locator('#don-go').getAttribute('href'), /^https:\/\/www\.paypal\.com\/donate\/\?hosted_button_id=\w+$/, 'PayPal\'s donation page'); ok(await p.locator('#don-go').isVisible(), 'the way there');
+    const go = (x) => x.locator('#don-go').getAttribute('href'), cur = (c) => p.locator('#don-cur [data-cur="' + c + '"]'), USD = /^https:\/\/www\.paypal\.com\/donate\/\?hosted_button_id=EWNX83CMA5RZU$/, MXN = /^https:\/\/www\.paypal\.com\/donate\/\?hosted_button_id=WDGQAJ5A8H4WG$/;
+    has(await go(p), USD, 'PayPal\'s donation page, in US dollars at first'); ok(await p.locator('#don-go').isVisible(), 'the way there');
+    ok((await cur('USD').getAttribute('aria-checked')) === 'true' && (await cur('MXN').getAttribute('aria-checked')) === 'false', 'US dollars chosen');
+    await cur('MXN').click(); has(await go(p), MXN, 'Mexican pesos: the other button of PayPal'); ok((await cur('MXN').getAttribute('aria-checked')) === 'true' && (await cur('USD').getAttribute('aria-checked')) === 'false', 'pesos chosen');
+    await cur('USD').click(); has(await go(p), USD, 'and back');
     has(await p.locator('#don-note').innerText(), /one time, monthly or yearly/, 'how often'); has(await p.locator('#don-note').innerText(), /cancelled at any time in your PayPal account/, 'and how a monthly donation is stopped');
     const btc = await p.locator('#don-btc-addr').innerText(), sum = (a) => { const CH = 'qpzry9x8gf2tvdw0s3jn54khce6mua7l', G = [0x3b6a57b2, 0x26508e6d, 0x1ea119fa, 0x3d4233dd, 0x2a1462b3], i = a.lastIndexOf('1'), hrp = a.slice(0, i); let c = 1; // the address's own checksum (BIP 173)
       for (const d of [...hrp].map((x) => x.charCodeAt(0) >> 5).concat([0], [...hrp].map((x) => x.charCodeAt(0) & 31), [...a.slice(i + 1)].map((x) => CH.indexOf(x)))) { const b = c >>> 25; c = ((c & 0x1ffffff) << 5) ^ d; for (let j = 0; j < 5; j++) if ((b >> j) & 1) c ^= G[j]; } return c; };
     has(btc, /^bc1q[02-9ac-hj-np-z]{38}$/, 'a Bitcoin address'); ok(sum(btc) === 1, 'whose checksum holds: no character of it was mistyped'); ok((await p.locator('#don-btc-qr svg path').count()) === 1, 'its QR code');
+    const m = await open(t, { ctx: { timezoneId: 'America/Mexico_City', locale: 'en-US' } }); await m.locator('#donate-open').click(); has(await go(m), MXN, 'a visitor on Mexican time: pesos at first');
+    const s = await open(t, { ctx: { timezoneId: 'Europe/Berlin', locale: 'es-MX' } }); await s.locator('#donate-open').click(); has(await go(s), MXN, 'a browser set to Mexican Spanish: pesos at first');
     const q = await open(t, { init: "Object.defineProperty(document, 'referrer', { get: function () { return 'android-app://io.github.yashamon.sgo/'; } });" });
     ok(await q.locator('.foot a').isVisible(), 'the source line in the app too'); ok(!(await q.locator('#donate-open').isVisible()), 'no Donate button in the app');
     ok(await q.evaluate(() => sessionStorage.getItem('sgo-app') === '1'), 'remembered for the tab');

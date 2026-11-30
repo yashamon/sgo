@@ -198,8 +198,8 @@ buttons side by side, they are a column at mid height; the board stays in the mi
 otherwise moves left by what they need. In a narrower window they are a row under the board, at its right end. They
 are not in a corner of a wide window: other programs draw their own overlays there. "What the rules did", or the key R, shows the banner of the last turn
 next to the buttons: under them where there is room, else above them. R again or the next click on the board puts it
-away. "Exit zen mode", or Esc, brings the page back. In assisted mode a third button, Ask coach, stands with them; the
-coach's answer shows where the banner does. A count and the end of the game bring the page back too. In zen mode
+away. "Exit zen mode", or Esc, brings the page back. In assisted mode a third button, Ask coach, or the key A, stands with
+them; the coach's answer shows where the banner does. A count and the end of the game bring the page back too. In zen mode
 there is no button to pass: the key P passes, as always when the board has the keyboard. On a touch screen the
 buttons do not name the keys. The browser tests run with the option off, except the tests of zen mode.
 
@@ -213,7 +213,12 @@ Once it has a turn and the page is loaded again, it is a game resumed.
 
 The footer says that SGo is free and open source, with a link to the repository, in every form. Under it the website
 has a Donate button. Its dialog leads to PayPal's donation page, where the donor chooses the amount and one time,
-monthly or yearly, and pays with a PayPal account or a card. The dialog says that a monthly or yearly donation is
+monthly or yearly, and pays with a PayPal account or a card. The dialog offers the currency: US dollars or Mexican
+pesos. A donation button of PayPal holds one currency, and the page's address cannot change it (`currency_code` is
+ignored), so there is one button per currency and the choice picks the link. Pesos come first for a browser on
+Mexican time or set to a Mexican language; dollars otherwise. Another currency is one more button made in PayPal and
+one more line in `src/page.html`. The language of PayPal's page is the visitor's, not the button's: one button showed
+in English and in Spanish on one computer, in two browsers. The dialog says that a monthly or yearly donation is
 cancelled in the donor's PayPal account. The dialog also gives a Bitcoin address, as text to copy and as a QR code of
 its payment link (`bitcoin:<address>`). The button is hidden inside the Android app: Google Play's Payments policy forbids an app to
 lead its users to another way of paying, and it counts links in a web view. The page takes itself to be in the app

@@ -18,7 +18,8 @@
   }
   // ---------- zen mode (an option, on by default): a click on the board of a game in play leaves the board alone,
   // as large as the window allows, and two small buttons at the right: "What the rules did" (R) shows the banner of
-  // the last turn, next to the buttons; "Exit zen mode" (Esc) brings the page back. A count and the end of the game
+  // the last turn, next to the buttons; "Exit zen mode" (Esc) brings the page back. In assisted mode a third one,
+  // "Ask coach" (A), asks about the point selected. A count and the end of the game
   // bring it back too (renderPanels). It begins only in a game the user started or resumed (New game, a game in
   // progress that came back, Resume, Play from here, a game online): a fresh game the page puts up by itself
   // (g.auto) keeps the whole page. ----------
@@ -56,6 +57,7 @@
     document.addEventListener('keydown', function (e) {
       if (!st.zen || document.querySelector('dialog[open]') || e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === 'Escape') setZen(false); else if (e.key === 'r' || e.key === 'R') zenRules();
+      else if ((e.key === 'a' || e.key === 'A') && !$('zen-ask').hidden && !$('zen-ask').disabled) { zenRules(false); askCoach(); } // assisted mode: ask the coach
     });
     $('zen-exit').addEventListener('click', function () { setZen(false); });
     $('zen-rules').addEventListener('click', function () { zenRules(); });
@@ -141,6 +143,22 @@
       if (!inApp && /Android/.test(navigator.userAgent) && window.matchMedia && matchMedia('(display-mode: standalone), (display-mode: fullscreen), (display-mode: minimal-ui)').matches) inApp = true;
       if (inApp) return;
       $('donate-open').hidden = false;
+      // the currency: a donation button of PayPal holds one currency, so there is a button for each (page.html), and the
+      // choice here picks the link. The peso comes first for a visitor who seems to be in Mexico (the browser's time
+      // zone or its languages); everyone else starts with the dollar.
+      var MX_TZ = /^(America\/(Mexico_City|Cancun|Merida|Monterrey|Matamoros|Chihuahua|Ciudad_Juarez|Ojinaga|Mazatlan|Bahia_Banderas|Hermosillo|Tijuana|Ensenada|Santa_Isabel)|Mexico\/)/;
+      function likelyCur() {
+        try { if (MX_TZ.test(Intl.DateTimeFormat().resolvedOptions().timeZone || '')) return 'MXN'; } catch (e) {}
+        var ls = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ''];
+        for (var i = 0; i < ls.length; i++) if (/-MX$/i.test(ls[i])) return 'MXN';
+        return 'USD';
+      }
+      function setCur(c) {
+        var bs = $('don-cur').querySelectorAll('[data-cur]');
+        for (var i = 0; i < bs.length; i++) { var on = bs[i].getAttribute('data-cur') === c; bs[i].setAttribute('aria-checked', String(on)); if (on) $('don-go').href = bs[i].getAttribute('data-href'); }
+      }
+      setCur(likelyCur());
+      $('don-cur').addEventListener('click', function (e) { var b = e.target.closest('[data-cur]'); if (b) setCur(b.getAttribute('data-cur')); });
       var btc = $('don-btc-addr').textContent; // the Bitcoin address (page.html): as text to copy, and as a QR code of its payment link
       $('don-btc-qr').innerHTML = HOST.qr('bitcoin:' + btc);
       $('don-btc-copy').addEventListener('click', function () { copyText(btc, 'Address copied'); });
