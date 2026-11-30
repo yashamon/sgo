@@ -3120,14 +3120,17 @@ function sgoMain() {
     mv.innerHTML = text + ' <span class="exhint">' + (many ? 'Click the board to play turn ' + rec.t + (i ? '' : ' (of ' + x.r.recs.length + ')') : 'Click the board to play the turn') + '.</span>';
   }
   function runExample(el) {
-    var x = el._ex; if (!x) return;
-    var tok = ++x.tok, n = x.n, btn = el.querySelector('.exboard'), box = el.querySelector('.exfired'), mv = el.querySelector('.exmove');
+    // a click while a turn lands is ignored: the turn plays out first (busy: when it began; a turn takes under two
+    // seconds, so a stale mark from a failed animation lapses after four)
+    var x = el._ex; if (!x || (x.busy && Date.now() - x.busy < 4000)) return;
     if (x.ex.count) return runCount(el);
+    var tok = ++x.tok, n = x.n, btn = el.querySelector('.exboard'), box = el.querySelector('.exfired'), mv = el.querySelector('.exmove');
     if (x.at >= x.r.recs.length) { x.at = 0; box.hidden = true; exIdle(el); return; } // played through: back to the start
     var i = x.at, r = x.r.recs[i], lines = firedLines(r.fired, n, r.after);
     function show(d, label, fxo) { btn.innerHTML = miniBoard(n, d.k, d.s, [], label, fxo); }
     function done() {
       if (tok !== x.tok) return;
+      x.busy = 0; btn.removeAttribute('aria-busy');
       box.querySelector('.fired-head').textContent = 'Turn ' + r.t + ' · what the rules did';
       box.querySelector('.fired-list').innerHTML = lines.length ? firedHtml(lines) : '<li><span>Both stones are placed; nothing else happens.</span></li>';
       box.hidden = false; x.at = i + 1;
@@ -3138,6 +3141,7 @@ function sgoMain() {
     }
     box.hidden = true;
     if (reduceMotion) { show(r.after, 'After turn ' + r.t); done(); return; }
+    x.busy = Date.now(); el.querySelector('.exboard').setAttribute('aria-busy', 'true');
     show(r.before, 'Before turn ' + r.t);
     setTimeout(function () {
       if (tok !== x.tok) return;

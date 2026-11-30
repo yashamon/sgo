@@ -170,4 +170,14 @@ module.exports = {
     const p = await open(t); await p.locator('#rules-open').click(); await sleep(600);
     ok((await p.locator('#sheet-body svg').count()) >= 12, 'the diagrams'); ok((await p.locator('#sheet .cite.open').count()) === 0, 'the citation is closed');
   },
+  'the rules sheet: clicks on a live example while its turn lands are ignored, and the turn plays out once': async (t) => {
+    const p = await open(t); await p.locator('#rules-open').click(); await sleep(600);
+    const ex = p.locator('.ex[data-ex="p_cascade"]'), b = ex.locator('.exboard'), mv = () => ex.locator('.exmove').innerText();
+    await b.scrollIntoViewIfNeeded(); has(await mv(), /Click the board to play turn 1 \(of 4\)/, 'turn 1 waits');
+    const t0 = Date.now(); for (let i = 0; i < 4; i++) { await b.click(); await sleep(220); } // four clicks while the turn lands (about a second)
+    await until(async () => /Click the board for turn 2/.test(await mv()), 'turn 1 has played', 4000);
+    ok(Date.now() - t0 < 1600, 'once, from the first click: the others did not start it again (' + (Date.now() - t0) + ' ms)');
+    await sleep(1500); has(await mv(), /Click the board for turn 2/, 'and no click was kept for later');
+    await b.click(); await until(async () => /Click the board for turn 3/.test(await mv()), 'the next click plays turn 2', 4000);
+  },
 };
