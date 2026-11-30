@@ -68,6 +68,7 @@
   }
   function turnLine(rec, g) {
     if (g.watch) return '<span class="t">' + rec.t + '</span><span>' + esc(watchSide(g, S.B)) + ' ' + coord(rec.m0) + ' · ' + esc(watchSide(g, S.W)) + ' ' + coord(rec.m1) + '</span>' + evChips(rec);
+    if (g.self || g.puzzle) return '<span class="t">' + rec.t + '</span><span>Black ' + coord(rec.m0) + ' · White ' + coord(rec.m1) + '</span>' + evChips(rec); // (the sandbox and the puzzles: the user plays Black, or both)
     var you = g.userColor === S.B ? rec.m0 : rec.m1, ai = g.userColor === S.B ? rec.m1 : rec.m0;
     return '<span class="t">' + rec.t + '</span><span>you ' + coord(you) + ' · ' + esc(oppName(g)) + ' ' + coord(ai) + '</span>' + evChips(rec);
   }
@@ -104,7 +105,7 @@
   }
   function renderReplay() {
     var g = st.game, n = g.records.length, k = st.rv === null ? n : st.rv, on = st.rv !== null;
-    $('replaybar').hidden = n === 0;
+    $('replaybar').hidden = n === 0; // (so a game enters the sandbox after its first turn: Sandbox is in this bar)
     if (n === 0) return;
     var sl = $('rp-slider'); sl.max = n; sl.value = k;
     $('rp-label').textContent = on ? (k === 0 ? 'Start' : 'Turn ' + k) + ' / ' + n : 'Live · ' + n + (n === 1 ? ' turn' : ' turns');
@@ -161,7 +162,7 @@
       : p.train ? 'Select a point, then Ask coach: it rates your move and shows ' + 'what the opponent is likely to play. Two questions a turn. It never proposes a move.'
       : 'A coach (net g48) rates the move you are considering, without proposing one. After any game, Review marks your mistakes.';
     var cur = findAgent(p.rule, p.opp, p.size);
-    $('rp-play').title = g && !g.live ? 'Continues the record against ' + (p.rule === g.rule && p.size === g.size ? cur.id : findAgent(g.rule, g.agent.id, g.size).id) : '';
+    $('rp-play').title = g && !g.live ? 'Continues the record against ' + (p.rule === g.rule && p.size === g.size ? cur.id : findAgent(g.rule, g.agent.id, g.size).id) : g && g.self ? 'Go back to this turn: the later turns can be played again with Redo' : '';
     // the opponent: a bot, or a person (invite: a game of these choices is opened; join: a code or an open game)
     var person = st.vs === 'person', join = person && st.pm === 'join', find = person && st.pm === 'find';
     Array.prototype.forEach.call($('vsseg').querySelectorAll('[data-vs]'), function (b) { b.setAttribute('aria-checked', String(b.getAttribute('data-vs') === st.vs)); });
@@ -182,7 +183,7 @@
     $('new-open').classList.toggle('nudge', !!g && ((g.ended && !g.puzzle) || isStaged()));
     $('train-sandbox').title = 'Self play on the ' + p.size + '×' + p.size + ' board (the board last chosen in New game): you choose both moves of every turn. AI assist shows what the coach would play for each side.';
   }
-  function renderPanels() { if (st.zen && (!st.prefs.zen || !st.game.live || st.game.auto || st.game.ended || st.game.scoring)) setZen(false); /* zen mode lasts while a game is in play; a count needs the page */ renderTop(); renderAI(); renderMsg(); renderReplay(); renderLog(); renderSetup(); renderGames(); renderFired(); renderOnline(); renderCoach(); renderAna(); renderScore(); renderPuzzle(); }
+  function renderPanels() { if (st.zen && (!st.prefs.zen || !st.game.live || st.game.auto || st.game.ended || st.game.scoring)) setZen(false); /* zen mode lasts while a game is in play; a count needs the page */ renderTop(); renderAI(); renderMsg(); renderReplay(); renderLog(); renderSetup(); renderGames(); renderFired(); renderOnline(); renderCoach(); renderAna(); renderScore(); renderPuzzle(); renderSandbox(); }
   function render() { if (!st.game) return; drawCurrent(); drawHover(); renderPanels(); }
 
   function recordText() {

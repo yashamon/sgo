@@ -394,6 +394,14 @@
     $('rp-last').addEventListener('click', function () { goto(st.game.records.length); });
     $('rp-slider').addEventListener('input', function () { goto(+this.value); });
     $('rp-play').addEventListener('click', playFromHere);
+    $('rp-sandbox').addEventListener('click', sandboxFrom);
+    $('sb-undo').addEventListener('click', sandboxUndo); $('sb-redo').addEventListener('click', sandboxRedo); $('sb-resume').addEventListener('click', sandboxResume);
+    document.addEventListener('keydown', function (e) { // the sandbox: Ctrl+Z takes back, Ctrl+Y (or Ctrl+Shift+Z) plays again; not while typing or in a dialog
+      var g = st.game; if (!g || !g.self || !(e.ctrlKey || e.metaKey) || e.altKey || document.querySelector('dialog[open]')) return;
+      var t = e.target, tag = t && t.tagName; if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (t && t.isContentEditable)) return;
+      var key = (e.key || '').toLowerCase();
+      if (key === 'z' && !e.shiftKey) { e.preventDefault(); sandboxUndo(); } else if (key === 'y' || (key === 'z' && e.shiftKey)) { e.preventDefault(); sandboxRedo(); }
+    });
     $('rp-live').addEventListener('click', function () { goto(st.game.records.length); });
     $('turns').addEventListener('click', function (e) { var b = e.target.closest('.row'); if (b) goto(+b.getAttribute('data-t')); });
     // records

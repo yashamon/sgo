@@ -241,6 +241,16 @@ its net is g48, on 19×19 the last net of the 19×19 line (`coachNet`), with few
 finished 19×19 game uses it too. Assisted mode and the review stay on 9×9. A sandbox game comes back after a reload
 (`self` in the stored game) and is not kept among the saved games, whose records name an opponent.
 
+The sandbox has Undo and Redo (also Ctrl+Z and Ctrl+Y; `src/page/08s-sandbox.js`). Undo first drops Black's held
+move, then takes back the last turn; a count or an agreed end goes with the turn that opened it. The turns taken back
+wait on `g.redo` until a different turn is played: playing the turn taken back follows it. In the sandbox the replay
+bar's Play from here goes back to the turn on view, the later turns waiting for Redo. A game against a bot, live or a
+record, enters the sandbox at the position on view (Sandbox, in the replay bar). The sandbox keeps what it came from
+(`g.from`, kept over a reload): Resume continues the game against that bot from the sandbox's position. A game in
+progress continues as itself, the saved game taking the sandbox's line from its next turn; an ended game or a record
+continues as a new game. The clock comes back as it stood when the sandbox was entered. A plain sandbox offers the
+same against the opponent chosen in New game (Play against); a sandbox from a set position does not.
+
 Zen mode begins only in a game the user started or resumed: New game, a game in progress that comes back when the
 page loads, Resume, Play from here, a game online. The page also puts a fresh game up by itself, against the opponent
 last chosen (g48 at first): when it loads with no game to resume, and when an online search, an online game or a game

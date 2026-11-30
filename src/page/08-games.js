@@ -42,7 +42,7 @@
     st.game.sid = sid || newId(); st.game.created = (sid && savedById(sid) && savedById(sid).created) || Date.now();
     st.game.auto = !!(ex && (ex.auto || ex.self || ex.puzzle)); // put up by the page itself, not asked for: zen mode does not begin in it (zenEnter); nor in a training game or a puzzle
     if (ex && ex.puzzle) { st.game.puzzle = ex.puzzle; st.game.agent = { id: 'White', kind: 'self', elo: null }; } // a puzzle: the user moves alone (08p-puzzles.js)
-    if (ex && ex.self) { st.game.self = true; st.game.agent = { id: 'self', kind: 'self', elo: null }; ana.side = 0; } // training: the user plays both colors
+    if (ex && ex.self) { st.game.self = true; st.game.agent = { id: 'self', kind: 'self', elo: null }; ana.side = 0; if (ex.from) st.game.from = ex.from; } // training: the user plays both colors (from: a game against a bot taken into the sandbox, 08s-sandbox.js)
     resetTurn(); st.rv = null; $('record').hidden = true;
     var ck = ex && ex.clock, c0 = ck ? newClock(ck.key, false) : null; // the user's clock: it starts when the first turn here is played
     if (c0 && !st.game.ended) { if (typeof ck.my === 'number' && ck.my > 0) c0.my = ck.my; st.game.clk = c0; }
@@ -72,11 +72,12 @@
     if (st.self0 === null) { st.self0 = m; st.sel = -1; ana.side = 1; render(); return; } // Black's move is held
     var rec = playTurn(S, g.h, st.self0, m, placeOf(g.rule));
     rec.after = { k: Array.from(g.h.k), s: Array.from(g.h.s), next: g.h.next, ended: g.h.ended };
-    st.self0 = null; ana.side = 0;
+    sandboxPlayed(g, [st.self0, m]); st.self0 = null; ana.side = 0;
     applyTurn(g, rec);
   }
   function playFromHere() { // continue the game on view after the turn on view, against the selected opponent
     var g = st.game, k = st.rv === null ? g.records.length : st.rv;
+    if (g.self && g.live) { sandboxBack(k); return; } // in the sandbox: back to that turn, the later ones kept for redo
     var oppId = findAgent(g.rule, st.prefs.rule === g.rule && st.prefs.size === g.size ? st.prefs.opp : g.agent.id, g.size).id;
     setPrefsFor(g.rule, g.size, oppId);
     startGame(g.rule, oppId, g.userColor, g.history.slice(0, k), null, g.size, { resumes: (g.resumes || []).filter(function (r) { return r <= k; }), clock: { key: st.prefs.clock } });

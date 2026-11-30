@@ -199,6 +199,10 @@ body.zen #fired, body.zen #coach { position: fixed; top: var(--zx-top, auto); bo
 .play { display: grid; gap: 6px; min-width: 0; }
 .bigbtn { width: 100%; min-height: 48px; font-size: 16px; }
 .widebtn { width: 100%; }
+.sandbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
+.sandbar[hidden] { display: none; }
+.sb-label { font-size: 13px; color: var(--muted); }
+.sb-acts { display: flex; flex-wrap: wrap; gap: 6px; }
 .trainsub { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .trainsub[hidden] { display: none; }
 #train-open[aria-expanded="true"] { border-color: var(--good); }
@@ -499,6 +503,10 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
     <div class="fired coachbox puzbox" id="puzbox" hidden aria-live="polite"><p class="fired-head" id="puz-head"></p><div id="puz-body"></div><div class="loadrow sc-acts"><button type="button" id="puz-check" class="btn primary" hidden>Check</button><button type="button" id="puz-retry" class="btn">Retry</button><button type="button" id="puz-next" class="btn">Next puzzle</button><button type="button" id="puz-all" class="btn" aria-haspopup="dialog">All puzzles</button></div></div>
     <div class="fired coachbox" id="coach" hidden aria-live="polite"><p class="fired-head" id="coach-head"></p><div id="coach-body"></div></div>
     <div class="fired coachbox" id="ana" hidden aria-live="polite"><p class="fired-head" id="ana-head"></p><div id="ana-body"></div></div>
+    <div class="bar sandbar" id="sandbar" hidden>
+      <span class="sb-label" id="sb-label">Sandbox</span>
+      <div class="sb-acts"><button type="button" id="sb-undo" class="btn" title="Take back the last move (Ctrl+Z)">Undo</button><button type="button" id="sb-redo" class="btn" title="Play the turn taken back again (Ctrl+Y)">Redo</button><button type="button" id="sb-resume" class="btn primary" hidden>Resume</button></div>
+    </div>
     <div class="bar replay" id="replaybar" hidden>
       <div class="rp-nav" role="group" aria-label="Replay">
         <button type="button" class="rp" id="rp-first" aria-label="Empty board" title="Empty board">«</button>
@@ -508,7 +516,7 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
         <button type="button" class="rp" id="rp-last" aria-label="Last turn" title="Last turn">»</button>
         <span class="rp-label" id="rp-label">Live</span>
       </div>
-      <div class="rp-acts"><button type="button" id="anabtn" class="btn" aria-pressed="false" hidden>Analysis</button><button type="button" id="rp-play" class="btn" hidden>Play from here</button><button type="button" id="rp-live" class="btn" hidden>Back to game</button></div>
+      <div class="rp-acts"><button type="button" id="rp-sandbox" class="btn" hidden>Sandbox</button><button type="button" id="anabtn" class="btn" aria-pressed="false" hidden>Analysis</button><button type="button" id="rp-play" class="btn" hidden>Play from here</button><button type="button" id="rp-live" class="btn" hidden>Back to game</button></div>
     </div>
     <div class="bar legendbar" id="legend" hidden>
       <span id="lg-cy" hidden><i class="st cy"></i>a q-stone that blocks a capture (rules 4.2, 4.4)</span>

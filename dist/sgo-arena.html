@@ -199,6 +199,10 @@ body.zen #fired, body.zen #coach { position: fixed; top: var(--zx-top, auto); bo
 .play { display: grid; gap: 6px; min-width: 0; }
 .bigbtn { width: 100%; min-height: 48px; font-size: 16px; }
 .widebtn { width: 100%; }
+.sandbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
+.sandbar[hidden] { display: none; }
+.sb-label { font-size: 13px; color: var(--muted); }
+.sb-acts { display: flex; flex-wrap: wrap; gap: 6px; }
 .trainsub { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .trainsub[hidden] { display: none; }
 #train-open[aria-expanded="true"] { border-color: var(--good); }
@@ -499,6 +503,10 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
     <div class="fired coachbox puzbox" id="puzbox" hidden aria-live="polite"><p class="fired-head" id="puz-head"></p><div id="puz-body"></div><div class="loadrow sc-acts"><button type="button" id="puz-check" class="btn primary" hidden>Check</button><button type="button" id="puz-retry" class="btn">Retry</button><button type="button" id="puz-next" class="btn">Next puzzle</button><button type="button" id="puz-all" class="btn" aria-haspopup="dialog">All puzzles</button></div></div>
     <div class="fired coachbox" id="coach" hidden aria-live="polite"><p class="fired-head" id="coach-head"></p><div id="coach-body"></div></div>
     <div class="fired coachbox" id="ana" hidden aria-live="polite"><p class="fired-head" id="ana-head"></p><div id="ana-body"></div></div>
+    <div class="bar sandbar" id="sandbar" hidden>
+      <span class="sb-label" id="sb-label">Sandbox</span>
+      <div class="sb-acts"><button type="button" id="sb-undo" class="btn" title="Take back the last move (Ctrl+Z)">Undo</button><button type="button" id="sb-redo" class="btn" title="Play the turn taken back again (Ctrl+Y)">Redo</button><button type="button" id="sb-resume" class="btn primary" hidden>Resume</button></div>
+    </div>
     <div class="bar replay" id="replaybar" hidden>
       <div class="rp-nav" role="group" aria-label="Replay">
         <button type="button" class="rp" id="rp-first" aria-label="Empty board" title="Empty board">«</button>
@@ -508,7 +516,7 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
         <button type="button" class="rp" id="rp-last" aria-label="Last turn" title="Last turn">»</button>
         <span class="rp-label" id="rp-label">Live</span>
       </div>
-      <div class="rp-acts"><button type="button" id="anabtn" class="btn" aria-pressed="false" hidden>Analysis</button><button type="button" id="rp-play" class="btn" hidden>Play from here</button><button type="button" id="rp-live" class="btn" hidden>Back to game</button></div>
+      <div class="rp-acts"><button type="button" id="rp-sandbox" class="btn" hidden>Sandbox</button><button type="button" id="anabtn" class="btn" aria-pressed="false" hidden>Analysis</button><button type="button" id="rp-play" class="btn" hidden>Play from here</button><button type="button" id="rp-live" class="btn" hidden>Back to game</button></div>
     </div>
     <div class="bar legendbar" id="legend" hidden>
       <span id="lg-cy" hidden><i class="st cy"></i>a q-stone that blocks a capture (rules 4.2, 4.4)</span>
@@ -2334,7 +2342,7 @@ function sgoMain() {
     sel: -1, committed: null, aiReady: false, aiFrac: 0, animating: false, cursor: 40, kbd: false, hover: -1, rv: null, anim: 0 };
   var EMPTY_VIEW = { k: new Array(N).fill(0), s: new Array(N).fill(0), next: 1, ended: false };
   function loadSaved() { try { var raw = localStorage.getItem(KEY); return raw ? JSON.parse(raw) : null; } catch (e) { return null; } }
-  function snapGame() { var g = st.game; return g && !g.online && !g.puzzle ? { rule: g.rule, opp: g.agent.id, userColor: g.userColor, history: g.history.slice(), ended: g.ended, live: g.live, rv: st.rv, sid: g.sid || null, size: g.size, auto: g.auto ? 1 : 0, self: g.self ? 1 : 0,
+  function snapGame() { var g = st.game; return g && !g.online && !g.puzzle ? { rule: g.rule, opp: g.agent.id, userColor: g.userColor, history: g.history.slice(), ended: g.ended, live: g.live, rv: st.rv, sid: g.sid || null, size: g.size, auto: g.auto ? 1 : 0, self: g.self ? 1 : 0, from: g.from || null,
     resumes: (g.resumes || []).slice(), agreed: g.agreed || null, clock: g.clk ? { key: g.clk.key, my: Math.round(g.clk.my) } : null, time: g.reason === 'time' ? g.tloser : 0, resign: g.reason === 'resign' ? g.tloser : 0 } : null; }
   function save() { clearTimeout(saveT); try { localStorage.setItem(KEY, JSON.stringify({ prefs: st.prefs, game: snapGame() })); } catch (e) {} }
   var saveT = 0; function saveSoon() { clearTimeout(saveT); saveT = setTimeout(save, 250); } // while the replay slider is dragged: once, when it rests
@@ -2563,7 +2571,7 @@ function sgoMain() {
     st.game.sid = sid || newId(); st.game.created = (sid && savedById(sid) && savedById(sid).created) || Date.now();
     st.game.auto = !!(ex && (ex.auto || ex.self || ex.puzzle)); // put up by the page itself, not asked for: zen mode does not begin in it (zenEnter); nor in a training game or a puzzle
     if (ex && ex.puzzle) { st.game.puzzle = ex.puzzle; st.game.agent = { id: 'White', kind: 'self', elo: null }; } // a puzzle: the user moves alone (08p-puzzles.js)
-    if (ex && ex.self) { st.game.self = true; st.game.agent = { id: 'self', kind: 'self', elo: null }; ana.side = 0; } // training: the user plays both colors
+    if (ex && ex.self) { st.game.self = true; st.game.agent = { id: 'self', kind: 'self', elo: null }; ana.side = 0; if (ex.from) st.game.from = ex.from; } // training: the user plays both colors (from: a game against a bot taken into the sandbox, 08s-sandbox.js)
     resetTurn(); st.rv = null; $('record').hidden = true;
     var ck = ex && ex.clock, c0 = ck ? newClock(ck.key, false) : null; // the user's clock: it starts when the first turn here is played
     if (c0 && !st.game.ended) { if (typeof ck.my === 'number' && ck.my > 0) c0.my = ck.my; st.game.clk = c0; }
@@ -2593,11 +2601,12 @@ function sgoMain() {
     if (st.self0 === null) { st.self0 = m; st.sel = -1; ana.side = 1; render(); return; } // Black's move is held
     var rec = playTurn(S, g.h, st.self0, m, placeOf(g.rule));
     rec.after = { k: Array.from(g.h.k), s: Array.from(g.h.s), next: g.h.next, ended: g.h.ended };
-    st.self0 = null; ana.side = 0;
+    sandboxPlayed(g, [st.self0, m]); st.self0 = null; ana.side = 0;
     applyTurn(g, rec);
   }
   function playFromHere() { // continue the game on view after the turn on view, against the selected opponent
     var g = st.game, k = st.rv === null ? g.records.length : st.rv;
+    if (g.self && g.live) { sandboxBack(k); return; } // in the sandbox: back to that turn, the later ones kept for redo
     var oppId = findAgent(g.rule, st.prefs.rule === g.rule && st.prefs.size === g.size ? st.prefs.opp : g.agent.id, g.size).id;
     setPrefsFor(g.rule, g.size, oppId);
     startGame(g.rule, oppId, g.userColor, g.history.slice(0, k), null, g.size, { resumes: (g.resumes || []).filter(function (r) { return r <= k; }), clock: { key: st.prefs.clock } });
@@ -2736,6 +2745,79 @@ function sgoMain() {
     $('puz-list').innerHTML = html; $('puz-note').textContent = done + ' of ' + SGOP.length + ' solved.';
   }
   function puzOpen() { renderPuzList(); openDlg($('puzdlg')); }
+  // ---------- the sandbox: undo and redo; a game against a bot taken into the sandbox, and resumed from it. Undo first
+  // drops Black's held move, then takes back the last turn; the turns taken back wait on g.redo (the last one taken
+  // back last) until a different turn is played. In a sandbox the replay bar's Play from here goes back to the turn on
+  // view, the turns after it waiting on g.redo too. A game against a bot enters the sandbox at the position on view
+  // (Sandbox, in the replay bar); g.from keeps what Resume needs: the bot, the saved game to continue (a game in
+  // progress continues as itself; an ended game or a record as a new game) and the clock as it stood. A plain sandbox
+  // offers the same against the opponent chosen in New game ----------
+  function sandboxOK(g) { // a game against a bot, live or a record: Sandbox takes its position on view
+    return !!g && !g.self && !g.puzzle && !g.online && !g.watch && !g.label && !g.scoring && !g.init && g.agent && g.agent.kind !== 'self';
+  }
+  function sandboxFrom() {
+    var g = st.game; if (!sandboxOK(g)) return;
+    var k = st.rv === null ? g.records.length : st.rv;
+    if (g.clk) clockHold(g.clk);
+    var from = { opp: g.agent.id, sid: g.live && !g.ended ? g.sid : null, clock: g.clk ? { key: g.clk.key, my: Math.round(g.clk.my) } : null, t: k };
+    startGame(g.rule, g.agent.id, S.B, g.history.slice(0, k), null, g.size, { self: true, from: from, resumes: (g.resumes || []).filter(function (r) { return r <= k; }) });
+    toast('Sandbox: you play both sides. Resume continues the game against ' + from.opp + '.');
+  }
+  function resumeOpp(g) { return g.from ? g.from.opp : findAgent(g.rule, st.prefs.size === g.size ? st.prefs.opp : null, g.size).id; }
+  function resumeOK(g) { return !!g && g.self && g.live && !g.init && !g.ended && !g.scoring && st.rv === null && !st.animating; }
+  function sandboxResume() {
+    var g = st.game; if (!resumeOK(g)) return;
+    var f = g.from || { opp: resumeOpp(g), sid: null, clock: null };
+    setPrefsFor(g.rule, g.size, f.opp);
+    startGame(g.rule, f.opp, S.B, g.history.slice(), f.sid, g.size, { resumes: (g.resumes || []).slice(), clock: f.clock });
+  }
+  function undoOK(g) { return !!g && g.self && g.live && st.rv === null && !st.animating && (st.self0 !== null || g.records.length > 0); }
+  function redoOK(g) { return !!g && g.self && g.live && st.rv === null && !st.animating && st.self0 === null && !g.ended && !g.scoring && !!(g.redo && g.redo.length); }
+  // the sandbox game cut back to its first k turns (a count, an agreed end, the analysis beyond k go with them)
+  function sandboxTo(g, k) {
+    var res = (g.resumes || []).filter(function (r) { return r <= k; }), r = replay(g.rule, g.history.slice(0, k), res, g.init);
+    if (r.bad >= 0) return;
+    g.history = g.history.slice(0, k); g.records = r.recs; g.h = r.h; g.resumes = res;
+    g.view = { k: Array.from(r.h.k), s: Array.from(r.h.s), next: r.h.next, ended: r.h.ended };
+    g.ended = r.h.ended; g.reason = r.recs.length ? r.recs[r.recs.length - 1].reason : ''; g.scoring = null; g.agreed = null;
+    if (g.ana) Object.keys(g.ana).forEach(function (j) { if (+j > k) delete g.ana[j]; });
+    resetTurn(); ana.side = 0; st.rv = null;
+    if (g.ended && g.reason === 'pass') { g.ended = false; enterScoring('pass'); } // (back to a double pass that was not resumed: its count)
+    save(); render();
+  }
+  function sandboxUndo() {
+    var g = st.game; if (!undoOK(g)) return;
+    if (st.self0 !== null) { st.self0 = null; st.sel = -1; ana.side = 0; render(); return; } // Black's held move first
+    g.redo = g.redo || []; g.redo.push(g.history[g.history.length - 1].slice());
+    sandboxTo(g, g.history.length - 1);
+  }
+  function sandboxRedo() {
+    var g = st.game; if (!redoOK(g)) return;
+    var t = g.redo.pop(), rec = playTurn(S, g.h, t[0], t[1], placeOf(g.rule));
+    rec.after = { k: Array.from(g.h.k), s: Array.from(g.h.s), next: g.h.next, ended: g.h.ended };
+    st.sel = -1; ana.side = 0;
+    applyTurn(g, rec);
+  }
+  // a turn played in the sandbox: the turn taken back next is followed when it is the same, else the turns taken back are dropped
+  function sandboxPlayed(g, t) {
+    var r = g.redo; if (!r || !r.length) return;
+    var top = r[r.length - 1]; if (top[0] === t[0] && top[1] === t[1]) r.pop(); else g.redo = [];
+  }
+  function sandboxBack(k) { // Play from here, in a sandbox: back to the turn on view, the later turns waiting on redo
+    var g = st.game; if (!g || !g.self || !g.live) return;
+    g.redo = g.redo || []; for (var j = g.history.length - 1; j >= k; j--) g.redo.push(g.history[j].slice());
+    sandboxTo(g, k);
+  }
+  function renderSandbox() {
+    var g = st.game, bar = $('sandbar'), on = !!g && g.self && g.live; bar.hidden = !on;
+    var sb = $('rp-sandbox'); sb.hidden = !sandboxOK(g); if (!sb.hidden) sb.title = 'Explore the position on view: you play both sides, with undo. Resume then continues the game against ' + g.agent.id + ' from there.';
+    if (!on) return;
+    $('sb-label').textContent = g.from ? 'Sandbox · from your game against ' + g.from.opp + (g.from.t ? ', after turn ' + g.from.t : '') : g.init ? 'Sandbox · from a set position' : 'Sandbox';
+    $('sb-undo').disabled = !undoOK(g); $('sb-redo').disabled = !redoOK(g);
+    var rs = $('sb-resume'); rs.hidden = !!g.init; rs.disabled = !resumeOK(g);
+    rs.textContent = (g.from ? 'Resume against ' : 'Play against ') + resumeOpp(g);
+    rs.title = g.from ? 'Continue your game against ' + g.from.opp + ' from this position' + (g.from.sid ? '' : ', as a new game') : 'A game against ' + resumeOpp(g) + ' (the opponent chosen in New game) from this position';
+  }
   // ---------- saved games: every turn of a live game is written to the viewer's account (the artifact's db, under
   // games/<user id>/g/<game id>); without an account (signed out, a view-only share, a copy outside claude.ai) to this
   // browser's storage, and those games move to the account when it becomes available ----------
@@ -3106,6 +3188,7 @@ function sgoMain() {
   }
   function turnLine(rec, g) {
     if (g.watch) return '<span class="t">' + rec.t + '</span><span>' + esc(watchSide(g, S.B)) + ' ' + coord(rec.m0) + ' · ' + esc(watchSide(g, S.W)) + ' ' + coord(rec.m1) + '</span>' + evChips(rec);
+    if (g.self || g.puzzle) return '<span class="t">' + rec.t + '</span><span>Black ' + coord(rec.m0) + ' · White ' + coord(rec.m1) + '</span>' + evChips(rec); // (the sandbox and the puzzles: the user plays Black, or both)
     var you = g.userColor === S.B ? rec.m0 : rec.m1, ai = g.userColor === S.B ? rec.m1 : rec.m0;
     return '<span class="t">' + rec.t + '</span><span>you ' + coord(you) + ' · ' + esc(oppName(g)) + ' ' + coord(ai) + '</span>' + evChips(rec);
   }
@@ -3142,7 +3225,7 @@ function sgoMain() {
   }
   function renderReplay() {
     var g = st.game, n = g.records.length, k = st.rv === null ? n : st.rv, on = st.rv !== null;
-    $('replaybar').hidden = n === 0;
+    $('replaybar').hidden = n === 0; // (so a game enters the sandbox after its first turn: Sandbox is in this bar)
     if (n === 0) return;
     var sl = $('rp-slider'); sl.max = n; sl.value = k;
     $('rp-label').textContent = on ? (k === 0 ? 'Start' : 'Turn ' + k) + ' / ' + n : 'Live · ' + n + (n === 1 ? ' turn' : ' turns');
@@ -3199,7 +3282,7 @@ function sgoMain() {
       : p.train ? 'Select a point, then Ask coach: it rates your move and shows ' + 'what the opponent is likely to play. Two questions a turn. It never proposes a move.'
       : 'A coach (net g48) rates the move you are considering, without proposing one. After any game, Review marks your mistakes.';
     var cur = findAgent(p.rule, p.opp, p.size);
-    $('rp-play').title = g && !g.live ? 'Continues the record against ' + (p.rule === g.rule && p.size === g.size ? cur.id : findAgent(g.rule, g.agent.id, g.size).id) : '';
+    $('rp-play').title = g && !g.live ? 'Continues the record against ' + (p.rule === g.rule && p.size === g.size ? cur.id : findAgent(g.rule, g.agent.id, g.size).id) : g && g.self ? 'Go back to this turn: the later turns can be played again with Redo' : '';
     // the opponent: a bot, or a person (invite: a game of these choices is opened; join: a code or an open game)
     var person = st.vs === 'person', join = person && st.pm === 'join', find = person && st.pm === 'find';
     Array.prototype.forEach.call($('vsseg').querySelectorAll('[data-vs]'), function (b) { b.setAttribute('aria-checked', String(b.getAttribute('data-vs') === st.vs)); });
@@ -3220,7 +3303,7 @@ function sgoMain() {
     $('new-open').classList.toggle('nudge', !!g && ((g.ended && !g.puzzle) || isStaged()));
     $('train-sandbox').title = 'Self play on the ' + p.size + '×' + p.size + ' board (the board last chosen in New game): you choose both moves of every turn. AI assist shows what the coach would play for each side.';
   }
-  function renderPanels() { if (st.zen && (!st.prefs.zen || !st.game.live || st.game.auto || st.game.ended || st.game.scoring)) setZen(false); /* zen mode lasts while a game is in play; a count needs the page */ renderTop(); renderAI(); renderMsg(); renderReplay(); renderLog(); renderSetup(); renderGames(); renderFired(); renderOnline(); renderCoach(); renderAna(); renderScore(); renderPuzzle(); }
+  function renderPanels() { if (st.zen && (!st.prefs.zen || !st.game.live || st.game.auto || st.game.ended || st.game.scoring)) setZen(false); /* zen mode lasts while a game is in play; a count needs the page */ renderTop(); renderAI(); renderMsg(); renderReplay(); renderLog(); renderSetup(); renderGames(); renderFired(); renderOnline(); renderCoach(); renderAna(); renderScore(); renderPuzzle(); renderSandbox(); }
   function render() { if (!st.game) return; drawCurrent(); drawHover(); renderPanels(); }
 
   function recordText() {
@@ -4546,6 +4629,14 @@ function sgoMain() {
     $('rp-last').addEventListener('click', function () { goto(st.game.records.length); });
     $('rp-slider').addEventListener('input', function () { goto(+this.value); });
     $('rp-play').addEventListener('click', playFromHere);
+    $('rp-sandbox').addEventListener('click', sandboxFrom);
+    $('sb-undo').addEventListener('click', sandboxUndo); $('sb-redo').addEventListener('click', sandboxRedo); $('sb-resume').addEventListener('click', sandboxResume);
+    document.addEventListener('keydown', function (e) { // the sandbox: Ctrl+Z takes back, Ctrl+Y (or Ctrl+Shift+Z) plays again; not while typing or in a dialog
+      var g = st.game; if (!g || !g.self || !(e.ctrlKey || e.metaKey) || e.altKey || document.querySelector('dialog[open]')) return;
+      var t = e.target, tag = t && t.tagName; if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (t && t.isContentEditable)) return;
+      var key = (e.key || '').toLowerCase();
+      if (key === 'z' && !e.shiftKey) { e.preventDefault(); sandboxUndo(); } else if (key === 'y' || (key === 'z' && e.shiftKey)) { e.preventDefault(); sandboxRedo(); }
+    });
     $('rp-live').addEventListener('click', function () { goto(st.game.records.length); });
     $('turns').addEventListener('click', function (e) { var b = e.target.closest('.row'); if (b) goto(+b.getAttribute('data-t')); });
     // records
@@ -4615,7 +4706,9 @@ function sgoMain() {
     try { if (c && c.rule === 'D' && Array.isArray(c.history) && c.history.length && (c.userColor === 1 || c.userColor === 2)) {
       var cs = SIZES.indexOf(c.size) >= 0 ? c.size : 9, csid = typeof c.sid === 'string' ? c.sid : null, isPt = function (x) { return Number.isInteger(x) && x >= 0 && x < cs * cs; };
       var cex = { resumes: Array.isArray(c.resumes) ? c.resumes.filter(Number.isInteger) : [], agreed: c.agreed && Array.isArray(c.agreed.dead) && c.agreed.dead.every(isPt) ? { dead: c.agreed.dead } : null,
-        clock: c.clock && typeof c.clock.key === 'string' ? c.clock : null, time: c.time === 1 || c.time === 2 ? c.time : 0, resign: c.resign === 1 || c.resign === 2 ? c.resign : 0, self: c.self === 1 };
+        clock: c.clock && typeof c.clock.key === 'string' ? c.clock : null, time: c.time === 1 || c.time === 2 ? c.time : 0, resign: c.resign === 1 || c.resign === 2 ? c.resign : 0, self: c.self === 1,
+        from: c.from && typeof c.from.opp === 'string' ? { opp: c.from.opp, sid: typeof c.from.sid === 'string' ? c.from.sid : null, t: Number.isInteger(c.from.t) ? c.from.t : 0,
+          clock: c.from.clock && typeof c.from.clock.key === 'string' ? { key: c.from.clock.key, my: +c.from.clock.my || 0 } : null } : null };
       if (c.live === false) ok = openRecord(c.rule, c.opp, c.userColor, c.history, c.rv, csid, cs, null, cex);
       else if (!c.ended) { startGame(c.rule, c.opp, c.userColor, c.history, csid, cs, cex); ok = true; if (typeof c.rv === 'number') goto(c.rv); }
     } } catch (e) { ok = false; }
