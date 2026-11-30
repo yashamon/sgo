@@ -3,7 +3,7 @@
 // the fresh copy is kept for the next load). The nets, icons and fonts: cache first (a file there is not rewritten: a
 // new net gets a new name); those the site no longer serves leave the cache when a new build takes over. Online play
 // (/ws) and the accounts (/api) are never cached. VERSION and SERVED are stamped by tools/build.py.
-var VERSION = '3e3e1021203c', PAGE = 'sgo-page-' + VERSION, FILES = 'sgo-files-v1', PAGE_WAIT = 2000;
+var VERSION = 'ae11559b22c4', PAGE = 'sgo-page-' + VERSION, FILES = 'sgo-files-v1', PAGE_WAIT = 2000;
 var SERVED = ["/fonts/fonts.css", "/fonts/ibm-plex-mono-400.woff2", "/fonts/ibm-plex-mono-500.woff2", "/fonts/ibm-plex-mono-600.woff2", "/fonts/ibm-plex-sans-400.woff2", "/fonts/ibm-plex-sans-500.woff2", "/fonts/ibm-plex-sans-600.woff2", "/fonts/shippori-mincho-b1-600.woff2", "/fonts/shippori-mincho-b1-800.woff2", "/icons/apple-touch-icon.png", "/icons/favicon-48.png", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/maskable-192.png", "/icons/maskable-512.png", "/nets/g1.q8.txt", "/nets/g1.txt", "/nets/g12-19.q8.txt", "/nets/g12-19.txt", "/nets/g16-19.q8.txt", "/nets/g16-19.txt", "/nets/g16.q8.txt", "/nets/g16.txt", "/nets/g2.q8.txt", "/nets/g2.txt", "/nets/g20-19.q8.txt", "/nets/g20-19.txt", "/nets/g24-19.q8.txt", "/nets/g24-19.txt", "/nets/g28-19.q8.txt", "/nets/g28-19.txt", "/nets/g31-19.q8.txt", "/nets/g31-19.txt", "/nets/g4-19.q8.txt", "/nets/g4-19.txt", "/nets/g4.q8.txt", "/nets/g4.txt", "/nets/g48.q8.txt", "/nets/g48.txt", "/nets/g8-19.q8.txt", "/nets/g8-19.txt", "/nets/g8.q8.txt", "/nets/g8.txt"]; // the files of nets/, fonts/ and icons/ in this build
 var SHELL = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png'];
 self.addEventListener('install', function (e) {

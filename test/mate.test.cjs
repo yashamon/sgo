@@ -30,6 +30,19 @@ module.exports = {
     ok(!(await p.locator('#fired').isVisible()) || !/Checkmate/.test(await p.locator('#fired-list').innerText()), 'an old record: no checkmate in the banner');
     ok(!/checkmate/.test(await msg(p)) && !/15 : 10/.test(await p.locator('#score').innerText()), 'nor in the message or the area: ' + (await p.locator('#score').innerText()));
   },
+  'the suicide clause (rule 2.2, the site\'s): both choose White\'s last eye; Black\'s stone is placed and captures': async (t) => {
+    const p = await open(t); await sandbox(p, 5);
+    async function turn(b, w) { const r = await rows(p); await click(p, pt(5, b)); if (w === 'pass') await p.locator('#pass').click(); else await click(p, pt(5, w)); await until(async () => (await rows(p)) === r + 1, 'the turn ' + b + ' ' + w); }
+    await turn('A3', 'A2'); await turn('B3', 'B2'); await turn('C2', 'B1'); await turn('C1', 'pass');
+    await turn('A1', 'A1');
+    const b = (await board(p)).occ;
+    ok(b[pt(5, 'A1')] === '1' && !(pt(5, 'A2') in b) && !(pt(5, 'B2') in b) && !(pt(5, 'B1') in b), 'a black stone on A1, White\'s three stones captured: ' + JSON.stringify(b));
+    has(await p.locator('#fired-list').innerText(), /2\.2[\s\S]*Both played A1\. A white stone there would be a suicide[\s\S]*suicide clause, a black stone is placed/, 'the banner names the clause');
+    const rec = await record(p);
+    await p.locator('#loadbtn').click(); await p.locator('#loadtext').fill(rec.replace(', with checkmate', '')); await p.locator('#loadgo').click();
+    await until(async () => /Loaded record/.test(await msg(p)), 'the record without the site\'s rules');
+    ok((await board(p)).occ[pt(5, 'A1')] === '3', 'by the paper\'s rules the same turn gives a q-stone (2.2a)');
+  },
   'the rules sheet has rule 6.4, and the banner\'s number opens it': async (t) => {
     const p = await open(t); await sandbox(p, 5);
     for (const c of BUILD) await alone(p, c);

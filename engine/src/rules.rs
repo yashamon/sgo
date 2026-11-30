@@ -4,7 +4,10 @@
 //! to the stored hashes of that first engine's traces (golden.txt).
 //!
 //! `place` carries the placement rule in its low bits (4: rule A, the December 2025 wording; 3: the August wording;
-//! 1: rule B, every conflict yields a q-stone) and the extra capture route of rule D as the flag 16.
+//! 1: rule B, every conflict yields a q-stone), the extra capture route of rule D as the flag 16, and the site's
+//! suicide clause as the flag 32 (not the paper's: a conflict at a point where a stone of one color would be a
+//! classical suicide, and one of the other color would not, places the other color's stone; the trainer's sgo.cpp
+//! has the same clause).
 //!
 //! A turn can record what the rules did (`Ev`): the conflict and the rule that decided it, every capture with its
 //! condition and stage, the q-stones that took a color, the components left trapped, and the end of the game.
@@ -16,6 +19,8 @@ pub const W: i8 = 2;
 pub const R: i8 = 3;
 /// The flag of the extra capture route (rule D).
 pub const ORPHAN: i32 = 16;
+/// The flag of the site's suicide clause (rule 2.2 of the site's rules sheet; not the paper's).
+pub const CLAUSE: i32 = 32;
 /// A pass, as a move of a turn. (The page's `PASS` is another thing: the pass's index, n * n, in a policy array.)
 pub const PASS: i32 = -1;
 
@@ -40,7 +45,7 @@ impl Game {
 
 /// Why a conflict gave the stone it gave.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum ConflictWhy { RuleB, Trap, One, Q, Both, None }
+pub enum ConflictWhy { RuleB, Trap, One, Q, Both, None, Clause }
 
 /// Why a component trapped on this turn stands.
 #[derive(Clone, Debug, PartialEq)]
@@ -286,10 +291,22 @@ impl Engine {
         k[i] = EMPTY;
         r
     }
+    /// Would a stone of color c at the empty i be a classical suicide: no empty point next to it, no component of the
+    /// other color next to it left without liberties, and its own component (of color c, through i) without liberties?
+    fn classical_suicide(&mut self, k: &mut [i8], i: usize, c: i8) -> bool {
+        for a in 0..self.nbc[i] as usize { if k[self.nb0[i * 4 + a] as usize] == EMPTY { return false; } }
+        if self.would_trap(k, i, c) { return false; }
+        k[i] = c; self.component(k, i, CD); let r = self.no_lib(k, CD); k[i] = EMPTY;
+        r
+    }
     /// The stone placed at a conflict at the empty point i, with the reason.
     pub fn conflict_why(&mut self, k: &mut [i8], i: usize, place: i32) -> (i8, ConflictWhy) {
         let p = place & 15;
         if p != 3 && p != 4 { return (R, ConflictWhy::RuleB); }
+        if (place & CLAUSE) != 0 { // the suicide clause first: the stone that would not be a suicide is placed
+            let (sb, sw) = (self.classical_suicide(k, i, B), self.classical_suicide(k, i, W));
+            if sb != sw { return (if sb { W } else { B }, ConflictWhy::Clause); }
+        }
         if self.would_trap(k, i, B) || self.would_trap(k, i, W) { return (R, ConflictWhy::Trap); }
         let (mut adj_b, mut adj_w, mut adj_r) = (false, false, false);
         for a in 0..self.nbc[i] as usize { let q = self.nb0[i * 4 + a] as usize; if k[q] == B { adj_b = true; } if k[q] == W { adj_w = true; } if k[q] == R { adj_r = true; } }

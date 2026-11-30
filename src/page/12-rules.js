@@ -9,6 +9,7 @@
       if (e.e === 'conflict') {
         var at = coordN(e.i, n);
         if (e.why === 'trap') out.push({ r: '2.2a', t: 'Both played ' + at + '. A black or a white stone there would take the last liberty of a group of the other color, so a q-stone is placed.' });
+        else if (e.why === 'clause') out.push({ r: '2.2', t: 'Both played ' + at + '. A ' + CL[3 - e.k] + ' stone there would be a suicide, capturing nothing; a ' + CL[e.k] + ' stone would not. By the site’s suicide clause, a ' + CL[e.k] + ' stone is placed.' });
         else if (e.why === 'one') out.push({ r: '2.2b', t: 'Both played ' + at + '. It is next to ' + CL[e.k] + ' stones, and to no ' + CL[3 - e.k] + ' stone or q-stone, so a ' + CL[e.k] + ' stone is placed.' });
         else out.push({ r: '2.2c', t: 'Both played ' + at + '. It is next to ' + (e.why === 'q' ? 'a q-stone' : e.why === 'both' ? 'stones of both colors' : 'no stone') + ', so a q-stone is placed.' });
       } else if (e.e === 'cap') {

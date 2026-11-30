@@ -37,7 +37,7 @@
     var req = ++judgeSeq, seed = seed32(), k = g.view.k;
     if (g.online && net.g) { var str = net.g.code + '|' + g.history.length + '|' + (net.g.ep || 0); seed = 2166136261; for (var i = 0; i < str.length; i++) { seed ^= str.charCodeAt(i); seed = Math.imul(seed, 16777619) >>> 0; } }
     var flip = !!(g.online && net.g && net.g.role === 'guest' && net.g.myColor === S.B);
-    var msg = { type: 'judge', req: req, rule: g.rule, size: g.size, history: flip ? g.history.map(function (t) { return [t[1], t[0]]; }) : g.history, resumes: g.resumes || [], n: g.size <= 9 ? 256 : g.size <= 13 ? 128 : 64, seed: seed };
+    var msg = { type: 'judge', req: req, rule: g.rule, cm: !!g.cm, size: g.size, history: flip ? g.history.map(function (t) { return [t[1], t[0]]; }) : g.history, resumes: g.resumes || [], n: g.size <= 9 ? 256 : g.size <= 13 ? 128 : 64, seed: seed };
     var useNet = g.size === 9 && g.rule === 'D', rnd = null, nets = null, asked = false;
     function deadOf(own, tb, tw) { return deadFromOwn(k, flip ? Array.prototype.map.call(own, function (x) { return -x; }) : own, tb, tw); }
     function finish() {
@@ -59,7 +59,7 @@
       if (!judgeWait[req] || nets) return;
       // the playouts by the policy: 48, or fewer on an emptier board without a GPU (about 800 positions to evaluate in all)
       var nPol = GPU.ok ? 48 : Math.max(12, Math.min(48, Math.round(800 / Math.max(12, empty / 1.6))));
-      asked = true; coach.w.postMessage({ type: 'judge', req: req, place: placeOf('D'), history: msg.history, resumes: msg.resumes, seed: seed, n: nPol, k: 2, sims: GPU.ok ? 64 : 32, ms: Math.round(perTurn * 0.45), max: GPU.ok ? 200 : 96 });
+      asked = true; coach.w.postMessage({ type: 'judge', req: req, place: placeOf('D', g.cm), history: msg.history, resumes: msg.resumes, seed: seed, n: nPol, k: 2, sims: GPU.ok ? 64 : 32, ms: Math.round(perTurn * 0.45), max: GPU.ok ? 200 : 96 });
       setTimeout(function () { if (judgeFall[req]) judgeFall[req](); }, 40000);
     }, function () { if (judgeFall[req]) judgeFall[req](); });
   }

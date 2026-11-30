@@ -33,14 +33,14 @@
     var id = ++coach.seq, move = st.sel; st.askLeft--;
     st.coach = { id: id, state: 'busy', move: move, t: g.view.next, gid: g.id }; renderCoach(); renderMsg();
     coachReady().then(function () {
-      coach.w.postMessage({ type: 'advise', id: id, place: placeOf(g.rule), color: g.userColor, history: g.history, move: move, sims: GPU.ok ? 800 : 200, seed: seed32() });
+      coach.w.postMessage({ type: 'advise', id: id, place: placeOf(g.rule, g.cm), color: g.userColor, history: g.history, move: move, sims: GPU.ok ? 800 : 200, seed: seed32() });
     }, function () { coachFail('The coach could not load its net.'); });
   }
   function startReview() {
     var g = st.game; if (!reviewOK(g) || (st.review && st.review.state === 'busy')) return;
     var id = ++coach.seq; st.review = { id: id, state: 'busy', frac: 0, gid: g.id }; renderCoach(); renderLog();
     coachReady().then(function () {
-      coach.w.postMessage({ type: 'review', id: id, place: placeOf(g.rule), color: g.userColor, history: g.history, sims: GPU.ok ? 200 : 64, seed: seed32() });
+      coach.w.postMessage({ type: 'review', id: id, place: placeOf(g.rule, g.cm), color: g.userColor, history: g.history, sims: GPU.ok ? 200 : 64, seed: seed32() });
     }, function () { coachFail('The coach could not load its net.'); });
   }
   function coachFail(msg) { if (st.coach && st.coach.state === 'busy') { st.coach.state = 'error'; st.coach.err = msg; } if (st.review && st.review.state === 'busy') { st.review.state = 'error'; st.review.err = msg; } renderCoach(); }
@@ -74,7 +74,7 @@
     if (g.ana[k] || displayAt(k).ended) return;
     var id = ++coach.seq; ana.pend = { id: id, g: g, k: k }; ana.err = null;
     coachReady(g.size).then(function () { // (on 19×19 a search costs several times more: fewer simulations)
-      coach.w.postMessage({ type: 'analyse', id: id, place: placeOf(g.rule), history: g.history, upto: k, sims: g.size === 9 ? (GPU.ok ? 1600 : 400) : (GPU.ok ? 800 : 100), seed: seed32() });
+      coach.w.postMessage({ type: 'analyse', id: id, place: placeOf(g.rule, g.cm), history: g.history, upto: k, sims: g.size === 9 ? (GPU.ok ? 1600 : 400) : (GPU.ok ? 800 : 100), seed: seed32() });
     }, function () { ana.pend = null; ana.err = 'The analysis could not load its net.'; renderAna(); });
   }
   function onAna(m) {

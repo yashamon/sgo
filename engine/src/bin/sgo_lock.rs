@@ -15,7 +15,7 @@ fn log_text(log: &[Ev]) -> String {
     let mut o = String::new();
     for ev in log {
         match ev {
-            Ev::Conflict { i, k, why } => { let w = match why { ConflictWhy::RuleB => "B", ConflictWhy::Trap => "trap", ConflictWhy::One => "one", ConflictWhy::Q => "q", ConflictWhy::Both => "both", ConflictWhy::None => "none" }; write!(o, " C:{}:{}:{}", i, k, w).unwrap(); }
+            Ev::Conflict { i, k, why } => { let w = match why { ConflictWhy::RuleB => "B", ConflictWhy::Trap => "trap", ConflictWhy::One => "one", ConflictWhy::Q => "q", ConflictWhy::Both => "both", ConflictWhy::None => "none", ConflictWhy::Clause => "clause" }; write!(o, " C:{}:{}:{}", i, k, w).unwrap(); }
             Ev::Cap { st, t, c, cells: cs, how } => write!(o, " X:{}:{}:{}:{}:{}", st, t, c, how, cells(cs)).unwrap(),
             Ev::Q { st, i, k } => write!(o, " Q:{}:{}:{}", st, i, k).unwrap(),
             Ev::Stand { c, cells: cs, why } => match why {

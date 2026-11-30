@@ -5,10 +5,12 @@
 
 // one turn of the game g (mutated), with the record the page shows: the display right after placement, the stones
 // removed by kind, the q-stones that took a color, why the game ended, and what the rules did (fired: the engine's log).
-// mate: the game is played with checkmate (rule 6.4; mate.js): after the turn, a player whose checkmate count wins wins.
+// mate: the game is played with the site's rules: the suicide clause (2.2) and checkmate (6.4; mate.js): after the
+// turn, a player whose checkmate count wins wins.
 // The game then ends ('mate'), and the record says by whom: mate = { by, margin (Black's), dead: the stones the count
 // takes off, k: the board of the count }
 function playTurn(SGO, g, m0, m1, place, mate) {
+  if (mate) place |= 32; // the site's rules come together: checkmate and the suicide clause
   var t = g.next, placed = SGO.copyGame(g), fired = [];
   SGO.placeJoint(placed.k, placed.s, t, m0, m1, place);
   SGO.turn(g, m0, m1, place, fired);
@@ -33,8 +35,9 @@ function playTurn(SGO, g, m0, m1, place, mate) {
 }
 
 // the engine's place argument for a rule letter: D, the paper's rules (three-tier placement with the extra capture
-// route); A (three-tier alone) and B (one-tier) are the engine's variants, shown by the rules sheet's examples only
-function placeOf(rule) { return rule === 'B' ? 1 : rule === 'D' ? (4 | 16) : 4; }
+// route); A (three-tier alone) and B (one-tier) are the engine's variants, shown by the rules sheet's examples only.
+// cm: the site's rules (a game with checkmate): the suicide clause too (the engine's flag 32; rule 2.2 of the sheet)
+function placeOf(rule, cm) { return (rule === 'B' ? 1 : rule === 'D' ? (4 | 16) : 4) | (cm ? 32 : 0); }
 
 function makeServer(ROOT, post) {
   var SGO = ROOT; // the engine of the board side in play (ROOT.make(size))
@@ -174,7 +177,7 @@ function makeServer(ROOT, post) {
       else if (msg.type === 'gres') { var f = Z.wait[msg.seq]; if (f) { delete Z.wait[msg.seq]; f(msg); } }
       else if (msg.type === 'new') {
         SGO = ROOT.make(msg.size || 9);
-        var place = placeOf(msg.rule);
+        var place = placeOf(msg.rule, msg.mate);
         cur = { id: msg.id, place: place, mate: !!msg.mate, g: SGO.newGame(), opp: msg.opp, aiColor: msg.aiColor, rng: new SGO.Rng(msg.seed),
           seen: new Set(), sims: msg.opp.sims || SIMS0, aiMove: null, userMove: null, history: [], netName: msg.opp.name, netBytes: msg.opp.bytes, gpu: !!msg.opp.gpu };
         if (msg.opp.kind === 'net' && !cur.gpu) { try { loadNet(msg.opp.name, msg.opp.bytes); } catch (e) { post({ type: 'error', id: cur.id, message: String(e && e.message || e) }); cur = null; return; } }
@@ -192,7 +195,7 @@ function makeServer(ROOT, post) {
         if (m !== -1 && !(m >= 0 && m < SGO.N && cur.g.k[m] === SGO.EMPTY)) return;
         cur.userMove = m; maybeResolve();
       } else if (msg.type === 'judge') { // the end-game judgment of a position: the ownership of each point
-        var E = ROOT.make(msg.size || 9), pl = placeOf(msg.rule), h = E.newGame(), rs2 = msg.resumes || [];
+        var E = ROOT.make(msg.size || 9), pl = placeOf(msg.rule, msg.cm), h = E.newGame(), rs2 = msg.resumes || [];
         (msg.history || []).forEach(function (t, u) { E.turn(h, t[0], t[1], pl); if (rs2.indexOf(u + 1) >= 0) { h.ended = false; h.streak = 0; } });
         var own = E.ownership(h, pl, new E.Rng(msg.seed >>> 0), msg.n || 200);
         post({ type: 'judged', req: msg.req, own: Array.from(own) });

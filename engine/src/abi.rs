@@ -70,7 +70,7 @@ pub fn encode_log(log: &[Ev], out: &mut Vec<i32>) {
     fn cells(out: &mut Vec<i32>, v: &[i16]) { out.push(v.len() as i32); out.extend(v.iter().map(|&x| x as i32)); }
     for ev in log {
         match ev {
-            Ev::Conflict { i, k, why } => out.extend([1, *i, *k as i32, match why { ConflictWhy::RuleB => 0, ConflictWhy::Trap => 1, ConflictWhy::One => 2, ConflictWhy::Q => 3, ConflictWhy::Both => 4, ConflictWhy::None => 5 }]),
+            Ev::Conflict { i, k, why } => out.extend([1, *i, *k as i32, match why { ConflictWhy::RuleB => 0, ConflictWhy::Trap => 1, ConflictWhy::One => 2, ConflictWhy::Q => 3, ConflictWhy::Both => 4, ConflictWhy::None => 5, ConflictWhy::Clause => 6 }]),
             Ev::Cap { st, t, c, cells: cs, how } => { out.extend([2, *st, *t, *c as i32, *how]); cells(out, cs); }
             Ev::Q { st, i, k } => out.extend([3, *st, *i, *k as i32]),
             Ev::Stand { c, cells: cs, why } => {
@@ -127,7 +127,7 @@ pub extern "C" fn sgo_place_joint(n: i32, t: i32, m0: i32, m1: i32, place: i32) 
 #[no_mangle]
 pub extern "C" fn sgo_conflict_why(n: i32, i: i32, place: i32) -> i32 {
     with(n, |c, e| { let nn = e.nn; if !is_point(i, nn) { return 256 * 5; } let (k, w) = e.conflict_why(&mut c.k[..nn], i as usize, place);
-        k as i32 + 256 * match w { ConflictWhy::RuleB => 0, ConflictWhy::Trap => 1, ConflictWhy::One => 2, ConflictWhy::Q => 3, ConflictWhy::Both => 4, ConflictWhy::None => 5 } })
+        k as i32 + 256 * match w { ConflictWhy::RuleB => 0, ConflictWhy::Trap => 1, ConflictWhy::One => 2, ConflictWhy::Q => 3, ConflictWhy::Both => 4, ConflictWhy::None => 5, ConflictWhy::Clause => 6 } })
 }
 
 #[no_mangle]

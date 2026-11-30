@@ -9,7 +9,8 @@
 //     turn runs from there to its seal; the increment is added after every turn; a count holds the clocks; a seal
 //     more than LATE after its player's time ran out, or no seal by then, loses;
 //   - the game ends by the rules (the board unchanged twice, full, or the turn cap: counted as it stands), by checkmate
-//     (rule 6.4: after a turn, a player whose checkmate count wins wins, by that count; ref.cm, every rated game since), by a count
+//     (rule 6.4: after a turn, a player whose checkmate count wins wins, by that count; ref.cm: a game with the site's
+//     rules, every rated game since, which also have the suicide clause of rule 2.2), by a count
 //     both players agree to (the same dead stones, both ok), by resignation, on time, or by a move that breaks the
 //     protocol (a reveal that does not match its seal, a changed seal, an occupied point);
 //   - before the first turn is complete nothing is rated: a resignation, a time-out or a player away for ABORT_MS
@@ -23,6 +24,7 @@ import SGOM from './mate_gen.js'; // the checkmate count (src/mate.js), made by 
 export const LATE = 1000, ABORT_MS = 20000, AWAY_MS = 120000, REVEAL_MS = 120000, KEEP_MS = 3600000, PLACE = 20; // KEEP_MS: how long the room keeps a finished game; PLACE: the engine's number of the paper's rules
 const HEX32 = /^[0-9a-f]{32}$/, MV = /^([0-9a-z]{2}|--)$/, SALT = /^[0-9a-f]{16}$/, TC = /^(\d{1,3})\+(\d{1,3})$/;
 const dec = (s) => (s === '--' ? -1 : parseInt(s, 36));
+const placeOf = (ref) => (ref.cm ? PLACE | 32 : PLACE); // a game with the site's rules (cm): the suicide clause (32) too
 async function digest(str) { // as the pages seal: SHA-256, the first 128 bits in hex
   const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
   return Array.from(new Uint8Array(d).slice(0, 16), (b) => b.toString(16).padStart(2, '0')).join('');
@@ -37,7 +39,7 @@ export function newRef(o) { // { code, size, tc, uid: [host, guest], name: [..],
 }
 function board(ref, E) { // the position after the turns played
   const g = E.newGame();
-  for (let u = 0; u < ref.k; u++) { E.turn(g, dec(ref.ms[0].substr(2 * u, 2)), dec(ref.ms[1].substr(2 * u, 2)), PLACE); if (ref.resumes.indexOf(u + 1) >= 0) { g.ended = false; g.streak = 0; } }
+  for (let u = 0; u < ref.k; u++) { E.turn(g, dec(ref.ms[0].substr(2 * u, 2)), dec(ref.ms[1].substr(2 * u, 2)), placeOf(ref)); if (ref.resumes.indexOf(u + 1) >= 0) { g.ended = false; g.streak = 0; } }
   return g;
 }
 // w: the winner's side, -1 a draw, null nothing rated (an abort)
@@ -113,7 +115,7 @@ export async function step(ref, i, p, now, E) {
     if (ref.rev[0] && ref.rev[1]) {
       const g = board(ref, E), mv = [dec(ref.rev[0].m), dec(ref.rev[1].m)], bad = mv.map((m) => !(m === -1 || (m >= 0 && m < E.N && g.k[m] === 0)));
       if (bad[0] || bad[1]) return bad[0] && bad[1] ? finish(ref, null, 'abort', 0, now) : lose(ref, bad[0] ? 0 : 1, 'illegal', now); // an occupied point
-      E.turn(g, mv[0], mv[1], PLACE);
+      E.turn(g, mv[0], mv[1], placeOf(ref));
       ref.ms[0] += ref.rev[0].m; ref.ms[1] += ref.rev[1].m; ref.k++;
       for (let j = 0; j < 2; j++) ref.bank[j] = Math.max(0, ref.bank[j] - Math.max(0, ref.seal[j].t - ref.t0)) + ref.inc;
       ref.t0 = now; ref.seal = [null, null]; ref.rev = [null, null];
@@ -121,7 +123,7 @@ export async function step(ref, i, p, now, E) {
         if (mv[0] === -1 && mv[1] === -1) { ref.passed = true; ref.count = { t: now, sc: [null, null] }; } // both passed: the count opens
         else { const mg = E.margin(g.k); return finish(ref, mg > 0 ? 0 : mg < 0 ? 1 : -1, 'rules', mg, now); }
       } else if (ref.cm) {
-        const r = SGOM.check(E, g, PLACE); // checkmate: the board of the host is Black's
+        const r = SGOM.check(E, g, placeOf(ref)); // checkmate: the board of the host is Black's
         if (r) { const mg = r.by === 1 ? r.m : -r.m; return finish(ref, r.by === 1 ? 0 : 1, 'mate', mg, now); }
       }
     }

@@ -13,7 +13,7 @@ fn get_rng() -> Rng { unsafe { let s = buf::<u32>(10, 4); Rng::from_state([s[0],
 
 #[test]
 fn turns_and_records() {
-    for (n, place) in [(5usize, 20), (9, 20), (9, 1), (7, 4), (13, 20)] {
+    for (n, place) in [(5usize, 20), (9, 20), (9, 1), (7, 4), (13, 20), (9, 52), (5, 52)] { // (52: with the site's suicide clause)
         let mut e = Engine::new(n);
         for game in 0..25u32 {
             let mut rng = Rng::new(5000 + game + n as u32);
@@ -96,5 +96,22 @@ fn random_play_and_agents() {
         }
         assert_eq!(get_rng().state(), r.state());
         sgo_search_free(hs); sgo_search_free(idle);
+    }
+}
+
+/// The site's suicide clause (the flag 32): both play White's last eye, a classical suicide for White and a capture for
+/// Black. With the clause Black's stone is placed and captures; without it the conflict is a trapping one (a q-stone).
+#[test]
+fn suicide_clause() {
+    use sgo_engine::rules::{ConflictWhy, Ev, R};
+    let n = 5; let mut e = Engine::new(n); let pt = |x: usize, y: usize| (y * n + x) as i32;
+    for (place, want, why) in [(20, R, ConflictWhy::Trap), (52, B, ConflictWhy::Clause)] {
+        let mut g = e.new_game();
+        for (b, w) in [(pt(0, 2), pt(0, 1)), (pt(1, 2), pt(1, 1)), (pt(2, 1), pt(1, 0)), (pt(2, 0), -1)] { e.turn(&mut g, b, w, place, false); }
+        let log = e.turn(&mut g, pt(0, 0), pt(0, 0), place, true).unwrap();
+        assert_eq!(g.k[pt(0, 0) as usize], want);
+        assert!(log.iter().any(|ev| matches!(ev, Ev::Conflict { why: w, .. } if *w == why)));
+        let white = g.k.iter().filter(|&&k| k == W).count();
+        assert_eq!(white, if want == B { 0 } else { 3 });
     }
 }

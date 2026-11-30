@@ -9,7 +9,7 @@
 // every call that draws numbers, so the page's streams run exactly as they did.
 var SGOW = (function () {
   'use strict';
-  var WHY = ['B', 'trap', 'one', 'q', 'both', 'none'], ENDS = ['pass', 'still', 'full', 'cap'], F5 = ['', 'fresh', 'nofresh'];
+  var WHY = ['B', 'trap', 'one', 'q', 'both', 'none', 'clause'], ENDS = ['pass', 'still', 'full', 'cap'], F5 = ['', 'fresh', 'nofresh'];
   // the record of a turn, from its numbers (engine/src/abi.rs lists the layout) to the events the page reads
   function decode(a, len, log) {
     var i = 0;

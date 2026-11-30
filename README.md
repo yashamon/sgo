@@ -61,5 +61,7 @@ SGo is free and has no ads. You can support its development through PayPal, in [
 AGPL-3.0 (see `LICENSE`). Whoever runs a changed version of the site or of its server for others must offer them its
 source. `src/qr.js` keeps the MIT notice of Project Nayuki's QR Code generator.
 
-[^rules]: The rules of the site add one rule to the paper's, to end games sooner: checkmate (rule 6.4 of the rules
-    sheet). After every turn each player's count is made, harsh on him; a count that wins ends the game.
+[^rules]: The rules of the site add two rules to the paper's, to make the resolution more intuitive and to end games
+    sooner. The suicide clause (rule 2.2 of the rules sheet): when both players choose a point where one player's
+    stone would be a suicide and the other's would not, the other's stone is placed. Checkmate (rule 6.4): after every
+    turn each player's count is made, harsh on him; a count that wins ends the game.
