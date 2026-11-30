@@ -2,7 +2,7 @@
 // cached copy (offline, or a slow connection: the page still opens at once, and the fresh copy is kept for the next
 // load). The nets, icons and fonts: cache first (a net's file never changes; a new net gets a new name). Online play (/ws) is
 // never cached. VERSION is stamped by tools/build.py.
-var VERSION = 'b9a2755f549f', PAGE = 'sgo-page-' + VERSION, FILES = 'sgo-files-v1', PAGE_WAIT = 2000;
+var VERSION = '968d2703507e', PAGE = 'sgo-page-' + VERSION, FILES = 'sgo-files-v1', PAGE_WAIT = 2000;
 var SHELL = ['/', '/standalone.js', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(PAGE).then(function (c) { return c.addAll(SHELL); }).then(function () { return self.skipWaiting(); }));

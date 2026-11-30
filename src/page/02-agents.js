@@ -37,7 +37,16 @@
   var MC_ALL = [{ id: 'mc3277', kind: 'mc', budget: 3277 }, { id: 'mc819', kind: 'mc', budget: 819 }, { id: 'mc205', kind: 'mc', budget: 205 },
     { id: 'mc26', kind: 'mc', budget: 26 }, { id: 'mc3', kind: 'mc', budget: 3 }, { id: 'random', kind: 'mc', budget: 0 }];
   var MAXBUDGET = { 5: 3277, 7: 3277, 11: 819, 13: 819, 19: 205 }, PLAYOUT_MS = { 5: 0.07, 7: 0.2, 9: 0.5, 11: 0.9, 13: 1.6, 19: 6.3 };
-  function agentsFor(rule, size) { if ((size || 9) === 9) return AGENTS[rule]; return MC_ALL.filter(function (a) { return a.budget <= (MAXBUDGET[size] || 205); }); }
+  // 19×19 under rule D: three nets of the 19×19 line (the same net, trained from scratch on 19×19 by the 9×9 recipe;
+  // its training stopped at generation 31 and goes on later), unrated: there is no 19×19 ladder yet. The net files are
+  // named by generation and side (nets/g31-19.txt); the ids are the generations, as on 9×9, within the side's list
+  var NETS = { 19: [{ id: 'g31', kind: 'net', net: 'g31-19', gen: 31, elo: null, line: 19 }, { id: 'g16', kind: 'net', net: 'g16-19', gen: 16, elo: null, line: 19 },
+    { id: 'g4', kind: 'net', net: 'g4-19', gen: 4, elo: null, line: 19 }] };
+  function agentsFor(rule, size) {
+    if ((size || 9) === 9) return AGENTS[rule];
+    var mc = MC_ALL.filter(function (a) { return a.budget <= (MAXBUDGET[size] || 205); });
+    return rule === 'D' && NETS[size] ? NETS[size].concat(mc) : mc;
+  }
   var RULE_HINT = {
     A: 'Same point: the stone takes the color of the stones next to it when they are all one color, and becomes a <span class="nw">q-stone</span> when it touches both colors, no stone or a <span class="nw">q-stone</span>, or would take a group’s last liberty.',
     B: 'Same point: the stone is always a <span class="nw">q-stone</span>.',
@@ -52,8 +61,10 @@
   }
   function kindOf(a) { if (a.kind === 'net') return 'self-play net'; return a.budget ? 'Monte Carlo' : 'random mover'; }
   function timeOf(a, size) {
-    if (a.kind === 'net' && GPU.ok) { var gs = 1.3 * (a.sims || 100) / 8 * GPU.ms / 1000 + 0.1 * (a.sims || 100) / 100; // rounds of 8 leaves, and the tree's own work
+    var pts = (size || 9) * (size || 9) / 81; // the net's work grows with the points of the board (GPU.ms is a 9×9 batch)
+    if (a.kind === 'net' && GPU.ok) { var gs = 1.3 * (a.sims || 100) / 8 * GPU.ms * pts / 1000 + 0.1 * (a.sims || 100) / 100; // rounds of 8 leaves, and the tree's own work
       return (gs < 1 ? 'under a second' : 'about ' + Math.round(gs) + ' s') + ' a move on this GPU'; }
+    if (a.kind === 'net' && pts > 2) return 'about five seconds a move, less with more processor cores'; // 19×19: about 6 s on one core
     if (a.kind === 'net') return (a.sims || 100) > 200 ? 'several seconds a move' : 'a second or two a move';
     var sec = 5 * a.budget * (PLAYOUT_MS[size || 9] || 1) / 1000;
     return sec < 0.3 ? 'instant' : sec < 1 ? 'under a second a move' : 'about ' + Math.max(1, Math.round(sec)) + ' s a move';
@@ -62,6 +73,10 @@
     if (a.kind === 'net' && a.deep)
       return a.id + ': g48 with ' + a.sims + ' simulations a move instead of 100. Unrated: more search makes it stronger than g48, by an amount not measured. ' +
         'Offered because this browser runs the net on the GPU (' + timeOf(a) + ').';
+    if (a.kind === 'net' && a.line)
+      return a.id + ': self-play net of the ' + a.line + '×' + a.line + ' line, generation ' + a.gen + '. The same residual net as the 9×9 nets (10 blocks, 128 channels), trained from scratch on ' +
+        a.line + '×' + a.line + ' under these rules on its own games; its training goes on. Unrated: there is no ' + a.line + '×' + a.line + ' ladder yet. ' +
+        (a.sims || 100) + '-simulation search, ' + timeOf(a, size) + '. Its first game downloads the net (' + (HOST ? 3 : 6) + ' MB).';
     if (a.kind === 'net')
       return a.id + ': self-play net, generation ' + a.gen + ' of 56. A residual net of 10 blocks and 128 channels, trained from scratch under these rules on its own games. ' +
         (a.sims || 100) + '-simulation search, ' + timeOf(a) + '. Its first game downloads the net (' + (HOST ? 3 : 6) + ' MB).';

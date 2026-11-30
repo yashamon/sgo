@@ -2,8 +2,10 @@
 // A .zn file: 8 int32 (cin ch blocks gpool_every gch hc vh format), then the weights. Format 0: 16-bit floats. Format 1
 // (tools/znet_q8.py, half the size): every weight array has, per output channel, a lowest value and a step (two
 // float32), then one byte per weight; the bias arrays stay 16-bit floats. ZNet.weights(zn) gives float32 either way.
-// ZNet.create(wasm (bytes or a compiled module), znBytes, maxBatch) -> a Promise of { run(x, nb) }: x = Float32Array [nb][22][81] (the C++ fs1 planes),
-// returns { logits: Float32Array [nb][2][82] (Black, White; index row*9+col, 81 = pass), value: Float32Array [nb] (Black's, tanh) }.
+// ZNet.create(wasm (bytes or a compiled module), znBytes, maxBatch, side) -> a Promise of { run(x, nb) }: side the board's
+// (9 when not given; the net is fully convolutional, one file serves every side), N = side * side; x = Float32Array
+// [nb][22][N] (the engine's feature planes), returns { logits: Float32Array [nb][2][N + 1] (Black, White; index
+// row*side+col, N = pass), value: Float32Array [nb] (Black's, tanh) }.
 var ZNet = (function () {
   function halfToFloat(u16, out, off) {
     for (var i = 0; i < u16.length; i++) { var h = u16[i], s = (h & 0x8000) ? -1 : 1, e = (h >> 10) & 0x1f, f = h & 0x3ff;
@@ -35,39 +37,39 @@ var ZNet = (function () {
     if (o !== zn.byteLength) throw new Error('net file: ' + zn.byteLength + ' bytes, read ' + o);
     return out;
   }
-  function create(wasm, zn, maxBatch) { // asynchronous: browsers refuse to compile large modules synchronously on the page's thread
+  function create(wasm, zn, maxBatch, side) { // asynchronous: browsers refuse to compile large modules synchronously on the page's thread
     var p = wasm instanceof WebAssembly.Module ? WebAssembly.instantiate(wasm, {}) : WebAssembly.instantiate(wasm, {}).then(function (r) { return r.instance; });
-    return p.then(function (inst) { return build(inst, zn, maxBatch); });
+    return p.then(function (inst) { return build(inst, zn, maxBatch, side || 9); });
   }
-  function build(inst, zn, maxBatch) {
-    var ex = inst.exports, mem = ex.memory;
+  function build(inst, zn, maxBatch, side) {
+    var ex = inst.exports, mem = ex.memory, N = side * side, NA2 = 2 * (N + 1);
     var hdr = new Int32Array(zn.buffer.slice(zn.byteOffset, zn.byteOffset + 32)), cin = hdr[0], ch = hdr[1], hc = hdr[5];
-    var Wt = weights(zn), nf = Wt.length, need = (nf + 8) * 4 + maxBatch * 81 * (cin + 9 * Math.max(ch, cin) + 4 * ch + 2 * hc) * 4 + (4 << 20);
+    var Wt = weights(zn), nf = Wt.length, need = (nf + 8) * 4 + (maxBatch * N + 4) * (cin + 9 * Math.max(ch, cin) + 4 * ch + 2 * hc) * 4 + (4 << 20);
     var wp = ex.weights_ptr(nf + 8);
     var have = mem.buffer.byteLength, want = wp + need; if (want > have) mem.grow(Math.ceil((want - have) / 65536));
     hdr[7] = 0; new Int32Array(mem.buffer).set(hdr, wp >> 2); // the forward pass reads float32 weights whatever the file's format
     new Float32Array(mem.buffer).set(Wt, (wp >> 2) + 8);
-    var used = ex.init(wp, maxBatch); if (used !== nf + 8) throw new Error('weights: ' + (nf + 8) + ' floats, the net reads ' + used);
+    var used = ex.init(wp, maxBatch, side); if (used !== nf + 8) throw new Error('weights: ' + (nf + 8) + ' floats, the net reads ' + used);
     if (ex.heap_top() > mem.buffer.byteLength) throw new Error('wasm memory');
-    var X = new Float32Array(mem.buffer, ex.in_ptr(), maxBatch * 81 * cin), L = new Float32Array(mem.buffer, ex.logits_ptr(), maxBatch * 164), V = new Float32Array(mem.buffer, ex.value_ptr(), maxBatch);
-    return { cin: cin, maxBatch: maxBatch, run: function (x, nb) {
-      for (var b = 0; b < nb; b++) { var xo = b * cin * 81, Xo = b * 81 * cin;
-        for (var c = 0; c < cin; c++) for (var p = 0; p < 81; p++) X[Xo + p * cin + c] = x[xo + c * 81 + p]; }
+    var X = new Float32Array(mem.buffer, ex.in_ptr(), maxBatch * N * cin), L = new Float32Array(mem.buffer, ex.logits_ptr(), maxBatch * NA2), V = new Float32Array(mem.buffer, ex.value_ptr(), maxBatch);
+    return { cin: cin, maxBatch: maxBatch, side: side, run: function (x, nb) {
+      for (var b = 0; b < nb; b++) { var xo = b * cin * N, Xo = b * N * cin;
+        for (var c = 0; c < cin; c++) for (var p = 0; p < N; p++) X[Xo + p * cin + c] = x[xo + c * N + p]; }
       ex.forward(nb);
       var v = new Float32Array(nb); for (var i = 0; i < nb; i++) v[i] = Math.tanh(V[i]);
-      return { logits: L.slice(0, nb * 164), value: v };
+      return { logits: L.slice(0, nb * NA2), value: v };
     } };
   }
-  // the helper worker's message handler: 'load' a net, 'eval' a share of leaves (replies { id, logits, value } or { id, err })
+  // the helper worker's message handler: 'load' a net (for a board side), 'eval' a share of leaves (replies { id, logits, value } or { id, err })
   function helper(self) {
-    var net = null, ready = Promise.resolve(), F = 22 * 81;
+    var net = null, ready = Promise.resolve(), F = 22 * 81, NA2 = 164;
     self.onmessage = function (e) {
       var m = e.data;
-      if (m.type === 'load') ready = create(m.wasm, m.bytes, 16).then(function (z) { net = z; }, function () { net = null; });
+      if (m.type === 'load') { var sd = m.side || 9; F = 22 * sd * sd; NA2 = 2 * (sd * sd + 1); ready = create(m.wasm, m.bytes, 16, sd).then(function (z) { net = z; }, function () { net = null; }); }
       else if (m.type === 'eval') ready.then(function () {
         try { if (!net) throw new Error('no net');
-          var L = new Float32Array(m.nb * 164), V = new Float32Array(m.nb);
-          for (var s = 0; s < m.nb; s += 16) { var nb = Math.min(16, m.nb - s), r = net.run(m.x.subarray(s * F, (s + nb) * F), nb); L.set(r.logits, s * 164); V.set(r.value, s); }
+          var L = new Float32Array(m.nb * NA2), V = new Float32Array(m.nb);
+          for (var s = 0; s < m.nb; s += 16) { var nb = Math.min(16, m.nb - s), r = net.run(m.x.subarray(s * F, (s + nb) * F), nb); L.set(r.logits, s * NA2); V.set(r.value, s); }
           self.postMessage({ id: m.id, logits: L, value: V }, [L.buffer, V.buffer]);
         } catch (err) { self.postMessage({ id: m.id, err: String(err) }); } });
     };

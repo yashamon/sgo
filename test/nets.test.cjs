@@ -1,4 +1,4 @@
-// The nets (needs web/nets/): a game against g48, the coach of assisted mode, the review and the analysis.
+// The nets (needs web/nets/): a game against g48, the coach of assisted mode, the review and the analysis; a 19×19 net.
 const { ok, has, until, sleep, open, msg, rows, click, free, play } = require('./lib.cjs');
 module.exports = {
   'a turn against g48; the coach rates a move; review and analysis after the game': async (t) => {
@@ -18,6 +18,26 @@ module.exports = {
     await p.locator('#reviewbtn').click(); await sleep(1000);
     await p.locator('#rp-prev').click(); await sleep(300);
     if (await p.locator('#anabtn').isVisible()) { await p.locator('#anabtn').click(); await until(async () => /%/.test(await p.locator('#ana').innerText()), 'the analysis', 240000); }
+  },
+  'a 19×19 game against a net of the 19×19 line: three unrated nets above the Monte Carlo agents; the net answers a move': async (t) => {
+    const p = await open(t);
+    await p.locator('#new-open').click(); await p.locator('#size-19').click();
+    const ids = await p.locator('#ladder .rung').evaluateAll((bs) => bs.map((b) => b.getAttribute('data-id') + ':' + b.querySelector('.elo').textContent));
+    ok(ids.slice(0, 3).join(' ') === 'g31:— g16:— g4:—' && ids.length > 3, 'the three nets first, unrated (' + ids.join(' ') + ')');
+    has(await p.locator('#size-hint').innerText(), /three nets of the 19×19 line/, 'the hint');
+    await p.locator('#ladder button[data-id="g4"]').click(); has(await p.locator('#opp-detail').innerText(), /g4: self-play net of the 19×19 line, generation 4.*Unrated/, 'its description');
+    await p.locator('#new').click(); await sleep(500);
+    await play(p, [180], 240000); ok((await rows(p)) === 1, 'the net answered the first move');
+    ok(await p.evaluate(() => document.querySelectorAll('#stones circle.face').length) >= 2, 'both stones on the board');
+    has(await msg(p), /Turn 2/, 'and the game goes on'); ok(!/stopped|could not/.test(await msg(p)), 'no error');
+  },
+  'a move made while the net is still downloading is kept, and played when the net has loaded': async (t) => {
+    const p = await open(t);
+    await p.route('**/nets/g8*', async (r) => { await sleep(2500); await r.continue(); }); // a slow download
+    await p.locator('#new-open').click(); await p.locator('#size-9').click(); await p.locator('#ladder button[data-id="g8"]').click(); await p.locator('#new').click();
+    await sleep(300); has(await p.locator('#ai-text').innerText().catch(() => '') + ' ' + await msg(p), /Loading g8/, 'the net is loading');
+    const i = await free(p, [40]); await click(p, i);
+    await until(async () => (await rows(p)) === 1, 'the turn, once the net has loaded', 120000);
   },
   'zen mode in assisted mode: a third small button asks the coach, and the answer shows on the right': async (t) => {
     const p = await open(t, { zen: true }); await p.setViewportSize({ width: 1600, height: 900 }); // room beside the board: the buttons are a column there

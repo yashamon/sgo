@@ -50,19 +50,20 @@ function makeServer(ROOT, post) {
     }
     return Z.helpers;
   }
-  function loadNet(name, bytes) {
-    if (Z.name !== name) { Z.net = null; Z.name = name; Z.ready = ZNet.create(Z.wasm, bytes, MAXB).then(function (z) { if (Z.name === name) Z.net = z; return z; }); }
-    startHelpers().forEach(function (w) { if (w.ok && w.name0 !== name) { w.postMessage({ type: 'load', name: name, wasm: Z.wasm, bytes: bytes }); w.name0 = name; } });
+  function loadNet(name, bytes) { // a net for the board side in play (the net is fully convolutional: one file, any side)
+    var side = SGO.size, key = name + '|' + side;
+    if (Z.name !== key) { Z.net = null; Z.name = key; Z.ready = ZNet.create(Z.wasm, bytes, MAXB, side).then(function (z) { if (Z.name === key) Z.net = z; return z; }); }
+    startHelpers().forEach(function (w) { if (w.ok && w.name0 !== key) { w.postMessage({ type: 'load', name: name, side: side, wasm: Z.wasm, bytes: bytes }); w.name0 = key; } });
   }
   // the GPU path (zgpu.js): the page's thread holds the GPU net; a round of leaves goes there ('geval') and comes back
   // ('gres').  A failure moves the game to the CPU path for good.
   function gpuEval(x, k) {
     return new Promise(function (res, rej) { var id = ++Z.seq; Z.wait[id] = function (m) { if (m.err) rej(new Error(m.err)); else res(m); };
-      post({ type: 'geval', seq: id, name: cur.netName, x: x.slice(0, k * 22 * 81), nb: k }); });
+      post({ type: 'geval', seq: id, name: cur.netName, side: SGO.size, x: x.slice(0, k * ZS.NF * SGO.N), nb: k }); });
   }
   // one round of leaves: a share to every helper, the rest here; a helper that fails leaves its share to this thread
   function evaluate(x, k) {
-    var hs = (Z.helpers || []).filter(function (w) { return w.ok && w.name0 === Z.name; }), F = 22 * 81, NA2 = 164;
+    var hs = (Z.helpers || []).filter(function (w) { return w.ok && w.name0 === Z.name; }), F = ZS.NF * SGO.N, NA2 = 2 * SGO.NA;
     var parts = hs.length + 1, per = Math.ceil(k / parts), jobs = [], local0 = 0;
     for (var h = 0; h < hs.length && local0 + per < k; h++) {
       var a = local0, b = Math.min(k, a + per);

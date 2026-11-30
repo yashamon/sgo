@@ -265,6 +265,24 @@ falls back to the 16-bit one. Measured on 676 positions from g48's own play: the
 policies, policy divergence 9e-5 on average, value off by 0.004 on average (0.027 at most). Strength in games was
 not measured. Fewer bits were tried: at 4 bits (1.8 MB) the top move changes in 22% of the policies.
 
+## Nets of other board sides
+
+The net is fully convolutional: one file serves every board side, and the page gives the side when it loads a net
+(`ZNet.create(wasm, bytes, maxBatch, side)`, `ZGpu.create(bytes, maxBatch, side)`, `init(w, maxBatch, side)` in
+`src/wasm/net.c`, sides 3 to 19). Only the global pooling depends on the side (KataGo's `mean * (side - 14) / 10`).
+The engine's features and search already took any side.
+
+On 19×19 under rule D the opponents are three nets of the 19×19 line (generations 31, 16 and 4; files
+`nets/g31-19.txt` and so on) and the Monte Carlo agents. The 19×19 line is the same net, trained from scratch on
+19×19 by the 9×9 recipe; its training stopped at generation 31 and goes on later. The nets are unrated: there is no
+19×19 ladder yet. On the CPU a 19×19 net takes about six seconds a move on one core (100 simulations), less with
+the helper workers of more cores. The count of a 19×19 game is by random playouts, as on the other sides off 9×9;
+the coach stays 9×9.
+
+`python3 tools/znet_pack.py models/g31.pt web/nets/g31-19.txt` makes a net file from the training's `.pt` file;
+it needs numpy only (the `.pt` file is read without torch). Then `tools/znet_q8.py` makes its 8-bit file. The 11×11
+and 13×13 lines are training (`sgoz/queue.sh` in the SGo folder); their nets join the same way.
+
 ## The Rust engine
 
 `engine/` is a Rust crate without dependencies; the app runs on it. The C++ engine of the paper (`sgo.cpp`) stays as

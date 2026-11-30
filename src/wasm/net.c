@@ -1,22 +1,25 @@
-// The sgoz net's forward pass (9x9) for the browser, compiled to WebAssembly with 128-bit SIMD.
-// Weights: BatchNorm folded into the convolutions (tools/znet_pack.py); activations pixel-major [M][C], M = batch * 81.
+// The sgoz net's forward pass for the browser, compiled to WebAssembly with 128-bit SIMD.  The net is fully
+// convolutional: one file serves every board side, given to init() (3 to 19; 9 when none is given).
+// Weights: BatchNorm folded into the convolutions (tools/znet_pack.py); activations pixel-major [M][C], M = batch * NN.
+// Build: clang --target=wasm32 -O3 -msimd128 -mbulk-memory -nostdlib -Wl,--no-entry -o net.wasm net.c
 #include <wasm_simd128.h>
 typedef unsigned long size_t;
 extern unsigned char __heap_base;
 static unsigned char* heap; static size_t heap_end;
 static float* alloc(size_t n) { n = (n + 3) & ~(size_t)3; float* p = (float*)heap; heap += n * 4; return p; }
 
-#define NN 81
-#define SIDE 9
+#define MAXSIDE 19
+static int SIDE = 9, NN = 81; // the board side, and its points
 static int cin, ch, nblk, gpe, gch, hc, vh, maxb;
 static float *Wstem, *Bstem; static float *W1[32], *B1[32], *W2[32], *B2[32], *Wg[32], *Bg[32], *Wf[32], *Bf[32];
 static float *Wp1, *Bp1, *Wpg, *Bpg, *Wp2, *Bp2, *Wpp, *Bpp, *Wv1, *Bv1, *Wvf1, *Bvf1, *Wvf2, *Bvf2;
 static float *X, *A, *H0, *H1, *T, *G, *Pl, *Vl, *gv, *gv2, *OUTL, *OUTV;
-static int TAPS[NN * 9]; // the source pixel of every tap, -1 off the board
+static int TAPS[MAXSIDE * MAXSIDE * 9]; // the source pixel of every tap, -1 off the board
 
 __attribute__((export_name("weights_ptr"))) float* weights_ptr(int floats) { heap = &__heap_base; return alloc(floats); }
 // header: cin ch blocks gpool_every gch hc vh; then the arrays in the order below.  Returns the floats used (check).
-__attribute__((export_name("init"))) int init(float* w, int maxbatch) {
+__attribute__((export_name("init"))) int init(float* w, int maxbatch, int side) {
+  SIDE = side >= 3 && side <= MAXSIDE ? side : 9; NN = SIDE * SIDE;
   int* hd = (int*)w; cin = hd[0]; ch = hd[1]; nblk = hd[2]; gpe = hd[3]; gch = hd[4]; hc = hd[5]; vh = hd[6]; maxb = maxbatch;
   float* o = w + 8;
 #define TAKE(p, n) { p = o; o += (n); }
@@ -82,13 +85,13 @@ static void dense(const float* x, const float* w, const float* b, float* y, int 
   for (int k = 0; k < K; k++) { float xv = x[k]; if (xv == 0) continue; const float* wr = w + (size_t)k * N; for (int n = 0; n < N; n++) y[n] += xv * wr[n]; }
   if (relu) for (int n = 0; n < N; n++) if (y[n] < 0) y[n] = 0;
 }
-// global pooling of one position's [81][C]: mean, mean * (9 - 14) / 10, max
+// global pooling of one position's [NN][C]: mean, mean * (side - 14) / 10, max (KataGo's)
 static void gpool(const float* h, int C, float* g) {
   for (int c = 0; c < C; c++) { g[c] = 0; g[2 * C + c] = -1e30f; }
   for (int p = 0; p < NN; p++) { const float* r = h + p * C; for (int c = 0; c < C; c++) { g[c] += r[c]; if (r[c] > g[2 * C + c]) g[2 * C + c] = r[c]; } }
   for (int c = 0; c < C; c++) { g[c] *= 1.0f / NN; g[C + c] = g[c] * (SIDE - 14) / 10.0f; }
 }
-// X: [nb][81][cin] (pixel-major) -> OUTL [nb][2][82] logits, OUTV [nb] value before tanh
+// X: [nb][NN][cin] (pixel-major) -> OUTL [nb][2][NN + 1] logits, OUTV [nb] value before tanh
 __attribute__((export_name("forward"))) void forward(int nb) {
   int M = nb * NN, Mp = (M + 3) & ~3;
   for (int i = M * 9 * (ch > cin ? ch : cin); i < Mp * 9 * (ch > cin ? ch : cin); i++) A[i] = 0;

@@ -74,17 +74,18 @@
     }, function () { GPU.ok = false; return false; });
     return GPU.probe;
   }
-  function gpuNet(name) {
-    if (GPU.name === name && GPU.net) return GPU.net;
+  function gpuNet(name, side) { // one net on the GPU at a time, written for one board side
+    var key = name + '|' + (side || 9);
+    if (GPU.name === key && GPU.net) return GPU.net;
     if (GPU.net) { var old = GPU.net; old.then(function (z) { if (z) z.destroy(); }, function () {}); }
-    GPU.name = name;
-    GPU.net = netBytes(name).then(function (b) { return ZGpu.create(b, 16); }).then(function (z) { if (!z) throw new Error('no GPU'); return z; });
-    GPU.net.then(null, function () { if (GPU.name === name) { GPU.net = null; GPU.name = null; } });
+    GPU.name = key;
+    GPU.net = netBytes(name).then(function (b) { return ZGpu.create(b, 16, side || 9); }).then(function (z) { if (!z) throw new Error('no GPU'); return z; });
+    GPU.net.then(null, function () { if (GPU.name === key) { GPU.net = null; GPU.name = null; } });
     return GPU.net;
   }
   function gpuEval(m, reply) {
     reply = reply || send;
-    gpuNet(m.name).then(function (z) { return z.run(m.x, m.nb); }).then(function (r) { reply({ type: 'gres', seq: m.seq, logits: r.logits, value: r.value }); },
+    gpuNet(m.name, m.side).then(function (z) { return z.run(m.x, m.nb); }).then(function (r) { reply({ type: 'gres', seq: m.seq, logits: r.logits, value: r.value }); },
       function (e) { reply({ type: 'gres', seq: m.seq, err: String(e && e.message || e) }); });
   }
 

@@ -139,7 +139,7 @@
     var p = st.prefs, g = st.game, html = '';
     ['A', 'B', 'D'].forEach(function (r) { $('rule-' + r).setAttribute('aria-checked', String(p.rule === r)); });
     SIZES.forEach(function (n) { $('size-' + n).setAttribute('aria-checked', String(p.size === n)); });
-    $('size-hint').textContent = p.size === 9 ? 'The nets play 9×9 only.' : 'Off 9×9 the opponents are the Monte Carlo agents, unrated. Turn cap ' + SGO.make(p.size).CAP + '.';
+    $('size-hint').textContent = p.size === 9 ? 'The nets play 9×9 and 19×19.' : (p.size === 19 && p.rule === 'D' ? 'On 19×19: three nets of the 19×19 line and the Monte Carlo agents, all unrated.' : 'Off 9×9 and 19×19 the opponents are the Monte Carlo agents, unrated.') + ' Turn cap ' + SGO.make(p.size).CAP + '.';
     $('opp-sub').textContent = p.size !== 9 ? 'unrated on ' + p.size + '×' + p.size : p.rule === 'D' ? 'ladder Elo, mc26 = 0' : 'tournament Elo, random = 0';
     $('rule-hint').innerHTML = RULE_HINT[p.rule];
     var list = agentsFor(p.rule, p.size), top = Math.max.apply(null, [1600].concat(list.map(function (a) { return a.elo || 0; }))); // the bar of the top agent fills its track

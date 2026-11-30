@@ -29,7 +29,9 @@
     Promise.all([netBytes(a.net), probe]).then(function (r) {
       var bytes = r[0];
       if (st.game !== g || !g.live) return;
-      g.loading = null; go({ kind: 'net', name: a.net, bytes: bytes, sims: a.sims || 100, gpu: GPU.ok }); render();
+      g.loading = null; go({ kind: 'net', name: a.net, bytes: bytes, sims: a.sims || 100, gpu: GPU.ok });
+      if (st.committed !== null) send({ type: 'move', id: g.id, move: st.committed }); // a move played while the net loaded: the server had no game to take it
+      render();
     }, function (e) {
       if (st.game !== g) return;
       g.loading = null; g.loadErr = a.id + ' could not be downloaded (' + (e && e.message || 'network') + '). Choose it again to retry.'; render();
