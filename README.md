@@ -4,7 +4,7 @@ Simultaneous Go: both players choose a move at the same moment, and the stones l
 
 **Play: <https://redstonego.org>**
 
-The game is from the paper [*Simultaneous Go via objective quantum reduction*](https://yashamon.github.io/web2/papers/sgo.pdf).
+The game is from the paper [*Simultaneous Go via objective quantum reduction*](https://yashamon.github.io/web2/papers/sgo.pdf).[^rules]
 You play against the paper's self-play nets and Monte Carlo agents, or against a person online, casual or rated.
 
 The game runs in the browser: the rules engine, the nets and their search. The server connects the players, keeps the
@@ -60,3 +60,6 @@ SGo is free and has no ads. You can support its development through PayPal, in [
 
 AGPL-3.0 (see `LICENSE`). Whoever runs a changed version of the site or of its server for others must offer them its
 source. `src/qr.js` keeps the MIT notice of Project Nayuki's QR Code generator.
+
+[^rules]: The rules of the site add one rule to the paper's, to end games sooner: checkmate (rule 6.4 of the rules
+    sheet). After every turn each player's count is made, harsh on him; a count that wins ends the game.

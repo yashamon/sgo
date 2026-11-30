@@ -6,7 +6,7 @@
   }
   function connect() {
     try {
-      var w = scriptWorker(['sgo-engine', 'sgo-znet', 'sgo-server'], ENGINE_TAIL + 'var server = null;\nonmessage = function (e) { var m = e.data; if (m.type === "engine") { engine(m.bytes); server = makeServer(SGO, function (x) { postMessage(x); }); } else server.handle(m); };\n');
+      var w = scriptWorker(['sgo-engine', 'sgo-znet', 'sgo-life', 'sgo-server'], ENGINE_TAIL + 'var server = null;\nonmessage = function (e) { var m = e.data; if (m.type === "engine") { engine(m.bytes); server = makeServer(SGO, function (x) { postMessage(x); }); } else server.handle(m); };\n');
       w.onmessage = function (e) { onServer(e.data); };
       w.onerror = function (e) {
         if (e && e.preventDefault) e.preventDefault();
@@ -22,7 +22,7 @@
   function sendNew() {
     var g = st.game, a = g.agent;
     if (g.self || g.puzzle) { g.loading = null; g.loadErr = null; send({ type: 'stop' }); return; } // a training game or a puzzle: no opponent to ask
-    function go(opp) { send({ type: 'new', id: g.id, rule: g.rule, size: g.size, aiColor: g.aiColor, seed: seed32(), history: g.history, resumes: g.resumes || [], opp: opp }); }
+    function go(opp) { send({ type: 'new', id: g.id, rule: g.rule, size: g.size, aiColor: g.aiColor, seed: seed32(), history: g.history, resumes: g.resumes || [], opp: opp, mate: !!g.cm }); }
     g.loadErr = null;
     if (a.kind !== 'net') { g.loading = null; go({ kind: 'mc', budget: a.budget }); return; }
     send({ type: 'stop' }); g.loading = 'Loading ' + a.id + '…';
@@ -84,7 +84,7 @@
   }
   // a turn played (by the game server, or by both players online): log, view, save, show
   function applyTurn(g, rec) {
-    g.history.push([rec.m0, rec.m1]); g.records.push(rec); g.view = rec.after; g.ended = rec.after.ended; g.reason = rec.reason;
+    g.history.push([rec.m0, rec.m1]); g.records.push(rec); g.view = rec.after; g.ended = rec.after.ended; g.reason = rec.reason; if (rec.mate) g.mate = rec.mate;
     if (g.clk) { if (g.clk.ts) clockTurn(g.clk); else clockStart(g.clk); if (g.ended && rec.reason !== 'pass') clockHold(g.clk); } // against a bot the first turn is not timed
     if (g.ended && g.live && rec.reason === 'pass') { g.ended = false; enterScoring('pass'); } // both passed: the count, not the end
     st.committed = null; st.aiReady = false; st.aiFrac = 0; st.sel = -1; st.askLeft = ASK_MAX; st.coach = null;

@@ -134,6 +134,7 @@ function cleanGame(g, now) {
   if (typeof g.tc === 'string' && /^\d{1,3}\+\d{1,3}$/.test(g.tc)) { o.tc = g.tc; if (int(g.cl, 0, 1e9)) o.cl = g.cl; }
   if (g.tl === 1 || g.tl === 2) o.tl = g.tl;
   if (typeof g.oppName === 'string') o.oppName = text(g.oppName, 60);
+  if (g.cm === 1) o.cm = 1; // played with checkmate (rule 6.4)
   return o;
 }
 

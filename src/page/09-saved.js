@@ -25,6 +25,7 @@
     if (g.clk) { r.tc = g.clk.key; r.cl = Math.round(g.clk.my); }
     if (g.reason === 'time' || g.reason === 'resign') r.tl = g.tloser;
     if (g.online) { r.opp = 'online'; r.oppName = (g.agent.name || 'Opponent').slice(0, 60); }
+    if (g.cm) r.cm = 1; // played with checkmate (6.4); a record without it is from before
     return r;
   }
   function historyOf(rec) { var h = []; for (var i = 0; i + 1 < rec.moves.length; i += 2) h.push([rec.moves[i], rec.moves[i + 1]]); return h; }
@@ -126,7 +127,7 @@
     var h = historyOf(rec), size = SIZES.indexOf(rec.size) >= 0 ? rec.size : 9, me = rec.userColor === S.W ? S.W : S.B, tl = rec.tl === 1 || rec.tl === 2 ? rec.tl : 0;
     var isPt = function (x) { return Number.isInteger(x) && x >= 0 && x < size * size; };
     var ex = { resumes: Array.isArray(rec.resumes) ? rec.resumes.filter(Number.isInteger) : [], agreed: rec.reason === 'agreed' && Array.isArray(rec.dead) && rec.dead.every(isPt) ? { dead: rec.dead } : null,
-      clock: typeof rec.tc === 'string' ? { key: rec.tc, my: rec.cl } : null, time: rec.reason === 'time' ? tl : 0, resign: rec.reason === 'resign' ? tl : 0 };
+      clock: typeof rec.tc === 'string' ? { key: rec.tc, my: rec.cl } : null, time: rec.reason === 'time' ? tl : 0, resign: rec.reason === 'resign' ? tl : 0, cm: rec.cm === 1 };
     if (mode === 'resume' && !rec.ended && rec.opp !== 'online') { setPrefsFor(rec.rule, size, rec.opp); startGame(rec.rule, rec.opp, me, h, rec.id, size, ex); }
     else openRecord(rec.rule, rec.opp, me, h, h.length, rec.id, size, rec.opp === 'online' ? (rec.oppName || 'Opponent') : null, ex);
     renderGames();
@@ -136,8 +137,8 @@
     if (!rec.ended) return 'In progress · turn ' + (Math.floor(rec.moves.length / 2) + 1);
     if (rec.reason === 'time') return rec.tl === rec.userColor ? 'Lost on time' : 'Won on time';
     if (rec.reason === 'resign') return rec.tl === rec.userColor ? 'Resigned' : 'Won by resignation';
-    var m = rec.margin || 0, you = rec.userColor === S.B ? m : -m;
-    return m === 0 ? 'Draw' : (you > 0 ? 'Won by ' + you : 'Lost by ' + (-you));
+    var m = rec.margin || 0, you = rec.userColor === S.B ? m : -m, cm = rec.reason === 'mate' ? ', checkmate' : '';
+    return m === 0 ? 'Draw' : (you > 0 ? 'Won by ' + you : 'Lost by ' + (-you)) + cm;
   }
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   var whenFmt = null; // made once: a formatter costs far more than its use, and the list has one date a game
@@ -171,7 +172,7 @@
     return c >= 0 && c < n && r >= 0 && r < n ? r * n + c : null;
   }
   function parseRecord(text) { // the format of Copy record; the header line and the result line are optional
-    var out = { rule: null, size: null, black: null, white: null, hist: [], resumes: [], dead: null, time: 0, err: null }, lines = text.split(/\r?\n/);
+    var out = { rule: null, size: null, black: null, white: null, hist: [], resumes: [], dead: null, time: 0, err: null, cm: /^\s*sgo\b[^\n]*\bcheckmate\b/im.test(text) }, lines = text.split(/\r?\n/); // cm: the header names checkmate (6.4)
     var ms = /\bsgo\s+(\d{1,2})\s*[x×]\s*(\d{1,2})/i.exec(text);
     if (ms && ms[1] === ms[2] && SIZES.indexOf(+ms[1]) >= 0) out.size = +ms[1];
     var n = out.size || st.prefs.size;
@@ -205,10 +206,10 @@
     var name = userColor === S.B ? p.white : p.black, known = agentsFor(rule, size).some(function (a) { return a.id === name; });
     var opp = known ? name : findAgent(rule, st.prefs.opp, size).id;
     var prev = st.game; setSize(size);
-    var r = replay(rule, p.hist, p.resumes);
+    var r = replay(rule, p.hist, p.resumes, undefined, p.cm);
     if (r.bad >= 0) { if (prev) setSize(prev.size); return 'Turn ' + (r.bad + 1) + ': ' + r.why + '.'; }
     setPrefsFor(rule, size, opp);
-    openRecord(rule, opp, userColor, p.hist, undefined, null, size, null, { resumes: p.resumes, agreed: p.dead ? { dead: p.dead } : null, time: p.time, resign: p.resign });
+    openRecord(rule, opp, userColor, p.hist, undefined, null, size, null, { resumes: p.resumes, agreed: p.dead ? { dead: p.dead } : null, time: p.time, resign: p.resign, cm: p.cm });
     return null;
   }
 

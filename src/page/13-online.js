@@ -108,7 +108,7 @@
   // the board for an online game: the turns known on both sides
   function onlineGame(g, history) {
     send({ type: 'stop' });
-    st.game = makeGame(g.rule, 'online', g.myColor, history, true, g.size, { resumes: g.resumes || [] }) || makeGame(g.rule, 'online', g.myColor, [], true, g.size);
+    st.game = makeGame(g.rule, 'online', g.myColor, history, true, g.size, { resumes: g.resumes || [], cm: true }) || makeGame(g.rule, 'online', g.myColor, [], true, g.size, { cm: true });
     st.game.online = true; st.game.agent = { id: 'online', kind: 'human', name: '' }; st.game.sid = g.sid; st.game.created = g.created;
     st.game.clk = g.clk || null; // the game's clock is the online game's own (kept by netSave)
     syncOppName(); resetTurn(); st.rv = null; $('record').hidden = true;
@@ -408,7 +408,7 @@
         if (h !== g.oppCk[k]) return netFail('The opponent’s move does not match its seal. The game stops here.');
         if (om !== -1 && !(om >= 0 && om < N && game.h.k[om] === 0)) return netFail('The opponent played an occupied point. The game stops here.');
         var m0 = g.myColor === S.B ? mine : om, m1 = g.myColor === S.B ? om : mine;
-        var rec = playTurn(S, game.h, m0, m1, placeOf(game.rule));
+        var rec = playTurn(S, game.h, m0, m1, placeOf(game.rule), game.cm);
         rec.after = { k: Array.from(game.h.k), s: Array.from(game.h.s), next: game.h.next, ended: game.h.ended };
         g.myMoves.push(mine); g.oppMoves.push(om); g.ck = null; g.finished = game.h.ended && rec.reason !== 'pass';
         netSave(); netPublish();

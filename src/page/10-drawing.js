@@ -14,13 +14,20 @@
     for (var i = 0; i < N; i++) { if (k[i] === 1 || own[i] === 1) b++; else if (k[i] === 2 || own[i] === 2) w++; }
     return { b: b, w: w, own: own };
   }
+  // the owner of each empty or dead point by a checkmate's count: the color of the count's stone there, or its region's
+  function mateOwn(mt, k, deadAt) {
+    var terr = S.territory(mt.k), own = new Array(N).fill(0);
+    for (var i = 0; i < N; i++) if (!k[i] || deadAt[i]) own[i] = mt.k[i] === 1 || mt.k[i] === 2 ? mt.k[i] : terr[i];
+    return own;
+  }
   function drawBoard(disp, fxo) {
     var fx_ = fxo || {};
     var g = st.game, k = disp.k, s = disp.s, html = '', marks = '', area = '', i;
     var lastT = fx_.lastT !== undefined ? fx_.lastT : disp.next - 1, still = !fx_.fresh && !fx_.gone;
     var dead = still ? deadShown() : null, deadAt = {}; if (dead) dead.forEach(function (p) { deadAt[p] = 1; });
+    var mt = still ? mateShown() : null;
     if (still && (st.prefs.area || disp.ended || dead)) {
-      var own = S.territory(dead ? k.map(function (v, p) { return deadAt[p] ? 0 : v; }) : k);
+      var own = mt ? mateOwn(mt, k, deadAt) : S.territory(dead ? k.map(function (v, p) { return deadAt[p] ? 0 : v; }) : k);
       var tw = fx(10 * Math.min(1, SC * 1.15));
       for (i = 0; i < N; i++) if (own[i]) area += '<rect class="terr k' + own[i] + '" x="' + fx(X(i) - tw / 2) + '" y="' + fx(Y(i) - tw / 2) + '" width="' + tw + '" height="' + tw + '" rx="1.5"/>';
     }

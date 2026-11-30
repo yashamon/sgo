@@ -1,0 +1,112 @@
+// Checkmate (src/mate.js):   node test/mate.node.cjs [scale]
+// 1. Hand positions: the stop examples, a seki on the edge, a seki inside the attacker's area, a room the defender
+//    lives in, a room too small for him.
+// 2. Random positions (with and without q-stones): both players never checkmate at once; the attacker keeps every
+//    stone of his alive set; the board after the count holds no stone of the defender's that an open region took.
+// 3. Small boards without q-stones: in a closed region the defender cannot live, checked by search (the defender
+//    moving alone, every position he reaches). (Open may err toward him: the fill need not be reachable.)
+const fs = require('fs'), path = require('path');
+const load = (f, name) => new Function(fs.readFileSync(path.join(__dirname, '..', 'src', f), 'utf8') + '\nreturn ' + name + ';')();
+const SGOW = load('engine_wasm.js', 'SGOW'), SGOL = load('life.js', 'SGOL'), SGOP = load('puzzles.js', 'SGOP');
+const SGOS = new Function('SGOL', fs.readFileSync(path.join(__dirname, '..', 'src', 'stop.js'), 'utf8') + '\nreturn SGOS;')(SGOL);
+const SGOM = new Function('SGOL', 'SGOS', fs.readFileSync(path.join(__dirname, '..', 'src', 'mate.js'), 'utf8') + '\nreturn SGOM;')(SGOL, SGOS);
+const ENG = SGOW.createSync(fs.readFileSync(path.join(__dirname, '..', 'src', 'wasm', 'engine.wasm'))), PLACE = 4 | 16;
+let failed = 0;
+const ok = (c, what) => { if (!c) { failed++; console.log('FAIL  ' + what); } };
+function ofRows(rows) { // rows from the top down; the engine's point 0 is the lower left corner
+  const n = rows.length, k = new Int8Array(n * n);
+  rows.forEach((r, y) => { for (let x = 0; x < n; x++) k[(n - 1 - y) * n + x] = { '.': 0, B: 1, W: 2, q: 3 }[r[x]]; });
+  return { n, k };
+}
+const game = (E, k) => ({ k: Int8Array.from(k), s: new Int16Array(E.N), next: 1, streak: 0, ended: false });
+const areaOf = (E, k) => { const own = E.territory(k); let b = 0, w = 0; for (let i = 0; i < E.N; i++) { if (k[i] === 1 || own[i] === 1) b++; else if (k[i] === 2 || own[i] === 2) w++; } return b + ':' + w; };
+const count = (k, c) => k.reduce((a, v) => a + (v === c ? 1 : 0), 0);
+function mate(rows, c) { const { n, k } = ofRows(rows), E = ENG.SGO.make(n), r = SGOM.count(E, game(E, k), PLACE, c); r.area = areaOf(E, r.k); r.E = E; return r; }
+
+// ---------- 1. hand positions ----------
+const HAND = [
+  // [name, rows, attacker, the area after the count (Black:White), checkmate]
+  // the three positions of the stop draft: Black's alive corner; White's one-eyed corner; White's room on the edge
+  ['corner, Black', ['.....', 'BB...', '.B...', 'BB...', '.B...'], 1, '8:17', false],
+  ['one eye, Black', ['.WB..', 'WWB..', 'BBB..', 'BBBBB', '.B.B.'], 1, '25:0', true],
+  ['the edge, Black', ['WWWWW', '.....', 'BBBBB', 'BBBBB', '.B.B.'], 1, '15:10', true],
+  // the seki of the 7x7 check: both outer groups alive, the seki groups in the corner share A7 and B6
+  ['seki on the edge, Black', ['B.WBBBB', 'B.WBB.B', 'BBWBBBB', 'WWBBBBB', '.WBBBBB', 'WWBBB.B', '.WBBBBB'], 1, '32:17', true],
+  ['seki on the edge, White', ['B.WBBBB', 'B.WBB.B', 'BBWBBBB', 'WWBBBBB', '.WBBBBB', 'WWBBB.B', '.WBBBBB'], 2, '41:8', false],
+  // Black alive around a 3x3 room (one interior point: no room for two eyes); inside, a black stone in the middle and a
+  // white stone in the corner share two liberties: counted as a seki
+  ['seki inside, Black', ['BBBBBBB', 'BW..BBB', 'B.B.BBB', 'B...BBB', 'BBBBBBB', 'B.B.B.B', 'BBBBBBB'], 1, '41:1', true],
+  // a 5x3 room with a lone white stone: White, moving alone, lives in it; the room is his
+  ['open room, Black', ['BBBBBBB', 'B.....B', 'B..W..B', 'B.....B', 'BBBBBBB', 'B.B.B.B', 'BBBBBBB'], 1, '34:15', true],
+  // a 2x3 room: too small for two eyes; the white stone in it comes off
+  ['small room, Black', ['BBBBBBB', 'BB...BB', 'BB.W.BB', 'BBBBBBB', 'BBBBBBB', 'B.B.B.B', 'BBBBBBB'], 1, '49:0', true]
+];
+for (const [name, rows, c, want, mates] of HAND) {
+  const r = mate(rows, c);
+  ok(r.area === want && (r.m > 0) === mates, 'hand, ' + name + ': ' + r.area + (r.m > 0 ? ' checkmate' : '') + ', expected ' + want + (mates ? ' checkmate' : ''));
+}
+{ const r = mate(HAND[5][1], 1); ok(r.kept.length === 1 && r.kept[0].why === 'seki', 'hand, seki inside: the white stone is kept as a seki'); }
+
+// ---------- 2. random positions ----------
+let seed = 4242; const rnd = () => { seed = (Math.imul(seed, 1103515245) + 12345) >>> 0; return seed / 4294967296; };
+function sweep(n, games, turns) {
+  const E = ENG.SGO.make(n); let mates = 0, slow = 0, how = {};
+  for (let t = 0; t < games; t++) {
+    const rng = new E.Rng(77 + t), g = E.newGame(), T = Math.round(turns * (0.5 + rnd()));
+    for (let u = 0; u < T && !g.ended; u++) E.turn(g, E.randomMove(g.k, 1, rng), E.randomMove(g.k, 2, rng), PLACE);
+    g.ended = false; g.streak = 0;
+    const t0 = Date.now(), rb = SGOM.count(E, g, PLACE, 1), rw = SGOM.count(E, g, PLACE, 2); slow = Math.max(slow, Date.now() - t0);
+    ok(!(rb.m > 0 && rw.m > 0), n + 'x' + n + ' game ' + t + ': both checkmate at once');
+    if (rb.m > 0 || rw.m > 0) mates++;
+    for (const r of [rb, rw]) {
+      const F = SGOL.alive(g.k, E.NBR, r.by).F; let good = true;
+      for (let i = 0; i < E.N; i++) if (g.k[i] === r.by && F[i] && r.k[i] !== r.by) good = false;
+      ok(good, n + 'x' + n + ' game ' + t + ': the attacker ' + r.by + ' keeps his alive stones');
+      r.regions.forEach((R) => { how[R.how] = (how[R.how] || 0) + 1; });
+    }
+    // every point the attacker counts in his own checkmate, he counts in the other's too
+    const ownB = E.territory(rb.k), ownW = E.territory(rw.k); let sub = true;
+    for (let i = 0; i < E.N; i++) { const inB = rb.k[i] === 1 || ownB[i] === 1, inW = rw.k[i] === 1 || ownW[i] === 1; if (inB && !inW) sub = false; }
+    ok(sub, n + 'x' + n + ' game ' + t + ': Black counts more in his own checkmate than in White\'s');
+  }
+  console.log('random play ' + n + 'x' + n + ', about ' + turns + ' turns: ' + games + ' positions, ' + mates + ' checkmates; regions ' + JSON.stringify(how) + '; slowest pair ' + slow + ' ms');
+}
+const Q = +process.argv[2] || 1;
+sweep(5, 300 * Q, 25); sweep(7, 200 * Q, 60); sweep(9, 200 * Q, 100); sweep(9, 100 * Q, 180); sweep(13, 40 * Q, 250); sweep(19, 20 * Q, 400);
+
+// ---------- 3. small boards: closed means the defender cannot live, by search ----------
+// the defender (White) moving alone from k: is there a position he reaches with a white stone alive inside region R
+const CAP = 60000;
+function canLive(E, k0, R) {
+  const seen = new Set(), queue = [Int8Array.from(k0)]; let head = 0; seen.add(queue[0].join(''));
+  while (head < queue.length) {
+    const k = queue[head++], F = SGOL.alive(k, E.NBR, 2).F;
+    if (R.some((p) => k[p] === 2 && F[p])) return true;
+    for (const p of R) {
+      if (k[p]) continue;
+      const g = game(E, k); E.turn(g, -1, p, PLACE); const key = g.k.join('');
+      if (!seen.has(key)) { seen.add(key); queue.push(g.k); }
+    }
+    if (seen.size > CAP) return null;
+  }
+  return false;
+}
+function small(n, games, pb, pw) {
+  const E = ENG.SGO.make(n); let closed = 0, open = 0, liveOpen = 0, big = 0;
+  for (let t = 0; t < games; t++) {
+    const k = new Int8Array(E.N); for (let i = 0; i < E.N; i++) { const r = rnd(); k[i] = r < pb ? 1 : r < pb + pw ? 2 : 0; }
+    const g = game(E, k); E.turn(g, -1, -1, PLACE); // (a pass: whatever has no liberty is settled)
+    if (count(g.k, 3)) continue;
+    const r = SGOM.count(E, g, PLACE, 1);
+    for (const R of r.regions) {
+      if (R.pts.length > 12 || R.how === 'budget') continue;
+      const res = canLive(E, g.k, R.pts); if (res === null) { big++; continue; }
+      if (R.how === 'closed') { closed++; ok(!res, n + 'x' + n + ' ' + Array.from(g.k).join('') + ': White lives in a closed region'); }
+      else { open++; if (res) liveOpen++; }
+    }
+  }
+  console.log('small ' + n + 'x' + n + ': ' + closed + ' closed regions, in none of which White lives moving alone (by search); ' + open + ' open ones, ' + liveOpen + ' of which he lives in moving alone' + (big ? ' (' + big + ' searches too large)' : ''));
+}
+small(5, 600 * Q, 0.55, 0.12); small(6, 300 * Q, 0.6, 0.1);
+console.log(failed ? failed + ' FAILED' : 'all passed');
+process.exit(failed ? 1 : 0);

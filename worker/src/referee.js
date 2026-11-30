@@ -8,7 +8,8 @@
 //     of the turn before (at the pairing, for the first turn; at the resumption, after a count); a player's time on a
 //     turn runs from there to its seal; the increment is added after every turn; a count holds the clocks; a seal
 //     more than LATE after its player's time ran out, or no seal by then, loses;
-//   - the game ends by the rules (the board unchanged twice, full, or the turn cap: counted as it stands), by a count
+//   - the game ends by the rules (the board unchanged twice, full, or the turn cap: counted as it stands), by checkmate
+//     (rule 6.4: after a turn, a player whose checkmate count wins wins, by that count; ref.cm, every rated game since), by a count
 //     both players agree to (the same dead stones, both ok), by resignation, on time, or by a move that breaks the
 //     protocol (a reveal that does not match its seal, a changed seal, an occupied point);
 //   - before the first turn is complete nothing is rated: a resignation, a time-out or a player away for ABORT_MS
@@ -18,6 +19,7 @@
 //     other move), and once both moves are sealed each player has REVEAL_MS to reveal its own (a page does so at
 //     once): the one who holds its move back, or left, loses on time.
 // The referee's board has the host as Black. A side is 0 (the host) or 1 (the guest).
+import SGOM from './mate_gen.js'; // the checkmate count (src/mate.js), made by tools/build.py
 export const LATE = 1000, ABORT_MS = 20000, AWAY_MS = 120000, REVEAL_MS = 120000, KEEP_MS = 3600000, PLACE = 20; // KEEP_MS: how long the room keeps a finished game; PLACE: the engine's number of the paper's rules
 const HEX32 = /^[0-9a-f]{32}$/, MV = /^([0-9a-z]{2}|--)$/, SALT = /^[0-9a-f]{16}$/, TC = /^(\d{1,3})\+(\d{1,3})$/;
 const dec = (s) => (s === '--' ? -1 : parseInt(s, 36));
@@ -30,7 +32,7 @@ const commitText = (code, k, role, mv, salt, ep) => 'sgo|' + code + '|' + k + '|
 export function validClock(tc) { const m = TC.exec(tc || ''); return !!m && +m[1] > 0; }
 export function newRef(o) { // { code, size, tc, uid: [host, guest], name: [..], rt: [[rating, deviation], ..], now }
   const m = TC.exec(o.tc), base = +m[1] * 60000;
-  return { v: 1, code: o.code, size: o.size, tc: o.tc, inc: +m[2] * 1000, uid: o.uid, name: o.name, rt: o.rt, start: o.now, k: 0, ep: 0, ms: ['', ''], resumes: [],
+  return { v: 1, cm: 1, code: o.code, size: o.size, tc: o.tc, inc: +m[2] * 1000, uid: o.uid, name: o.name, rt: o.rt, start: o.now, k: 0, ep: 0, ms: ['', ''], resumes: [],
     seal: [null, null], rev: [null, null], t0: o.now, bank: [base, base], count: null, passed: false, here: [true, true], gone: [0, 0], result: null, change: null };
 }
 function board(ref, E) { // the position after the turns played
@@ -118,6 +120,9 @@ export async function step(ref, i, p, now, E) {
       if (g.ended) {
         if (mv[0] === -1 && mv[1] === -1) { ref.passed = true; ref.count = { t: now, sc: [null, null] }; } // both passed: the count opens
         else { const mg = E.margin(g.k); return finish(ref, mg > 0 ? 0 : mg < 0 ? 1 : -1, 'rules', mg, now); }
+      } else if (ref.cm) {
+        const r = SGOM.check(E, g, PLACE); // checkmate: the board of the host is Black's
+        if (r) { const mg = r.by === 1 ? r.m : -r.m; return finish(ref, r.by === 1 ? 0 : 1, 'mate', mg, now); }
       }
     }
   }

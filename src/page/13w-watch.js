@@ -28,7 +28,7 @@
   // the turn counts after which play resumed: as the players say (rm), and wherever the record goes on after an ending
   function watchResumes(rule, size, hist, rm) {
     setSize(size); var res = rm.slice();
-    for (var n = 0; n < 80; n++) { var r = replay(rule, hist, res); if (r.bad < 0 || !/already ended/.test(r.why || '') || res.indexOf(r.bad) >= 0) break; res.push(r.bad); }
+    for (var n = 0; n < 80; n++) { var r = replay(rule, hist, res, undefined, true); if (r.bad < 0 || !/already ended/.test(r.why || '') || res.indexOf(r.bad) >= 0) break; res.push(r.bad); }
     return res;
   }
   function watchSync() {
@@ -57,7 +57,7 @@
         if (g.h.ended) { if (g.resumes.indexOf(u) < 0) g.resumes.push(u); g.h.ended = false; g.h.streak = 0; } // the record goes on: play had resumed
         for (var j = 0; j < 2; j++) if (t[j] !== -1 && !(t[j] >= 0 && t[j] < N && g.h.k[t[j]] === 0)) bad = true;
         if (bad) { keep = false; break; }
-        var rec = playTurn(S, g.h, t[0], t[1], placeOf(rule));
+        var rec = playTurn(S, g.h, t[0], t[1], placeOf(rule), true);
         rec.after = { k: Array.from(g.h.k), s: Array.from(g.h.s), next: g.h.next, ended: g.h.ended };
         g.history.push([t[0], t[1]]); g.records.push(rec); g.view = rec.after;
         added = added === null ? rec : false; // a single new turn is shown landing
@@ -88,7 +88,7 @@
     if (r) {
       if (r.w === null) over = { reason: 'abort' };
       else if (r.why === 'count') over = { reason: 'agreed', dead: decodeDead(newer ? newer.d : ''), margin: r.margin };
-      else if (r.why === 'rules') over = { reason: lastWhy };
+      else if (r.why === 'rules' || r.why === 'mate') over = { reason: lastWhy };
       else over = { reason: r.why === 'time' ? 'time' : 'resign', loser: r.w === 0 ? S.W : S.B, note: r.why === 'illegal' ? 'The referee stopped the game: a move broke the rules of play.' : '' };
     } else if (hp.rs === true || gp.rs === true) over = { reason: 'resign', loser: hp.rs === true ? S.B : S.W };
     else if ((hp.tl && hp.tl.k === K) || (gp.tw && gp.tw.k === K)) over = { reason: 'time', loser: S.B };
@@ -98,6 +98,7 @@
     g.scoring = null; g.agreed = null; g.tloser = 0; w.note = '';
     if (over) {
       g.ended = true; g.reason = over.reason; g.tloser = over.loser || 0; w.note = over.note || '';
+      g.mate = over.reason === 'mate' && g.records.length ? g.records[g.records.length - 1].mate || null : null;
       if (over.reason === 'agreed') g.agreed = { dead: over.dead, margin: typeof over.margin === 'number' ? over.margin : marginWith(g.view.k, over.dead) };
     } else {
       g.ended = false; g.reason = lastWhy;
@@ -148,7 +149,7 @@
     if (g.reason === 'abort') return g.watch.msg ? 'This game cannot be shown' : 'Game aborted before the first turn · nothing is rated';
     if (g.reason === 'time') return 'Game over · ' + (g.tloser === S.B ? wn : b) + ' wins on time';
     if (g.reason === 'resign') return g.watch.note ? g.watch.note + ' ' + (g.tloser === S.B ? wn : b) + ' wins.' : 'Game over · ' + (g.tloser === S.B ? b : wn) + ' resigned: ' + (g.tloser === S.B ? wn : b) + ' wins';
-    var m = marginOf(g), why = { pass: 'both passed', still: 'the board stood still for two turns', full: 'the board is full', cap: 'turn ' + S.CAP, agreed: 'agreed count' }[g.reason] || '';
+    var m = marginOf(g), why = ENDWHY[g.reason] || '';
     return 'Game over · ' + (m === 0 ? 'a draw' : (m > 0 ? b : wn) + ' wins by ' + Math.abs(m)) + (why ? ' (' + why + ')' : '');
   }
   function watchLine(g) { // the turn in hand

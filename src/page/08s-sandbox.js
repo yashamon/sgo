@@ -13,7 +13,7 @@
     var k = st.rv === null ? g.records.length : st.rv;
     if (g.clk) clockHold(g.clk);
     var from = { opp: g.agent.id, sid: g.live && !g.ended ? g.sid : null, clock: g.clk ? { key: g.clk.key, my: Math.round(g.clk.my) } : null, t: k };
-    startGame(g.rule, g.agent.id, S.B, g.history.slice(0, k), null, g.size, { self: true, from: from, resumes: (g.resumes || []).filter(function (r) { return r <= k; }) });
+    startGame(g.rule, g.agent.id, S.B, g.history.slice(0, k), null, g.size, { self: true, from: from, resumes: (g.resumes || []).filter(function (r) { return r <= k; }), cm: g.cm });
     toast('Sandbox: you play both sides. Resume continues the game against ' + from.opp + '.');
   }
   function resumeOpp(g) { return g.from ? g.from.opp : findAgent(g.rule, st.prefs.size === g.size ? st.prefs.opp : null, g.size).id; }
@@ -22,17 +22,17 @@
     var g = st.game; if (!resumeOK(g)) return;
     var f = g.from || { opp: resumeOpp(g), sid: null, clock: null };
     setPrefsFor(g.rule, g.size, f.opp);
-    startGame(g.rule, f.opp, S.B, g.history.slice(), f.sid, g.size, { resumes: (g.resumes || []).slice(), clock: f.clock });
+    startGame(g.rule, f.opp, S.B, g.history.slice(), f.sid, g.size, { resumes: (g.resumes || []).slice(), clock: f.clock, cm: g.cm });
   }
   function undoOK(g) { return !!g && g.self && g.live && st.rv === null && !st.animating && (st.self0 !== null || g.records.length > 0); }
   function redoOK(g) { return !!g && g.self && g.live && st.rv === null && !st.animating && st.self0 === null && !g.ended && !g.scoring && !!(g.redo && g.redo.length); }
   // the sandbox game cut back to its first k turns (a count, an agreed end, the analysis beyond k go with them)
   function sandboxTo(g, k) {
-    var res = (g.resumes || []).filter(function (r) { return r <= k; }), r = replay(g.rule, g.history.slice(0, k), res, g.init);
+    var res = (g.resumes || []).filter(function (r) { return r <= k; }), r = replay(g.rule, g.history.slice(0, k), res, g.init, g.cm);
     if (r.bad >= 0) return;
     g.history = g.history.slice(0, k); g.records = r.recs; g.h = r.h; g.resumes = res;
     g.view = { k: Array.from(r.h.k), s: Array.from(r.h.s), next: r.h.next, ended: r.h.ended };
-    g.ended = r.h.ended; g.reason = r.recs.length ? r.recs[r.recs.length - 1].reason : ''; g.scoring = null; g.agreed = null;
+    g.ended = r.h.ended; g.reason = r.recs.length ? r.recs[r.recs.length - 1].reason : ''; g.scoring = null; g.agreed = null; g.mate = r.recs.length && r.recs[r.recs.length - 1].mate || null;
     if (g.ana) Object.keys(g.ana).forEach(function (j) { if (+j > k) delete g.ana[j]; });
     resetTurn(); ana.side = 0; st.rv = null;
     if (g.ended && g.reason === 'pass') { g.ended = false; enterScoring('pass'); } // (back to a double pass that was not resumed: its count)
@@ -46,7 +46,7 @@
   }
   function sandboxRedo() {
     var g = st.game; if (!redoOK(g)) return;
-    var t = g.redo.pop(), rec = playTurn(S, g.h, t[0], t[1], placeOf(g.rule));
+    var t = g.redo.pop(), rec = playTurn(S, g.h, t[0], t[1], placeOf(g.rule), g.cm);
     rec.after = { k: Array.from(g.h.k), s: Array.from(g.h.s), next: g.h.next, ended: g.h.ended };
     st.sel = -1; ana.side = 0;
     applyTurn(g, rec);

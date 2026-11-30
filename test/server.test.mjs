@@ -211,6 +211,17 @@ await test('referee: turns, the clock, a count both agree to', async () => {
   pl.P[0].sc = { k: 3, v: 0, d: '07', ok: true }; await step(ref, 0, pl.P[0], 22000, E.make(5));
   ok(ref.result && ref.result.why === 'count' && ref.result.w === 0 && ref.result.margin === 1, 'agreed with the white stone at 7 dead: two black stones against one white: ' + JSON.stringify(ref.result));
 });
+await test('referee: checkmate ends a rated game, by the count (rule 6.4)', async () => {
+  const ref = fresh(), pl = players(ref);
+  ok(ref.cm === 1, 'a new rated game has checkmate');
+  const black = [10, 11, 12, 13, 14, 5, 6, 7, 8, 9, 1]; let t = 2000; // Black builds three rows with two eyes, White passes
+  for (const m of black) { ok(!ref.result, 'no end before turn ' + (ref.k + 1)); await pl.turn(m, -1, t += 2000); }
+  ok(ref.result && ref.result.why === 'mate' && ref.result.w === 0 && ref.result.margin === 5 && ref.k === 11,
+    'after turn 11 Black is alive with the eyes A1 and C1-E1, the two rows above open to White: Black 15, White 10: ' + JSON.stringify(ref.result));
+  const old = fresh(); delete old.cm; const po = players(old);
+  t = 2000; for (const m of black) await po.turn(m, -1, t += 2000);
+  ok(!old.result && old.k === 11, 'a rated game from before checkmate goes on');
+});
 await test('referee: a count, then play resumes; seals carry the count\'s number', async () => {
   const ref = fresh(), pl = players(ref);
   await pl.turn(12, 7, 5000); await pl.turn(-1, -1, 8000);

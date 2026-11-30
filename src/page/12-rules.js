@@ -43,11 +43,17 @@
   function ruleRefs(html) { // "4.3", "2.2a": a reference where the sheet has that rule
     return html.replace(/(^|[^\d.])(\d\.\d[a-c]?)(?![\d])/g, function (m, pre, r) { return document.getElementById('r-' + r) ? pre + '<button type="button" class="rref" data-rule="' + r + '">' + r + '</button>' : m; });
   }
+  function mateLine(m) {
+    var a = areaOf(m.k), by = m.by === S.B ? 'Black' : 'White', other = m.by === S.B ? 'White' : 'Black';
+    return 'Checkmate: by ' + by + '’s count, ' + by + ' wins, ' + a.b + ' : ' + a.w + '. ' + by + ' keeps his alive stones and their holes. ' + other +
+      ' gets every region he could live in, moving alone; ' + by + ' the other regions. ' + (m.dead.length ? 'The stones marked × come off.' : 'No stone comes off.');
+  }
   function renderFired() {
     var g = st.game, el = $('fired'); if (!g || !el) return;
     var rec = st.rv === null ? g.records[g.records.length - 1] : (st.rv ? g.records[st.rv - 1] : null);
     if (st.zen && st.animating) { el.hidden = !st.zenRules; return; } // (in zen mode the banner is shown when asked for: it keeps what it says while a turn lands)
     var lines = rec && !st.animating ? firedLines(rec.fired, g.size, rec.after) : [];
+    if (rec && rec.mate && !st.animating) lines.push({ r: '6.4', t: mateLine(rec.mate) });
     el.hidden = st.zen ? !st.zenRules : (!lines.length || !st.prefs.banner);
     if (lines.length) { $('fired-head').textContent = 'Turn ' + rec.t + ' · what the rules did'; $('fired-list').innerHTML = firedHtml(lines); }
     else if (st.zen) { $('fired-head').textContent = rec ? 'Turn ' + rec.t + ' · what the rules did' : 'What the rules did'; $('fired-list').innerHTML = '<li>' + (rec ? 'The stones were placed. No other rule acted.' : 'No turn has been played yet.') + '</li>'; }

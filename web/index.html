@@ -1159,6 +1159,7 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
     <p class="rl" id="r-6.1"><b>6.1</b> The game ends when the players agree to end it. This is the main way to end the game. As in Go, they may also agree to remove some black or white stones as dead. The game also ends when the board, stamps included, is unchanged after each of two turns in a row. It also ends when the board is full.</p>
     <p class="rl" id="r-6.2"><b>6.2</b> The winner is decided by area, as under Chinese rules. The empty points fall into regions, as stones fall into groups (3.1). A region counts for Black when it is next to a black stone and to no white stone. It may be next to q-stones. Black’s area is the number of black stones plus the number of points in the regions that count for Black. Likewise for White. A q-stone counts for neither player. The larger area wins. Equal areas are a draw.</p>
     <p class="rl" id="r-6.3"><b>6.3</b> On this site either player may offer to end the game (End game). Both players passing on the same turn opens the count too. Play stops, and the site marks the groups it judges dead; either player may change the marks. q-stones cannot be marked. The dead stones come off, and the area is counted as in 6.2. If both players agree to the same marking, the game ends with that count. If not, play resumes from the same turn. A player may also resign: the other player wins. A game may be played with a clock. Each player then has a bank of time, and a few seconds are added after every turn. Both clocks run from the start of a turn until the player’s move is played. A player whose time runs out loses. A game also ends at the turn cap, and is counted as it stands: 60 turns on 5×5, 120 on 7×7, 200 on 9×9, 250 on 11×11, 300 on 13×13 and 500 on 19×19.</p>
+    <p class="rl" id="r-6.4"><b>6.4</b> Checkmate. This rule is the site’s; the paper does not have it. After every turn the site makes a count for each player, harsh on him. His alive groups stay, with their holes. A group is alive when it has two holes, as in the puzzles: then the other player, moving alone, can never capture it. The other points fall into regions. A region in which the other player, moving alone, could make an alive group goes to the other player, whole. Every other region goes to him. The other player’s stones there come off, as in a capture (5.2), unless he could not capture them moving alone, or they share a liberty with his own stones there (a seki). Then the area is counted as in 6.2. If his count wins, the game ends at once: checkmate, with that count. A draw is not enough. Both players can never checkmate at once.</p>
 
     <h3 id="r-7">7 · More complex examples</h3>
     <p class="note">From the paper, in its order. A turn’s moves are written Black/White. Stones without a number were on the board before turn 1.</p>
@@ -1730,6 +1731,257 @@ var SGOP = [
     after: 'Six stones and two eyes: eight points. No alive group is smaller, and only a corner allows it.' }
 ];
 if (typeof module !== 'undefined' && module.exports) module.exports = SGOP;
+// The unilateral end of the game (a draft): the play-out of the side that did not stop, computed.
+// A player stops: from then on he passes. The other side moves alone for as long as he likes; then every stone of his
+// that the stopper, moving alone, could capture is removed as in a capture (rule 5.2 for the q-stones next to it),
+// and the area is counted. The play-out is not played by the players: this file plays it, through the engine, so
+// what it returns is a play-out the rules allow, move by move. It is the mover's best effort, not always his best:
+//   1. capture. Every stone of the stopper outside his largest alive set (life.js) is attacked. In a position without
+//      q-stones where every group has a liberty all of them are captured (the proof of SgoSolo.converse, made a
+//      procedure): fill the liberties where a stone stands; where the last liberties are points the mover cannot
+//      hold, move the empty point of such a region off the group (give the region up by a self-capture, fill it
+//      again but for a point not next to the group); a group with one liberty left is captured. Elsewhere (q-stones,
+//      groups standing without a liberty) an attack can fail: the group then stands.
+//   2. extend. In every region left to him the mover builds what the definition of life accepts: two eyes where he
+//      has no alive group yet, then every point next to his alive stones that adds to his count.
+//   3. the stopper's turn, in thought: the same attack by the stopper says which stones of the mover are unsafe.
+//   SGOS.stop(E, g, place, by) -> { moves: the mover's moves, in order; cut: how many of them are the capture phase;
+//                                   after: the game after them; dead: the mover's unsafe stones;
+//                                   k: the kinds after their removal; turned: the q-stones that took the stopper's color }
+// E: the engine of the board's side (engine_wasm.js); g: the game at the stop; by: the color that stops.
+var SGOS = (function () {
+  'use strict';
+  var L = SGOL; // life.js
+  function count(k, c) { var n = 0; for (var i = 0; i < k.length; i++) if (k[i] === c) n++; return n; }
+  function play(E, g, place, c, p) { E.turn(g, c === 1 ? p : -1, c === 1 ? -1 : p, place); g.ended = false; g.streak = 0; } // (the game's own endings do not apply to a play-out)
+  function libs(k, NBR, ch) { var out = [], at = {}; for (var u = 0; u < ch.length; u++) { var nb = NBR[ch[u]]; for (var j = 0; j < nb.length; j++) if (!k[nb[j]] && !at[nb[j]]) { at[nb[j]] = 1; out.push(nb[j]); } } return out; }
+  // One attack on the group ch of the other color, on a copy: the moves up to the first capture of any stone of that
+  // color, or null when the attack gets nowhere.
+  function attempt(E, g0, place, c, ch) {
+    var o = 3 - c, NBR = E.NBR, g = E.copyGame(g0), moves = [], guard = 4 * E.N, x0 = ch[0], j, u;
+    function tryMove(p) { var h = E.copyGame(g); play(E, h, place, c, p); return h; }
+    while (guard-- > 0) {
+      var k = g.k, no = count(k, o), nc = count(k, c), X = L.chain(k, NBR, x0), lb = libs(k, NBR, X), done = false, h;
+      if (!lb.length) return null; // it stands without a liberty: a standoff
+      for (j = 0; j < lb.length; j++) { h = tryMove(lb[j]); if (count(h.k, o) < no) { moves.push(lb[j]); return { moves: moves, g: h }; } } // a capture
+      for (j = 0; j < lb.length && !done; j++) { h = tryMove(lb[j]); if (h.k[lb[j]] === c && count(h.k, c) === nc + 1 && count(h.k, o) === no) { g = h; moves.push(lb[j]); done = true; } } // a stone that stands
+      if (done) continue;
+      // every liberty is a point the mover cannot hold. Such a point y, with the mover's groups next to it, is a
+      // region with one empty point. If a stone x of the region is not next to the group, the empty point moves to x.
+      var inX = {}; for (u = 0; u < X.length; u++) inX[X[u]] = 1;
+      for (j = 0; j < lb.length && !done; j++) {
+        var y = lb[j], G = [y], inG = {}; inG[y] = 1;
+        NBR[y].forEach(function (q) { if (k[q] === c && !inG[q]) L.chain(k, NBR, q).forEach(function (r) { if (!inG[r]) { inG[r] = 1; G.push(r); } }); });
+        var far = G.filter(function (r) { return r !== y && !NBR[r].some(function (q) { return inX[q]; }); });
+        if (!far.length) continue;
+        h = tryMove(y); if (!G.every(function (r) { return h.k[r] === 0; }) || count(h.k, o) !== no) continue; // the region is not given up whole: no swap here
+        var x = far[0], dist = {}, order = [x]; dist[x] = 0;
+        for (u = 0; u < order.length; u++) NBR[order[u]].forEach(function (q) { if (inG[q] && dist[q] === undefined) { dist[q] = dist[order[u]] + 1; order.push(q); } });
+        if (order.length !== G.length) continue;
+        var seq = [y], fine = true, cap = null;
+        for (u = order.length - 1; u >= 1 && fine; u--) { // the farthest points first: each stone placed has an empty point of the region next to it
+          var p = order[u]; play(E, h, place, c, p); seq.push(p);
+          if (count(h.k, o) < no) { cap = h; break; }
+          if (h.k[p] !== c) fine = false;
+        }
+        if (cap) return { moves: moves.concat(seq), g: cap };
+        if (!fine) continue;
+        g = h; moves = moves.concat(seq); done = true;
+      }
+      if (!done) return null; // its liberties are holes of its own, or the capture is blocked
+    }
+    return null;
+  }
+  // color c moves alone and captures what it can of the other color (only the chains with a point in `mask`, when
+  // given): g is played on; returns the moves
+  function attack(E, g, place, c, mask) {
+    var o = 3 - c, NBR = E.NBR, moves = [], guard = E.N + 4;
+    while (guard-- > 0) {
+      var k = g.k, F = L.alive(k, NBR, o).F, seen = new Uint8Array(E.N), targets = [], i;
+      for (i = 0; i < E.N; i++) { if (k[i] !== o || seen[i]) continue; var ch = L.chain(k, NBR, i); ch.forEach(function (p) { seen[p] = 1; }); if (!F[i] && (!mask || mask[i])) targets.push({ ch: ch, n: libs(k, NBR, ch).length }); }
+      targets.sort(function (a, b) { return a.n - b.n; });
+      var hit = null;
+      for (i = 0; i < targets.length && !hit; i++) hit = attempt(E, g, place, c, targets[i].ch);
+      if (!hit) break;
+      moves = moves.concat(hit.moves); g.k.set(hit.g.k); g.s.set(hit.g.s); g.next = hit.g.next;
+    }
+    return moves;
+  }
+  // the stones of color c that the other side, moving alone, captures (on a copy of g)
+  function unsafe(E, g, place, c) {
+    var h = E.copyGame(g), dead = []; attack(E, h, place, 3 - c);
+    for (var i = 0; i < E.N; i++) if (g.k[i] === c && h.k[i] !== c) dead.push(i);
+    return dead;
+  }
+  // what color c counts on k once its stones outside its alive set are taken off (the measure the extension climbs)
+  function worth(E, k, c) {
+    var F = L.alive(k, E.NBR, c).F, K = new Int8Array(k), o = 3 - c, i, alive = 0;
+    for (i = 0; i < E.N; i++) if (K[i] === c) { if (F[i]) alive++; else K[i] = 0; }
+    for (i = 0; i < E.N; i++) if (K[i] === 3 && E.NBR[i].some(function (q) { return k[q] === c && !F[q]; })) K[i] = o;
+    var m = E.margin(K);
+    return { v: c === 1 ? m : -m, alive: alive, F: F };
+  }
+  // color c builds in the regions left to it: the target kinds (stones added only), from the kinds k
+  function target(E, k0, c) {
+    var N = E.N, NBR = E.NBR, k = new Int8Array(k0), seen = new Uint8Array(N), i, u, j;
+    var cur = worth(E, k, c);
+    for (i = 0; i < N; i++) {
+      if (seen[i] || (k[i] !== 0 && k[i] !== c)) continue;
+      var G = [i]; seen[i] = 1;
+      for (u = 0; u < G.length; u++) NBR[G[u]].forEach(function (q) { if (!seen[q] && (k[q] === 0 || k[q] === c)) { seen[q] = 1; G.push(q); } });
+      var empt = G.filter(function (p) { return k[p] === 0; });
+      if (empt.length < 2) continue;
+      if (!G.some(function (p) { return k[p] === c && cur.F[p]; })) {
+        // no alive group here yet: two eyes. An eye is an empty point with no stone of the other color next to it;
+        // the pair that counts most is taken (the points inside the region first, and far from each other)
+        var eyes = empt.filter(function (p) { return NBR[p].every(function (q) { return k[q] !== 3 - c; }); });
+        eyes.sort(function (a, b) { return NBR[b].length - NBR[a].length; });
+        var best = null, tries = 0, full = cur.v + 2 * N;
+        for (u = 0; u < eyes.length && tries < 600 && !(best && best.v >= full); u++) for (j = eyes.length - 1; j > u && tries < 600; j--) {
+          var a = eyes[u], b = eyes[j]; if (NBR[a].indexOf(b) >= 0) continue;
+          tries++; var t = new Int8Array(k); empt.forEach(function (p) { if (p !== a && p !== b) t[p] = c; });
+          var w = worth(E, t, c); if (!best || w.v > best.v) { best = { v: w.v, k: t, w: w }; if (G.every(function (p) { return t[p] !== c || w.F[p]; })) { full = w.v; break; } } // every stone of the region alive: no better pair
+        }
+        if (best && best.v > cur.v) { k = best.k; cur = best.w; }
+      }
+      // then every empty point where a stone is alive at once and adds to the count, until none is left
+      for (var more = true; more;) {
+        more = false;
+        for (u = 0; u < G.length; u++) {
+          var p = G[u]; if (k[p] !== 0 || !NBR[p].some(function (q) { return k[q] === c && cur.F[q]; })) continue;
+          k[p] = c; var w2 = worth(E, k, c);
+          if (w2.F[p] && w2.v > cur.v) { cur = w2; more = true; } else k[p] = 0;
+        }
+      }
+    }
+    return k;
+  }
+  // the moves that put the target's stones on the board, each one standing when it is placed; g is played on
+  function build(E, g, place, c, t) {
+    var NBR = E.NBR, moves = [], rest = [], i;
+    for (i = 0; i < E.N; i++) if (t[i] === c && g.k[i] === 0) rest.push(i);
+    while (rest.length) {
+      rest.sort(function (a, b) { return NBR[b].filter(function (q) { return !g.k[q]; }).length - NBR[a].filter(function (q) { return !g.k[q]; }).length; });
+      var placed = false, nc = count(g.k, c);
+      for (i = 0; i < rest.length && !placed; i++) {
+        var p = rest[i]; if (g.k[p]) { rest.splice(i, 1); placed = true; break; } // (taken meanwhile: a q-stone turned, a capture)
+        var h = E.copyGame(g); play(E, h, place, c, p);
+        if (h.k[p] === c && count(h.k, c) >= nc + 1) { g.k.set(h.k); g.s.set(h.s); g.next = h.next; moves.push(p); rest.splice(i, 1); placed = true; }
+      }
+      if (!placed) break; // the rest cannot be placed: left out
+    }
+    return moves;
+  }
+  function stop(E, g0, place, by) {
+    var c = 3 - by, g = E.copyGame(g0); g.ended = false; g.streak = 0;
+    var m1 = attack(E, g, place, c), m2 = build(E, g, place, c, target(E, g.k, c));
+    var dead = unsafe(E, g, place, c), k = new Int8Array(g.k), turned = [], at = {};
+    dead.forEach(function (p) { k[p] = 0; at[p] = 1; });
+    for (var i = 0; i < E.N; i++) if (k[i] === 3 && E.NBR[i].some(function (q) { return at[q]; })) { k[i] = by; turned.push(i); }
+    return { moves: m1.concat(m2), cut: m1.length, after: g, dead: dead, k: k, turned: turned };
+  }
+  return { stop: stop, attack: attack, unsafe: unsafe, target: target };
+})();
+if (typeof module !== 'undefined' && module.exports) module.exports = SGOS;
+// Checkmate (a draft): the end of the game by the board alone. After every turn the count below is made for each
+// player as the attacker. When it wins for him, the game ends: checkmate. The count is harsh on the attacker and
+// never robs the defender of what he could get if the attacker passed from now on (moving alone, the defender takes
+// what he can; then every stone of his that the attacker could capture alone comes off). Both players can never
+// checkmate at once: every point the attacker counts in his own checkmate he also counts in the other's.
+//   1. The fortress: A, the attacker's largest alive set (life.js). The points outside A fall into regions.
+//   2. A region is open when the defender can fill it with his stones but for some interior points (all neighbors
+//      in the region), the rest of the board as it is, so that a stone of his there is alive. Q-stones that a
+//      capture of the attacker's stones there would turn are his. Tried: two eye points far apart; then every set of
+//      interior points, up to a budget; past the budget the region counts as open (which errs toward him). An open
+//      region goes to the defender whole. The Lean theorem SgoMate.noRob (positions without q-stones): a stone the
+//      defender keeps after moving alone, the attacker's thought turn done, lies in an open region.
+//   3. Any other region goes to the attacker. The defender's stones there come off, except a chain that shares an
+//      empty liberty with a chain of the attacker there (a seki), and a chain that the attacker, moving alone,
+//      cannot capture (a standoff). Q-stones next to the stones that come off take the attacker's color (5.2).
+//   4. The area is counted as in 6.2. Checkmate needs a win: a draw is not enough.
+//   SGOM.count(E, g, place, c) -> { m: the attacker's margin; k: the board after the count; regions: [{ pts, how }],
+//                                   dead: the defender's stones that came off; kept: the defender's chains kept (seki,
+//                                   standoff) }      how: 'pair' | 'search' | 'budget' (open) | 'closed'
+//   SGOM.check(E, g, place) -> null, or the count of the player who checkmates, with `by`
+var SGOM = (function () {
+  'use strict';
+  var L = SGOL, S = SGOS; // life.js, stop.js
+  var BUDGET = 12; // the most interior points searched in full (2^12 sets)
+  function regionsOf(N, NBR, F) {
+    var lab = new Int32Array(N).fill(-1), out = [], i, u;
+    for (i = 0; i < N; i++) {
+      if (F[i] || lab[i] >= 0) continue;
+      var R = [i]; lab[i] = out.length;
+      for (u = 0; u < R.length; u++) NBR[R[u]].forEach(function (q) { if (!F[q] && lab[q] < 0) { lab[q] = out.length; R.push(q); } });
+      out.push(R);
+    }
+    return { R: out, lab: lab };
+  }
+  // the region is open: some fill (interior points Z empty, the rest of the region the defender's) has a stone of the
+  // defender there in his largest alive set. Returns 'pair' | 'search' | 'budget', or null (closed)
+  function open(k, NBR, R, inR, c, d) {
+    var K0 = k.slice(), u, j, fill = [], cand = [];
+    for (u = 0; u < R.length; u++) { var q = R[u]; if (k[q] === 3 && NBR[q].some(function (r) { return inR[r] && k[r] === c; })) K0[q] = d; } // (5.2)
+    for (u = 0; u < R.length; u++) { var x = R[u]; if (K0[x] !== 3) { fill.push(x); if (NBR[x].every(function (r) { return inR[r]; })) cand.push(x); } }
+    function lives(Z) {
+      var K = K0.slice(); for (var t = 0; t < fill.length; t++) K[fill[t]] = Z[fill[t]] ? 0 : d;
+      var F = L.alive(K, NBR, d).F; for (var v = 0; v < fill.length; v++) if (!Z[fill[v]] && F[fill[v]]) return true;
+      return false;
+    }
+    if (cand.length < 2) return null; // (an alive set needs two holes, each with an interior point)
+    var tries = 0;
+    for (u = 0; u < cand.length && tries < 64; u++) { // two eye points far apart
+      var a = cand[u], dist = {}, order = [a]; dist[a] = 0;
+      for (j = 0; j < order.length; j++) NBR[order[j]].forEach(function (r) { if (inR[r] && dist[r] === undefined) { dist[r] = dist[order[j]] + 1; order.push(r); } });
+      var far = cand.filter(function (b) { return dist[b] > 1; }).sort(function (x1, x2) { return dist[x2] - dist[x1]; });
+      for (j = 0; j < far.length && j < 4 && tries < 64; j++) { tries++; var Z2 = {}; Z2[a] = 1; Z2[far[j]] = 1; if (lives(Z2)) return 'pair'; }
+    }
+    if (cand.length > BUDGET) return 'budget'; // (errs toward the defender)
+    for (var mask = 0; mask < (1 << cand.length); mask++) {
+      var Z = {}, m = 0; for (j = 0; j < cand.length; j++) if (mask & (1 << j)) { Z[cand[j]] = 1; m++; }
+      if (m >= 2 && lives(Z)) return 'search';
+    }
+    return null;
+  }
+  function count(E, g, place, c) {
+    var N = E.N, NBR = E.NBR, k = g.k, d = 3 - c, F = L.alive(k, NBR, c).F, rg = regionsOf(N, NBR, F), out = Int8Array.from(k);
+    var regions = [], closed = {}, anyClosed = false, u;
+    rg.R.forEach(function (R, i) {
+      var inR = {}; R.forEach(function (p) { inR[p] = 1; });
+      var how = open(k, NBR, R, inR, c, d);
+      if (how) { // the defender's, whole: his stones on it, but for the q-stones no capture there turns
+        R.forEach(function (p) { if (!(k[p] === 3 && !NBR[p].some(function (r) { return inR[r] && k[r] === c; }))) out[p] = d; });
+        regions.push({ pts: R, how: how });
+      }
+      else { regions.push({ pts: R, how: 'closed' }); if (R.some(function (p) { return k[p] === d; })) { closed[i] = 1; anyClosed = true; } }
+    });
+    var dead = [], kept = [];
+    if (anyClosed) {
+      // the attacker, moving alone, attacks the defender's chains in the closed regions; what he captures comes off
+      var mask = new Uint8Array(N); for (u = 0; u < N; u++) if (closed[rg.lab[u]]) mask[u] = 1;
+      var h = E.copyGame(g); h.ended = false; h.streak = 0; S.attack(E, h, place, c, mask);
+      var seen = new Uint8Array(N);
+      for (u = 0; u < N; u++) {
+        if (!mask[u] || k[u] !== d || seen[u]) continue;
+        var ch = L.chain(k, NBR, u), libs = {}, seki = false, standoff = false;
+        ch.forEach(function (p) { seen[p] = 1; if (h.k[p] === d) standoff = true; NBR[p].forEach(function (q) { if (k[q] === 0) libs[q] = 1; }); });
+        Object.keys(libs).forEach(function (l) { if (NBR[+l].some(function (q) { return k[q] === c && !F[q]; })) seki = true; });
+        if (seki || standoff) { kept.push({ pts: ch, why: seki ? 'seki' : 'standoff' }); continue; }
+        ch.forEach(function (p) { out[p] = 0; dead.push(p); });
+      }
+      var off = {}; dead.forEach(function (p) { off[p] = 1; });
+      for (u = 0; u < N; u++) if (mask[u] && k[u] === 3 && NBR[u].some(function (q) { return off[q]; })) out[u] = c; // (5.2)
+    }
+    var m = E.margin(out); if (c === 2) m = -m;
+    return { m: m, k: out, regions: regions, dead: dead, kept: kept, by: c };
+  }
+  function check(E, g, place) {
+    for (var c = 1; c <= 2; c++) { var r = count(E, g, place, c); if (r.m > 0) return r; }
+    return null;
+  }
+  return { count: count, check: check };
+})();
+if (typeof module !== 'undefined' && module.exports) module.exports = SGOM;
 
 </script>
 <script id="sgo-coach" type="text/plain">
@@ -1941,8 +2193,11 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { makeCoac
 // helper workers (znet.js, WebAssembly) when the browser lets this worker start them.
 
 // one turn of the game g (mutated), with the record the page shows: the display right after placement, the stones
-// removed by kind, the q-stones that took a color, why the game ended, and what the rules did (fired: the engine's log)
-function playTurn(SGO, g, m0, m1, place) {
+// removed by kind, the q-stones that took a color, why the game ended, and what the rules did (fired: the engine's log).
+// mate: the game is played with checkmate (rule 6.4; mate.js): after the turn, a player whose checkmate count wins wins.
+// The game then ends ('mate'), and the record says by whom: mate = { by, margin (Black's), dead: the stones the count
+// takes off, k: the board of the count }
+function playTurn(SGO, g, m0, m1, place, mate) {
   var t = g.next, placed = SGO.copyGame(g), fired = [];
   SGO.placeJoint(placed.k, placed.s, t, m0, m1, place);
   SGO.turn(g, m0, m1, place, fired);
@@ -1952,9 +2207,18 @@ function playTurn(SGO, g, m0, m1, place) {
     if (placed.k[i] === SGO.R && (g.k[i] === SGO.B || g.k[i] === SGO.W)) recolored.push([i, g.k[i]]);
     if (!g.k[i]) full = false;
   }
-  var reason = !g.ended ? '' : (m0 < 0 && m1 < 0 ? 'pass' : (g.streak >= 2 ? 'still' : (full ? 'full' : 'cap')));
-  return { t: t, m0: m0, m1: m1, placed: { k: Array.from(placed.k), s: Array.from(placed.s) },
+  var reason = !g.ended ? '' : (m0 < 0 && m1 < 0 ? 'pass' : (g.streak >= 2 ? 'still' : (full ? 'full' : 'cap'))), cm = null;
+  if (mate && !g.ended) {
+    var r = SGOM.check(SGO, g, place);
+    if (r) {
+      var dead = []; for (var p = 0; p < SGO.N; p++) if ((g.k[p] === SGO.B || g.k[p] === SGO.W) && r.k[p] !== g.k[p]) dead.push(p);
+      cm = { by: r.by, margin: r.by === SGO.B ? r.m : -r.m, dead: dead, k: Array.from(r.k) }; g.ended = true; reason = 'mate';
+    }
+  }
+  var rec = { t: t, m0: m0, m1: m1, placed: { k: Array.from(placed.k), s: Array.from(placed.s) },
     conflict: m0 >= 0 && m0 === m1 ? placed.k[m0] : 0, captured: cap, recolored: recolored, reason: reason, fired: fired };
+  if (cm) rec.mate = cm;
+  return rec;
 }
 
 // the engine's place argument for a rule letter: D, the paper's rules (three-tier placement with the extra capture
@@ -2088,7 +2352,7 @@ function makeServer(ROOT, post) {
     if (!cur || cur.aiMove === null || cur.userMove === null) return;
     var user = cur.userMove, ai = cur.aiMove;
     var m0 = cur.aiColor === SGO.B ? ai : user, m1 = cur.aiColor === SGO.B ? user : ai;
-    var rec = playTurn(SGO, cur.g, m0, m1, cur.place);
+    var rec = playTurn(SGO, cur.g, m0, m1, cur.place, cur.mate);
     cur.history.push([m0, m1]); cur.aiMove = null; cur.userMove = null;
     post({ type: 'turn', id: cur.id, rec: rec, state: view(cur.g) });
     if (!cur.g.ended) think();
@@ -2100,14 +2364,14 @@ function makeServer(ROOT, post) {
       else if (msg.type === 'new') {
         SGO = ROOT.make(msg.size || 9);
         var place = placeOf(msg.rule);
-        cur = { id: msg.id, place: place, g: SGO.newGame(), opp: msg.opp, aiColor: msg.aiColor, rng: new SGO.Rng(msg.seed),
+        cur = { id: msg.id, place: place, mate: !!msg.mate, g: SGO.newGame(), opp: msg.opp, aiColor: msg.aiColor, rng: new SGO.Rng(msg.seed),
           seen: new Set(), sims: msg.opp.sims || SIMS0, aiMove: null, userMove: null, history: [], netName: msg.opp.name, netBytes: msg.opp.bytes, gpu: !!msg.opp.gpu };
         if (msg.opp.kind === 'net' && !cur.gpu) { try { loadNet(msg.opp.name, msg.opp.bytes); } catch (e) { post({ type: 'error', id: cur.id, message: String(e && e.message || e) }); cur = null; return; } }
         else netsIdle();
         // a restored game: replay its turns
         // (resumes: the turn counts after which the players resumed play instead of ending: the game goes on there)
         var rs = msg.resumes || [];
-        (msg.history || []).forEach(function (t, u) { if (cur.g.ended) return; cur.seen.add(keyOf(cur.g)); SGO.turn(cur.g, t[0], t[1], place); cur.history.push(t);
+        (msg.history || []).forEach(function (t, u) { if (cur.g.ended) return; cur.seen.add(keyOf(cur.g)); playTurn(SGO, cur.g, t[0], t[1], place, cur.mate); cur.history.push(t);
           if (rs.indexOf(u + 1) >= 0) { cur.g.ended = false; cur.g.streak = 0; } });
         post({ type: 'state', id: cur.id, state: view(cur.g) });
         if (!cur.g.ended) think();
@@ -2603,6 +2867,7 @@ function sgoMain() {
     var g = st.game; if (!g) return null;
     if (g.scoring && st.rv === null) return g.scoring.dead;
     if (g.agreed && (st.rv === null || st.rv === g.records.length)) return g.agreed.dead;
+    var mt = mateShown(); if (mt) return mt.dead;
     return null;
   }
   function countText(d) { var n = (d || []).length; return n === 0 ? 'no stones' : n === 1 ? 'one stone' : n + ' stones'; }
@@ -2695,7 +2960,7 @@ function sgoMain() {
   var EMPTY_VIEW = { k: new Array(N).fill(0), s: new Array(N).fill(0), next: 1, ended: false };
   function loadSaved() { try { var raw = localStorage.getItem(KEY); return raw ? JSON.parse(raw) : null; } catch (e) { return null; } }
   function snapGame() { var g = st.game; return g && !g.online && !g.puzzle ? { rule: g.rule, opp: g.agent.id, userColor: g.userColor, history: g.history.slice(), ended: g.ended, live: g.live, rv: st.rv, sid: g.sid || null, size: g.size, auto: g.auto ? 1 : 0, self: g.self ? 1 : 0, from: g.from || null,
-    resumes: (g.resumes || []).slice(), agreed: g.agreed || null, clock: g.clk ? { key: g.clk.key, my: Math.round(g.clk.my) } : null, time: g.reason === 'time' ? g.tloser : 0, resign: g.reason === 'resign' ? g.tloser : 0 } : null; }
+    resumes: (g.resumes || []).slice(), agreed: g.agreed || null, clock: g.clk ? { key: g.clk.key, my: Math.round(g.clk.my) } : null, time: g.reason === 'time' ? g.tloser : 0, resign: g.reason === 'resign' ? g.tloser : 0, cm: g.cm ? 1 : 0 } : null; }
   function save() { clearTimeout(saveT); try { localStorage.setItem(KEY, JSON.stringify({ prefs: st.prefs, game: snapGame() })); } catch (e) {} }
   var saveT = 0; function saveSoon() { clearTimeout(saveT); saveT = setTimeout(save, 250); } // while the replay slider is dragged: once, when it rests
 
@@ -2792,7 +3057,7 @@ function sgoMain() {
   }
   function connect() {
     try {
-      var w = scriptWorker(['sgo-engine', 'sgo-znet', 'sgo-server'], ENGINE_TAIL + 'var server = null;\nonmessage = function (e) { var m = e.data; if (m.type === "engine") { engine(m.bytes); server = makeServer(SGO, function (x) { postMessage(x); }); } else server.handle(m); };\n');
+      var w = scriptWorker(['sgo-engine', 'sgo-znet', 'sgo-life', 'sgo-server'], ENGINE_TAIL + 'var server = null;\nonmessage = function (e) { var m = e.data; if (m.type === "engine") { engine(m.bytes); server = makeServer(SGO, function (x) { postMessage(x); }); } else server.handle(m); };\n');
       w.onmessage = function (e) { onServer(e.data); };
       w.onerror = function (e) {
         if (e && e.preventDefault) e.preventDefault();
@@ -2808,7 +3073,7 @@ function sgoMain() {
   function sendNew() {
     var g = st.game, a = g.agent;
     if (g.self || g.puzzle) { g.loading = null; g.loadErr = null; send({ type: 'stop' }); return; } // a training game or a puzzle: no opponent to ask
-    function go(opp) { send({ type: 'new', id: g.id, rule: g.rule, size: g.size, aiColor: g.aiColor, seed: seed32(), history: g.history, resumes: g.resumes || [], opp: opp }); }
+    function go(opp) { send({ type: 'new', id: g.id, rule: g.rule, size: g.size, aiColor: g.aiColor, seed: seed32(), history: g.history, resumes: g.resumes || [], opp: opp, mate: !!g.cm }); }
     g.loadErr = null;
     if (a.kind !== 'net') { g.loading = null; go({ kind: 'mc', budget: a.budget }); return; }
     send({ type: 'stop' }); g.loading = 'Loading ' + a.id + '…';
@@ -2870,7 +3135,7 @@ function sgoMain() {
   }
   // a turn played (by the game server, or by both players online): log, view, save, show
   function applyTurn(g, rec) {
-    g.history.push([rec.m0, rec.m1]); g.records.push(rec); g.view = rec.after; g.ended = rec.after.ended; g.reason = rec.reason;
+    g.history.push([rec.m0, rec.m1]); g.records.push(rec); g.view = rec.after; g.ended = rec.after.ended; g.reason = rec.reason; if (rec.mate) g.mate = rec.mate;
     if (g.clk) { if (g.clk.ts) clockTurn(g.clk); else clockStart(g.clk); if (g.ended && rec.reason !== 'pass') clockHold(g.clk); } // against a bot the first turn is not timed
     if (g.ended && g.live && rec.reason === 'pass') { g.ended = false; enterScoring('pass'); } // both passed: the count, not the end
     st.committed = null; st.aiReady = false; st.aiFrac = 0; st.sel = -1; st.askLeft = ASK_MAX; st.coach = null;
@@ -2881,8 +3146,8 @@ function sgoMain() {
 
   // ---------- games ----------
   // the records of a list of turns, each with the display after it; bad = the first turn that cannot be played (or -1)
-  // init: the stones a game starts from (a puzzle), { k, s }
-  function replay(rule, history, resumes, init) {
+  // init: the stones a game starts from (a puzzle), { k, s }; cm: the game has checkmate (6.4)
+  function replay(rule, history, resumes, init, cm) {
     var place = placeOf(rule), h = S.newGame(), recs = [];
     if (init) { h.k.set(init.k); h.s.set(init.s); }
     for (var u = 0; u < history.length; u++) {
@@ -2892,7 +3157,7 @@ function sgoMain() {
       for (var j = 0; j < 2; j++) { var m = t[j];
         if (m !== -1 && !(Number.isInteger(m) && m >= 0 && m < N)) return { recs: recs, h: h, bad: u, why: 'a move is not a point of the board' };
         if (m !== -1 && h.k[m] !== 0) return { recs: recs, h: h, bad: u, why: (j ? 'White' : 'Black') + '’s ' + coord(m) + ' is already occupied' }; }
-      var rec = playTurn(S, h, t[0], t[1], place);
+      var rec = playTurn(S, h, t[0], t[1], place, cm);
       rec.after = { k: Array.from(h.k), s: Array.from(h.s), next: h.next, ended: h.ended };
       recs.push(rec);
       if (resumes && resumes.indexOf(u + 1) >= 0) { h.ended = false; h.streak = 0; } // play resumed after this turn
@@ -2900,13 +3165,15 @@ function sgoMain() {
     return { recs: recs, h: h, bad: -1 };
   }
   // ex: { resumes: the turn counts after which play resumed (a count that ended in disagreement), agreed: { dead, margin } of
-  // a game ended by agreement }
+  // a game ended by agreement, cm: false for a game played before checkmate (6.4) came (a puzzle has none either) }
   function makeGame(rule, oppId, userColor, history, live, size, ex) {
     setSize(size || 9); ex = ex || {};
-    var r = replay(rule, history, ex.resumes, ex.init); if (r.bad >= 0) return null;
+    var cm = ex.cm === undefined ? !ex.puzzle : !!ex.cm;
+    var r = replay(rule, history, ex.resumes, ex.init, cm); if (r.bad >= 0) return null;
     var g = { id: ++st.seq, rule: rule, size: NS, h: r.h, agent: findAgent(rule, oppId, NS), userColor: userColor, aiColor: S.opp(userColor), history: history.slice(),
       records: r.recs, view: { k: Array.from(r.h.k), s: Array.from(r.h.s), next: r.h.next, ended: r.h.ended }, ended: r.h.ended,
-      reason: r.recs.length ? r.recs[r.recs.length - 1].reason : '', live: live, resumes: (ex.resumes || []).slice(), scoring: null, agreed: null };
+      reason: r.recs.length ? r.recs[r.recs.length - 1].reason : '', live: live, resumes: (ex.resumes || []).slice(), scoring: null, agreed: null, cm: cm,
+      mate: r.recs.length && r.recs[r.recs.length - 1].mate || null };
     if (ex.agreed && ex.agreed.dead) { g.ended = true; g.reason = 'agreed'; g.agreed = { dead: ex.agreed.dead.slice(), margin: marginWith(g.view.k, ex.agreed.dead) }; }
     if (ex.time === 1 || ex.time === 2) { g.ended = true; g.reason = 'time'; g.tloser = ex.time; } // lost on time by that color
     if (ex.resign === 1 || ex.resign === 2) { g.ended = true; g.reason = 'resign'; g.tloser = ex.resign; } // given up by that color
@@ -2951,7 +3218,7 @@ function sgoMain() {
   function selfCommit(m) {
     var g = st.game;
     if (st.self0 === null) { st.self0 = m; st.sel = -1; ana.side = 1; render(); return; } // Black's move is held
-    var rec = playTurn(S, g.h, st.self0, m, placeOf(g.rule));
+    var rec = playTurn(S, g.h, st.self0, m, placeOf(g.rule), g.cm);
     rec.after = { k: Array.from(g.h.k), s: Array.from(g.h.s), next: g.h.next, ended: g.h.ended };
     sandboxPlayed(g, [st.self0, m]); st.self0 = null; ana.side = 0;
     applyTurn(g, rec);
@@ -2961,7 +3228,7 @@ function sgoMain() {
     if (g.self && g.live) { sandboxBack(k); return; } // in the sandbox: back to that turn, the later ones kept for redo
     var oppId = findAgent(g.rule, st.prefs.rule === g.rule && st.prefs.size === g.size ? st.prefs.opp : g.agent.id, g.size).id;
     setPrefsFor(g.rule, g.size, oppId);
-    startGame(g.rule, oppId, g.userColor, g.history.slice(0, k), null, g.size, { resumes: (g.resumes || []).filter(function (r) { return r <= k; }), clock: { key: st.prefs.clock } });
+    startGame(g.rule, oppId, g.userColor, g.history.slice(0, k), null, g.size, { resumes: (g.resumes || []).filter(function (r) { return r <= k; }), clock: { key: st.prefs.clock }, cm: g.cm });
   }
   function choose(ch) {
     var p = st.prefs, g = st.game;
@@ -3112,7 +3379,7 @@ function sgoMain() {
     var k = st.rv === null ? g.records.length : st.rv;
     if (g.clk) clockHold(g.clk);
     var from = { opp: g.agent.id, sid: g.live && !g.ended ? g.sid : null, clock: g.clk ? { key: g.clk.key, my: Math.round(g.clk.my) } : null, t: k };
-    startGame(g.rule, g.agent.id, S.B, g.history.slice(0, k), null, g.size, { self: true, from: from, resumes: (g.resumes || []).filter(function (r) { return r <= k; }) });
+    startGame(g.rule, g.agent.id, S.B, g.history.slice(0, k), null, g.size, { self: true, from: from, resumes: (g.resumes || []).filter(function (r) { return r <= k; }), cm: g.cm });
     toast('Sandbox: you play both sides. Resume continues the game against ' + from.opp + '.');
   }
   function resumeOpp(g) { return g.from ? g.from.opp : findAgent(g.rule, st.prefs.size === g.size ? st.prefs.opp : null, g.size).id; }
@@ -3121,17 +3388,17 @@ function sgoMain() {
     var g = st.game; if (!resumeOK(g)) return;
     var f = g.from || { opp: resumeOpp(g), sid: null, clock: null };
     setPrefsFor(g.rule, g.size, f.opp);
-    startGame(g.rule, f.opp, S.B, g.history.slice(), f.sid, g.size, { resumes: (g.resumes || []).slice(), clock: f.clock });
+    startGame(g.rule, f.opp, S.B, g.history.slice(), f.sid, g.size, { resumes: (g.resumes || []).slice(), clock: f.clock, cm: g.cm });
   }
   function undoOK(g) { return !!g && g.self && g.live && st.rv === null && !st.animating && (st.self0 !== null || g.records.length > 0); }
   function redoOK(g) { return !!g && g.self && g.live && st.rv === null && !st.animating && st.self0 === null && !g.ended && !g.scoring && !!(g.redo && g.redo.length); }
   // the sandbox game cut back to its first k turns (a count, an agreed end, the analysis beyond k go with them)
   function sandboxTo(g, k) {
-    var res = (g.resumes || []).filter(function (r) { return r <= k; }), r = replay(g.rule, g.history.slice(0, k), res, g.init);
+    var res = (g.resumes || []).filter(function (r) { return r <= k; }), r = replay(g.rule, g.history.slice(0, k), res, g.init, g.cm);
     if (r.bad >= 0) return;
     g.history = g.history.slice(0, k); g.records = r.recs; g.h = r.h; g.resumes = res;
     g.view = { k: Array.from(r.h.k), s: Array.from(r.h.s), next: r.h.next, ended: r.h.ended };
-    g.ended = r.h.ended; g.reason = r.recs.length ? r.recs[r.recs.length - 1].reason : ''; g.scoring = null; g.agreed = null;
+    g.ended = r.h.ended; g.reason = r.recs.length ? r.recs[r.recs.length - 1].reason : ''; g.scoring = null; g.agreed = null; g.mate = r.recs.length && r.recs[r.recs.length - 1].mate || null;
     if (g.ana) Object.keys(g.ana).forEach(function (j) { if (+j > k) delete g.ana[j]; });
     resetTurn(); ana.side = 0; st.rv = null;
     if (g.ended && g.reason === 'pass') { g.ended = false; enterScoring('pass'); } // (back to a double pass that was not resumed: its count)
@@ -3145,7 +3412,7 @@ function sgoMain() {
   }
   function sandboxRedo() {
     var g = st.game; if (!redoOK(g)) return;
-    var t = g.redo.pop(), rec = playTurn(S, g.h, t[0], t[1], placeOf(g.rule));
+    var t = g.redo.pop(), rec = playTurn(S, g.h, t[0], t[1], placeOf(g.rule), g.cm);
     rec.after = { k: Array.from(g.h.k), s: Array.from(g.h.s), next: g.h.next, ended: g.h.ended };
     st.sel = -1; ana.side = 0;
     applyTurn(g, rec);
@@ -3197,6 +3464,7 @@ function sgoMain() {
     if (g.clk) { r.tc = g.clk.key; r.cl = Math.round(g.clk.my); }
     if (g.reason === 'time' || g.reason === 'resign') r.tl = g.tloser;
     if (g.online) { r.opp = 'online'; r.oppName = (g.agent.name || 'Opponent').slice(0, 60); }
+    if (g.cm) r.cm = 1; // played with checkmate (6.4); a record without it is from before
     return r;
   }
   function historyOf(rec) { var h = []; for (var i = 0; i + 1 < rec.moves.length; i += 2) h.push([rec.moves[i], rec.moves[i + 1]]); return h; }
@@ -3298,7 +3566,7 @@ function sgoMain() {
     var h = historyOf(rec), size = SIZES.indexOf(rec.size) >= 0 ? rec.size : 9, me = rec.userColor === S.W ? S.W : S.B, tl = rec.tl === 1 || rec.tl === 2 ? rec.tl : 0;
     var isPt = function (x) { return Number.isInteger(x) && x >= 0 && x < size * size; };
     var ex = { resumes: Array.isArray(rec.resumes) ? rec.resumes.filter(Number.isInteger) : [], agreed: rec.reason === 'agreed' && Array.isArray(rec.dead) && rec.dead.every(isPt) ? { dead: rec.dead } : null,
-      clock: typeof rec.tc === 'string' ? { key: rec.tc, my: rec.cl } : null, time: rec.reason === 'time' ? tl : 0, resign: rec.reason === 'resign' ? tl : 0 };
+      clock: typeof rec.tc === 'string' ? { key: rec.tc, my: rec.cl } : null, time: rec.reason === 'time' ? tl : 0, resign: rec.reason === 'resign' ? tl : 0, cm: rec.cm === 1 };
     if (mode === 'resume' && !rec.ended && rec.opp !== 'online') { setPrefsFor(rec.rule, size, rec.opp); startGame(rec.rule, rec.opp, me, h, rec.id, size, ex); }
     else openRecord(rec.rule, rec.opp, me, h, h.length, rec.id, size, rec.opp === 'online' ? (rec.oppName || 'Opponent') : null, ex);
     renderGames();
@@ -3308,8 +3576,8 @@ function sgoMain() {
     if (!rec.ended) return 'In progress · turn ' + (Math.floor(rec.moves.length / 2) + 1);
     if (rec.reason === 'time') return rec.tl === rec.userColor ? 'Lost on time' : 'Won on time';
     if (rec.reason === 'resign') return rec.tl === rec.userColor ? 'Resigned' : 'Won by resignation';
-    var m = rec.margin || 0, you = rec.userColor === S.B ? m : -m;
-    return m === 0 ? 'Draw' : (you > 0 ? 'Won by ' + you : 'Lost by ' + (-you));
+    var m = rec.margin || 0, you = rec.userColor === S.B ? m : -m, cm = rec.reason === 'mate' ? ', checkmate' : '';
+    return m === 0 ? 'Draw' : (you > 0 ? 'Won by ' + you : 'Lost by ' + (-you)) + cm;
   }
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   var whenFmt = null; // made once: a formatter costs far more than its use, and the list has one date a game
@@ -3343,7 +3611,7 @@ function sgoMain() {
     return c >= 0 && c < n && r >= 0 && r < n ? r * n + c : null;
   }
   function parseRecord(text) { // the format of Copy record; the header line and the result line are optional
-    var out = { rule: null, size: null, black: null, white: null, hist: [], resumes: [], dead: null, time: 0, err: null }, lines = text.split(/\r?\n/);
+    var out = { rule: null, size: null, black: null, white: null, hist: [], resumes: [], dead: null, time: 0, err: null, cm: /^\s*sgo\b[^\n]*\bcheckmate\b/im.test(text) }, lines = text.split(/\r?\n/); // cm: the header names checkmate (6.4)
     var ms = /\bsgo\s+(\d{1,2})\s*[x×]\s*(\d{1,2})/i.exec(text);
     if (ms && ms[1] === ms[2] && SIZES.indexOf(+ms[1]) >= 0) out.size = +ms[1];
     var n = out.size || st.prefs.size;
@@ -3377,10 +3645,10 @@ function sgoMain() {
     var name = userColor === S.B ? p.white : p.black, known = agentsFor(rule, size).some(function (a) { return a.id === name; });
     var opp = known ? name : findAgent(rule, st.prefs.opp, size).id;
     var prev = st.game; setSize(size);
-    var r = replay(rule, p.hist, p.resumes);
+    var r = replay(rule, p.hist, p.resumes, undefined, p.cm);
     if (r.bad >= 0) { if (prev) setSize(prev.size); return 'Turn ' + (r.bad + 1) + ': ' + r.why + '.'; }
     setPrefsFor(rule, size, opp);
-    openRecord(rule, opp, userColor, p.hist, undefined, null, size, null, { resumes: p.resumes, agreed: p.dead ? { dead: p.dead } : null, time: p.time, resign: p.resign });
+    openRecord(rule, opp, userColor, p.hist, undefined, null, size, null, { resumes: p.resumes, agreed: p.dead ? { dead: p.dead } : null, time: p.time, resign: p.resign, cm: p.cm });
     return null;
   }
 
@@ -3400,13 +3668,20 @@ function sgoMain() {
     for (var i = 0; i < N; i++) { if (k[i] === 1 || own[i] === 1) b++; else if (k[i] === 2 || own[i] === 2) w++; }
     return { b: b, w: w, own: own };
   }
+  // the owner of each empty or dead point by a checkmate's count: the color of the count's stone there, or its region's
+  function mateOwn(mt, k, deadAt) {
+    var terr = S.territory(mt.k), own = new Array(N).fill(0);
+    for (var i = 0; i < N; i++) if (!k[i] || deadAt[i]) own[i] = mt.k[i] === 1 || mt.k[i] === 2 ? mt.k[i] : terr[i];
+    return own;
+  }
   function drawBoard(disp, fxo) {
     var fx_ = fxo || {};
     var g = st.game, k = disp.k, s = disp.s, html = '', marks = '', area = '', i;
     var lastT = fx_.lastT !== undefined ? fx_.lastT : disp.next - 1, still = !fx_.fresh && !fx_.gone;
     var dead = still ? deadShown() : null, deadAt = {}; if (dead) dead.forEach(function (p) { deadAt[p] = 1; });
+    var mt = still ? mateShown() : null;
     if (still && (st.prefs.area || disp.ended || dead)) {
-      var own = S.territory(dead ? k.map(function (v, p) { return deadAt[p] ? 0 : v; }) : k);
+      var own = mt ? mateOwn(mt, k, deadAt) : S.territory(dead ? k.map(function (v, p) { return deadAt[p] ? 0 : v; }) : k);
       var tw = fx(10 * Math.min(1, SC * 1.15));
       for (i = 0; i < N; i++) if (own[i]) area += '<rect class="terr k' + own[i] + '" x="' + fx(X(i) - tw / 2) + '" y="' + fx(Y(i) - tw / 2) + '" width="' + tw + '" height="' + tw + '" rx="1.5"/>';
     }
@@ -3481,7 +3756,10 @@ function sgoMain() {
     for (k = 1; k <= 2; k++) if (to[k]) out += '<span class="chip">' + stoneIcon(3) + '→&nbsp;' + stoneIcon(k) + (to[k] > 1 ? '×' + to[k] : '') + '</span>';
     return out;
   }
-  function marginOf(g) { if (g.agreed) return g.agreed.margin; var a = areaOf(g.view.k); return a.b - a.w; }
+  function marginOf(g) { if (g.agreed) return g.agreed.margin; if (g.mate && g.reason === 'mate') return g.mate.margin; var a = areaOf(g.view.k); return a.b - a.w; }
+  var ENDWHY = { pass: 'both passed', still: 'the board stood still for two turns', full: 'the board is full', cap: 'turn ' + S.CAP, agreed: 'agreed count', mate: 'checkmate' };
+  // the count of the checkmate that ended the game, when its last turn is on view
+  function mateShown() { var g = st.game; return g && g.mate && g.reason === 'mate' && (st.rv === null || st.rv === g.records.length) ? g.mate : null; }
   function leadText(m) { return m > 0 ? 'B+' + m : m < 0 ? 'W+' + (-m) : 'even'; }
   // a rating as shown: 1500? while it is provisional (the deviation over 110), as on Lichess
   function rtShow(r, rd) { return Math.round(r) + (rd > 110 ? '?' : ''); }
@@ -3512,7 +3790,7 @@ function sgoMain() {
     if (g.reason === 'time') return 'Game over · ' + (g.tloser === g.userColor ? oppName(g) + ' wins on time' : 'you win on time');
     if (g.reason === 'resign') return 'Game over · ' + (g.tloser === g.userColor ? 'you resigned' : oppName(g) + ' resigned: you win');
     var m = marginOf(g);
-    var why = { pass: 'both passed', still: 'the board stood still for two turns', full: 'the board is full', cap: 'turn ' + S.CAP, agreed: 'agreed count' }[g.reason] || '';
+    var why = ENDWHY[g.reason] || '';
     if (g.self) return 'Game over · ' + (m === 0 ? 'a draw' : (m > 0 ? 'Black' : 'White') + ' wins by ' + Math.abs(m)) + (why ? ' (' + why + ')' : '');
     var you = (m > 0 && g.userColor === S.B) || (m < 0 && g.userColor === S.W);
     return 'Game over · ' + (m === 0 ? 'a draw' : (you ? 'you win by ' : oppName(g) + ' wins by ') + Math.abs(m)) + (why ? ' (' + why + ')' : '');
@@ -3525,7 +3803,7 @@ function sgoMain() {
     $('pl-w').innerHTML = stoneIcon(2) + (wn ? esc(wn[1]) : g.userColor === S.W || g.self ? 'You' : opp) + '<span class="clk" id="clk-w" title="Time left" hidden></span>';
     $('pl-b').className = 'pl' + (!wn && g.userColor === S.B ? ' you' : '');
     $('pl-w').className = 'pl' + (!wn && (g.userColor === S.W || g.self) ? ' you' : '');
-    var cur = shown(), dd = deadShown(), ar = dd ? areaWith(cur.k, dd) : areaOf(cur.k);
+    var cur = shown(), dd = deadShown(), mt = mateShown(), ar = mt ? areaOf(mt.k) : dd ? areaWith(cur.k, dd) : areaOf(cur.k);
     $('score').hidden = !!g.puzzle; // (a puzzle is not counted)
     $('score').innerHTML = '<span class="lbl">Area</span>' + ar.b + ' : ' + ar.w + '<span class="lead">' + leadText(ar.b - ar.w) + '</span>';
     renderClocks();
@@ -3662,11 +3940,11 @@ function sgoMain() {
     var g = st.game, on = oppName(g).replace(/[^A-Za-z0-9]+/g, '') || 'opponent';
     var b = g.userColor === S.B ? 'you' : on, w = g.userColor === S.W ? 'you' : on;
     if (g.watch) { b = watchSide(g, S.B).replace(/[^A-Za-z0-9]+/g, '') || 'Black'; w = watchSide(g, S.W).replace(/[^A-Za-z0-9]+/g, '') || 'White'; }
-    var lines = ['SGo ' + g.size + 'x' + g.size + '. Black: ' + b + '. White: ' + w + '. Turn, Black, White:'];
+    var lines = ['SGo ' + g.size + 'x' + g.size + (g.cm ? ', with checkmate' : '') + '. Black: ' + b + '. White: ' + w + '. Turn, Black, White:'];
     g.records.forEach(function (r) { lines.push(r.t + ' ' + coord(r.m0) + ' ' + coord(r.m1)); if ((g.resumes || []).indexOf(r.t) >= 0) lines.push('Resume'); });
     if (g.agreed) lines.push('Dead: ' + (g.agreed.dead.length ? g.agreed.dead.map(coord).join(' ') : 'none'));
     if (g.ended && (g.reason === 'time' || g.reason === 'resign')) lines.push('Result: ' + (g.tloser === S.B ? 'W' : 'B') + '+' + g.reason + '.');
-    else if (g.ended) { var mm = marginOf(g); lines.push('Result: ' + (mm === 0 ? 'draw' : leadText(mm)) + (g.agreed ? ', agreed count' : '') + '.'); }
+    else if (g.ended) { var mm = marginOf(g); lines.push('Result: ' + (mm === 0 ? 'draw' : leadText(mm)) + (g.agreed ? ', agreed count' : g.reason === 'mate' ? ', checkmate by ' + (g.mate.by === S.B ? 'Black' : 'White') : '') + '.'); }
     return lines.join('\n');
   }
   // the wood grain: a few hundred faint wavy fibres, as a PNG under the board's lines. Made once, after the first paint,
@@ -3740,11 +4018,17 @@ function sgoMain() {
   function ruleRefs(html) { // "4.3", "2.2a": a reference where the sheet has that rule
     return html.replace(/(^|[^\d.])(\d\.\d[a-c]?)(?![\d])/g, function (m, pre, r) { return document.getElementById('r-' + r) ? pre + '<button type="button" class="rref" data-rule="' + r + '">' + r + '</button>' : m; });
   }
+  function mateLine(m) {
+    var a = areaOf(m.k), by = m.by === S.B ? 'Black' : 'White', other = m.by === S.B ? 'White' : 'Black';
+    return 'Checkmate: by ' + by + '’s count, ' + by + ' wins, ' + a.b + ' : ' + a.w + '. ' + by + ' keeps his alive stones and their holes. ' + other +
+      ' gets every region he could live in, moving alone; ' + by + ' the other regions. ' + (m.dead.length ? 'The stones marked × come off.' : 'No stone comes off.');
+  }
   function renderFired() {
     var g = st.game, el = $('fired'); if (!g || !el) return;
     var rec = st.rv === null ? g.records[g.records.length - 1] : (st.rv ? g.records[st.rv - 1] : null);
     if (st.zen && st.animating) { el.hidden = !st.zenRules; return; } // (in zen mode the banner is shown when asked for: it keeps what it says while a turn lands)
     var lines = rec && !st.animating ? firedLines(rec.fired, g.size, rec.after) : [];
+    if (rec && rec.mate && !st.animating) lines.push({ r: '6.4', t: mateLine(rec.mate) });
     el.hidden = st.zen ? !st.zenRules : (!lines.length || !st.prefs.banner);
     if (lines.length) { $('fired-head').textContent = 'Turn ' + rec.t + ' · what the rules did'; $('fired-list').innerHTML = firedHtml(lines); }
     else if (st.zen) { $('fired-head').textContent = rec ? 'Turn ' + rec.t + ' · what the rules did' : 'What the rules did'; $('fired-list').innerHTML = '<li>' + (rec ? 'The stones were placed. No other rule acted.' : 'No turn has been played yet.') + '</li>'; }
@@ -4040,7 +4324,7 @@ function sgoMain() {
   // the board for an online game: the turns known on both sides
   function onlineGame(g, history) {
     send({ type: 'stop' });
-    st.game = makeGame(g.rule, 'online', g.myColor, history, true, g.size, { resumes: g.resumes || [] }) || makeGame(g.rule, 'online', g.myColor, [], true, g.size);
+    st.game = makeGame(g.rule, 'online', g.myColor, history, true, g.size, { resumes: g.resumes || [], cm: true }) || makeGame(g.rule, 'online', g.myColor, [], true, g.size, { cm: true });
     st.game.online = true; st.game.agent = { id: 'online', kind: 'human', name: '' }; st.game.sid = g.sid; st.game.created = g.created;
     st.game.clk = g.clk || null; // the game's clock is the online game's own (kept by netSave)
     syncOppName(); resetTurn(); st.rv = null; $('record').hidden = true;
@@ -4340,7 +4624,7 @@ function sgoMain() {
         if (h !== g.oppCk[k]) return netFail('The opponent’s move does not match its seal. The game stops here.');
         if (om !== -1 && !(om >= 0 && om < N && game.h.k[om] === 0)) return netFail('The opponent played an occupied point. The game stops here.');
         var m0 = g.myColor === S.B ? mine : om, m1 = g.myColor === S.B ? om : mine;
-        var rec = playTurn(S, game.h, m0, m1, placeOf(game.rule));
+        var rec = playTurn(S, game.h, m0, m1, placeOf(game.rule), game.cm);
         rec.after = { k: Array.from(game.h.k), s: Array.from(game.h.s), next: game.h.next, ended: game.h.ended };
         g.myMoves.push(mine); g.oppMoves.push(om); g.ck = null; g.finished = game.h.ended && rec.reason !== 'pass';
         netSave(); netPublish();
@@ -4418,7 +4702,7 @@ function sgoMain() {
   // the turn counts after which play resumed: as the players say (rm), and wherever the record goes on after an ending
   function watchResumes(rule, size, hist, rm) {
     setSize(size); var res = rm.slice();
-    for (var n = 0; n < 80; n++) { var r = replay(rule, hist, res); if (r.bad < 0 || !/already ended/.test(r.why || '') || res.indexOf(r.bad) >= 0) break; res.push(r.bad); }
+    for (var n = 0; n < 80; n++) { var r = replay(rule, hist, res, undefined, true); if (r.bad < 0 || !/already ended/.test(r.why || '') || res.indexOf(r.bad) >= 0) break; res.push(r.bad); }
     return res;
   }
   function watchSync() {
@@ -4447,7 +4731,7 @@ function sgoMain() {
         if (g.h.ended) { if (g.resumes.indexOf(u) < 0) g.resumes.push(u); g.h.ended = false; g.h.streak = 0; } // the record goes on: play had resumed
         for (var j = 0; j < 2; j++) if (t[j] !== -1 && !(t[j] >= 0 && t[j] < N && g.h.k[t[j]] === 0)) bad = true;
         if (bad) { keep = false; break; }
-        var rec = playTurn(S, g.h, t[0], t[1], placeOf(rule));
+        var rec = playTurn(S, g.h, t[0], t[1], placeOf(rule), true);
         rec.after = { k: Array.from(g.h.k), s: Array.from(g.h.s), next: g.h.next, ended: g.h.ended };
         g.history.push([t[0], t[1]]); g.records.push(rec); g.view = rec.after;
         added = added === null ? rec : false; // a single new turn is shown landing
@@ -4478,7 +4762,7 @@ function sgoMain() {
     if (r) {
       if (r.w === null) over = { reason: 'abort' };
       else if (r.why === 'count') over = { reason: 'agreed', dead: decodeDead(newer ? newer.d : ''), margin: r.margin };
-      else if (r.why === 'rules') over = { reason: lastWhy };
+      else if (r.why === 'rules' || r.why === 'mate') over = { reason: lastWhy };
       else over = { reason: r.why === 'time' ? 'time' : 'resign', loser: r.w === 0 ? S.W : S.B, note: r.why === 'illegal' ? 'The referee stopped the game: a move broke the rules of play.' : '' };
     } else if (hp.rs === true || gp.rs === true) over = { reason: 'resign', loser: hp.rs === true ? S.B : S.W };
     else if ((hp.tl && hp.tl.k === K) || (gp.tw && gp.tw.k === K)) over = { reason: 'time', loser: S.B };
@@ -4488,6 +4772,7 @@ function sgoMain() {
     g.scoring = null; g.agreed = null; g.tloser = 0; w.note = '';
     if (over) {
       g.ended = true; g.reason = over.reason; g.tloser = over.loser || 0; w.note = over.note || '';
+      g.mate = over.reason === 'mate' && g.records.length ? g.records[g.records.length - 1].mate || null : null;
       if (over.reason === 'agreed') g.agreed = { dead: over.dead, margin: typeof over.margin === 'number' ? over.margin : marginWith(g.view.k, over.dead) };
     } else {
       g.ended = false; g.reason = lastWhy;
@@ -4538,7 +4823,7 @@ function sgoMain() {
     if (g.reason === 'abort') return g.watch.msg ? 'This game cannot be shown' : 'Game aborted before the first turn · nothing is rated';
     if (g.reason === 'time') return 'Game over · ' + (g.tloser === S.B ? wn : b) + ' wins on time';
     if (g.reason === 'resign') return g.watch.note ? g.watch.note + ' ' + (g.tloser === S.B ? wn : b) + ' wins.' : 'Game over · ' + (g.tloser === S.B ? b : wn) + ' resigned: ' + (g.tloser === S.B ? wn : b) + ' wins';
-    var m = marginOf(g), why = { pass: 'both passed', still: 'the board stood still for two turns', full: 'the board is full', cap: 'turn ' + S.CAP, agreed: 'agreed count' }[g.reason] || '';
+    var m = marginOf(g), why = ENDWHY[g.reason] || '';
     return 'Game over · ' + (m === 0 ? 'a draw' : (m > 0 ? b : wn) + ' wins by ' + Math.abs(m)) + (why ? ' (' + why + ')' : '');
   }
   function watchLine(g) { // the turn in hand
@@ -5058,7 +5343,7 @@ function sgoMain() {
     try { if (c && c.rule === 'D' && Array.isArray(c.history) && c.history.length && (c.userColor === 1 || c.userColor === 2)) {
       var cs = SIZES.indexOf(c.size) >= 0 ? c.size : 9, csid = typeof c.sid === 'string' ? c.sid : null, isPt = function (x) { return Number.isInteger(x) && x >= 0 && x < cs * cs; };
       var cex = { resumes: Array.isArray(c.resumes) ? c.resumes.filter(Number.isInteger) : [], agreed: c.agreed && Array.isArray(c.agreed.dead) && c.agreed.dead.every(isPt) ? { dead: c.agreed.dead } : null,
-        clock: c.clock && typeof c.clock.key === 'string' ? c.clock : null, time: c.time === 1 || c.time === 2 ? c.time : 0, resign: c.resign === 1 || c.resign === 2 ? c.resign : 0, self: c.self === 1,
+        clock: c.clock && typeof c.clock.key === 'string' ? c.clock : null, time: c.time === 1 || c.time === 2 ? c.time : 0, resign: c.resign === 1 || c.resign === 2 ? c.resign : 0, self: c.self === 1, cm: c.cm === 1, // (a game from before checkmate came keeps the old rules)
         from: c.from && typeof c.from.opp === 'string' ? { opp: c.from.opp, sid: typeof c.from.sid === 'string' ? c.from.sid : null, t: Number.isInteger(c.from.t) ? c.from.t : 0,
           clock: c.from.clock && typeof c.from.clock.key === 'string' ? { key: c.from.clock.key, my: +c.from.clock.my || 0 } : null } : null };
       if (c.live === false) ok = openRecord(c.rule, c.opp, c.userColor, c.history, c.rv, csid, cs, null, cex);

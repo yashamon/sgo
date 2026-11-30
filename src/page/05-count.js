@@ -138,6 +138,7 @@
     var g = st.game; if (!g) return null;
     if (g.scoring && st.rv === null) return g.scoring.dead;
     if (g.agreed && (st.rv === null || st.rv === g.records.length)) return g.agreed.dead;
+    var mt = mateShown(); if (mt) return mt.dead;
     return null;
   }
   function countText(d) { var n = (d || []).length; return n === 0 ? 'no stones' : n === 1 ? 'one stone' : n + ' stones'; }

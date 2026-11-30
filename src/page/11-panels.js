@@ -9,7 +9,10 @@
     for (k = 1; k <= 2; k++) if (to[k]) out += '<span class="chip">' + stoneIcon(3) + '→&nbsp;' + stoneIcon(k) + (to[k] > 1 ? '×' + to[k] : '') + '</span>';
     return out;
   }
-  function marginOf(g) { if (g.agreed) return g.agreed.margin; var a = areaOf(g.view.k); return a.b - a.w; }
+  function marginOf(g) { if (g.agreed) return g.agreed.margin; if (g.mate && g.reason === 'mate') return g.mate.margin; var a = areaOf(g.view.k); return a.b - a.w; }
+  var ENDWHY = { pass: 'both passed', still: 'the board stood still for two turns', full: 'the board is full', cap: 'turn ' + S.CAP, agreed: 'agreed count', mate: 'checkmate' };
+  // the count of the checkmate that ended the game, when its last turn is on view
+  function mateShown() { var g = st.game; return g && g.mate && g.reason === 'mate' && (st.rv === null || st.rv === g.records.length) ? g.mate : null; }
   function leadText(m) { return m > 0 ? 'B+' + m : m < 0 ? 'W+' + (-m) : 'even'; }
   // a rating as shown: 1500? while it is provisional (the deviation over 110), as on Lichess
   function rtShow(r, rd) { return Math.round(r) + (rd > 110 ? '?' : ''); }
@@ -40,7 +43,7 @@
     if (g.reason === 'time') return 'Game over · ' + (g.tloser === g.userColor ? oppName(g) + ' wins on time' : 'you win on time');
     if (g.reason === 'resign') return 'Game over · ' + (g.tloser === g.userColor ? 'you resigned' : oppName(g) + ' resigned: you win');
     var m = marginOf(g);
-    var why = { pass: 'both passed', still: 'the board stood still for two turns', full: 'the board is full', cap: 'turn ' + S.CAP, agreed: 'agreed count' }[g.reason] || '';
+    var why = ENDWHY[g.reason] || '';
     if (g.self) return 'Game over · ' + (m === 0 ? 'a draw' : (m > 0 ? 'Black' : 'White') + ' wins by ' + Math.abs(m)) + (why ? ' (' + why + ')' : '');
     var you = (m > 0 && g.userColor === S.B) || (m < 0 && g.userColor === S.W);
     return 'Game over · ' + (m === 0 ? 'a draw' : (you ? 'you win by ' : oppName(g) + ' wins by ') + Math.abs(m)) + (why ? ' (' + why + ')' : '');
@@ -53,7 +56,7 @@
     $('pl-w').innerHTML = stoneIcon(2) + (wn ? esc(wn[1]) : g.userColor === S.W || g.self ? 'You' : opp) + '<span class="clk" id="clk-w" title="Time left" hidden></span>';
     $('pl-b').className = 'pl' + (!wn && g.userColor === S.B ? ' you' : '');
     $('pl-w').className = 'pl' + (!wn && (g.userColor === S.W || g.self) ? ' you' : '');
-    var cur = shown(), dd = deadShown(), ar = dd ? areaWith(cur.k, dd) : areaOf(cur.k);
+    var cur = shown(), dd = deadShown(), mt = mateShown(), ar = mt ? areaOf(mt.k) : dd ? areaWith(cur.k, dd) : areaOf(cur.k);
     $('score').hidden = !!g.puzzle; // (a puzzle is not counted)
     $('score').innerHTML = '<span class="lbl">Area</span>' + ar.b + ' : ' + ar.w + '<span class="lead">' + leadText(ar.b - ar.w) + '</span>';
     renderClocks();
@@ -190,11 +193,11 @@
     var g = st.game, on = oppName(g).replace(/[^A-Za-z0-9]+/g, '') || 'opponent';
     var b = g.userColor === S.B ? 'you' : on, w = g.userColor === S.W ? 'you' : on;
     if (g.watch) { b = watchSide(g, S.B).replace(/[^A-Za-z0-9]+/g, '') || 'Black'; w = watchSide(g, S.W).replace(/[^A-Za-z0-9]+/g, '') || 'White'; }
-    var lines = ['SGo ' + g.size + 'x' + g.size + '. Black: ' + b + '. White: ' + w + '. Turn, Black, White:'];
+    var lines = ['SGo ' + g.size + 'x' + g.size + (g.cm ? ', with checkmate' : '') + '. Black: ' + b + '. White: ' + w + '. Turn, Black, White:'];
     g.records.forEach(function (r) { lines.push(r.t + ' ' + coord(r.m0) + ' ' + coord(r.m1)); if ((g.resumes || []).indexOf(r.t) >= 0) lines.push('Resume'); });
     if (g.agreed) lines.push('Dead: ' + (g.agreed.dead.length ? g.agreed.dead.map(coord).join(' ') : 'none'));
     if (g.ended && (g.reason === 'time' || g.reason === 'resign')) lines.push('Result: ' + (g.tloser === S.B ? 'W' : 'B') + '+' + g.reason + '.');
-    else if (g.ended) { var mm = marginOf(g); lines.push('Result: ' + (mm === 0 ? 'draw' : leadText(mm)) + (g.agreed ? ', agreed count' : '') + '.'); }
+    else if (g.ended) { var mm = marginOf(g); lines.push('Result: ' + (mm === 0 ? 'draw' : leadText(mm)) + (g.agreed ? ', agreed count' : g.reason === 'mate' ? ', checkmate by ' + (g.mate.by === S.B ? 'Black' : 'White') : '') + '.'); }
     return lines.join('\n');
   }
   // the wood grain: a few hundred faint wavy fibres, as a PNG under the board's lines. Made once, after the first paint,

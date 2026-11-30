@@ -4,8 +4,11 @@
 // helper workers (znet.js, WebAssembly) when the browser lets this worker start them.
 
 // one turn of the game g (mutated), with the record the page shows: the display right after placement, the stones
-// removed by kind, the q-stones that took a color, why the game ended, and what the rules did (fired: the engine's log)
-function playTurn(SGO, g, m0, m1, place) {
+// removed by kind, the q-stones that took a color, why the game ended, and what the rules did (fired: the engine's log).
+// mate: the game is played with checkmate (rule 6.4; mate.js): after the turn, a player whose checkmate count wins wins.
+// The game then ends ('mate'), and the record says by whom: mate = { by, margin (Black's), dead: the stones the count
+// takes off, k: the board of the count }
+function playTurn(SGO, g, m0, m1, place, mate) {
   var t = g.next, placed = SGO.copyGame(g), fired = [];
   SGO.placeJoint(placed.k, placed.s, t, m0, m1, place);
   SGO.turn(g, m0, m1, place, fired);
@@ -15,9 +18,18 @@ function playTurn(SGO, g, m0, m1, place) {
     if (placed.k[i] === SGO.R && (g.k[i] === SGO.B || g.k[i] === SGO.W)) recolored.push([i, g.k[i]]);
     if (!g.k[i]) full = false;
   }
-  var reason = !g.ended ? '' : (m0 < 0 && m1 < 0 ? 'pass' : (g.streak >= 2 ? 'still' : (full ? 'full' : 'cap')));
-  return { t: t, m0: m0, m1: m1, placed: { k: Array.from(placed.k), s: Array.from(placed.s) },
+  var reason = !g.ended ? '' : (m0 < 0 && m1 < 0 ? 'pass' : (g.streak >= 2 ? 'still' : (full ? 'full' : 'cap'))), cm = null;
+  if (mate && !g.ended) {
+    var r = SGOM.check(SGO, g, place);
+    if (r) {
+      var dead = []; for (var p = 0; p < SGO.N; p++) if ((g.k[p] === SGO.B || g.k[p] === SGO.W) && r.k[p] !== g.k[p]) dead.push(p);
+      cm = { by: r.by, margin: r.by === SGO.B ? r.m : -r.m, dead: dead, k: Array.from(r.k) }; g.ended = true; reason = 'mate';
+    }
+  }
+  var rec = { t: t, m0: m0, m1: m1, placed: { k: Array.from(placed.k), s: Array.from(placed.s) },
     conflict: m0 >= 0 && m0 === m1 ? placed.k[m0] : 0, captured: cap, recolored: recolored, reason: reason, fired: fired };
+  if (cm) rec.mate = cm;
+  return rec;
 }
 
 // the engine's place argument for a rule letter: D, the paper's rules (three-tier placement with the extra capture
@@ -151,7 +163,7 @@ function makeServer(ROOT, post) {
     if (!cur || cur.aiMove === null || cur.userMove === null) return;
     var user = cur.userMove, ai = cur.aiMove;
     var m0 = cur.aiColor === SGO.B ? ai : user, m1 = cur.aiColor === SGO.B ? user : ai;
-    var rec = playTurn(SGO, cur.g, m0, m1, cur.place);
+    var rec = playTurn(SGO, cur.g, m0, m1, cur.place, cur.mate);
     cur.history.push([m0, m1]); cur.aiMove = null; cur.userMove = null;
     post({ type: 'turn', id: cur.id, rec: rec, state: view(cur.g) });
     if (!cur.g.ended) think();
@@ -163,14 +175,14 @@ function makeServer(ROOT, post) {
       else if (msg.type === 'new') {
         SGO = ROOT.make(msg.size || 9);
         var place = placeOf(msg.rule);
-        cur = { id: msg.id, place: place, g: SGO.newGame(), opp: msg.opp, aiColor: msg.aiColor, rng: new SGO.Rng(msg.seed),
+        cur = { id: msg.id, place: place, mate: !!msg.mate, g: SGO.newGame(), opp: msg.opp, aiColor: msg.aiColor, rng: new SGO.Rng(msg.seed),
           seen: new Set(), sims: msg.opp.sims || SIMS0, aiMove: null, userMove: null, history: [], netName: msg.opp.name, netBytes: msg.opp.bytes, gpu: !!msg.opp.gpu };
         if (msg.opp.kind === 'net' && !cur.gpu) { try { loadNet(msg.opp.name, msg.opp.bytes); } catch (e) { post({ type: 'error', id: cur.id, message: String(e && e.message || e) }); cur = null; return; } }
         else netsIdle();
         // a restored game: replay its turns
         // (resumes: the turn counts after which the players resumed play instead of ending: the game goes on there)
         var rs = msg.resumes || [];
-        (msg.history || []).forEach(function (t, u) { if (cur.g.ended) return; cur.seen.add(keyOf(cur.g)); SGO.turn(cur.g, t[0], t[1], place); cur.history.push(t);
+        (msg.history || []).forEach(function (t, u) { if (cur.g.ended) return; cur.seen.add(keyOf(cur.g)); playTurn(SGO, cur.g, t[0], t[1], place, cur.mate); cur.history.push(t);
           if (rs.indexOf(u + 1) >= 0) { cur.g.ended = false; cur.g.streak = 0; } });
         post({ type: 'state', id: cur.id, state: view(cur.g) });
         if (!cur.g.ended) think();
