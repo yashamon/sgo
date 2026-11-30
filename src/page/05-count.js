@@ -212,7 +212,7 @@
     if (show) { ask.disabled = !(canAct() && st.sel >= 0 && st.askLeft > 0 && !(st.coach && st.coach.state === 'busy'));
       ask.textContent = st.askLeft > 0 ? 'Ask coach (' + st.askLeft + ')' : 'No questions left'; }
     var za = $('zen-ask'), was = za.hidden; za.hidden = !show; za.disabled = !show || ask.disabled; // the same button, small, among zen mode's buttons, with its key
-    za.innerHTML = st.askLeft > 0 ? 'Ask coach<span class="zk"> (Alt+A)</span> · ' + st.askLeft + ' left' : 'No questions left';
+    za.innerHTML = st.askLeft > 0 ? 'Ask coach<span class="zk"> (' + esc(st.prefs.kAsk) + ')</span> · ' + st.askLeft + ' left' : 'No questions left';
     if (st.zen && was !== za.hidden) fitZen();
     var rb = $('reviewbtn'); rb.hidden = !reviewOK(g) || !!g.review;
     rb.disabled = !!(st.review && st.review.state === 'busy');

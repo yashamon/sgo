@@ -106,7 +106,9 @@ body.zen .zenclock:not([hidden]) { display: grid; }
 .zc.run { color: var(--fg); box-shadow: inset 0 0 0 1px var(--line); } .zc.low { color: var(--accent); }
 .zenclock.two .zc::before { content: ""; display: inline-block; width: .44em; height: .44em; border-radius: 50%; margin-right: .5em; vertical-align: .1em; box-shadow: 0 0 0 1px var(--muted); }
 .zc.kb::before { background: #14171a; } .zc.kw::before { background: #f1f0ea; }
-@media (hover: none) and (pointer: coarse) { .zenbtn .zk { display: none; } } /* no keyboard: the keys are not named */
+@media (hover: none) and (pointer: coarse) { .zenbtn .zk, .keysrow { display: none; } } /* no keyboard: the keys are not named, nor offered in the options */
+.keyset { display: grid; gap: 6px; justify-items: end; } .keyline { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+.optrow .keybtn { min-width: 6.5em; font-family: var(--font-mono); font-size: 12px; } .keybtn.cap { border-color: var(--accent); color: var(--fg); }
 .btn.zenbtn { min-height: 30px; padding: 3px 10px; font-size: 13px; } .btn.zenbtn[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
 body.zen #fired, body.zen #coach { position: fixed; top: var(--zx-top, auto); bottom: var(--zx-bottom, auto); right: calc(env(safe-area-inset-right, 0px) + var(--zb-right, 10px)); width: min(340px, calc(100vw - 20px)); max-height: var(--zx-max, 50vh); overflow: auto; z-index: 6; box-shadow: 0 16px 40px -18px var(--shadow); }
 
@@ -512,7 +514,7 @@ body.allrules .donly { display: none !important; }
       <span id="lg-cy" hidden><i class="st cy"></i>a q-stone that blocks a capture (rules 4.2, 4.4)</span>
     </div>
     <div class="zenclock" id="zenclock" role="timer" aria-label="Time left" hidden><span class="zc" id="zc-op" hidden></span><span class="zc you" id="zc-my" hidden></span></div>
-    <div class="zenbar" id="zenbar" hidden><button type="button" id="zen-ask" class="btn zenbtn coachbtn" title="Ask the coach about the point you selected (Alt+A)" hidden disabled>Ask coach</button><button type="button" id="zen-rules" class="btn zenbtn" aria-pressed="false" title="What the rules did on the last turn (Alt+R)">What the rules did<span class="zk"> (Alt+R)</span></button><button type="button" id="zen-exit" class="btn zenbtn" title="Leave zen mode (Esc)">Exit zen mode<span class="zk"> (Esc)</span></button></div>
+    <div class="zenbar" id="zenbar" hidden><button type="button" id="zen-ask" class="btn zenbtn coachbtn" title="Ask the coach about the point you selected" hidden disabled>Ask coach</button><button type="button" id="zen-rules" class="btn zenbtn" aria-pressed="false" title="What the rules did on the last turn">What the rules did</button><button type="button" id="zen-exit" class="btn zenbtn" title="Leave zen mode (Esc)">Exit zen mode<span class="zk"> (Esc)</span></button></div>
   </section>
 
   <section class="play" aria-label="Play">
@@ -647,7 +649,9 @@ body.allrules .donly { display: none !important; }
       <div class="optrow"><div><span class="optname" id="opt-anim">Animation</span><p class="hint">Show the stones landing, then the captures. <b class="warn">Slower: every turn then takes about half a second longer, a full second with captures.</b> Off: the turn appears at once.</p></div><button type="button" class="tog" data-pref="anim" aria-pressed="false" aria-labelledby="opt-anim">Off</button></div>
       <div class="optrow"><div><span class="optname" id="opt-sound">Sound</span><p class="hint">A knock when the stones land, and a lower one for a capture.</p></div><button type="button" class="tog" data-pref="sound" aria-pressed="false" aria-labelledby="opt-sound">Off</button></div>
       <div class="optrow"><div><span class="optname" id="opt-banner">Rules banner</span><p class="hint">Under the board, say which rules acted on the turn.</p></div><button type="button" class="tog" data-pref="banner" aria-pressed="false" aria-labelledby="opt-banner">Off</button></div>
-      <div class="optrow"><div><span class="optname" id="opt-zen">Zen mode</span><p class="hint">A click on the board leaves the board alone, as large as the window allows, with two small buttons at the right: What the rules did (or Alt+R) shows the banner of the last turn, Exit zen mode (or Esc) brings the page back. In assisted mode a third button, Ask coach (or Alt+A), asks about the point you selected. With a clock, the time left stays next to the board. A count and the end of the game bring the page back too. This holds in a game you started or resumed. A fresh game the page puts up by itself keeps the whole page.</p></div><button type="button" class="tog" data-pref="zen" aria-pressed="false" aria-labelledby="opt-zen">Off</button></div>
+      <div class="optrow"><div><span class="optname" id="opt-zen">Zen mode</span><p class="hint">A click on the board leaves the board alone, as large as the window allows, with two small buttons at the right: What the rules did shows the banner of the last turn, Exit zen mode (or Esc) brings the page back. In assisted mode a third button, Ask coach, asks about the point you selected. The first and the third have keys too, chosen below. With a clock, the time left stays next to the board. A count and the end of the game bring the page back too. This holds in a game you started or resumed. A fresh game the page puts up by itself keeps the whole page.</p></div><button type="button" class="tog" data-pref="zen" aria-pressed="false" aria-labelledby="opt-zen">Off</button></div>
+      <div class="optrow keysrow"><div><span class="optname">Zen mode keys</span><p class="hint">Click a key, then press the new key or combination. Esc gives the choice up. If nothing happens, another program holds that combination: press another. Esc always leaves zen mode.</p><p class="hint" id="keys-msg" aria-live="polite"></p></div>
+        <div class="keyset"><span class="keyline">What the rules did<button type="button" class="tog keybtn" data-key="kRules">Alt+W</button></span><span class="keyline">Ask coach<button type="button" class="tog keybtn" data-key="kAsk">Alt+A</button></span><button type="button" class="ghostbtn" id="keys-reset">Defaults</button></div></div>
     </div>
     <div class="field" id="on-name-row" hidden>
       <label class="label" for="on-name">Your name online</label>
@@ -709,10 +713,10 @@ body.allrules .donly { display: none !important; }
     <div class="field">
       <span class="label" id="don-cur-label">Currency</span>
       <div class="seg" id="don-cur" role="radiogroup" aria-labelledby="don-cur-label">
+        <button type="button" role="radio" data-cur="MXN" data-href="https://www.paypal.com/donate/?hosted_button_id=WDGQAJ5A8H4WG" aria-checked="false">Mexican pesos (recommended)</button>
         <button type="button" role="radio" data-cur="USD" data-href="https://www.paypal.com/donate/?hosted_button_id=EWNX83CMA5RZU" aria-checked="true">US dollars</button>
-        <button type="button" role="radio" data-cur="MXN" data-href="https://www.paypal.com/donate/?hosted_button_id=WDGQAJ5A8H4WG" aria-checked="false">Mexican pesos</button>
       </div>
-      <p class="hint">If you pay from another currency, PayPal converts it.</p>
+      <p class="hint">Pesos are recommended: the account is in Mexico, and PayPal keeps a part of whatever it converts. If you pay from another currency, PayPal converts it.</p>
     </div>
     <div class="loadrow"><a id="don-go" class="btn primary" href="https://www.paypal.com/donate/?hosted_button_id=EWNX83CMA5RZU" target="_blank" rel="noopener">Continue to PayPal</a></div>
     <div class="field" id="don-bank">
@@ -2132,7 +2136,7 @@ function sgoMain() {
     if (show) { ask.disabled = !(canAct() && st.sel >= 0 && st.askLeft > 0 && !(st.coach && st.coach.state === 'busy'));
       ask.textContent = st.askLeft > 0 ? 'Ask coach (' + st.askLeft + ')' : 'No questions left'; }
     var za = $('zen-ask'), was = za.hidden; za.hidden = !show; za.disabled = !show || ask.disabled; // the same button, small, among zen mode's buttons, with its key
-    za.innerHTML = st.askLeft > 0 ? 'Ask coach<span class="zk"> (Alt+A)</span> · ' + st.askLeft + ' left' : 'No questions left';
+    za.innerHTML = st.askLeft > 0 ? 'Ask coach<span class="zk"> (' + esc(st.prefs.kAsk) + ')</span> · ' + st.askLeft + ' left' : 'No questions left';
     if (st.zen && was !== za.hidden) fitZen();
     var rb = $('reviewbtn'); rb.hidden = !reviewOK(g) || !!g.review;
     rb.disabled = !!(st.review && st.review.state === 'busy');
@@ -2142,7 +2146,9 @@ function sgoMain() {
   // game: { id, rule, agent, userColor, aiColor, history, records (each with .after, the display after its turn), view,
   //         ended, reason, live }.  live = played against the opponent; a loaded record is not live until "Play from here".
   // rv: null = the live view; k = the replay view, the display after turn k (0 = the empty board).
-  var st = { prefs: { rule: 'D', opp: 'g48', color: 'black', size: 9, stamps: false, area: false, train: false, rated: false, cyan: false, oneclick: true, anim: false, sound: false, banner: true, zen: true, clock: 'none', pv: 2 }, game: null, zen: false, zenRules: false, vs: 'bot', pm: 'find', seq: 0, askLeft: 2, coach: null, review: null,
+  // the keys of zen mode's buttons, as the options hold them (comboOf): what the page starts with, and their names
+  var KEYS = { kRules: 'Alt+W', kAsk: 'Alt+A' }, KEY_NAMES = { kRules: 'What the rules did', kAsk: 'Ask coach' };
+  var st = { prefs: { rule: 'D', opp: 'g48', color: 'black', size: 9, stamps: false, area: false, train: false, rated: false, cyan: false, oneclick: true, anim: false, sound: false, banner: true, zen: true, kRules: 'Alt+W', kAsk: 'Alt+A', clock: 'none', pv: 2 }, game: null, zen: false, zenRules: false, vs: 'bot', pm: 'find', seq: 0, askLeft: 2, coach: null, review: null,
     sel: -1, committed: null, aiReady: false, aiFrac: 0, animating: false, cursor: 40, kbd: false, hover: -1, rv: null, anim: 0 };
   var EMPTY_VIEW = { k: new Array(N).fill(0), s: new Array(N).fill(0), next: 1, ended: false };
   function loadSaved() { try { var raw = localStorage.getItem(KEY); return raw ? JSON.parse(raw) : null; } catch (e) { return null; } }
@@ -3841,9 +3847,9 @@ function sgoMain() {
     showLoad(false);
   }
   // ---------- zen mode (an option, on by default): a click on the board of a game in play leaves the board alone,
-  // as large as the window allows, and two small buttons at the right: "What the rules did" (Alt+R) shows the banner of
+  // as large as the window allows, and two small buttons at the right: "What the rules did" (its key) shows the banner of
   // the last turn, next to the buttons; "Exit zen mode" (Esc) brings the page back. In assisted mode a third one,
-  // "Ask coach" (Alt+A), asks about the point selected. The clocks of a timed game stay too, large, next to the board. A count and the end of the game
+  // "Ask coach" (its key), asks about the point selected. The two keys are options (Alt+W and Alt+A at first). The clocks of a timed game stay too, large, next to the board. A count and the end of the game
   // bring it back too (renderPanels). It begins only in a game the user started or resumed (New game, a game in
   // progress that came back, Resume, Play from here, a game online): a fresh game the page puts up by itself
   // (g.auto) keeps the whole page. ----------
@@ -3886,18 +3892,35 @@ function sgoMain() {
     renderFired();
   }
   function zenRules(on) { if (!st.zen) return; st.zenRules = on === undefined ? !st.zenRules : !!on; $('zen-rules').setAttribute('aria-pressed', String(st.zenRules)); renderFired(); renderCoach(); }
+  // a key or a combination as text, as the options hold it: 'Alt+W', 'Ctrl+Shift+F2', 'R'; '' for a modifier alone.
+  // A letter is read from the character where that is a Latin letter, else from the key's place on the keyboard
+  // (with Option on a Mac, or on another alphabet's layout, the character is not the letter); a digit from its place.
+  function comboOf(e) {
+    var k = e.key || '', c = e.code || '';
+    if (/^(Control|Alt|Shift|Meta|AltGraph|OS|Hyper|Super|Fn|FnLock|CapsLock|NumLock|ScrollLock|Process|Unidentified)$/.test(k)) return '';
+    if (/^[a-z]$/i.test(k)) k = k.toUpperCase(); else if (/^Key[A-Z]$/.test(c)) k = c.charAt(3); else if (/^Digit\d$/.test(c)) k = c.charAt(5);
+    else if (k === ' ') k = 'Space'; else if (k === 'Dead') return ''; else if (k.length === 1) k = k.toUpperCase();
+    return (e.ctrlKey ? 'Ctrl+' : '') + (e.altKey ? 'Alt+' : '') + (e.shiftKey ? 'Shift+' : '') + (e.metaKey ? 'Meta+' : '') + k;
+  }
+  var KEY_TAKEN = /^(Escape|Tab|Enter|Space|P|Arrow(Left|Right|Up|Down)|Home|End)$/; // the board's own keys, and Esc
+  function zenKeys() { // the buttons name their keys
+    var r = $('zen-rules'), a = $('zen-ask');
+    r.innerHTML = 'What the rules did<span class="zk"> (' + esc(st.prefs.kRules) + ')</span>'; r.title = 'What the rules did on the last turn (' + st.prefs.kRules + ')';
+    a.title = 'Ask the coach about the point you selected (' + st.prefs.kAsk + ')';
+    if (st.game) renderCoach(); fitZen();
+  }
   function zenEnter() { var g = st.game; if (st.prefs.zen && !st.zen && g && g.live && !g.auto && !g.ended && !g.scoring && st.rv === null) setZen(true); }
   function wire() {
     var board = $('board');
     board.addEventListener('click', function (e) { st.kbd = false; var i = pointAt(e); if (st.zen) zenRules(false); else zenEnter(); clickPoint(i); drawHover(); }); // (the point is read before the board moves)
     document.addEventListener('keydown', function (e) {
-      if (!st.zen || document.querySelector('dialog[open]') || e.ctrlKey || e.metaKey) return;
-      if (!e.altKey) { if (e.key === 'Escape') setZen(false); return; }
-      // Alt with a letter: a bare letter is taken by keyboard extensions of browsers (r reloads the page there). With
-      // Option on a Mac the letter arrives as another character: then the key's place on the keyboard is read.
-      var k = /^[a-z]$/i.test(e.key) ? e.key.toLowerCase() : /^Key[A-Z]$/.test(e.code || '') ? e.code.charAt(3).toLowerCase() : '';
-      if (k === 'r') { e.preventDefault(); zenRules(); }
-      else if (k === 'a' && !$('zen-ask').hidden && !$('zen-ask').disabled) { e.preventDefault(); zenRules(false); askCoach(); } // assisted mode: ask the coach
+      if (!st.zen || document.querySelector('dialog[open]')) return;
+      // Esc, and the two keys of the options. They start as Alt with a letter: a bare letter is taken by keyboard
+      // extensions of browsers (r reloads the page there), and other programs hold some combinations for themselves.
+      var c = comboOf(e);
+      if (c === 'Escape') setZen(false);
+      else if (c && c === st.prefs.kRules) { e.preventDefault(); zenRules(); }
+      else if (c && c === st.prefs.kAsk && !$('zen-ask').hidden && !$('zen-ask').disabled) { e.preventDefault(); zenRules(false); askCoach(); } // assisted mode: ask the coach
     });
     $('zen-exit').addEventListener('click', function () { setZen(false); });
     $('zen-rules').addEventListener('click', function () { zenRules(); });
@@ -3970,6 +3993,28 @@ function sgoMain() {
     $('opt-open').addEventListener('click', function () { renderOpts(); openDlg($('optdlg')); });
     $('optdlg-close').addEventListener('click', closeOpts);
     $('optdlg').addEventListener('click', function (e) { if (e.target === this) closeOpts(); });
+    // the keys of zen mode: a click on a key's button, then the next key or combination pressed becomes that key.
+    // Esc gives the choice up. A combination another program holds never reaches the page: nothing happens then.
+    var KB = Array.prototype.slice.call($('optdlg').querySelectorAll('.keybtn')), keycap = null, capEsc = 0; // keycap: the option awaiting its key
+    function renderKeys(msg) {
+      KB.forEach(function (b) { var k = b.getAttribute('data-key'), on = keycap === k; b.textContent = on ? 'Press a key…' : st.prefs[k]; b.classList.toggle('cap', on);
+        b.setAttribute('aria-label', KEY_NAMES[k] + ': ' + (on ? 'press the new key' : st.prefs[k] + '. Change')); });
+      $('keys-msg').textContent = msg || '';
+    }
+    KB.forEach(function (b) { b.addEventListener('click', function () { var k = b.getAttribute('data-key'); keycap = keycap === k ? null : k; renderKeys(); }); });
+    window.addEventListener('keydown', function (e) {
+      if (!keycap) return;
+      e.preventDefault(); e.stopPropagation();
+      var c = comboOf(e), other = keycap === 'kRules' ? 'kAsk' : 'kRules'; if (!c) return; // a modifier alone: the combination is still being pressed
+      if (c === 'Escape') { keycap = null; capEsc = Date.now(); renderKeys(); return; }
+      if (KEY_TAKEN.test(c)) { renderKeys(c + ' already has a use on the board. Press another.'); return; }
+      if (c === st.prefs[other]) { renderKeys(c + ' is the key of “' + KEY_NAMES[other] + '”. Press another.'); return; }
+      st.prefs[keycap] = c; keycap = null; save(); renderKeys(); zenKeys();
+    }, true);
+    $('optdlg').addEventListener('cancel', function (e) { if (keycap || Date.now() - capEsc < 400) { e.preventDefault(); keycap = null; renderKeys(); } }); // (Esc ends the choice, not the dialog)
+    $('optdlg').addEventListener('close', function () { keycap = null; renderKeys(); });
+    $('keys-reset').addEventListener('click', function () { Object.keys(KEYS).forEach(function (k) { st.prefs[k] = KEYS[k]; }); keycap = null; save(); renderKeys(); zenKeys(); });
+    renderKeys(); zenKeys();
     // ---------- donations: a button under the footer's line, on the website only, and never inside the Android app.
     // Google Play's payments policy forbids an app to lead its users to another way of paying, links in its web view
     // included. The page is in the app when the visit came from it (the referrer of a Trusted Web Activity is
@@ -4228,6 +4273,8 @@ function sgoMain() {
     applyRulesFlag(); $('arena-title').addEventListener('click', titleClick);
     window.addEventListener('hashchange', function () { if (/(^#|[#&])allrules\b/.test(location.hash) && !allRules) setAllRules(true); });
     if (SIZES.indexOf(st.prefs.size) < 0) st.prefs.size = 9;
+    Object.keys(KEYS).forEach(function (k) { var v = st.prefs[k]; if (typeof v !== 'string' || !v || v.length > 40) st.prefs[k] = KEYS[k]; });
+    if (st.prefs.kRules === st.prefs.kAsk) { st.prefs.kRules = KEYS.kRules; st.prefs.kAsk = KEYS.kAsk; }
     st.prefs.color = 'black';
     if (CLOCKS.indexOf(st.prefs.clock) < 0) st.prefs.clock = 'none';
     st.prefs.opp = findAgent(st.prefs.rule, st.prefs.opp, st.prefs.size).id;

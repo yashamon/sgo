@@ -106,7 +106,9 @@ body.zen .zenclock:not([hidden]) { display: grid; }
 .zc.run { color: var(--fg); box-shadow: inset 0 0 0 1px var(--line); } .zc.low { color: var(--accent); }
 .zenclock.two .zc::before { content: ""; display: inline-block; width: .44em; height: .44em; border-radius: 50%; margin-right: .5em; vertical-align: .1em; box-shadow: 0 0 0 1px var(--muted); }
 .zc.kb::before { background: #14171a; } .zc.kw::before { background: #f1f0ea; }
-@media (hover: none) and (pointer: coarse) { .zenbtn .zk { display: none; } } /* no keyboard: the keys are not named */
+@media (hover: none) and (pointer: coarse) { .zenbtn .zk, .keysrow { display: none; } } /* no keyboard: the keys are not named, nor offered in the options */
+.keyset { display: grid; gap: 6px; justify-items: end; } .keyline { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+.optrow .keybtn { min-width: 6.5em; font-family: var(--font-mono); font-size: 12px; } .keybtn.cap { border-color: var(--accent); color: var(--fg); }
 .btn.zenbtn { min-height: 30px; padding: 3px 10px; font-size: 13px; } .btn.zenbtn[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
 body.zen #fired, body.zen #coach { position: fixed; top: var(--zx-top, auto); bottom: var(--zx-bottom, auto); right: calc(env(safe-area-inset-right, 0px) + var(--zb-right, 10px)); width: min(340px, calc(100vw - 20px)); max-height: var(--zx-max, 50vh); overflow: auto; z-index: 6; box-shadow: 0 16px 40px -18px var(--shadow); }
 
@@ -512,7 +514,7 @@ body.allrules .donly { display: none !important; }
       <span id="lg-cy" hidden><i class="st cy"></i>a q-stone that blocks a capture (rules 4.2, 4.4)</span>
     </div>
     <div class="zenclock" id="zenclock" role="timer" aria-label="Time left" hidden><span class="zc" id="zc-op" hidden></span><span class="zc you" id="zc-my" hidden></span></div>
-    <div class="zenbar" id="zenbar" hidden><button type="button" id="zen-ask" class="btn zenbtn coachbtn" title="Ask the coach about the point you selected (Alt+A)" hidden disabled>Ask coach</button><button type="button" id="zen-rules" class="btn zenbtn" aria-pressed="false" title="What the rules did on the last turn (Alt+R)">What the rules did<span class="zk"> (Alt+R)</span></button><button type="button" id="zen-exit" class="btn zenbtn" title="Leave zen mode (Esc)">Exit zen mode<span class="zk"> (Esc)</span></button></div>
+    <div class="zenbar" id="zenbar" hidden><button type="button" id="zen-ask" class="btn zenbtn coachbtn" title="Ask the coach about the point you selected" hidden disabled>Ask coach</button><button type="button" id="zen-rules" class="btn zenbtn" aria-pressed="false" title="What the rules did on the last turn">What the rules did</button><button type="button" id="zen-exit" class="btn zenbtn" title="Leave zen mode (Esc)">Exit zen mode<span class="zk"> (Esc)</span></button></div>
   </section>
 
   <section class="play" aria-label="Play">
@@ -647,7 +649,9 @@ body.allrules .donly { display: none !important; }
       <div class="optrow"><div><span class="optname" id="opt-anim">Animation</span><p class="hint">Show the stones landing, then the captures. <b class="warn">Slower: every turn then takes about half a second longer, a full second with captures.</b> Off: the turn appears at once.</p></div><button type="button" class="tog" data-pref="anim" aria-pressed="false" aria-labelledby="opt-anim">Off</button></div>
       <div class="optrow"><div><span class="optname" id="opt-sound">Sound</span><p class="hint">A knock when the stones land, and a lower one for a capture.</p></div><button type="button" class="tog" data-pref="sound" aria-pressed="false" aria-labelledby="opt-sound">Off</button></div>
       <div class="optrow"><div><span class="optname" id="opt-banner">Rules banner</span><p class="hint">Under the board, say which rules acted on the turn.</p></div><button type="button" class="tog" data-pref="banner" aria-pressed="false" aria-labelledby="opt-banner">Off</button></div>
-      <div class="optrow"><div><span class="optname" id="opt-zen">Zen mode</span><p class="hint">A click on the board leaves the board alone, as large as the window allows, with two small buttons at the right: What the rules did (or Alt+R) shows the banner of the last turn, Exit zen mode (or Esc) brings the page back. In assisted mode a third button, Ask coach (or Alt+A), asks about the point you selected. With a clock, the time left stays next to the board. A count and the end of the game bring the page back too. This holds in a game you started or resumed. A fresh game the page puts up by itself keeps the whole page.</p></div><button type="button" class="tog" data-pref="zen" aria-pressed="false" aria-labelledby="opt-zen">Off</button></div>
+      <div class="optrow"><div><span class="optname" id="opt-zen">Zen mode</span><p class="hint">A click on the board leaves the board alone, as large as the window allows, with two small buttons at the right: What the rules did shows the banner of the last turn, Exit zen mode (or Esc) brings the page back. In assisted mode a third button, Ask coach, asks about the point you selected. The first and the third have keys too, chosen below. With a clock, the time left stays next to the board. A count and the end of the game bring the page back too. This holds in a game you started or resumed. A fresh game the page puts up by itself keeps the whole page.</p></div><button type="button" class="tog" data-pref="zen" aria-pressed="false" aria-labelledby="opt-zen">Off</button></div>
+      <div class="optrow keysrow"><div><span class="optname">Zen mode keys</span><p class="hint">Click a key, then press the new key or combination. Esc gives the choice up. If nothing happens, another program holds that combination: press another. Esc always leaves zen mode.</p><p class="hint" id="keys-msg" aria-live="polite"></p></div>
+        <div class="keyset"><span class="keyline">What the rules did<button type="button" class="tog keybtn" data-key="kRules">Alt+W</button></span><span class="keyline">Ask coach<button type="button" class="tog keybtn" data-key="kAsk">Alt+A</button></span><button type="button" class="ghostbtn" id="keys-reset">Defaults</button></div></div>
     </div>
     <div class="field" id="on-name-row" hidden>
       <label class="label" for="on-name">Your name online</label>
@@ -709,10 +713,10 @@ body.allrules .donly { display: none !important; }
     <div class="field">
       <span class="label" id="don-cur-label">Currency</span>
       <div class="seg" id="don-cur" role="radiogroup" aria-labelledby="don-cur-label">
+        <button type="button" role="radio" data-cur="MXN" data-href="https://www.paypal.com/donate/?hosted_button_id=WDGQAJ5A8H4WG" aria-checked="false">Mexican pesos (recommended)</button>
         <button type="button" role="radio" data-cur="USD" data-href="https://www.paypal.com/donate/?hosted_button_id=EWNX83CMA5RZU" aria-checked="true">US dollars</button>
-        <button type="button" role="radio" data-cur="MXN" data-href="https://www.paypal.com/donate/?hosted_button_id=WDGQAJ5A8H4WG" aria-checked="false">Mexican pesos</button>
       </div>
-      <p class="hint">If you pay from another currency, PayPal converts it.</p>
+      <p class="hint">Pesos are recommended: the account is in Mexico, and PayPal keeps a part of whatever it converts. If you pay from another currency, PayPal converts it.</p>
     </div>
     <div class="loadrow"><a id="don-go" class="btn primary" href="https://www.paypal.com/donate/?hosted_button_id=EWNX83CMA5RZU" target="_blank" rel="noopener">Continue to PayPal</a></div>
     <div class="field" id="don-bank">

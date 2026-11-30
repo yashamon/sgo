@@ -34,8 +34,8 @@ module.exports = {
     await until(async () => /winning chance/i.test(await p.locator('#coach').innerText()), 'the coach\'s answer, asked with Alt+A', 180000);
     const cb = await p.locator('#coach').boundingBox(); ok((await p.locator('#coach').isVisible()) && cb.x + cb.width > 1500 && cb.y >= xb.y + xb.height && cb.y + cb.height <= 900, 'on the right, under the buttons');
     has(await a.innerText(), /^Ask coach \(Alt\+A\) · 1 left$/, 'one question left');
-    await p.keyboard.press('Alt+r'); ok((await p.locator('#fired').isVisible()) && !(await p.locator('#coach').isVisible()), 'Alt+R: the rules banner takes its place');
-    await p.keyboard.press('Alt+r'); ok(await p.locator('#coach').isVisible(), 'and gives it back');
+    await p.keyboard.press('Alt+w'); ok((await p.locator('#fired').isVisible()) && !(await p.locator('#coach').isVisible()), 'Alt+W: the rules banner takes its place');
+    await p.keyboard.press('Alt+w'); ok(await p.locator('#coach').isVisible(), 'and gives it back');
     await a.click(); has(await a.innerText(), /^No questions left$/, 'the button asks too: no question left');
   },
 };

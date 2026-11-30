@@ -17,9 +17,9 @@
     showLoad(false);
   }
   // ---------- zen mode (an option, on by default): a click on the board of a game in play leaves the board alone,
-  // as large as the window allows, and two small buttons at the right: "What the rules did" (Alt+R) shows the banner of
+  // as large as the window allows, and two small buttons at the right: "What the rules did" (its key) shows the banner of
   // the last turn, next to the buttons; "Exit zen mode" (Esc) brings the page back. In assisted mode a third one,
-  // "Ask coach" (Alt+A), asks about the point selected. The clocks of a timed game stay too, large, next to the board. A count and the end of the game
+  // "Ask coach" (its key), asks about the point selected. The two keys are options (Alt+W and Alt+A at first). The clocks of a timed game stay too, large, next to the board. A count and the end of the game
   // bring it back too (renderPanels). It begins only in a game the user started or resumed (New game, a game in
   // progress that came back, Resume, Play from here, a game online): a fresh game the page puts up by itself
   // (g.auto) keeps the whole page. ----------
@@ -62,18 +62,35 @@
     renderFired();
   }
   function zenRules(on) { if (!st.zen) return; st.zenRules = on === undefined ? !st.zenRules : !!on; $('zen-rules').setAttribute('aria-pressed', String(st.zenRules)); renderFired(); renderCoach(); }
+  // a key or a combination as text, as the options hold it: 'Alt+W', 'Ctrl+Shift+F2', 'R'; '' for a modifier alone.
+  // A letter is read from the character where that is a Latin letter, else from the key's place on the keyboard
+  // (with Option on a Mac, or on another alphabet's layout, the character is not the letter); a digit from its place.
+  function comboOf(e) {
+    var k = e.key || '', c = e.code || '';
+    if (/^(Control|Alt|Shift|Meta|AltGraph|OS|Hyper|Super|Fn|FnLock|CapsLock|NumLock|ScrollLock|Process|Unidentified)$/.test(k)) return '';
+    if (/^[a-z]$/i.test(k)) k = k.toUpperCase(); else if (/^Key[A-Z]$/.test(c)) k = c.charAt(3); else if (/^Digit\d$/.test(c)) k = c.charAt(5);
+    else if (k === ' ') k = 'Space'; else if (k === 'Dead') return ''; else if (k.length === 1) k = k.toUpperCase();
+    return (e.ctrlKey ? 'Ctrl+' : '') + (e.altKey ? 'Alt+' : '') + (e.shiftKey ? 'Shift+' : '') + (e.metaKey ? 'Meta+' : '') + k;
+  }
+  var KEY_TAKEN = /^(Escape|Tab|Enter|Space|P|Arrow(Left|Right|Up|Down)|Home|End)$/; // the board's own keys, and Esc
+  function zenKeys() { // the buttons name their keys
+    var r = $('zen-rules'), a = $('zen-ask');
+    r.innerHTML = 'What the rules did<span class="zk"> (' + esc(st.prefs.kRules) + ')</span>'; r.title = 'What the rules did on the last turn (' + st.prefs.kRules + ')';
+    a.title = 'Ask the coach about the point you selected (' + st.prefs.kAsk + ')';
+    if (st.game) renderCoach(); fitZen();
+  }
   function zenEnter() { var g = st.game; if (st.prefs.zen && !st.zen && g && g.live && !g.auto && !g.ended && !g.scoring && st.rv === null) setZen(true); }
   function wire() {
     var board = $('board');
     board.addEventListener('click', function (e) { st.kbd = false; var i = pointAt(e); if (st.zen) zenRules(false); else zenEnter(); clickPoint(i); drawHover(); }); // (the point is read before the board moves)
     document.addEventListener('keydown', function (e) {
-      if (!st.zen || document.querySelector('dialog[open]') || e.ctrlKey || e.metaKey) return;
-      if (!e.altKey) { if (e.key === 'Escape') setZen(false); return; }
-      // Alt with a letter: a bare letter is taken by keyboard extensions of browsers (r reloads the page there). With
-      // Option on a Mac the letter arrives as another character: then the key's place on the keyboard is read.
-      var k = /^[a-z]$/i.test(e.key) ? e.key.toLowerCase() : /^Key[A-Z]$/.test(e.code || '') ? e.code.charAt(3).toLowerCase() : '';
-      if (k === 'r') { e.preventDefault(); zenRules(); }
-      else if (k === 'a' && !$('zen-ask').hidden && !$('zen-ask').disabled) { e.preventDefault(); zenRules(false); askCoach(); } // assisted mode: ask the coach
+      if (!st.zen || document.querySelector('dialog[open]')) return;
+      // Esc, and the two keys of the options. They start as Alt with a letter: a bare letter is taken by keyboard
+      // extensions of browsers (r reloads the page there), and other programs hold some combinations for themselves.
+      var c = comboOf(e);
+      if (c === 'Escape') setZen(false);
+      else if (c && c === st.prefs.kRules) { e.preventDefault(); zenRules(); }
+      else if (c && c === st.prefs.kAsk && !$('zen-ask').hidden && !$('zen-ask').disabled) { e.preventDefault(); zenRules(false); askCoach(); } // assisted mode: ask the coach
     });
     $('zen-exit').addEventListener('click', function () { setZen(false); });
     $('zen-rules').addEventListener('click', function () { zenRules(); });
@@ -146,6 +163,28 @@
     $('opt-open').addEventListener('click', function () { renderOpts(); openDlg($('optdlg')); });
     $('optdlg-close').addEventListener('click', closeOpts);
     $('optdlg').addEventListener('click', function (e) { if (e.target === this) closeOpts(); });
+    // the keys of zen mode: a click on a key's button, then the next key or combination pressed becomes that key.
+    // Esc gives the choice up. A combination another program holds never reaches the page: nothing happens then.
+    var KB = Array.prototype.slice.call($('optdlg').querySelectorAll('.keybtn')), keycap = null, capEsc = 0; // keycap: the option awaiting its key
+    function renderKeys(msg) {
+      KB.forEach(function (b) { var k = b.getAttribute('data-key'), on = keycap === k; b.textContent = on ? 'Press a key…' : st.prefs[k]; b.classList.toggle('cap', on);
+        b.setAttribute('aria-label', KEY_NAMES[k] + ': ' + (on ? 'press the new key' : st.prefs[k] + '. Change')); });
+      $('keys-msg').textContent = msg || '';
+    }
+    KB.forEach(function (b) { b.addEventListener('click', function () { var k = b.getAttribute('data-key'); keycap = keycap === k ? null : k; renderKeys(); }); });
+    window.addEventListener('keydown', function (e) {
+      if (!keycap) return;
+      e.preventDefault(); e.stopPropagation();
+      var c = comboOf(e), other = keycap === 'kRules' ? 'kAsk' : 'kRules'; if (!c) return; // a modifier alone: the combination is still being pressed
+      if (c === 'Escape') { keycap = null; capEsc = Date.now(); renderKeys(); return; }
+      if (KEY_TAKEN.test(c)) { renderKeys(c + ' already has a use on the board. Press another.'); return; }
+      if (c === st.prefs[other]) { renderKeys(c + ' is the key of “' + KEY_NAMES[other] + '”. Press another.'); return; }
+      st.prefs[keycap] = c; keycap = null; save(); renderKeys(); zenKeys();
+    }, true);
+    $('optdlg').addEventListener('cancel', function (e) { if (keycap || Date.now() - capEsc < 400) { e.preventDefault(); keycap = null; renderKeys(); } }); // (Esc ends the choice, not the dialog)
+    $('optdlg').addEventListener('close', function () { keycap = null; renderKeys(); });
+    $('keys-reset').addEventListener('click', function () { Object.keys(KEYS).forEach(function (k) { st.prefs[k] = KEYS[k]; }); keycap = null; save(); renderKeys(); zenKeys(); });
+    renderKeys(); zenKeys();
     // ---------- donations: a button under the footer's line, on the website only, and never inside the Android app.
     // Google Play's payments policy forbids an app to lead its users to another way of paying, links in its web view
     // included. The page is in the app when the visit came from it (the referrer of a Trusted Web Activity is

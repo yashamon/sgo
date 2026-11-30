@@ -9,6 +9,8 @@
     applyRulesFlag(); $('arena-title').addEventListener('click', titleClick);
     window.addEventListener('hashchange', function () { if (/(^#|[#&])allrules\b/.test(location.hash) && !allRules) setAllRules(true); });
     if (SIZES.indexOf(st.prefs.size) < 0) st.prefs.size = 9;
+    Object.keys(KEYS).forEach(function (k) { var v = st.prefs[k]; if (typeof v !== 'string' || !v || v.length > 40) st.prefs[k] = KEYS[k]; });
+    if (st.prefs.kRules === st.prefs.kAsk) { st.prefs.kRules = KEYS.kRules; st.prefs.kAsk = KEYS.kAsk; }
     st.prefs.color = 'black';
     if (CLOCKS.indexOf(st.prefs.clock) < 0) st.prefs.clock = 'none';
     st.prefs.opp = findAgent(st.prefs.rule, st.prefs.opp, st.prefs.size).id;

@@ -55,7 +55,7 @@ module.exports = {
     await click(p, i); await until(async () => (await rows(p)) > r0, 'the second click plays');
     await p.reload(); await until(async () => /Turn \d/.test(await msg(p)), 'the page back'); has(await msg(p), /choose a point/, 'the choice kept');
   },
-  'zen mode: a click on the board plays and leaves the board alone, fitted to the window, with two buttons at the right; Alt+R shows what the rules did, Esc brings the page back': async (t) => {
+  'zen mode: a click on the board plays and leaves the board alone, fitted to the window, with two buttons at the right; a key shows what the rules did, Esc brings the page back': async (t) => {
     const p = await open(t, { zen: true }); await p.setViewportSize({ width: 1000, height: 900 }); await newBot(p, { size: 5 });
     const side = async () => Math.round((await p.locator('#board').boundingBox()).width), zen = () => p.evaluate(() => document.body.classList.contains('zen'));
     const w0 = await side(); ok(!(await zen()) && (await p.locator('#new-open').isVisible()), 'the whole page at first');
@@ -63,19 +63,19 @@ module.exports = {
     ok(await zen(), 'zen mode after the click'); ok((await rows(p)) === 1, 'and the click played its move');
     for (const id of ['#new-open', '#opt-open', '#turns', '.foot', '#msg', '#pass', '#pl-b', '#score', '#replaybar', '#fired', '#zenclock']) ok(!(await p.locator(id).isVisible()), 'gone: ' + id);
     ok((await p.locator('#zen-rules').isVisible()) && (await p.locator('#zen-exit').isVisible()), 'the two buttons');
-    has(await p.locator('#zen-rules').innerText(), /^What the rules did \(Alt\+R\)$/, 'the first button'); has(await p.locator('#zen-exit').innerText(), /^Exit zen mode \(Esc\)$/, 'the second button');
+    has(await p.locator('#zen-rules').innerText(), /^What the rules did \(Alt\+W\)$/, 'the first button, with its key'); has(await p.locator('#zen-exit').innerText(), /^Exit zen mode \(Esc\)$/, 'the second button');
     const bx = async (id) => p.locator(id).boundingBox(), box = async () => bx('#board'), w1 = await side(), b1 = await box(), x1 = await bx('#zen-exit'), r1 = await bx('#zen-rules');
     ok(w1 > w0 + 200, 'the board grew: ' + w0 + ' -> ' + w1); ok(b1.y >= 0 && b1.y + b1.height <= 900 && b1.x >= 0 && b1.x + b1.width <= 1000, 'and fits the window');
     ok(x1.y >= b1.y + b1.height && x1.y + x1.height <= 900 && x1.x + x1.width <= 1000 && x1.x > 500 && r1.x + r1.width <= x1.x && Math.abs(r1.y - x1.y) < 2, 'no room beside the board: the buttons in a row under it, at the right');
-    await p.keyboard.press('r'); ok((await zen()) && !(await p.locator('#fired').isVisible()), 'a bare R does nothing'); await p.keyboard.press('Alt+r'); ok(await p.locator('#fired').isVisible(), 'Alt+R: the banner'); has(await p.locator('#fired').innerText(), /TURN 1 · WHAT THE RULES DID/i, 'of the last turn');
+    await p.keyboard.press('r'); ok((await zen()) && !(await p.locator('#fired').isVisible()), 'a bare R does nothing'); await p.keyboard.press('Alt+w'); ok(await p.locator('#fired').isVisible(), 'Alt+W: the banner'); has(await p.locator('#fired').innerText(), /TURN 1 · WHAT THE RULES DID/i, 'of the last turn');
     const f = await bx('#fired'); ok(f.x + f.width > 900 && f.y >= 0 && f.y + f.height <= r1.y + 2, 'on the right, above the buttons');
-    await p.keyboard.press('Alt+r'); ok(!(await p.locator('#fired').isVisible()), 'Alt+R again: gone'); const opt = () => p.evaluate(() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: '\u00ae', code: 'KeyR', altKey: true, bubbles: true })); });
-    await opt(); ok(await p.locator('#fired').isVisible(), 'Option+R on a Mac, where the letter arrives as another character'); await opt(); ok(!(await p.locator('#fired').isVisible()), 'and again'); await p.locator('#zen-rules').click(); ok(await p.locator('#fired').isVisible(), 'the button does the same');
+    await p.keyboard.press('Alt+w'); ok(!(await p.locator('#fired').isVisible()), 'Alt+W again: gone'); const opt = () => p.evaluate(() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: '\u2211', code: 'KeyW', altKey: true, bubbles: true })); });
+    await opt(); ok(await p.locator('#fired').isVisible(), 'Option+W on a Mac, where the letter arrives as another character'); await opt(); ok(!(await p.locator('#fired').isVisible()), 'and again'); await p.locator('#zen-rules').click(); ok(await p.locator('#fired').isVisible(), 'the button does the same');
     await play(p, [6]); ok((await zen()) && !(await p.locator('#fired').isVisible()) && (await rows(p)) === 2, 'the next click plays, and the banner goes');
     await p.setViewportSize({ width: 1500, height: 800 });
     await until(async () => { const b = await box(), x = await bx('#zen-exit'), r = await bx('#zen-rules'); return b.y >= 0 && b.y + b.height <= 800 && r.x >= b.x + b.width && x.x + x.width <= 1500 && Math.abs(r.x - x.x) < 2 && Math.abs(r.width - x.width) < 2 && r.y + r.height <= x.y && Math.abs((r.y + x.y + x.height) / 2 - 400) < 12; },
       'a wide window: the buttons in a column beside the board, at mid height');
-    await p.keyboard.press('Alt+r'); { const f2 = await bx('#fired'), x = await bx('#zen-exit'); ok(f2.y >= x.y + x.height && f2.y + f2.height <= 800 && f2.x + f2.width > 1400, 'the banner under them'); } await p.keyboard.press('Alt+r');
+    await p.keyboard.press('Alt+w'); { const f2 = await bx('#fired'), x = await bx('#zen-exit'); ok(f2.y >= x.y + x.height && f2.y + f2.height <= 800 && f2.x + f2.width > 1400, 'the banner under them'); } await p.keyboard.press('Alt+w');
     await p.setViewportSize({ width: 1300, height: 1000 });
     await until(async () => { const b = await box(), x = await bx('#zen-exit'), r = await bx('#zen-rules'); return b.height > 960 && b.x >= 0 && b.x < (1300 - b.width) / 2 - 5 && r.x >= b.x + b.width && x.x + x.width <= 1300 && r.y + r.height <= x.y && Math.abs((r.y + x.y + x.height) / 2 - 500) < 12; },
       'less room: the board at full height moves left, and the buttons stay at mid height on the right');
@@ -88,6 +88,25 @@ module.exports = {
     ok(!(await zen()) && (await p.locator('#scorebox').isVisible()), 'no zen mode during a count: its clicks mark stones');
     await p.locator('#opt-open').click(); await p.locator('#optdlg .tog[data-pref="zen"]').click(); await p.locator('#optdlg-close').click();
     await newBot(p, { size: 5 }); await play(p, [12]); ok(!(await zen()), 'the option off: no zen mode');
+  },
+  'the keys of zen mode are options: a click on a key, then the new key or combination': async (t) => {
+    const p = await open(t, { zen: true }), kb = (k) => p.locator('#optdlg .keybtn[data-key="' + k + '"]'), note = () => p.locator('#keys-msg').innerText(), zen = () => p.evaluate(() => document.body.classList.contains('zen'));
+    const pref = (k) => p.evaluate((k) => JSON.parse(localStorage.getItem('sgo-arena-v1')).prefs[k], k), dlg = () => p.evaluate(() => document.getElementById('optdlg').open);
+    await p.locator('#opt-open').click(); has(await kb('kRules').innerText(), /^Alt\+W$/, 'the key of the rules at first'); has(await kb('kAsk').innerText(), /^Alt\+A$/, 'and the coach\'s');
+    await kb('kRules').click(); has(await kb('kRules').innerText(), /Press a key/, 'waiting for a key');
+    await p.keyboard.press('Escape'); await sleep(200); ok((await dlg()) && /^Alt\+W$/.test(await kb('kRules').innerText()), 'Esc gives the choice up, and the options stay open');
+    await kb('kRules').click(); await p.keyboard.press('p'); has(await note(), /P already has a use on the board/, 'a key of the board is refused'); has(await kb('kRules').innerText(), /Press a key/, 'still waiting');
+    await p.keyboard.press('Alt+a'); has(await note(), /Alt\+A is the key of .Ask coach/, 'the other key is refused');
+    await p.keyboard.down('Control'); await p.keyboard.down('Shift'); has(await kb('kRules').innerText(), /Press a key/, 'modifiers alone are not a key'); await p.keyboard.press('F2'); await p.keyboard.up('Shift'); await p.keyboard.up('Control');
+    has(await kb('kRules').innerText(), /^Ctrl\+Shift\+F2$/, 'a combination is taken'); ok((await pref('kRules')) === 'Ctrl+Shift+F2' && (await note()) === '', 'and kept');
+    await kb('kRules').click(); await p.keyboard.press('Alt+q'); has(await kb('kRules').innerText(), /^Alt\+Q$/, 'changed again');
+    await kb('kAsk').click(); await p.keyboard.press('c'); has(await kb('kAsk').innerText(), /^C$/, 'a bare letter is allowed');
+    await p.locator('#optdlg-close').click(); await newBot(p, { size: 5 }); await play(p, [12]); ok(await zen(), 'zen mode');
+    has(await p.locator('#zen-rules').innerText(), /^What the rules did \(Alt\+Q\)$/, 'the button names the new key');
+    await p.keyboard.press('Alt+w'); ok(!(await p.locator('#fired').isVisible()), 'the old key does nothing'); await p.keyboard.press('Alt+q'); ok(await p.locator('#fired').isVisible(), 'the new key shows the banner');
+    await p.reload(); await until(async () => /Turn \d/.test(await msg(p)), 'the page back'); await play(p, [6]); has(await p.locator('#zen-rules').innerText(), /\(Alt\+Q\)$/, 'the key is kept over a reload');
+    await p.keyboard.press('Escape'); await p.locator('#opt-open').click(); await p.locator('#keys-reset').click();
+    ok((await kb('kRules').innerText()) === 'Alt+W' && (await kb('kAsk').innerText()) === 'Alt+A' && (await pref('kRules')) === 'Alt+W', 'Defaults puts both back');
   },
   'zen mode with a clock: the time left stays, in larger figures than the buttons, next to the board': async (t) => {
     const p = await open(t, { zen: true }); await p.setViewportSize({ width: 1600, height: 900 }); await newBot(p, { size: 5, clock: '3+5' });
@@ -131,6 +150,7 @@ module.exports = {
     const go = (x) => x.locator('#don-go').getAttribute('href'), cur = (c) => p.locator('#don-cur [data-cur="' + c + '"]'), USD = /^https:\/\/www\.paypal\.com\/donate\/\?hosted_button_id=EWNX83CMA5RZU$/, MXN = /^https:\/\/www\.paypal\.com\/donate\/\?hosted_button_id=WDGQAJ5A8H4WG$/;
     has(await go(p), USD, 'PayPal\'s donation page, in US dollars at first'); ok(await p.locator('#don-go').isVisible(), 'the way there');
     ok((await cur('USD').getAttribute('aria-checked')) === 'true' && (await cur('MXN').getAttribute('aria-checked')) === 'false', 'US dollars chosen');
+    has(await cur('MXN').innerText(), /^Mexican pesos \(recommended\)$/, 'pesos are recommended'); has(await p.locator('#donatedlg').innerText(), /Pesos are recommended: the account is in Mexico/, 'and why');
     await cur('MXN').click(); has(await go(p), MXN, 'Mexican pesos: the other button of PayPal'); ok((await cur('MXN').getAttribute('aria-checked')) === 'true' && (await cur('USD').getAttribute('aria-checked')) === 'false', 'pesos chosen');
     await cur('USD').click(); has(await go(p), USD, 'and back');
     has(await p.locator('#don-note').innerText(), /one time, monthly or yearly/, 'how often'); has(await p.locator('#don-note').innerText(), /cancelled at any time in your PayPal account/, 'and how a monthly donation is stopped');

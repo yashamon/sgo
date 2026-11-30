@@ -196,16 +196,19 @@ the board all go. The board takes the window: its height or its width, whichever
 `src/page/14-input.js`). Two small buttons stay at the right. Where the window is wide enough for the board and the
 buttons side by side, they are a column at mid height; the board stays in the middle if they fit at its right, and
 otherwise moves left by what they need. In a narrower window they are a row under the board, at its right end. They
-are not in a corner of a wide window: other programs draw their own overlays there. "What the rules did", or Alt+R, shows the banner of the last turn
-next to the buttons: under them where there is room, else above them. Alt+R again or the next click on the board puts it
-away. "Exit zen mode", or Esc, brings the page back. In assisted mode a third button, Ask coach, or Alt+A, stands with
+are not in a corner of a wide window: other programs draw their own overlays there. "What the rules did", or its key, shows the banner of the last turn
+next to the buttons: under them where there is room, else above them. The key again or the next click on the board puts it
+away. "Exit zen mode", or Esc, brings the page back. In assisted mode a third button, Ask coach, or its key, stands with
 them; the coach's answer shows where the banner does. A count and the end of the game bring the page back too. In zen mode
 there is no button to pass: the key P passes, as always when the board has the keyboard. The clocks of a timed game stay as well, in larger figures than the buttons: right next to the board at mid height
 where the buttons are a column (above the buttons, in their column, when there is no room between), and at the left
 end of the row under the board otherwise. Online the opponent's clock stands above the user's, each with a dot of its
 color. On a touch screen the
-buttons do not name the keys. The two letters go with Alt because keyboard extensions of browsers take bare
-letters: there r reloads the page. The browser tests run with the option off, except the tests of zen mode.
+buttons do not name the keys. The two keys are options (Options, Zen mode keys): a click on a key's button, then the next key or combination
+pressed becomes it (`comboOf` names it: `Alt+W`, `Ctrl+Shift+F2`, `R`). They start as Alt+W and Alt+A. A bare letter
+is taken by keyboard extensions of browsers (there r reloads the page), and the overlays of graphics drivers hold
+Alt+R and Alt+Z; a combination another program holds never reaches the page. The board's own keys and Esc are
+refused, and so is the other button's key. The browser tests run with the option off, except the tests of zen mode.
 
 Zen mode begins only in a game the user started or resumed: New game, a game in progress that comes back when the
 page loads, Resume, Play from here, a game online. The page also puts a fresh game up by itself, against the opponent
@@ -219,8 +222,8 @@ The footer says that SGo is free and open source, with a link to the repository,
 has a Donate button. Its dialog leads to PayPal's donation page, where the donor chooses the amount and one time,
 monthly or yearly, and pays with a PayPal account or a card. The dialog offers the currency: US dollars or Mexican
 pesos. A donation button of PayPal holds one currency, and the page's address cannot change it (`currency_code` is
-ignored), so there is one button per currency and the choice picks the link. Pesos come first for a browser on
-Mexican time or set to a Mexican language; dollars otherwise. Another currency is one more button made in PayPal and
+ignored), so there is one button per currency and the choice picks the link. Pesos are marked as recommended: the account is in Mexico, and PayPal keeps a part of whatever it converts. Pesos are
+chosen at first for a browser on Mexican time or set to a Mexican language; dollars otherwise. Another currency is one more button made in PayPal and
 one more line in `src/page.html`. The language of PayPal's page is the visitor's, not the button's: one button showed
 in English and in Spanish on one computer, in two browsers. The dialog says that a monthly or yearly donation is
 cancelled in the donor's PayPal account. The dialog also gives a bank account for a transfer in Mexican pesos: its CLABE (the 18-digit number of a Mexican
