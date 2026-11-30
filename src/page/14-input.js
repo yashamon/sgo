@@ -24,7 +24,7 @@
     if (!st.zen) return;
     var t = document.querySelector('.table'), cs = getComputedStyle(document.body);
     var W = window.innerWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), H = window.innerHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 2;
-    var top = (window.innerWidth - Math.min(W, H)) / 2 < 140 ? 40 : 0; // the two buttons: beside the board where there is room, else above it
+    var top = (window.innerWidth - Math.min(W, H)) / 2 < $('zenbar').offsetWidth + 24 ? 40 : 0; // the buttons: beside the board where there is room, else above it
     t.style.setProperty('--zen-top', top + 'px'); t.style.setProperty('--bw', Math.max(240, Math.floor(Math.min(W, H - top))) + 'px');
   }
   function setZen(on) {
@@ -34,7 +34,7 @@
     if (on) { fitZen(); window.scrollTo(0, 0); } else { t.style.removeProperty('--bw'); t.style.removeProperty('--zen-top'); }
     renderFired();
   }
-  function zenRules(on) { if (!st.zen) return; st.zenRules = on === undefined ? !st.zenRules : !!on; $('zen-rules').setAttribute('aria-pressed', String(st.zenRules)); renderFired(); }
+  function zenRules(on) { if (!st.zen) return; st.zenRules = on === undefined ? !st.zenRules : !!on; $('zen-rules').setAttribute('aria-pressed', String(st.zenRules)); renderFired(); renderCoach(); }
   function zenEnter() { var g = st.game; if (st.prefs.zen && !st.zen && g && g.live && !g.ended && !g.scoring && st.rv === null) setZen(true); }
   function wire() {
     var board = $('board');
@@ -45,6 +45,7 @@
     });
     $('zen-exit').addEventListener('click', function () { setZen(false); });
     $('zen-rules').addEventListener('click', function () { zenRules(); });
+    $('zen-ask').addEventListener('click', function () { zenRules(false); askCoach(); }); // (the answer takes the banner's place)
     window.addEventListener('resize', fitZen);
     board.addEventListener('pointermove', function (e) { if (e.pointerType !== 'mouse') return; var i = pointAt(e); if (i !== st.hover) { st.hover = i; drawHover(); } });
     board.addEventListener('pointerleave', function () { st.hover = -1; drawHover(); });

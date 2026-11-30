@@ -205,12 +205,14 @@
       head = 'Review';
       body = '<p>' + reviewSummary(g.review) + ' Step through the game: each turn shows the coach’s view, and the turn list marks ?! ? ??.</p>';
     }
-    el.hidden = !head;
+    el.hidden = !head || (st.zen && st.zenRules); // (in zen mode the coach's answer shows where the rules banner does, one at a time)
     if (head) { $('coach-head').textContent = head; $('coach-body').innerHTML = body; }
     var ask = $('ask'), show = trainOK(g) && g.live && !g.ended && st.rv === null;
     ask.hidden = !show;
     if (show) { ask.disabled = !(canAct() && st.sel >= 0 && st.askLeft > 0 && !(st.coach && st.coach.state === 'busy'));
       ask.textContent = st.askLeft > 0 ? 'Ask coach (' + st.askLeft + ')' : 'No questions left'; }
+    var za = $('zen-ask'), was = za.hidden; za.hidden = !show; za.disabled = !show || ask.disabled; za.textContent = ask.textContent; // the same button, small, in zen mode's corner
+    if (st.zen && was !== za.hidden) fitZen();
     var rb = $('reviewbtn'); rb.hidden = !reviewOK(g) || !!g.review;
     rb.disabled = !!(st.review && st.review.state === 'busy');
   }

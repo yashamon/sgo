@@ -19,4 +19,21 @@ module.exports = {
     await p.locator('#rp-prev').click(); await sleep(300);
     if (await p.locator('#anabtn').isVisible()) { await p.locator('#anabtn').click(); await until(async () => /%/.test(await p.locator('#ana').innerText()), 'the analysis', 240000); }
   },
+  'zen mode in assisted mode: a third small button asks the coach, and the answer shows on the right': async (t) => {
+    const p = await open(t, { zen: true });
+    await p.locator('#new-open').click(); await p.locator('#size-9').click(); await p.locator('#ladder button[data-id="g48"]').click();
+    if ((await p.locator('#t-train').getAttribute('aria-pressed')) !== 'true') await p.locator('#t-train').click();
+    await p.locator('#new').click(); await sleep(500);
+    const i = await free(p, [40]); await click(p, i);
+    ok(await p.evaluate(() => document.body.classList.contains('zen')), 'the click selects the point and enters zen mode'); ok((await rows(p)) === 0, 'nothing played yet');
+    const a = p.locator('#zen-ask'); ok((await a.isVisible()) && !(await a.isDisabled()), 'the Ask coach button, with Rules and Exit'); has(await a.innerText(), /Ask coach \(2\)/, 'two questions');
+    const ab = await a.boundingBox(), rb = await p.locator('#zen-rules').boundingBox(), bb = await p.locator('#board').boundingBox();
+    ok(ab.y < 20 && ab.x + ab.width <= rb.x && (ab.x >= bb.x + bb.width || ab.y + ab.height <= bb.y), 'in the same corner, clear of the board');
+    await a.click();
+    await until(async () => /winning chance/i.test(await p.locator('#coach').innerText()), 'the coach\'s answer', 180000);
+    const cb = await p.locator('#coach').boundingBox(); ok((await p.locator('#coach').isVisible()) && cb.x + cb.width > 1200 && cb.y > ab.y + ab.height - 2, 'on the right, under the buttons');
+    has(await a.innerText(), /Ask coach \(1\)/, 'one question left');
+    await p.keyboard.press('r'); ok((await p.locator('#fired').isVisible()) && !(await p.locator('#coach').isVisible()), 'R: the rules banner takes its place');
+    await p.keyboard.press('r'); ok(await p.locator('#coach').isVisible(), 'and gives it back');
+  },
 };

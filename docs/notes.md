@@ -195,7 +195,8 @@ alone: the header, the side panel, the players' line with the clocks and the sco
 the board all go. The board takes the window: its height or its width, whichever is less (`fitZen` in
 `src/page/14-input.js`). Two small buttons stay in the window's upper right corner, beside the board where there is
 room and above it otherwise. Rules, or the key R, shows what the rules did on the last turn: the banner, on the right
-under the buttons; R again or the next click on the board puts it away. Exit, or Esc, brings the page back. A count
+under the buttons; R again or the next click on the board puts it away. Exit, or Esc, brings the page back. In
+assisted mode a third button, Ask coach, stands beside them; the coach's answer shows where the banner does. A count
 and the end of the game bring it back too. In zen mode there is no button to pass: the key P passes, as always when
 the board has the keyboard. The browser tests run with the option off, except the test of zen mode.
 
