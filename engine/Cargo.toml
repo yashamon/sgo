@@ -6,6 +6,18 @@ license = "AGPL-3.0-only"
 description = "The SGo engine of the app: rules, scoring, playouts, the Monte Carlo agents and the search of the nets"
 
 # no dependencies: the crate builds offline, and to WebAssembly with `cargo build --release --target wasm32-unknown-unknown`
+[features]
+# the trainer's engine (the fast position, its random numbers, life and checkmate): off in the app's WebAssembly build
+trainer = []
+
+[[test]]
+name = "fast"
+required-features = ["trainer"]
+
+[[test]]
+name = "cpp_ref"
+required-features = ["trainer"]
+
 [lib]
 crate-type = ["cdylib", "rlib"]
 

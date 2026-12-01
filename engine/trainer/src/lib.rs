@@ -1,0 +1,761 @@
+//! sgoz: the engine of the self-play trainer (Documents/SGo/sgoz, Python and PyTorch), on the app's engine.
+//!
+//! A pool runs many games at once. Each game's tree search stops whenever it needs the net, and the requests of all
+//! games are handed to Python in one batch per net (sz_pending / sz_feed); the Monte Carlo agents and the random
+//! playouts run here. The search is the decoupled PUCT of the trainer (simultaneous moves: per-player statistics at
+//! each node, joint-action children), with KataGo's additions (Wu 2019): playout cap randomization, first-play
+//! urgency reduction, root Dirichlet noise scaled to the number of legal moves, a decaying move temperature, and an
+//! ownership target with every sample.
+//!
+//! A port of the C++ trainer (sgoz.cpp), step by step and draw by draw: a seed gives the same games and the same
+//! samples (against the C++ built without contracting multiply-adds). The C interface is the same, so the Python
+//! side (sgoz/lib.py) only builds this library instead. Not ported: the entanglement statistics
+//! (sz_stat_branches; their columns of sz_gstats read -1), a paper experiment that stays with the C++ engine.
+//!
+//! Threads: sz_step, sz_pending_features and sz_feed run the games on threads, each game with its own scratch.
+//! Values are Black's: +1 Black wins. Moves: 0..N-1 points, N = pass. One pool at a time per process.
+
+// the code keeps the shape of the C++ it was ported from, line by line, so that the two can be compared; the C
+// interface takes the pointers Python hands it
+#![allow(clippy::needless_range_loop, clippy::suspicious_else_formatting, clippy::possible_missing_else, clippy::too_many_arguments, clippy::missing_safety_doc)]
+
+use sgo_engine::fast::{mix64, Fast, Geo, GoGame, GoOpts, Pos, SGame, MAXC};
+use sgo_engine::mt::{Gamma, Mt64};
+use sgo_engine::rules::{B, CLAUSE, DECO, EMPTY, ORPHAN, R, W};
+use std::collections::{HashMap, HashSet};
+use std::sync::atomic::{AtomicBool, AtomicI32, AtomicUsize, Ordering};
+use std::sync::{Condvar, Mutex, OnceLock};
+
+// ---------- the settings (sz_config and the setters) ----------
+#[derive(Clone)]
+struct Cfg {
+    n: usize, nn: usize, na: usize, place: i32, orphan: bool, eyedef: bool, cap: i32,
+    game: i32, komi: f64, ko: bool, clause: bool, deco: bool, mate: bool, mate_every: i32, mate_tree: bool, open_sample: i32,
+}
+impl Cfg {
+    fn flags(&self) -> i32 { self.place | if self.orphan { ORPHAN } else { 0 } | if self.clause { CLAUSE } else { 0 } | if self.deco { DECO } else { 0 } }
+    fn fast(&self) -> Fast { Fast::new(self.n, self.flags(), self.eyedef) }
+    fn go(&self) -> GoOpts { GoOpts { ko: self.ko, komi: self.komi, cap: self.cap } }
+}
+static CFG: Mutex<Option<Cfg>> = Mutex::new(None);
+static THREADS: AtomicUsize = AtomicUsize::new(0);
+static ENT: AtomicBool = AtomicBool::new(false);
+fn cfg() -> Cfg { CFG.lock().unwrap().clone().expect("sz_config first") }
+fn with_cfg(f: impl FnOnce(&mut Cfg)) { let mut c = CFG.lock().unwrap(); f(c.as_mut().expect("sz_config first")); }
+
+// ---------- features ----------
+const FS1_C: usize = 22;
+const FS2_C: usize = 15;
+fn nplanes(fs: i32) -> usize { match fs { 0 => 8, 1 => FS1_C, _ => FS2_C } }
+/// The liberties of each chain (by its representative): the empty points next to it.
+fn lib_counts(geo: &Geo, p: &Pos, lib: &mut Vec<i32>) {
+    lib.clear(); lib.resize(geo.nn, 0);
+    for e in 0..geo.nn {
+        if p.k[e] != EMPTY { continue; }
+        let mut seen = [0i16; 4]; let mut ns = 0;
+        for &q in geo.nbrs(e) {
+            let q = q as usize; if p.k[q] == EMPTY { continue; }
+            let r = p.cid[q];
+            if !seen[..ns].contains(&r) { seen[ns] = r; ns += 1; lib[r as usize] += 1; }
+        }
+    }
+}
+/// 0 black, 1 white, 2 q, 3 empty, 4-6 b/w/q placed last turn, 7-9 two turns ago, 10-12 three turns ago, 13/14 b/w
+/// chains with no liberty, 15/16 with one, 17/18 with two, 19 q chains with at most one, 20 ones, 21 turn / cap.
+/// Feature set 0: the 8 planes of the first nets (g1..g35).
+fn features(c: &Cfg, geo: &Geo, g: &SGame, fs: i32, x: &mut [f32]) {
+    let n = geo.nn; let t = g.next; let (k, s) = (&g.p.k, &g.p.s);
+    x[..nplanes(fs) * n].fill(0.0);
+    if fs == 0 {
+        for p in 0..n {
+            let (kp, st) = (k[p], s[p] as i32);
+            if kp == B { x[p] = 1.0; } if kp == W { x[n + p] = 1.0; } if kp == R { x[2 * n + p] = 1.0; }
+            if kp == B && st == t - 1 { x[3 * n + p] = 1.0; } if kp == W && st == t - 1 { x[4 * n + p] = 1.0; } if kp == R && st == t - 1 { x[5 * n + p] = 1.0; }
+            if kp == EMPTY { x[6 * n + p] = 1.0; } x[7 * n + p] = 1.0;
+        }
+        return;
+    }
+    let mut lib = Vec::new(); lib_counts(geo, &g.p, &mut lib);
+    let tf = t as f32 / c.cap as f32;
+    for p in 0..n {
+        let (kp, st) = (k[p], s[p] as i32);
+        if kp == EMPTY { x[3 * n + p] = 1.0; }
+        else {
+            let ki = if kp == B { 0 } else if kp == W { 1 } else { 2 };
+            x[ki * n + p] = 1.0;
+            for ago in 1..=3i32 { if st == t - ago { x[(4 + 3 * (ago as usize - 1) + ki) * n + p] = 1.0; } }
+            let l = lib[g.p.cid[p] as usize];
+            if ki < 2 { if l == 0 { x[(13 + ki) * n + p] = 1.0; } else if l == 1 { x[(15 + ki) * n + p] = 1.0; } else if l == 2 { x[(17 + ki) * n + p] = 1.0; } }
+            else if l <= 1 { x[19 * n + p] = 1.0; }
+        }
+        x[20 * n + p] = 1.0; x[21 * n + p] = tf;
+    }
+}
+/// The final owner: +1 a black stone or an empty region touching black only, -1 likewise white, 0 otherwise.
+fn ownership(geo: &Geo, k: &[i8], own: &mut [f32]) {
+    let n = geo.nn; let mut reg = vec![-1i32; n]; let mut st: Vec<usize> = Vec::new();
+    for p in 0..n { own[p] = if k[p] == B { 1.0 } else if k[p] == W { -1.0 } else { 0.0 }; }
+    for p in 0..n {
+        if k[p] != EMPTY || reg[p] >= 0 { continue; }
+        let mut cells = Vec::new(); let (mut tb, mut tw) = (false, false); st.clear(); st.push(p); reg[p] = p as i32;
+        while let Some(u) = st.pop() {
+            cells.push(u);
+            for &q in geo.nbrs(u) { let q = q as usize; let kq = k[q];
+                if kq == EMPTY { if reg[q] < 0 { reg[q] = p as i32; st.push(q); } } else if kq == B { tb = true; } else if kq == W { tw = true; } }
+        }
+        let v = if tb && !tw { 1.0 } else if tw && !tb { -1.0 } else { 0.0 };
+        for &u in &cells { own[u] = v; }
+    }
+}
+
+// ---------- the search ----------
+#[derive(Clone, Copy, Default)]
+struct Params { cpuct: f32, fpu: f32, mix: f32 }
+struct Node {
+    g: SGame, terminal: bool, expanded: bool, value: f32,
+    legal: Vec<i16>, p: [Vec<f32>; 2], w: [Vec<f32>; 2], nc: [Vec<i32>; 2], ntot: i32, child: HashMap<i32, usize>,
+}
+#[derive(Default)]
+struct Tree { nodes: Vec<Node>, root: usize, sims: i32, target: i32, noise: bool, path: Vec<[usize; 3]>, pending: i32 }
+
+impl Tree {
+    fn reset(&mut self, c: &Cfg, f: &mut Fast, g: &SGame, target: i32, noise: bool) {
+        self.nodes.clear(); self.nodes.reserve(target as usize + 2);
+        self.root = self.new_node(c, f, g.clone()); self.sims = 0; self.target = target; self.noise = noise; self.path.clear(); self.pending = -1;
+    }
+    fn new_node(&mut self, c: &Cfg, f: &mut Fast, g: SGame) -> usize {
+        let mut terminal = g.ended || g.next > c.cap; let mut value = 0.0f32;
+        if terminal { let m = f.margin(&g.p.k); value = if m > 0 { 1.0 } else if m < 0 { -1.0 } else { 0.0 }; }
+        else if c.mate && c.mate_tree && (g.next - 1) % c.mate_every == 0 {
+            if let Some((by, _)) = f.mate_check(c.cap, &g) { terminal = true; value = if by == B { 1.0 } else { -1.0 }; }
+        }
+        self.nodes.push(Node { g, terminal, expanded: false, value, legal: Vec::new(), p: [Vec::new(), Vec::new()], w: [Vec::new(), Vec::new()], nc: [Vec::new(), Vec::new()], ntot: 0, child: HashMap::new() });
+        self.nodes.len() - 1
+    }
+    fn select(&self, nd: &Node, c: usize, pr: &Params, at_root: bool) -> usize {
+        let l = nd.legal.len(); let sq = (nd.ntot as f32 + 1.0).sqrt(); let mut best = -1e30f32; let mut bi = 0;
+        let (mut sw, mut pexp) = (0f32, 0f32);
+        for i in 0..l { sw += nd.w[c][i]; if nd.nc[c][i] != 0 { pexp += nd.p[c][i]; } }
+        let parent = if nd.ntot != 0 { sw / nd.ntot as f32 } else if c == 0 { nd.value } else { -nd.value };
+        let fpu = parent - if at_root && self.noise { 0.0 } else { pr.fpu * pexp.sqrt() };
+        for i in 0..l {
+            let q = if nd.nc[c][i] != 0 { nd.w[c][i] / nd.nc[c][i] as f32 } else { fpu };
+            let s = q + pr.cpuct * nd.p[c][i] * sq / (1 + nd.nc[c][i]) as f32;
+            if s > best { best = s; bi = i; }
+        }
+        bi
+    }
+    /// Descends until the net is needed (true, `pending` set) or a simulation completed (false).
+    fn descend(&mut self, c: &Cfg, f: &mut Fast, pr: &Params) -> bool {
+        self.path.clear(); let mut ni = self.root;
+        loop {
+            if self.nodes[ni].terminal { let v = self.nodes[ni].value; self.backup(v); return false; }
+            if !self.nodes[ni].expanded { self.pending = ni as i32; return true; }
+            let nd = &self.nodes[ni];
+            let ib = self.select(nd, 0, pr, ni == self.root); let iw = self.select(nd, 1, pr, ni == self.root);
+            let key = (ib * nd.legal.len() + iw) as i32;
+            self.path.push([ni, ib, iw]);
+            match nd.child.get(&key) {
+                Some(&ci) => ni = ci,
+                None => {
+                    let mut g2 = nd.g.clone(); let (mb, mw) = (nd.legal[ib] as i32, nd.legal[iw] as i32); let nn = c.nn as i32;
+                    f.sgo_turn(c.cap, &mut g2, if mb == nn { -1 } else { mb }, if mw == nn { -1 } else { mw });
+                    let ci = self.new_node(c, f, g2); self.nodes[ni].child.insert(key, ci); ni = ci;
+                }
+            }
+        }
+    }
+    fn backup(&mut self, v: f32) {
+        for s in &self.path { let nd = &mut self.nodes[s[0]]; nd.nc[0][s[1]] += 1; nd.w[0][s[1]] += v; nd.nc[1][s[2]] += 1; nd.w[1][s[2]] -= v; nd.ntot += 1; }
+        self.sims += 1;
+    }
+    /// The net's answer for the pending node: logits (Black's, White's, NA each) and Black's value.
+    fn expand(&mut self, c: &Cfg, f: &mut Fast, lb: &[f32], lw: &[f32], v0: f32, pr: &Params, rng: &mut Mt64) {
+        let pi = self.pending as usize; let is_root = pi == self.root; let noise = self.noise;
+        let nn = c.nn;
+        let mut v = v0;
+        let nd = &mut self.nodes[pi];
+        nd.legal.clear(); for p in 0..nn { if nd.g.p.k[p] == EMPTY { nd.legal.push(p as i16); } } nd.legal.push(nn as i16);
+        let l = nd.legal.len();
+        if pr.mix > 0.0 { let m = f.sgo_playout(c.cap, &nd.g, rng); let z = if m > 0 { 1.0f32 } else if m < 0 { -1.0 } else { 0.0 }; v = (1.0 - pr.mix) * v + pr.mix * z; }
+        nd.value = v;
+        for cc in 0..2 {
+            let lg = if cc == 0 { lb } else { lw };
+            nd.p[cc].clear(); nd.p[cc].resize(l, 0.0); nd.w[cc].clear(); nd.w[cc].resize(l, 0.0); nd.nc[cc].clear(); nd.nc[cc].resize(l, 0);
+            let mut mx = -1e30f32; for i in 0..l { let x = lg[nd.legal[i] as usize]; if mx < x { mx = x; } }
+            let mut s = 0f32; for i in 0..l { nd.p[cc][i] = (lg[nd.legal[i] as usize] - mx).exp(); s += nd.p[cc][i]; }
+            for i in 0..l { nd.p[cc][i] /= s; }
+        }
+        if is_root && noise { // Dirichlet noise, alpha = 0.03 * 361 / |legal| (AlphaZero's Go value scaled to the legal moves, as KataGo)
+            let mut gd = Gamma::new(10.83f32 / l as f32); let mut r = Mt64::new(rng.next_u64());
+            for cc in 0..2 {
+                let mut d = vec![0f32; l]; let mut s = 0f32;
+                for i in 0..l { d[i] = gd.sample(&mut r); s += d[i]; }
+                if s > 0.0 { for i in 0..l { nd.p[cc][i] = 0.75f32 * nd.p[cc][i] + 0.25f32 * d[i] / s; } }
+            }
+        }
+        nd.expanded = true; self.pending = -1;
+        self.backup(v);
+    }
+    /// The visit shares at the root over all NA moves.
+    fn policy(&self, na: usize, pb: &mut [f32], pw: &mut [f32]) {
+        let nd = &self.nodes[self.root]; pb[..na].fill(0.0); pw[..na].fill(0.0);
+        let t = nd.ntot.max(1) as f32;
+        for i in 0..nd.legal.len() { pb[nd.legal[i] as usize] = nd.nc[0][i] as f32 / t; pw[nd.legal[i] as usize] = nd.nc[1][i] as f32 / t; }
+    }
+}
+
+// ---------- Go: positional superko in the games, simple ko inside the search and the playouts ----------
+/// Go features: 0 black, 1 white, 2 empty, 3 the last move, 4 the move before, 5 the simple-ko point, 6/7 b/w chains
+/// with one liberty, 8/9 with two, 10/11 with three, 12 black to move, 13 ones, 14 ply / cap.
+#[derive(Clone)]
+struct GState { g: GoGame, last1: i32, last2: i32 }
+impl GState { fn new(nn: usize) -> GState { GState { g: GoGame::new(nn), last1: -1, last2: -1 } } }
+fn go_apply(c: &Cfg, f: &mut Fast, s: &mut GState, m: i32) {
+    s.last2 = s.last1; s.last1 = m;
+    f.go_turn(c.go(), &mut s.g, if m < 0 || m == c.nn as i32 { -1 } else { m });
+}
+fn features_go(c: &Cfg, geo: &Geo, s: &GState, x: &mut [f32]) {
+    let n = geo.nn; x[..FS2_C * n].fill(0.0);
+    let mut lib = Vec::new(); lib_counts(geo, &s.g.p, &mut lib); let tf = s.g.turns as f32 / c.cap as f32;
+    for p in 0..n {
+        let k = s.g.p.k[p];
+        if k == EMPTY { x[2 * n + p] = 1.0; }
+        else { let ki = if k == B { 0 } else { 1 }; x[ki * n + p] = 1.0; let l = lib[s.g.p.cid[p] as usize]; if (1..=3).contains(&l) { x[(6 + 2 * (l as usize - 1) + ki) * n + p] = 1.0; } }
+        if s.g.to_move == B { x[12 * n + p] = 1.0; } x[13 * n + p] = 1.0; x[14 * n + p] = tf;
+    }
+    if s.last1 >= 0 && (s.last1 as usize) < n { x[3 * n + s.last1 as usize] = 1.0; }
+    if s.last2 >= 0 && (s.last2 as usize) < n { x[4 * n + s.last2 as usize] = 1.0; }
+    if s.g.ko >= 0 { x[5 * n + s.g.ko as usize] = 1.0; }
+}
+fn go_z(c: &Cfg, f: &mut Fast, k: &[i8]) -> f32 { let m = f.go_margin_b(c.go(), k); if m > 0.0 { 1.0 } else if m < 0.0 { -1.0 } else { 0.0 } }
+/// The moves a net may choose: the playout move set and the pass; at the root of a game also no position seen before.
+fn go_legal(c: &Cfg, f: &mut Fast, s: &GState, out: &mut Vec<i16>, hist: Option<&HashSet<u64>>) {
+    let mut mv = Vec::new(); f.policy_moves(&s.g.p, s.g.to_move, s.g.ko, &mut mv); out.clear();
+    for &m in &mv {
+        if let Some(h) = hist { let mut t = s.clone(); go_apply(c, f, &mut t, m); if h.contains(&t.g.p.hash) { continue; } }
+        out.push(m as i16);
+    }
+    out.push(c.nn as i16);
+}
+struct GNode { s: GState, terminal: bool, expanded: bool, value: f32, legal: Vec<i16>, p: Vec<f32>, w: Vec<f32>, nc: Vec<i32>, ntot: i32, child: HashMap<i32, usize> }
+#[derive(Default)]
+struct GoTree { nodes: Vec<GNode>, root: usize, sims: i32, target: i32, noise: bool, path: Vec<[usize; 2]>, pending: i32 }
+impl GoTree {
+    fn reset(&mut self, c: &Cfg, f: &mut Fast, st: &GState, target: i32, noise: bool) {
+        self.nodes.clear(); self.nodes.reserve(target as usize + 2);
+        self.root = self.new_node(c, f, st.clone()); self.sims = 0; self.target = target; self.noise = noise; self.path.clear(); self.pending = -1;
+    }
+    fn new_node(&mut self, c: &Cfg, f: &mut Fast, s: GState) -> usize {
+        let terminal = s.g.ended; let value = if terminal { go_z(c, f, &s.g.p.k) } else { 0.0 };
+        self.nodes.push(GNode { s, terminal, expanded: false, value, legal: Vec::new(), p: Vec::new(), w: Vec::new(), nc: Vec::new(), ntot: 0, child: HashMap::new() });
+        self.nodes.len() - 1
+    }
+    fn select(&self, nd: &GNode, pr: &Params, at_root: bool) -> usize {
+        let sign = if nd.s.g.to_move == B { 1.0f32 } else { -1.0 }; let l = nd.legal.len(); let sq = (nd.ntot as f32 + 1.0).sqrt();
+        let mut best = -1e30f32; let mut bi = 0; let (mut sw, mut pexp) = (0f32, 0f32);
+        for i in 0..l { sw += nd.w[i]; if nd.nc[i] != 0 { pexp += nd.p[i]; } }
+        let parent = sign * if nd.ntot != 0 { sw / nd.ntot as f32 } else { nd.value };
+        let fpu = parent - if at_root && self.noise { 0.0 } else { pr.fpu * pexp.sqrt() };
+        for i in 0..l {
+            let q = if nd.nc[i] != 0 { sign * nd.w[i] / nd.nc[i] as f32 } else { fpu };
+            let sc = q + pr.cpuct * nd.p[i] * sq / (1 + nd.nc[i]) as f32;
+            if sc > best { best = sc; bi = i; }
+        }
+        bi
+    }
+    fn descend(&mut self, c: &Cfg, f: &mut Fast, pr: &Params) -> bool {
+        self.path.clear(); let mut ni = self.root;
+        loop {
+            if self.nodes[ni].terminal { let v = self.nodes[ni].value; self.backup(v); return false; }
+            if !self.nodes[ni].expanded { self.pending = ni as i32; return true; }
+            let i = self.select(&self.nodes[ni], pr, ni == self.root); self.path.push([ni, i]);
+            match self.nodes[ni].child.get(&(i as i32)) {
+                Some(&ci) => ni = ci,
+                None => { let mut t = self.nodes[ni].s.clone(); let m = self.nodes[ni].legal[i] as i32; go_apply(c, f, &mut t, m); let ci = self.new_node(c, f, t); self.nodes[ni].child.insert(i as i32, ci); ni = ci; }
+            }
+        }
+    }
+    fn backup(&mut self, v: f32) {
+        for q in &self.path { let nd = &mut self.nodes[q[0]]; nd.w[q[1]] += v; nd.nc[q[1]] += 1; nd.ntot += 1; }
+        self.sims += 1;
+    }
+    #[allow(clippy::too_many_arguments)]
+    fn expand(&mut self, c: &Cfg, f: &mut Fast, lb: &[f32], lw: &[f32], v0: f32, pr: &Params, rng: &mut Mt64, hist: &HashSet<u64>) {
+        let pi = self.pending as usize; let is_root = pi == self.root; let noise = self.noise; let mut v = v0;
+        let st = self.nodes[pi].s.clone();
+        let mut legal = Vec::new(); go_legal(c, f, &st, &mut legal, if is_root { Some(hist) } else { None });
+        let l = legal.len();
+        if pr.mix > 0.0 { let m = f.go_playout(c.go(), &st.g, rng); let z = if m > 0.0 { 1.0f32 } else if m < 0.0 { -1.0 } else { 0.0 }; v = (1.0 - pr.mix) * v + pr.mix * z; }
+        let nd = &mut self.nodes[pi];
+        nd.legal = legal; nd.value = v; let lg = if nd.s.g.to_move == B { lb } else { lw };
+        nd.p = vec![0.0; l]; nd.w = vec![0.0; l]; nd.nc = vec![0; l];
+        let mut mx = -1e30f32; for i in 0..l { let x = lg[nd.legal[i] as usize]; if mx < x { mx = x; } }
+        let mut sm = 0f32; for i in 0..l { nd.p[i] = (lg[nd.legal[i] as usize] - mx).exp(); sm += nd.p[i]; } for i in 0..l { nd.p[i] /= sm; }
+        if is_root && noise {
+            let mut gd = Gamma::new(10.83f32 / l as f32); let mut r = Mt64::new(rng.next_u64()); let mut d = vec![0f32; l]; let mut t = 0f32;
+            for i in 0..l { d[i] = gd.sample(&mut r); t += d[i]; }
+            if t > 0.0 { for i in 0..l { nd.p[i] = 0.75f32 * nd.p[i] + 0.25f32 * d[i] / t; } }
+        }
+        nd.expanded = true; self.pending = -1; self.backup(v);
+    }
+    fn policy(&self, na: usize, pol: &mut [f32]) {
+        let nd = &self.nodes[self.root]; pol[..na].fill(0.0); let t = nd.ntot.max(1) as f32;
+        for i in 0..nd.legal.len() { pol[nd.legal[i] as usize] = nd.nc[i] as f32 / t; }
+    }
+}
+
+// ---------- players, games, the pool ----------
+#[derive(Clone, Copy, Default)]
+struct Player { kind: i32, net: i32, fs: i32, sims: i32, budget: i32, pr: Params } // kind 0 net, 1 Monte Carlo
+struct Sample { x: Vec<u8>, tf: f32, pb: Vec<f32>, pw: Vec<f32> }
+struct Slot {
+    active: bool, game: i32, g: SGame, tree: Tree, phase: i32, // self-play: 0 search; arena: 0 Black's search, 1 White's
+    mb: i32, mw: i32, full: bool, recs: Vec<Sample>, seen: HashSet<u64>,
+    mate: i8, mate_k: [i8; MAXC], // checkmate: the player whose count won (0: none), the board after the count
+    rng: Mt64,
+    qc: i32, peak: i32, peak_inner: i32, // q-stones created in the game's turns, the largest recursion depth of a turn, the most removing reductions in a stage
+    gs: GState, gt: GoTree, hist: HashSet<u64>, // Go: the game, its tree, the positions so far (superko)
+    f: Fast,
+}
+#[derive(Default)]
+struct Out {
+    x: Vec<u8>, tf: Vec<f32>, pb: Vec<f32>, pw: Vec<f32>, z: Vec<f32>, own: Vec<f32>, margin: Vec<f32>, n: i32,
+    res: Vec<i32>, mates: [i64; 2], mate_nets: [i64; 2], gst: Vec<i32>, finished: i32,
+}
+pub struct Pool {
+    mode: i32, games: i32, seed: u64, c: Cfg, geo: Geo,
+    slf: Player, sims_full: i32, sims_fast: i32, p_full: f32, temp_hi: f32, temp_lo: f32, temp_half: f32,
+    pl: [Player; 2], // pl[0] = A, pl[1] = B; each game's colors are drawn from the seed (a_black_of)
+    slots: Vec<Mutex<Slot>>, started: AtomicI32, out: Mutex<Out>, pend: Vec<Vec<usize>>,
+}
+
+const GST: usize = 10;
+/// A display repeats when its kinds repeat (the stamps differ on every turn).
+fn kinds_hash(k: &[i8], n: usize) -> u64 { let mut h = 1469598103934665603u64; for i in 0..n { h = mix64(h ^ ((k[i] as u64) << 8 | i as u64)); } h }
+/// Arena: does A play Black in this game.
+fn a_black_of(p: &Pool, game: i32) -> bool { (mix64(p.seed.wrapping_mul(0x9E37_79B9_7F4A_7C15).wrapping_add(game as u64).wrapping_add(1)) >> 41) & 1 != 0 }
+fn player_of(p: &Pool, game: i32, color: i32) -> Player { // color 0 Black, 1 White
+    if p.mode == 0 { return p.slf; }
+    let ab = a_black_of(p, game); p.pl[if (color == 0) == ab { 0 } else { 1 }]
+}
+fn temperature(p: &Pool, turn: i32) -> f32 { p.temp_lo + (p.temp_hi - p.temp_lo) * 0.5f32.powf((turn - 1) as f32 / p.temp_half) }
+fn sample_t(pol: &[f32], na: usize, t: f32, rng: &mut Mt64) -> i32 {
+    let nn = na as i32 - 1;
+    let mut w = [0f64; MAXC + 1]; let mut s = 0f64;
+    for a in 0..na { w[a] = if pol[a] > 0.0 { (pol[a] as f64).powf(1.0 / t as f64) } else { 0.0 }; s += w[a]; }
+    if s <= 0.0 { return nn; }
+    let u = (rng.next_u64() % 1000000007u64) as f64 / 1000000007.0 * s; let mut acc = 0f64;
+    for a in 0..na { acc += w[a]; if u < acc { return a as i32; } }
+    nn
+}
+fn argmax_pol(pol: &[f32], na: usize, rng: &mut Mt64) -> i32 {
+    let mut best = -1f32; let mut bi = na as i32 - 1;
+    for a in 0..na { if pol[a] > best + 1e-9f32 || ((pol[a] - best).abs() <= 1e-9f32 && rng.below(2) != 0) { best = pol[a]; bi = a as i32; } }
+    bi
+}
+
+impl Pool {
+    fn start_game(&self, s: &mut Slot) -> bool {
+        let gi = match self.started.fetch_update(Ordering::SeqCst, Ordering::SeqCst, |v| if v < self.games { Some(v + 1) } else { None }) { Ok(v) => v, Err(_) => return false };
+        s.active = true; s.game = gi; s.mate = 0; s.qc = 0; s.peak = 0; s.peak_inner = 0; s.g = SGame::new(self.c.nn); s.phase = 0; s.recs.clear(); s.seen.clear();
+        s.rng = Mt64::new(mix64(self.seed.wrapping_mul(1000003).wrapping_add(17).wrapping_add(7919u64.wrapping_mul(s.game as u64))));
+        if self.c.game == 1 { s.gs = GState::new(self.c.nn); s.hist.clear(); s.hist.insert(s.gs.g.p.hash); }
+        true
+    }
+    fn mover_of(s: &Slot) -> i32 { if s.gs.g.to_move == B { 0 } else { 1 } }
+    fn begin_search(&self, s: &mut Slot) {
+        let c = &self.c;
+        if c.game == 1 {
+            if self.mode == 0 { s.full = s.rng.next_u64() % 10000 < (self.p_full * 10000.0) as u64; let st = s.gs.clone(); let t = if s.full { self.sims_full } else { self.sims_fast }; s.gt.reset(c, &mut s.f, &st, t, s.full); }
+            else { let pp = player_of(self, s.game, Pool::mover_of(s)); let st = s.gs.clone(); s.gt.reset(c, &mut s.f, &st, pp.sims, false); }
+            return;
+        }
+        if self.mode == 0 { s.full = s.rng.next_u64() % 10000 < (self.p_full * 10000.0) as u64; let t = if s.full { self.sims_full } else { self.sims_fast }; let full = s.full; s.tree.reset(c, &mut s.f, &s.g, t, full); }
+        else { let pp = player_of(self, s.game, s.phase); s.tree.reset(c, &mut s.f, &s.g, pp.sims, false); }
+    }
+    fn finish_game_go(&self, s: &mut Slot) {
+        let c = &self.c; let md = s.f.go_margin_b(c.go(), &s.gs.g.p.k); let z = if md > 0.0 { 1.0f32 } else if md < 0.0 { -1.0 } else { 0.0 }; let n = c.nn;
+        let ab = a_black_of(self, s.game);
+        let mut o = self.out.lock().unwrap();
+        if self.mode == 0 {
+            let mut own = vec![0f32; n]; ownership(&self.geo, &s.gs.g.p.k, &mut own);
+            for r in s.recs.drain(..) {
+                o.x.extend_from_slice(&r.x); o.tf.push(r.tf); o.pb.extend_from_slice(&r.pb); o.pw.extend_from_slice(&r.pw);
+                o.z.push(z); o.margin.push(md as f32); o.own.extend_from_slice(&own); o.n += 1;
+            }
+        } else { o.res.extend_from_slice(&[s.game, (2.0 * md).round() as i32, ab as i32, s.gs.g.turns]); }
+        o.gst.extend_from_slice(&[s.game, (2.0 * md).round() as i32, if self.mode == 0 { -1 } else { ab as i32 }, s.gs.g.turns, 0, 0, 0, 0, -1, -1]);
+        o.finished += 1;
+        drop(o);
+        s.active = false;
+    }
+    fn finish_game(&self, s: &mut Slot) {
+        if self.c.game == 1 { self.finish_game_go(s); return; }
+        let n = self.c.nn;
+        let fin: [i8; MAXC] = if s.mate != 0 { s.mate_k } else { s.g.p.k };
+        let m = s.f.margin(&fin); let z = if m > 0 { 1.0f32 } else if m < 0 { -1.0 } else { 0.0 };
+        let ab = a_black_of(self, s.game);
+        let mut o = self.out.lock().unwrap();
+        if s.mate != 0 { o.mates[if s.mate == B { 0 } else { 1 }] += 1; if self.mode == 1 { o.mate_nets[if (s.mate == B) == ab { 0 } else { 1 }] += 1; } }
+        if self.mode == 0 {
+            let mut own = vec![0f32; n]; ownership(&self.geo, &fin, &mut own);
+            for r in s.recs.drain(..) {
+                o.x.extend_from_slice(&r.x); o.tf.push(r.tf); o.pb.extend_from_slice(&r.pb); o.pw.extend_from_slice(&r.pw);
+                o.z.push(z); o.margin.push(m as f32); o.own.extend_from_slice(&own); o.n += 1;
+            }
+        } else { o.res.extend_from_slice(&[s.game, m, ab as i32, s.g.next - 1]); }
+        let qf = s.g.p.k[..n].iter().filter(|&&k| k == R).count() as i32;
+        o.gst.extend_from_slice(&[s.game, m, if self.mode == 0 { -1 } else { ab as i32 }, s.g.next - 1, s.qc, qf, s.peak, s.peak_inner, -1, -1]);
+        o.finished += 1;
+        drop(o);
+        s.active = false;
+    }
+    /// The moves are known: play the turn.
+    fn play_turn(&self, s: &mut Slot) {
+        let c = &self.c; let nn = c.nn as i32;
+        s.seen.insert(kinds_hash(&s.g.p.k, c.nn));
+        let q0 = s.f.qcreated;
+        let (m0, m1) = (if s.mb == nn { -1 } else { s.mb }, if s.mw == nn { -1 } else { s.mw });
+        s.f.sgo_turn(c.cap, &mut s.g, m0, m1);
+        s.qc += s.f.qcreated - q0; if s.f.depth > s.peak { s.peak = s.f.depth; } if s.f.inner > s.peak_inner { s.peak_inner = s.f.inner; }
+        if !s.g.ended && s.g.next <= c.cap && c.mate && (s.g.next - 1) % c.mate_every == 0 {
+            if let Some((by, r)) = s.f.mate_check(c.cap, &s.g) { s.mate = by; s.mate_k = r.k; }
+        }
+        if s.mate != 0 || s.g.ended || s.g.next > c.cap { self.finish_game(s); }
+        else { s.phase = 0; if self.mode == 0 { self.begin_search(s); } else { self.arena_move(s); } }
+    }
+    /// A finished search: choose the move(s).
+    fn search_done(&self, s: &mut Slot) {
+        let c = &self.c; let na = c.na;
+        let mut pb = [0f32; MAXC + 1]; let mut pw = [0f32; MAXC + 1]; s.tree.policy(na, &mut pb, &mut pw);
+        if self.mode == 0 {
+            if s.full {
+                let (cc, n) = (nplanes(1), c.nn); let mut x = vec![0f32; cc * n]; features(c, &self.geo, &s.g, 1, &mut x);
+                for q in 0..n { x[21 * n + q] = 0.0; } // the turn plane is rebuilt from tf
+                let r = Sample { x: x.iter().map(|&v| if v > 0.5 { 1u8 } else { 0 }).collect(), tf: s.g.next as f32 / c.cap as f32, pb: pb[..na].to_vec(), pw: pw[..na].to_vec() };
+                s.recs.push(r);
+            }
+            let t = temperature(self, s.g.next); s.mb = sample_t(&pb, na, t, &mut s.rng); s.mw = sample_t(&pw, na, t, &mut s.rng);
+            self.play_turn(s);
+        } else {
+            let repeat = s.seen.contains(&kinds_hash(&s.g.p.k, c.nn)); // a display seen before in this game: sample from the visits (breaks loops)
+            let open = s.g.next <= c.open_sample; // the opening of a varied ladder game
+            let pol = if s.phase == 0 { &pb } else { &pw };
+            let m = if repeat || open { sample_t(pol, na, 1.0, &mut s.rng) } else { argmax_pol(pol, na, &mut s.rng) };
+            if s.phase == 0 { s.mb = m; s.phase = 1; self.arena_move(s); } else { s.mw = m; self.play_turn(s); }
+        }
+    }
+    /// Arena: the player of the current phase moves: a net starts its search, a Monte Carlo agent moves at once.
+    fn arena_move(&self, s: &mut Slot) {
+        let c = &self.c;
+        while s.active {
+            let pp = player_of(self, s.game, s.phase);
+            if pp.kind == 0 { self.begin_search(s); return; }
+            let col = if s.phase == 0 { B } else { W };
+            let mut m = s.f.sgo_agent(c.cap, &s.g, col, pp.budget, &mut s.rng); if m < 0 { m = c.nn as i32; }
+            if s.phase == 0 { s.mb = m; s.phase = 1; continue; }
+            s.mw = m; self.play_turn(s); return;
+        }
+    }
+    fn go_play(&self, s: &mut Slot, m: i32) {
+        go_apply(&self.c, &mut s.f, &mut s.gs, m); s.hist.insert(s.gs.g.p.hash);
+        if s.gs.g.ended { self.finish_game(s); } else if self.mode == 0 { self.begin_search(s); } else { self.go_arena_move(s); }
+    }
+    fn go_arena_move(&self, s: &mut Slot) {
+        if !s.active { return; }
+        let pp = player_of(self, s.game, Pool::mover_of(s));
+        if pp.kind == 0 { self.begin_search(s); return; }
+        let m = s.f.go_agent(self.c.go(), &s.gs.g, pp.budget, &mut s.rng, Some(&s.hist));
+        self.go_play(s, if m < 0 { self.c.nn as i32 } else { m });
+    }
+    fn search_done_go(&self, s: &mut Slot) {
+        let c = &self.c; let na = c.na; let mut pol = [0f32; MAXC + 1]; s.gt.policy(na, &mut pol); let col = Pool::mover_of(s);
+        if self.mode == 0 {
+            if s.full {
+                let n = c.nn; let mut x = vec![0f32; FS2_C * n]; features_go(c, &self.geo, &s.gs, &mut x); for q in 0..n { x[14 * n + q] = 0.0; }
+                let mut r = Sample { x: x.iter().map(|&v| if v > 0.5 { 1u8 } else { 0 }).collect(), tf: s.gs.g.turns as f32 / c.cap as f32, pb: vec![0.0; na], pw: vec![0.0; na] };
+                if col == 0 { r.pb.copy_from_slice(&pol[..na]); } else { r.pw.copy_from_slice(&pol[..na]); }
+                s.recs.push(r);
+            }
+            let m = sample_t(&pol, na, temperature(self, s.gs.g.turns + 1), &mut s.rng); self.go_play(s, m);
+        } else {
+            let m = if s.gs.g.turns < 2 * c.open_sample { sample_t(&pol, na, 1.0, &mut s.rng) } else { argmax_pol(&pol, na, &mut s.rng) };
+            self.go_play(s, m);
+        }
+    }
+    /// One slot: advance its games to the next request for a net.
+    fn advance(&self, s: &mut Slot) {
+        if self.c.game == 1 {
+            loop {
+                if !s.active { if !self.start_game(s) { break; } if self.mode == 0 { self.begin_search(s); } else { self.go_arena_move(s); } continue; }
+                if s.gt.pending >= 0 { break; }
+                if s.gt.sims >= s.gt.target { self.search_done_go(s); continue; }
+                let pr = player_of(self, s.game, if self.mode == 0 { 0 } else { Pool::mover_of(s) }).pr;
+                if s.gt.descend(&self.c, &mut s.f, &pr) { break; }
+            }
+            return;
+        }
+        loop {
+            if !s.active { if !self.start_game(s) { break; } if self.mode == 0 { self.begin_search(s); } else { self.arena_move(s); } continue; }
+            if s.tree.pending >= 0 { break; }
+            if s.tree.sims >= s.tree.target { self.search_done(s); continue; }
+            let pr = player_of(self, s.game, if self.mode == 0 { 0 } else { s.phase }).pr;
+            if s.tree.descend(&self.c, &mut s.f, &pr) { break; } // waits for the net
+        }
+    }
+    fn waiting_net(&self, s: &Slot) -> Option<usize> {
+        if !s.active { return None; }
+        if self.c.game == 1 { if s.gt.pending >= 0 { return Some(player_of(self, s.game, if self.mode == 0 { 0 } else { Pool::mover_of(s) }).net as usize); } }
+        else if s.tree.pending >= 0 { return Some(player_of(self, s.game, if self.mode == 0 { 0 } else { s.phase }).net as usize); }
+        None
+    }
+}
+
+// ---------- the threads: a persistent set of workers (large stacks), the caller working too ----------
+struct Workers { st: Mutex<WState>, start: Condvar, done: Condvar, next: AtomicUsize }
+struct WState { epoch: u64, job: Option<(usize, usize)>, k: usize, want: usize, active: usize, spawned: usize }
+static WORKERS: OnceLock<Workers> = OnceLock::new();
+type Job<'a> = &'a (dyn Fn(usize) + Sync);
+fn workers() -> &'static Workers {
+    WORKERS.get_or_init(|| Workers { st: Mutex::new(WState { epoch: 0, job: None, k: 0, want: 0, active: 0, spawned: 0 }), start: Condvar::new(), done: Condvar::new(), next: AtomicUsize::new(0) })
+}
+fn worker_loop(id: usize) {
+    let w = workers(); let mut seen = 0u64;
+    loop {
+        let (job, k) = {
+            let mut st = w.st.lock().unwrap();
+            while st.epoch == seen || id >= st.want { if st.epoch != seen { seen = st.epoch; } st = w.start.wait(st).unwrap(); }
+            seen = st.epoch; (st.job.unwrap(), st.k)
+        };
+        // the job is the caller's closure; it outlives this use (par_for waits for every worker)
+        let f: Job = unsafe { std::mem::transmute::<(usize, usize), Job>(job) };
+        loop { let i = w.next.fetch_add(1, Ordering::SeqCst); if i >= k { break; } f(i); }
+        let mut st = w.st.lock().unwrap(); st.active -= 1; if st.active == 0 { w.done.notify_all(); }
+    }
+}
+/// Runs f(i) for i in 0..k on the pool's threads (dynamic scheduling, one index at a time).
+fn par_for(k: usize, f: impl Fn(usize) + Sync) {
+    let th = THREADS.load(Ordering::SeqCst);
+    let th = if th > 0 { th } else { std::thread::available_parallelism().map(|x| x.get()).unwrap_or(1) };
+    let th = th.min(k);
+    if th <= 1 { for i in 0..k { f(i); } return; }
+    let w = workers(); let fr: Job = &f;
+    {
+        let mut st = w.st.lock().unwrap();
+        while st.spawned < th - 1 { let id = st.spawned; std::thread::Builder::new().stack_size(64 << 20).spawn(move || worker_loop(id)).expect("a thread"); st.spawned += 1; }
+        w.next.store(0, Ordering::SeqCst);
+        st.job = Some(unsafe { std::mem::transmute::<Job, (usize, usize)>(fr) }); st.k = k; st.want = th - 1; st.active = th - 1; st.epoch += 1;
+        w.start.notify_all();
+    }
+    loop { let i = w.next.fetch_add(1, Ordering::SeqCst); if i >= k { break; } f(i); }
+    let mut st = w.st.lock().unwrap();
+    while st.active > 0 { st = w.done.wait(st).unwrap(); }
+    st.job = None;
+}
+
+fn new_slot(c: &Cfg) -> Slot {
+    Slot {
+        active: false, game: -1, g: SGame::new(c.nn), tree: Tree::default(), phase: 0, mb: -1, mw: -1, full: false, recs: Vec::new(), seen: HashSet::new(),
+        mate: 0, mate_k: [0; MAXC], rng: Mt64::new(1), qc: 0, peak: 0, peak_inner: 0,
+        gs: GState::new(c.nn), gt: GoTree::default(), hist: HashSet::new(), f: c.fast(),
+    }
+}
+fn new_pool(mode: i32, games: i32, slots: i32, seed: u64) -> Pool {
+    let c = cfg(); let geo = Geo::new(c.n);
+    let ns = slots.min(games).max(0) as usize;
+    Pool {
+        mode, games, seed, geo, slf: Player::default(), sims_full: 600, sims_fast: 100, p_full: 0.25, temp_hi: 0.8, temp_lo: 0.2, temp_half: 9.0,
+        pl: [Player::default(); 2], slots: (0..ns).map(|_| Mutex::new(new_slot(&c))).collect(), started: AtomicI32::new(0), out: Mutex::new(Out::default()), pend: vec![Vec::new(), Vec::new()], c,
+    }
+}
+
+// ---------- the C interface (the same as sgoz.cpp's) ----------
+/// Rules and board: side n, placement rule (4 = the paper's), orphan route (1 = rule D), eye defense in playouts, turn cap.
+#[no_mangle]
+pub extern "C" fn sz_config(n: i32, place: i32, orphan: i32, eyedef: i32, cap: i32) {
+    let n = n as usize; let mut g = CFG.lock().unwrap();
+    // as the C++: the game, the app's rules and the opening samples stay; the komi and the ko go back to SGo's
+    let (game, clause, deco, mate, me, mt, os) = match g.as_ref() { Some(c) => (c.game, c.clause, c.deco, c.mate, c.mate_every, c.mate_tree, c.open_sample), None => (0, false, false, false, 1, false, 0) };
+    *g = Some(Cfg { n, nn: n * n, na: n * n + 1, place, orphan: orphan != 0, eyedef: eyedef != 0, cap, game, komi: 0.0, ko: false, clause, deco, mate, mate_every: me, mate_tree: mt, open_sample: os });
+}
+#[no_mangle]
+pub extern "C" fn sz_nplanes(fs: i32) -> i32 { nplanes(fs) as i32 }
+/// The game: 0 SGo (default), 1 Go with komi.
+#[no_mangle]
+pub extern "C" fn sz_set_game(game: i32, komi: f64) { with_cfg(|c| { c.game = game; c.ko = game == 1; c.komi = if game == 1 { komi } else { 0.0 }; }); }
+#[no_mangle]
+pub extern "C" fn sz_game_fs() -> i32 { if cfg().game == 1 { 2 } else { 1 } }
+/// The planes the color swap inverts (Go: black to move); returns how many.
+#[no_mangle]
+pub unsafe extern "C" fn sz_swap_invert(inv: *mut i32) -> i32 { if cfg().game == 1 { *inv = 12; 1 } else { 0 } }
+/// The color swap of the features: perm[i] = the plane that plane i becomes.
+#[no_mangle]
+pub unsafe extern "C" fn sz_swap_perm(perm: *mut i32) {
+    let (k, pairs): (usize, &[(usize, usize)]) = if cfg().game == 1 { (FS2_C, &[(0, 1), (6, 7), (8, 9), (10, 11)]) } else { (FS1_C, &[(0, 1), (4, 5), (7, 8), (10, 11), (13, 14), (15, 16), (17, 18)]) };
+    let p = std::slice::from_raw_parts_mut(perm, k);
+    for (i, v) in p.iter_mut().enumerate() { *v = i as i32; }
+    for &(a, b) in pairs { p[a] = b as i32; p[b] = a as i32; }
+}
+#[no_mangle]
+#[allow(clippy::too_many_arguments)]
+pub extern "C" fn sz_selfplay(games: i32, slots: i32, seed: u64, sims_full: i32, sims_fast: i32, p_full: f32, cpuct: f32, fpu: f32, mix: f32) -> *mut Pool {
+    let mut p = new_pool(0, games, slots, seed);
+    p.sims_full = sims_full; p.sims_fast = sims_fast; p.p_full = p_full;
+    p.slf = Player { kind: 0, net: 0, fs: if p.c.game == 1 { 2 } else { 1 }, sims: 100, budget: 0, pr: Params { cpuct, fpu, mix } };
+    if p.c.game == 1 { p.temp_half = 18.0; } // Go: the half-life in plies (9 moves a side, as in SGo)
+    Box::into_raw(Box::new(p))
+}
+/// Arena: player = net (kind 0: net id, feature set, sims, mix) or Monte Carlo (kind 1: budget).
+#[no_mangle]
+#[allow(clippy::too_many_arguments)]
+pub extern "C" fn sz_arena(games: i32, slots: i32, seed: u64, ka: i32, net_a: i32, fs_a: i32, sims_a: i32, mix_a: f32, budget_a: i32,
+                           kb: i32, net_b: i32, fs_b: i32, sims_b: i32, mix_b: f32, budget_b: i32, cpuct: f32, fpu: f32) -> *mut Pool {
+    let mut p = new_pool(1, games, slots, seed);
+    p.pl[0] = Player { kind: ka, net: net_a, fs: fs_a, sims: sims_a, budget: budget_a, pr: Params { cpuct, fpu, mix: mix_a } };
+    p.pl[1] = Player { kind: kb, net: net_b, fs: fs_b, sims: sims_b, budget: budget_b, pr: Params { cpuct, fpu, mix: mix_b } };
+    Box::into_raw(Box::new(p))
+}
+#[no_mangle]
+pub unsafe extern "C" fn sz_free(p: *mut Pool) { if !p.is_null() { drop(Box::from_raw(p)); } }
+#[no_mangle]
+pub extern "C" fn sz_threads(n: i32) { if n > 0 { THREADS.store(n as usize, Ordering::SeqCst); } }
+/// Advances every game to its next request for a net; returns the number of games still running.
+#[no_mangle]
+pub unsafe extern "C" fn sz_step(p: *mut Pool) -> i32 {
+    let p = &mut *p;
+    for q in p.pend.iter_mut() { q.clear(); }
+    let s = p.slots.len();
+    { let pr: &Pool = p; par_for(s, |i| { let mut sl = pr.slots[i].lock().unwrap(); pr.advance(&mut sl); }); }
+    let mut running = 0;
+    for i in 0..s {
+        let sl = p.slots[i].lock().unwrap();
+        if !sl.active { continue; }
+        running += 1;
+        if let Some(net) = p.waiting_net(&sl) { drop(sl); p.pend[net].push(i); }
+    }
+    running
+}
+#[no_mangle]
+pub unsafe extern "C" fn sz_pending(p: *mut Pool, net: i32) -> i32 { let p = &*p; p.pend[net as usize].len() as i32 }
+#[no_mangle]
+pub unsafe extern "C" fn sz_pending_fs(p: *mut Pool, net: i32) -> i32 {
+    let p = &*p;
+    if p.c.game == 1 { return 2; }
+    if p.mode == 0 { p.slf.fs } else if p.pl[0].net == net && p.pl[0].kind == 0 { p.pl[0].fs } else { p.pl[1].fs }
+}
+/// The features of the requests for one net, in order: [count][planes][N].
+#[no_mangle]
+pub unsafe extern "C" fn sz_pending_features(p: *mut Pool, net: i32, out: *mut f32) {
+    let fs = sz_pending_fs(p, net); let p = &*p; let (cc, n) = (nplanes(fs), p.c.nn);
+    let list = &p.pend[net as usize]; let k = list.len();
+    let o = std::slice::from_raw_parts_mut(out, k * cc * n); let optr = o.as_mut_ptr() as usize;
+    par_for(k, |j| {
+        let sl = p.slots[list[j]].lock().unwrap();
+        let x = std::slice::from_raw_parts_mut((optr as *mut f32).add(j * cc * n), cc * n);
+        if p.c.game == 1 { features_go(&p.c, &p.geo, &sl.gt.nodes[sl.gt.pending as usize].s, x); }
+        else { features(&p.c, &p.geo, &sl.tree.nodes[sl.tree.pending as usize].g, fs, x); }
+    });
+}
+/// The net's answers, same order: logits [count][2][NA] (Black, White), values [count] (Black's, in [-1, 1]).
+#[no_mangle]
+pub unsafe extern "C" fn sz_feed(p: *mut Pool, net: i32, logits: *const f32, values: *const f32) {
+    let pm = &mut *p; let na = pm.c.na; let k = pm.pend[net as usize].len();
+    let lg = std::slice::from_raw_parts(logits, k * 2 * na); let vs = std::slice::from_raw_parts(values, k);
+    { let p: &Pool = pm; let list = &p.pend[net as usize];
+      par_for(k, |j| {
+          let mut guard = p.slots[list[j]].lock().unwrap(); let sl = &mut *guard;
+          let (lb, lw) = (&lg[j * 2 * na..j * 2 * na + na], &lg[j * 2 * na + na..(j + 1) * 2 * na]);
+          if p.c.game == 1 {
+              let pr = player_of(p, sl.game, if p.mode == 0 { 0 } else { Pool::mover_of(sl) }).pr;
+              sl.gt.expand(&p.c, &mut sl.f, lb, lw, vs[j], &pr, &mut sl.rng, &sl.hist);
+          } else {
+              let pr = player_of(p, sl.game, if p.mode == 0 { 0 } else { sl.phase }).pr;
+              sl.tree.expand(&p.c, &mut sl.f, lb, lw, vs[j], &pr, &mut sl.rng);
+          }
+      }); }
+    pm.pend[net as usize].clear();
+}
+#[no_mangle]
+pub unsafe extern "C" fn sz_finished(p: *mut Pool) -> i32 { let p = &*p; p.out.lock().unwrap().finished }
+#[no_mangle]
+pub unsafe extern "C" fn sz_samples(p: *mut Pool) -> i32 { let p = &*p; p.out.lock().unwrap().n }
+/// The self-play samples since the last call: x [n][planes][N] (0/1, the turn plane left 0), tf [n], pB/pW [n][NA],
+/// z [n], margin [n], own [n][N].
+#[no_mangle]
+pub unsafe extern "C" fn sz_take_samples(p: *mut Pool, x: *mut u8, tf: *mut f32, pb: *mut f32, pw: *mut f32, z: *mut f32, margin: *mut f32, own: *mut f32) {
+    let p = &*p; let mut o = p.out.lock().unwrap();
+    std::ptr::copy_nonoverlapping(o.tf.as_ptr(), tf, o.tf.len()); std::ptr::copy_nonoverlapping(o.x.as_ptr(), x, o.x.len());
+    std::ptr::copy_nonoverlapping(o.pb.as_ptr(), pb, o.pb.len()); std::ptr::copy_nonoverlapping(o.pw.as_ptr(), pw, o.pw.len());
+    std::ptr::copy_nonoverlapping(o.z.as_ptr(), z, o.z.len()); std::ptr::copy_nonoverlapping(o.margin.as_ptr(), margin, o.margin.len());
+    std::ptr::copy_nonoverlapping(o.own.as_ptr(), own, o.own.len());
+    o.x.clear(); o.tf.clear(); o.pb.clear(); o.pw.clear(); o.z.clear(); o.margin.clear(); o.own.clear(); o.n = 0;
+}
+/// Every finished game, GST ints each.
+#[no_mangle]
+pub unsafe extern "C" fn sz_gstats(p: *mut Pool, out: *mut i32) -> i32 { let p = &*p; let o = p.out.lock().unwrap(); std::ptr::copy_nonoverlapping(o.gst.as_ptr(), out, o.gst.len()); (o.gst.len() / GST) as i32 }
+#[no_mangle]
+pub extern "C" fn sz_gst_width() -> i32 { GST as i32 }
+/// The entanglement statistics are not kept here (the C++ engine keeps them): their columns read -1.
+#[no_mangle]
+pub extern "C" fn sz_stat_branches(on: i32) { ENT.store(on != 0, Ordering::SeqCst); }
+#[no_mangle]
+pub extern "C" fn sz_open_sample(k: i32) { with_cfg(|c| c.open_sample = k.max(0)); }
+/// The app's rules, off unless set: the suicide clause; the decoherence; checkmate (SGo only).
+#[no_mangle]
+pub extern "C" fn sz_set_clause(on: i32) { with_cfg(|c| c.clause = on != 0); }
+#[no_mangle]
+pub extern "C" fn sz_set_deco(on: i32) { with_cfg(|c| c.deco = on != 0); }
+#[no_mangle]
+pub extern "C" fn sz_set_mate(on: i32) { with_cfg(|c| c.mate = on != 0 && c.game != 1); }
+#[no_mangle]
+pub extern "C" fn sz_mate_where(every: i32, tree: i32) { with_cfg(|c| { c.mate_every = every.max(1); c.mate_tree = tree != 0; }); }
+#[no_mangle]
+pub unsafe extern "C" fn sz_matestats(p: *mut Pool, out: *mut i64) { let p = &*p; let o = p.out.lock().unwrap(); *out = o.mates[0]; *out.add(1) = o.mates[1]; }
+#[no_mangle]
+pub unsafe extern "C" fn sz_matenets(p: *mut Pool, out: *mut i64) { let p = &*p; let o = p.out.lock().unwrap(); *out = o.mate_nets[0]; *out.add(1) = o.mate_nets[1]; }
+#[no_mangle]
+pub unsafe extern "C" fn sz_results(p: *mut Pool, out: *mut i32) -> i32 { let p = &*p; let o = p.out.lock().unwrap(); std::ptr::copy_nonoverlapping(o.res.as_ptr(), out, o.res.len()); (o.res.len() / 4) as i32 }
+
+// tests. A position: kinds (0 empty, 1 black, 2 white, 3 q), every stamp 1, the next turn 2.
+fn test_game(c: &Cfg, f: &Fast, kinds: &[i8]) -> SGame {
+    let mut g = SGame::new(c.nn);
+    for i in 0..c.nn { if kinds[i] != 0 { g.p.place(&f.g, i, kinds[i], 1); } }
+    g.next = 2; g
+}
+/// The checkmate count by `attacker`, exact: out = the kinds after it, hows[5] = the zones closed / pair / search /
+/// budget / unclean; returns the attacker's margin.
+#[no_mangle]
+pub unsafe extern "C" fn sz_test_mate(kinds: *const i8, attacker: i32, out: *mut i8, hows: *mut i32) -> i32 {
+    let c = cfg(); let mut f = c.fast(); let g = test_game(&c, &f, std::slice::from_raw_parts(kinds, c.nn));
+    let mut hs = [0i32; 5]; let r = f.mate_count(c.cap, &g, attacker as i8, true, Some(&mut hs));
+    std::ptr::copy_nonoverlapping(r.k.as_ptr(), out, c.nn); std::ptr::copy_nonoverlapping(hs.as_ptr(), hows, 5);
+    r.margin
+}
+/// The largest alive set of `color`: out the points; returns their number.
+#[no_mangle]
+pub unsafe extern "C" fn sz_test_alive(kinds: *const i8, color: i32, out: *mut i32) -> i32 {
+    let c = cfg(); let f = c.fast(); let mut fs = Vec::new(); f.alive_set(std::slice::from_raw_parts(kinds, c.nn), color as i8, &mut fs);
+    let mut n = 0; for i in 0..c.nn { if fs[i] != 0 { *out.add(n) = i as i32; n += 1; } }
+    n as i32
+}
+/// One turn: out = the kinds after it.
+#[no_mangle]
+pub unsafe extern "C" fn sz_test_turn(kinds: *const i8, m0: i32, m1: i32, out: *mut i8) {
+    let c = cfg(); let mut f = c.fast(); let mut g = test_game(&c, &f, std::slice::from_raw_parts(kinds, c.nn));
+    f.sgo_turn(c.cap, &mut g, m0, m1); std::ptr::copy_nonoverlapping(g.p.k.as_ptr(), out, c.nn);
+}
+/// Turns from the empty board on the chain table and on the plain display, t = 1, 2, ...: out[(t - 1) * N + i] = the
+/// kinds after turn t (the chain table); returns 0, or the first turn at which the two differ.
+#[no_mangle]
+pub unsafe extern "C" fn sz_test_game(moves: *const i32, nturns: i32, out: *mut i8) -> i32 {
+    let c = cfg(); let mut f = c.fast(); let nn = c.nn; let mv = std::slice::from_raw_parts(moves, 2 * nturns as usize);
+    let mut p = Pos::new(nn); let mut e = sgo_engine::rules::Engine::new(c.n); let (mut k, mut s) = (vec![0i8; nn], vec![0i16; nn]);
+    for t in 1..=nturns {
+        let (m0, m1) = (mv[2 * (t as usize - 1)], mv[2 * (t as usize - 1) + 1]);
+        f.resolve_turn(&mut p, t, m0, m1); e.resolve_turn(&mut k, &mut s, t, m0, m1, c.flags());
+        for i in 0..nn { *out.add((t as usize - 1) * nn + i) = p.k[i]; }
+        for i in 0..nn { if p.k[i] != k[i] || (k[i] != 0 && p.s[i] != s[i]) { return t; } }
+    }
+    0
+}

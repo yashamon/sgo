@@ -1,0 +1,18 @@
+[package]
+name = "sgoz"
+version = "0.1.0"
+edition = "2021"
+license = "AGPL-3.0-only"
+description = "The self-play trainer's engine (Documents/SGo/sgoz) on the app's engine: the pool of games, the searches, the samples; called from Python through ctypes"
+
+# no dependencies but the app's engine: it builds offline
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+sgo-engine = { path = "..", features = ["trainer"] }
+
+[profile.release]
+opt-level = 3
+codegen-units = 1
+panic = "abort" # a bug stops the trainer loudly (a panic must not cross into Python)
