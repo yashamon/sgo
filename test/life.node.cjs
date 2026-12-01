@@ -4,12 +4,14 @@
 //    SgoLife.lean does), for both colors, with and without q-stones. So its stones are safe (SgoLife.alive_white_run).
 // 3. Random positions without q-stones where every group has a liberty, on 4x4 to 6x6: every black stone outside the
 //    set is captured by White alone (Black passing), by moves of the engine found by search (SgoSolo.safe_iff_alive).
-// 4. The puzzles (src/puzzles.js): the solution given solves it in the stated number of moves, no shorter one
+// 4. The puzzles (src/puzzles.js): the solution given solves it in the stated number of moves, no shorter one (a forced
+//    puzzle: forced in that many turns against White's best defense, a single key move, the main line as stored)
 //    exists (every sequence of fewer moves is tried), and the safe groups of a judge puzzle are the alive ones, the
 //    others being captured by the other side alone.
 const fs = require('fs'), path = require('path');
 const load = (f, name) => new Function(fs.readFileSync(path.join(__dirname, '..', 'src', f), 'utf8') + '\nreturn ' + name + ';')();
 const SGOW = load('engine_wasm.js', 'SGOW'), SGOL = load('life.js', 'SGOL'), SGOP = load('puzzles.js', 'SGOP');
+const SGOPS = load('puzsolve.js', 'SGOPS');
 const ENG = SGOW.createSync(fs.readFileSync(path.join(__dirname, '..', 'src', 'wasm', 'engine.wasm'))), PLACE = 4 | 16;
 let failed = 0;
 const ok = (c, what) => { if (!c) { failed++; console.log('FAIL  ' + what); } };
@@ -134,6 +136,18 @@ for (const P of SGOP) {
       const r = capturesAll(E, c === 1 ? k : swap(k), rest);
       ok(r === true, name + 'every stone of color ' + c + ' outside the alive set is captured by the other side alone');
     }
+    continue;
+  }
+  if (P.forced) { // White defends: the goal is forced in exactly `moves` turns, the key move is the only one, and the
+    // main line is the one White's best defense gives
+    const z = SGOPS.setup(E, P, SGOL), g0 = E.newGame(); g0.k.set(z.k);
+    ok(SGOPS.value(E, z, g0, P.moves) === P.moves, name + 'forced in ' + P.moves + ' turns, not fewer');
+    const f = SGOPS.firsts(E, z, g0, P.moves);
+    ok(f.length === 1 && f[0] === pt(n, P.sol[0]), name + 'the key move ' + P.sol[0] + ' is the only one');
+    let g = g0;
+    P.line.forEach(([b, w], j) => { const r = SGOPS.reply(E, z, g, pt(n, b), P.moves - j);
+      ok(r === (w === 'pass' ? -1 : pt(n, w)), name + 'turn ' + (j + 1) + ': White answers ' + b + ' with ' + w); g = SGOPS.step(E, g, pt(n, b), r); });
+    ok(SGOPS.goal(z, g.k, E.NBR), name + 'the main line reaches the goal');
     continue;
   }
   const marks = new Uint8Array(E.N); (P.mark || []).forEach((c) => SGOL.chain(k, E.NBR, pt(n, c)).forEach((p) => { marks[p] = 1; }));

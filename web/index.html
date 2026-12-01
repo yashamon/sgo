@@ -639,6 +639,7 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .glist { list-style: none; margin: 0; padding: 0; max-height: 280px; overflow-y: auto; border-top: 1px solid var(--line); }
 .glist li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; padding: 6px 4px; border-bottom: 1px solid var(--line); border-radius: 4px; }
 .glist li[aria-current="true"] { background: var(--accent-soft); }
+.glist li.puzsec { display: block; padding: 12px 4px 4px; font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .glist .gm { display: grid; min-width: 0; }
 .glist .res { font-size: 13px; font-weight: 600; }
 .glist .res.won { color: var(--fg); } .glist .res.lost, .glist .res.draw { color: var(--muted); } .glist .res.live { color: var(--accent); }
@@ -896,7 +897,7 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
   <section class="play" aria-label="Play">
     <button type="button" id="new-open" class="btn primary bigbtn" aria-haspopup="dialog">New game</button>
     <button type="button" id="train-open" class="btn widebtn" aria-expanded="false" aria-controls="train-sub">Training</button>
-    <div class="trainsub" id="train-sub" hidden><button type="button" id="train-sandbox" class="btn">Sandbox</button><button type="button" id="train-puzzles" class="btn" aria-haspopup="dialog" title="Life and death puzzles: you move alone, White only passes">Puzzles</button></div>
+    <div class="trainsub" id="train-sub" hidden><button type="button" id="train-sandbox" class="btn">Sandbox</button><button type="button" id="train-puzzles" class="btn" aria-haspopup="dialog" title="Life and death puzzles: beginner, White passes; intermediate, White defends">Puzzles</button></div>
     <button type="button" id="watch-open" class="btn widebtn" aria-haspopup="dialog" hidden>Watch a game</button>
     <p class="hint" id="on-status" aria-live="polite" hidden></p>
   </section>
@@ -1104,7 +1105,7 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 <dialog id="puzdlg" class="sheet newdlg" aria-labelledby="puzdlg-title">
   <div class="sheet-head"><h2 id="puzdlg-title">Puzzles</h2><button type="button" id="puzdlg-close" class="btn">Close</button></div>
   <div class="sheet-body setup">
-    <p class="hint">Life and death. You are Black and move alone: White only passes. A group is safe when the other side, moving alone, can never capture it. It is safe when it is alive: it has two holes, and every point of each hole is next to it.</p>
+    <p class="hint">Life and death. You are Black. In the beginner puzzles White only passes. In the intermediate ones White defends: he answers each move at the same moment, with his best move, so a move must work whatever he plays, the same point included. A group is safe when the other side, moving alone, can never capture it. It is safe when it is alive: it has two holes, and every point of each hole is next to it.</p>
     <ol class="glist" id="puz-list"></ol>
     <p class="hint" id="puz-note"></p>
   </div>
@@ -1706,12 +1707,14 @@ var SGOL = (function () {
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = SGOL;
 // The life and death puzzles of Training (src/page/08p-puzzles.js plays them; test/life.node.cjs checks every one).
-// The user is Black and moves alone: White only passes. Life is as src/life.js defines it.
+// Two levels. Beginner (no `forced`): the user is Black and moves alone: White only passes. Intermediate (`forced`):
+// White defends: he answers every move at the same moment with his best move (src/puzsolve.js, a search over the
+// points of `region`), under the site's rules. Life is as src/life.js defines it.
 //   rows: the position, from the top row down ('.' empty, B, W, q a q-stone)
 //   kind 'judge':   mark every safe group; safe: one point of each safe group (the answer)
-//   kind 'capture': capture the groups of the points in mark within `moves` moves
-//   kind 'live':    make the groups of the points in mark alive within `moves` moves; no mark: any black group
-//   sol: a solution of `moves` moves, the least number there is
+//   kind 'capture': capture the groups of the points in mark within `moves` moves (turns)
+//   kind 'live':    make the groups of the points in mark alive within `moves` moves (turns); no mark: any black group
+//   sol: a solution of `moves` moves, the least number there is; line (forced): the main line, Black/White per turn
 var SGOP = [
   { id: 'two-eyes', kind: 'judge', title: 'Two eyes', rows: ['.B.B.', 'BBBBB', '.....', 'WWWWW', '.WWWW'], safe: ['B4'],
     text: 'Which groups are safe? A group is safe when the other side, moving alone, can never capture it. Click each safe group, then Check.',
@@ -1751,9 +1754,80 @@ var SGOP = [
     after: 'When the first half is removed, the q-stone next to it turns black (rule 5.2).' },
   { id: 'corner-life', kind: 'live', title: 'Life in the corner', rows: ['.....', '.....', '.....', '.....', '.....'], mark: [], moves: 6, sol: ['B1', 'B2', 'A2', 'B3', 'B4', 'A4'],
     text: 'The board is empty and White only passes. Build an alive group with six stones.',
-    after: 'Six stones and two eyes: eight points. No alive group is smaller, and only a corner allows it.' }
+    after: 'Six stones and two eyes: eight points. No alive group is smaller, and only a corner allows it.' },
+  { id: 'shared-point', kind: 'capture', forced: true, title: 'A shared point', rows: ['...WBBB', '.BBWBBB', 'WWWWBBB', 'WWWWBBB', 'BBBBBBB', '.BB.B.B', 'BBBBBBB'], mark: ['D5'], region: ['A6', 'A7', 'B7', 'C7'], moves: 3, sol: ['A6', 'C7', 'A7'], line: [['A6', 'A6'], ['C7', 'B7'], ['A7', 'A7']], text: 'White defends: he answers each move at the same moment, with his best move. Capture the marked group in three turns.', after: 'A6 first. If White plays A6 too, the point is next to both colors, and a q-stone is placed there (2.2c): it is no eye for White. Main line: A6/A6, C7/B7, A7/A7. At A7 a white stone would be a suicide, so the clause places Black’s stone (2.2), and the whole group is captured.' },
+  { id: 'last-eye', kind: 'capture', forced: true, title: 'The last eye', rows: ['...WBBB', '.BWWBBB', 'qWWWBBB', 'WWWWBBB', 'BBBBBBB', '.BB.B.B', 'BBBBBBB'], mark: ['D5'], region: ['A6', 'A7', 'B7', 'C7'], moves: 3, sol: ['C7', 'A7', 'C7'], line: [['C7', 'A6'], ['A7', 'B7'], ['C7', 'C7']], text: 'White defends: he answers each move at the same moment, with his best move. Capture the marked group in three turns.', after: 'C7 is the eye White needs. Main line: C7/A6, A7/B7, C7/C7. White’s B7 captures Black’s C7 (4.5b), but C7 is then White’s last eye, and a white stone there would be a suicide. So at the second C7 the clause places Black’s stone (2.2), and the group falls.' },
+  { id: 'red-point', kind: 'capture', forced: true, title: 'A red point', rows: ['..qWBBB', '.BWWBBB', '.WWWBBB', 'WWWWBBB', 'BBBBBBB', '.BB.B.B', 'BBBBBBB'], mark: ['D5'], region: ['A5', 'A6', 'A7', 'B7'], moves: 3, sol: ['A5', 'A7', 'A5'], line: [['A5', 'B7'], ['A7', 'A6'], ['A5', 'A5']], text: 'White defends: he answers each move at the same moment, with his best move. Capture the marked group in three turns.', after: 'A5 first. Main line: A5/B7, A7/A6, A5/A5. White’s A6 captures Black’s A5 (4.5b), but A5 is then White’s last eye, and a white stone there would be a suicide. So at the second A5 the clause places Black’s stone (2.2), and the group is captured.' },
+  { id: 'split-space', kind: 'capture', forced: true, title: 'Splitting the space', rows: ['...WBBB', '..BWBBB', '.BWWBBB', '.WWWBBB', 'BBBBBBB', '.BB.B.B', 'BBBBBBB'], mark: ['D5'], region: ['A4', 'A5', 'A6', 'A7', 'B6', 'B7', 'C7'], moves: 3, sol: ['B6', 'A5', 'C7'], line: [['B6', 'A4'], ['A5', 'A6'], ['C7', 'A7']], text: 'White defends: he answers each move at the same moment, with his best move. Capture the marked group in three turns.', after: 'B6 splits White’s space. Main line: B6/A4, A5/A6, C7/A7. The last move takes the last liberty of the group, and it is captured (4.3).' },
+  { id: 'divide', kind: 'live', forced: true, title: 'Dividing the corner', rows: ['..BBWWW', '...BWWW', '.B.BWWW', 'BBBBWWW', 'WWWWWWW', '.WW.W.W', 'WWWWWWW'], mark: ['D7'], region: ['A7', 'B7', 'A6', 'B6', 'C6', 'A5', 'C5'], moves: 2, sol: ['B6', 'A6'], line: [['B6', 'A7'], ['A6', 'C6']], text: 'White defends: he answers each move at the same moment, with his best move. Make the marked group alive in two turns.', after: 'B6 divides the corner. Main line: B6/A7, A6/C6. The group now has two holes, every point of each next to it, so it is alive. The white stones inside the holes change nothing (6.4c).' },
+  { id: 'red-ally', kind: 'live', forced: true, title: 'A red ally', rows: ['q.BBWWW', '...BWWW', '.BBBWWW', 'BBBBWWW', 'WWWWWWW', '.WW.W.W', 'WWWWWWW'], mark: ['D7'], region: ['B7', 'A6', 'B6', 'C6', 'A5'], moves: 2, sol: ['B6', 'B7'], line: [['B6', 'A6'], ['B7', 'B7']], text: 'White defends: he answers each move at the same moment, with his best move. Make the marked group alive in two turns.', after: 'B6 first. Main line: B6/A6, B7/B7. At B7 a white stone would be a suicide, so the clause places Black’s stone (2.2), and the group is alive.' },
+  { id: 'two-conflicts', kind: 'live', forced: true, title: 'Two conflicts', rows: ['..qBWWW', '..BBWWW', '.B.BWWW', 'BBBBWWW', 'WWWWWWW', '.WW.W.W', 'WWWWWWW'], mark: ['D7'], region: ['A7', 'B7', 'A6', 'B6', 'A5', 'C5'], moves: 3, sol: ['A6', 'A7', 'B6'], line: [['A6', 'B7'], ['A7', 'A7'], ['B6', 'B6']], text: 'White defends: he answers each move at the same moment, with his best move. Make the marked group alive in three turns.', after: 'A6 first. Main line: A6/B7, A7/A7, B6/B6. When both play A7, the point is next to both colors, and a q-stone is placed (2.2c). When both play B6, a white stone there would be a suicide, so the clause places Black’s stone (2.2). It captures White’s B7, and the q-stones next to it turn black (5.2).' },
+  { id: 'three-steps', kind: 'live', forced: true, title: 'Three steps', rows: ['.BBBWWW', '..BBWWW', '..B.WWW', '.BBBWWW', 'WWWWWWW', '.WW.W.W', 'WWWWWWW'], mark: ['D7'], region: ['A7', 'A6', 'B6', 'A5', 'B5', 'D5', 'A4'], moves: 3, sol: ['A6', 'B6', 'A4'], line: [['A6', 'B5'], ['B6', 'A5'], ['A4', 'D5']], text: 'White defends: he answers each move at the same moment, with his best move. Make the marked group alive in three turns.', after: 'A6, then B6 and A4. Main line: A6/B5, B6/A5, A4/D5. Black’s A4 captures the two white stones inside (4.3), and two holes remain.' }
 ];
 if (typeof module !== 'undefined' && module.exports) module.exports = SGOP;
+// The forced puzzles (src/puzzles.js, kinds 'capture' and 'live'): the user is Black; White answers every move with
+// its best defense. Both move at once, as in a game: a move solves only if it works whatever White plays on that
+// turn, the same point included (a conflict: rule 2.2, with the site's clause). The turns are the site's rules
+// without checkmate. The search is over the points of the puzzle (P.region; else every empty point).
+//   win(E, z, g, d): Black can force the goal within d turns from g
+//   value(E, z, g, d): the fewest turns in which Black forces the goal (Infinity: not within d)
+//   reply(E, z, g, m, left): White's best defense to Black's move m, with `left` turns left (this one included):
+//     the answer after which Black needs the most turns, or cannot force the goal at all; of equal answers the one
+//     that keeps the most white stones (no needless self-capture), then the earlier point of the region, a pass last
+//   firsts(E, z, g, d): Black's first moves that force the goal within d turns
+// z = SGOPS.setup(E, P): { k, targets, region } for a puzzle P; goal(z, k) says whether the goal is reached.
+var SGOPS = (function () {
+  'use strict';
+  var PLACE = 4 | 16 | 32, COLS = 'ABCDEFGHJKLMNOPQRST';
+  function pt(n, c) { return (+c.slice(1) - 1) * n + COLS.indexOf(c[0]); }
+  function setup(E, P, SGOL) {
+    var n = P.rows.length, k = new Int8Array(n * n), at = {}, i;
+    P.rows.forEach(function (r, y) { for (var x = 0; x < n; x++) k[(n - 1 - y) * n + x] = Math.max(0, '.BWq'.indexOf(r[x])); });
+    (P.mark || []).forEach(function (c) { SGOL.chain(k, E.NBR, pt(n, c)).forEach(function (p) { at[p] = 1; }); });
+    var region = P.region ? P.region.map(function (c) { return pt(n, c); }) : [];
+    if (!P.region) for (i = 0; i < n * n; i++) if (!k[i]) region.push(i);
+    return { P: P, n: n, k: k, targets: Object.keys(at).map(Number), region: region, L: SGOL };
+  }
+  function goal(z, k, NBR) {
+    if (z.P.kind === 'capture') return z.targets.every(function (p) { return k[p] !== 2; });
+    var F = z.L.alive(k, NBR, 1).F;
+    return z.targets.every(function (p) { return k[p] === 1 && F[p]; });
+  }
+  function step(E, g, m, r) { var h = E.copyGame(g); h.ended = false; h.streak = 0; E.turn(h, m, r, PLACE); h.ended = false; h.streak = 0; return h; }
+  function key(g) { return g.k.join('') + '|' + g.s.join(',') + '|' + g.next; }
+  function empties(z, g) { return z.region.filter(function (p) { return !g.k[p]; }); }
+  function win(E, z, g, d, memo) {
+    memo = memo || {};
+    if (goal(z, g.k, E.NBR)) return true;
+    if (d <= 0) return false;
+    var kk = d + ':' + key(g); if (kk in memo) return memo[kk];
+    var ms = empties(z, g), rs = ms.concat([-1]), res = false;
+    for (var a = 0; a < ms.length && !res; a++) {
+      var ok = true;
+      for (var b = 0; b < rs.length && ok; b++) if (!win(E, z, step(E, g, ms[a], rs[b]), d - 1, memo)) ok = false;
+      if (ok) res = true;
+    }
+    memo[kk] = res; return res;
+  }
+  function value(E, z, g, d, memo) { memo = memo || {}; for (var j = 0; j <= d; j++) if (win(E, z, g, j, memo)) return j; return Infinity; }
+  function reply(E, z, g, m, left) {
+    var memo = {}, rs = empties(z, g).concat([-1]), best = -1, bestV = -1, bestW = -1;
+    for (var b = 0; b < rs.length; b++) {
+      var h = step(E, g, m, rs[b]), v = value(E, z, h, left - 1, memo), w = 0;
+      for (var p = 0; p < h.k.length; p++) if (h.k[p] === 2) w++;
+      if (v > bestV || (v === bestV && w > bestW)) { bestV = v; bestW = w; best = rs[b]; }
+    }
+    return best;
+  }
+  function firsts(E, z, g, d) {
+    var memo = {}, out = [], ms = empties(z, g), rs = ms.concat([-1]);
+    if (d <= 0) return out;
+    ms.forEach(function (m) { if (rs.every(function (r) { return win(E, z, step(E, g, m, r), d - 1, memo); })) out.push(m); });
+    return out;
+  }
+  return { PLACE: PLACE, pt: pt, setup: setup, goal: goal, step: step, win: win, value: value, reply: reply, firsts: firsts };
+})();
+if (typeof module !== 'undefined' && module.exports) module.exports = SGOPS;
 // The unilateral end of the game (a draft): the play-out of the side that did not stop, computed.
 // A player stops: from then on he passes. The other side moves alone for as long as he likes; then every stone of his
 // that the stopper, moving alone, could capture is removed as in a capture (rule 5.2 for the q-stones next to it),
@@ -3310,10 +3384,12 @@ function sgoMain() {
   }
 
   // ---------- training: the life and death puzzles (src/puzzles.js; life as src/life.js defines it, after the Lean
-  // formalization). The user is Black and moves alone: White only passes, so a move is a whole turn, played here. A
-  // puzzle starts from stones set on the board (the game's init). Three kinds: capture the marked groups, make the
-  // marked group alive, each within a number of moves; judge which groups are safe (a click marks a group). The
-  // puzzles solved are kept with the options (prefs.puz); a puzzle in progress is not kept: a reload leaves it ----------
+  // formalization). The user is Black. Beginner puzzles: White only passes, so a move is a whole turn, played here.
+  // Intermediate puzzles (P.forced): White defends, answering each move at the same moment with his best move
+  // (src/puzsolve.js), under the site's rules (the clause of 2.2; no checkmate). A puzzle starts from stones set on the
+  // board (the game's init). Three kinds: capture the marked groups, make the marked group alive, each within a number
+  // of turns; judge which groups are safe (a click marks a group). The puzzles solved are kept with the options
+  // (prefs.puz); a puzzle in progress is not kept: a reload leaves it ----------
   function puzPt(n, c) { return (+c.slice(1) - 1) * n + COLS.indexOf(c[0]); }
   function startPuzzle(i) {
     var P = SGOP[i]; if (!P) return;
@@ -3325,12 +3401,15 @@ function sgoMain() {
   }
   function puzzleCommit(m) {
     var g = st.game, z = g.puzzle; if (m < 0 || z.state !== 'play' || z.P.kind === 'judge') return;
-    var rec = playTurn(S, g.h, m, -1, placeOf(g.rule));
+    var r = -1, place = placeOf(g.rule), P = z.P;
+    if (P.forced) { z.zs = z.zs || SGOPS.setup(S, P, SGOL); r = SGOPS.reply(S, z.zs, g.h, m, P.moves - z.used); place = SGOPS.PLACE; } // White's best defense
+    var rec = playTurn(S, g.h, m, r, place);
     g.h.ended = false; g.h.streak = 0; // a puzzle ends by its own count of moves: the engine's endings do not apply
     rec.reason = ''; rec.after = { k: Array.from(g.h.k), s: Array.from(g.h.s), next: g.h.next, ended: false };
     z.used++;
     applyTurn(g, rec);
-    if (puzzleSolved(g)) puzzleEnd(g, 'solved'); else if (z.used >= z.P.moves) puzzleEnd(g, 'failed');
+    if (puzzleSolved(g)) puzzleEnd(g, 'solved');
+    else if (z.used >= z.P.moves || (z.P.forced && !SGOPS.win(S, z.zs, g.h, z.P.moves - z.used))) puzzleEnd(g, 'failed'); // (White's defense now holds)
   }
   function puzzleSolved(g) {
     var z = g.puzzle, k = g.view.k;
@@ -3370,20 +3449,23 @@ function sgoMain() {
   }
   function puzzleLine(g) {
     var z = g.puzzle, P = z.P, left = P.moves - z.used;
+    var unit = P.forced ? (left === 1 ? ' turn' : ' turns') : (left === 1 ? ' move' : ' moves');
     return 'Puzzle ' + (z.i + 1) + ' · ' + (P.kind === 'judge' ? 'click each safe group, then Check'
-      : st.sel >= 0 ? coord(st.sel) + ' selected · click it again or press Play' : left + (left === 1 ? ' move' : ' moves') + ' left');
+      : st.sel >= 0 ? coord(st.sel) + ' selected · click it again or press Play' : left + unit + ' left');
   }
   function puzzleResult(g) { var z = g.puzzle; return 'Puzzle ' + (z.i + 1) + ' · ' + (z.state === 'solved' ? 'solved' : 'not solved'); }
   function puzzleKind(P) {
-    return P.kind === 'judge' ? 'Which groups are safe?' : P.kind === 'capture' ? 'Capture in ' + P.moves + (P.moves === 1 ? ' move' : ' moves')
-      : (P.mark.length ? 'Live in ' : 'Build life in ') + P.moves + (P.moves === 1 ? ' move' : ' moves');
+    var unit = P.forced ? (P.moves === 1 ? ' turn' : ' turns') : (P.moves === 1 ? ' move' : ' moves');
+    return P.kind === 'judge' ? 'Which groups are safe?' : P.kind === 'capture' ? 'Capture in ' + P.moves + unit
+      : (P.mark.length ? 'Live in ' : 'Build life in ') + P.moves + unit;
   }
   function renderPuzzle() {
     var g = st.game, box = $('puzbox'), z = g && g.puzzle; box.hidden = !z; if (!z) return;
     var P = z.P, body = '<p>' + esc(P.text) + '</p>';
     $('puz-head').textContent = 'Puzzle ' + (z.i + 1) + ' of ' + SGOP.length + ' · ' + P.title;
     if (z.state === 'solved') body += '<p><b class="ok">Solved.</b> ' + esc(P.after) + '</p>';
-    else if (z.state === 'failed') body += '<p><b class="no">Not solved.</b> ' + (P.kind === 'capture' ? 'The marked stones still stand.' : 'No group is alive yet.') + '</p>';
+    else if (z.state === 'failed') body += '<p><b class="no">Not solved.</b> ' + (P.forced ? 'White’s defense holds now: ' + (P.kind === 'capture' ? 'the marked stones can no longer be captured in time.' : 'the group can no longer be made alive in time.')
+      : P.kind === 'capture' ? 'The marked stones still stand.' : 'No group is alive yet.') + '</p>';
     else if (z.wrong) body += '<p><b class="no">Not yet.</b> ' + (z.wrong === 1 ? 'One group is' : z.wrong + ' groups are') + ' judged wrongly.</p>';
     $('puz-body').innerHTML = body;
     $('puz-check').hidden = !(P.kind === 'judge' && z.state === 'play');
@@ -3394,6 +3476,7 @@ function sgoMain() {
     var html = '', cur = st.game && st.game.puzzle ? st.game.puzzle.i : -1, done = 0;
     SGOP.forEach(function (P, i) {
       var ok = !!st.prefs.puz[P.id]; if (ok) done++;
+      if (i === 0 || !!SGOP[i - 1].forced !== !!P.forced) html += '<li class="puzsec">' + (P.forced ? 'Intermediate · White defends' : 'Beginner · White passes') + '</li>';
       html += '<li' + (i === cur ? ' aria-current="true"' : '') + '><div class="gm"><span class="res">' + (i + 1) + ' · ' + esc(P.title) + (ok ? '<span class="tick" title="Solved">✓</span>' : '') +
         '</span><span class="meta">' + puzzleKind(P) + ' · ' + P.rows.length + '×' + P.rows.length + '</span></div>' +
         '<div class="gacts"><button type="button" class="ghostbtn" data-puz="' + i + '">' + (ok ? 'Again' : 'Solve') + '</button></div></li>';
@@ -3835,7 +3918,7 @@ function sgoMain() {
   function renderTop() {
     var g = st.game, a = g.agent, wn = g.watch && g.watch.names;
     var opp = g.online || g.label ? esc(oppName(g)) + '<span class="elo">' + (g.online || g.label ? 'online' : '') + '</span>'
-      : g.puzzle ? 'White<span class="elo">passes</span>' : a.id + '<span class="elo">' + (a.elo ? '+' + a.elo : a.elo === 0 ? '0' : '—') + '</span>';
+      : g.puzzle ? 'White<span class="elo">' + (g.puzzle.P.forced ? 'defends' : 'passes') + '</span>' : a.id + '<span class="elo">' + (a.elo ? '+' + a.elo : a.elo === 0 ? '0' : '—') + '</span>';
     $('pl-b').innerHTML = stoneIcon(1) + (wn ? esc(wn[0]) : g.userColor === S.B ? 'You' : opp) + '<span class="clk" id="clk-b" title="Time left" hidden></span>';
     $('pl-w').innerHTML = stoneIcon(2) + (wn ? esc(wn[1]) : g.userColor === S.W || g.self ? 'You' : opp) + '<span class="clk" id="clk-w" title="Time left" hidden></span>';
     $('pl-b').className = 'pl' + (!wn && g.userColor === S.B ? ' you' : '');
@@ -3882,7 +3965,7 @@ function sgoMain() {
     }
     $('msg').textContent = msg;
     if (rec) $('last').innerHTML = turnLine(rec, g);
-    else $('last').textContent = st.rv !== null ? 'Step forward to see the first turn.' : g.watch ? 'A turn is shown when both players have made their move.' : g.puzzle ? (g.puzzle.P.kind === 'judge' ? 'A group is safe when the other side, moving alone, can never capture it.' : 'White only passes: your stone is placed at once.') : g.self ? 'Sandbox: you choose both moves of a turn, Black’s first.' : 'Your choice stays hidden until both are in.';
+    else $('last').textContent = st.rv !== null ? 'Step forward to see the first turn.' : g.watch ? 'A turn is shown when both players have made their move.' : g.puzzle ? (g.puzzle.P.kind === 'judge' ? 'A group is safe when the other side, moving alone, can never capture it.' : (g.puzzle.P.forced ? 'White defends: he answers at the same moment, with his best move.' : 'White only passes: your stone is placed at once.')) : g.self ? 'Sandbox: you choose both moves of a turn, Black’s first.' : 'Your choice stays hidden until both are in.';
     var ok = canAct();
     $('play').disabled = !(ok && st.sel >= 0);
     $('play').textContent = ok && st.sel >= 0 ? 'Play ' + coord(st.sel) : 'Play';

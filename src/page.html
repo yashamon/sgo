@@ -287,6 +287,7 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .glist { list-style: none; margin: 0; padding: 0; max-height: 280px; overflow-y: auto; border-top: 1px solid var(--line); }
 .glist li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; padding: 6px 4px; border-bottom: 1px solid var(--line); border-radius: 4px; }
 .glist li[aria-current="true"] { background: var(--accent-soft); }
+.glist li.puzsec { display: block; padding: 12px 4px 4px; font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .glist .gm { display: grid; min-width: 0; }
 .glist .res { font-size: 13px; font-weight: 600; }
 .glist .res.won { color: var(--fg); } .glist .res.lost, .glist .res.draw { color: var(--muted); } .glist .res.live { color: var(--accent); }
@@ -544,7 +545,7 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
   <section class="play" aria-label="Play">
     <button type="button" id="new-open" class="btn primary bigbtn" aria-haspopup="dialog">New game</button>
     <button type="button" id="train-open" class="btn widebtn" aria-expanded="false" aria-controls="train-sub">Training</button>
-    <div class="trainsub" id="train-sub" hidden><button type="button" id="train-sandbox" class="btn">Sandbox</button><button type="button" id="train-puzzles" class="btn" aria-haspopup="dialog" title="Life and death puzzles: you move alone, White only passes">Puzzles</button></div>
+    <div class="trainsub" id="train-sub" hidden><button type="button" id="train-sandbox" class="btn">Sandbox</button><button type="button" id="train-puzzles" class="btn" aria-haspopup="dialog" title="Life and death puzzles: beginner, White passes; intermediate, White defends">Puzzles</button></div>
     <button type="button" id="watch-open" class="btn widebtn" aria-haspopup="dialog" hidden>Watch a game</button>
     <p class="hint" id="on-status" aria-live="polite" hidden></p>
   </section>
@@ -752,7 +753,7 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 <dialog id="puzdlg" class="sheet newdlg" aria-labelledby="puzdlg-title">
   <div class="sheet-head"><h2 id="puzdlg-title">Puzzles</h2><button type="button" id="puzdlg-close" class="btn">Close</button></div>
   <div class="sheet-body setup">
-    <p class="hint">Life and death. You are Black and move alone: White only passes. A group is safe when the other side, moving alone, can never capture it. It is safe when it is alive: it has two holes, and every point of each hole is next to it.</p>
+    <p class="hint">Life and death. You are Black. In the beginner puzzles White only passes. In the intermediate ones White defends: he answers each move at the same moment, with his best move, so a move must work whatever he plays, the same point included. A group is safe when the other side, moving alone, can never capture it. It is safe when it is alive: it has two holes, and every point of each hole is next to it.</p>
     <ol class="glist" id="puz-list"></ol>
     <p class="hint" id="puz-note"></p>
   </div>
