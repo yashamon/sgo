@@ -15,7 +15,7 @@
       } else if (e.e === 'cap') {
         var who = CN[e.c] + ' ' + pts(e.cells, n), stg = e.st > 1 ? ' This is stage ' + e.st + ': the conditions read with turn ' + e.t + ' as this turn (5.4).' : '';
         if (e.how === 3) out.push({ r: '4.3', t: who + ' captured: trapped on this turn, and no opposing stone next to it trapped on this turn too.' + stg });
-        else if (e.how === 5) out.push({ r: '4.5', t: who + ' captured by a suicidal capture: what trapped it holds a stone placed this turn, though it has no liberties itself.' + stg });
+        else if (e.how === 5) out.push({ r: '4.5b', t: who + ' captured by a suicidal capture: each stone next to it that is trapped on this turn is in a group that holds a stone placed this turn.' + stg });
         else out.push({ r: '4.4', t: who + ' captured: it has no liberties, and none of the opposing stones next to it is trapped.' + stg });
       } else if (e.e === 'q') out.push({ r: '5.2', t: 'The q-stone ' + coordN(e.i, n) + ' turns ' + CL[e.k] + ': it was next to captured ' + CL[3 - e.k] + ' stones.' });
       else if (e.e === 'stand') {
@@ -27,13 +27,13 @@
     // components trapped on this turn that block each other: one standoff line; the others one line each
     var inStand = {}; stands.forEach(function (e) { e.cells.forEach(function (c) { inStand[c] = 1; }); });
     var mutual = stands.filter(function (e) { return e.why.by.length && e.why.by.every(function (c) { return inStand[c]; }); });
-    if (mutual.length > 1) out.push({ r: '4.3', t: 'Standoff: ' + mutual.map(function (e) { return CN[e.c] + ' ' + pts(e.cells, n); }).join(' and ') + ' have no liberties, each next to the other, all trapped on this turn. None is captured (4.3 and 4.5 do not apply).' });
+    if (mutual.length > 1) out.push({ r: '4.3', t: 'Standoff: ' + mutual.map(function (e) { return CN[e.c] + ' ' + pts(e.cells, n); }).join(' and ') + ' have no liberties, each next to the other, all trapped on this turn. None is captured (4.3 and 4.5b do not apply).' });
     stands.forEach(function (e) {
       if (mutual.length > 1 && mutual.indexOf(e) >= 0) return;
       var qs = k ? e.why.by.filter(function (c) { return k[c] === 3; }) : [];
       var by = e.why.by.length ? (qs.length === e.why.by.length ? 'the q-stone ' : 'the stones ') + pts(e.why.by, n) : 'nothing';
       out.push({ r: '4.3', t: CN[e.c] + ' ' + pts(e.cells, n) + ' has no liberties but stays: ' + by + ' next to it ' + (e.why.by.length > 1 ? 'are' : 'is') + ' trapped on this turn too (4.3 does not apply), and ' +
-        (e.why.f5 === 'fresh' ? 'it holds a stone placed this turn' : 'what traps it holds no stone placed this turn other than q-stones') + ' (4.5 does not apply).' });
+        (e.why.f5 === 'fresh' ? 'it holds a stone placed this turn' : 'what traps it holds no stone placed this turn other than q-stones') + ' (4.5b does not apply).' });
     });
     return out;
   }
@@ -50,14 +50,14 @@
     { k: 'trapped', f: 'trapped', at: 'r-3.1', d: 'A group or q-group with no liberty is trapped, and so is each of its stones.' },
     { k: 'trapconf', f: 'trapping conflicts?', at: 'r-2.2a', d: 'A conflict at a point where a black stone would take the last liberty of a white group, or a white stone the last liberty of a black group. It gives a q-stone.' },
     { k: 'conflict', f: 'conflicts?', at: 'r-2.2', d: 'Both players choose the same point. One stone is placed there; its kind is decided by the site’s suicide clause, then 2.2a, 2.2b, 2.2c.' },
-    { k: 'suicap', f: 'suicidal capture', at: 'r-4.5', d: 'A capture by 4.5: what traps the group holds a stone of this turn, though it has no liberty itself.' },
-    { k: 'suicide', f: 'suicides?', at: 'r-2.2', d: 'A stone that would take the last liberty of no group of the other color, while its own group, with it, would have no liberty.' },
+    { k: 'suicap', f: 'suicidal capture', at: 'r-4.5b', d: 'A capture by 4.5b. As in Go, a stone placed where it has no liberty captures this way: it is trapped on this turn too, and its group holds a stone of this turn.' },
+    { k: 'suicide', f: 'suicides?', at: 'r-4.5a', d: 'A stone that would take the last liberty of no group of the other color, while its own group, with it, would have no liberty. It may be played; 4.3 then captures its group, unless a stone next to it blocks the capture.' },
     { k: 'qgroup', f: 'q-groups?', at: 'r-3.1', d: 'q-stones joined by a path of neighboring q-stones.' },
     { k: 'qstone', f: 'q-stones?', at: 'r-1.4', d: 'The third kind of stone, thought of as black and white at once. It appears only when both players choose the same point (2.2). It is drawn red.' },
     { k: 'group', f: 'groups?', at: 'r-3.1', d: 'Stones of one color joined by a path of neighboring stones of that color.' },
     { k: 'liberty', f: 'liberty|liberties', at: 'r-3.1', d: 'An empty point next to a group.' },
     { k: 'stamp', f: 'stamps?', at: 'r-1.3', d: 'The number of the turn a stone was placed on. The stone keeps it.' },
-    { k: 'standoff', f: 'standoffs?', at: 'r-4.3s', d: 'Groups of different colors next to each other, all trapped on the same turn: each blocks the capture of the other. Only 4.5 can capture one of them.' },
+    { k: 'standoff', f: 'standoffs?', at: 'r-4.3s', d: 'Groups of different colors next to each other, all trapped on the same turn: each blocks the capture of the other. Only 4.5b can capture one of them.' },
     { k: 'objred', f: 'objective reduction', at: 'r-5.4', d: 'The paper’s name for the whole resolution of a turn: rule 4 and 5.1–5.3, stage after stage (5.4).' },
     { k: 'stage', f: 'stages?', at: 'r-5.4', d: 'One round of rule 4 and 5.1–5.3. Stage 1 reads “this turn” as the turn played, stage 2 as the turn before, and so on. The first stage that removes nothing ends the turn.' },
     { k: 'thisturn', f: 'this turn', at: 'r-4', d: 'The turn being resolved. Later stages read it as earlier turns (5.4).' },
@@ -120,6 +120,7 @@
   // ---------- the rules sheet: its examples are played on the page's engine, and their captions are the banner's lines ----------
   var EXAMPLES = {
     e21: { n: 5, setup: [], turn: ['C3', 'D3'] },
+    e22s: { n: 5, setup: [['A3', 'A2'], ['B2', 'B1'], ['C1', 'pass']], turn: ['A1', 'A1'] }, // (the site's clause)
     e22a: { n: 5, setup: [['B1', 'C1'], ['C2', 'D1'], ['D2', 'E2']], turn: ['E1', 'E1'] },
     e22b: { n: 5, setup: [['B2', 'D4'], ['C3', 'E5']], turn: ['C2', 'C2'] },
     e22c: { n: 5, setup: [['B3', 'D3']], turn: ['C3', 'C3'] },
@@ -127,7 +128,7 @@
     e43: { n: 5, setup: [['B3', 'C3'], ['C4', 'E5'], ['D3', 'E4']], turn: ['C2', 'A5'] },
     estand: { n: 3, setup: [['pass', 'C3'], ['C2', 'C1']], turn: ['B3', 'B2'] },
     e44: { n: 3, setup: [['pass', 'C3'], ['C2', 'C1'], ['B3', 'B2']], turn: ['B1', 'pass'] },
-    e45: { n: 5, setup: [['A1', 'A3'], ['A2', 'C1'], ['B1', 'E5'], ['C2', 'E4'], ['B3', 'D5']], turn: ['E1', 'B2'] },
+    e45: { n: 5, setup: [['A3', 'A1'], ['C1', 'A2'], ['E5', 'B1'], ['E4', 'C2'], ['D5', 'B3']], turn: ['B2', 'E1'] },
     e52: { n: 5, setup: [['B1', 'A1']], turn: ['A2', 'A2'] },
     // the paper's examples (section 3 of the paper): stones = the position before turn 1 (stamp 0, drawn without a
     // number), tri = the stones the paper marks, count = an agreed end with dead stones, counted on click
@@ -186,9 +187,10 @@
     });
     return html + '</g></svg>';
   }
-  // an example's turns as the live game plays them (server.js playTurn): the display before each, and its record
+  // an example's turns as the live game plays them (server.js playTurn), by the site's rules (the clause of 2.2; no
+  // checkmate): the display before each, and its record
   function playExample(ex, rule) {
-    var E = SGO.make(ex.n), g = E.newGame(), place = placeOf(rule), n = ex.n, kinds = { B: 1, W: 2, Q: 3 };
+    var E = SGO.make(ex.n), g = E.newGame(), place = placeOf(rule, true), n = ex.n, kinds = { B: 1, W: 2, Q: 3 };
     Object.keys(ex.stones || {}).forEach(function (c) { ex.stones[c].split(/\s+/).filter(Boolean).forEach(function (p) { g.k[ptN(n, p)] = kinds[c]; }); });
     (ex.setup || []).forEach(function (t) { E.turn(g, ptN(n, t[0]), ptN(n, t[1]), place); });
     var out = { n: n, start: { k: Array.from(g.k), s: Array.from(g.s) }, recs: [] };
@@ -280,9 +282,49 @@
     box.hidden = false; x.at = 1; btn.setAttribute('aria-label', 'The count. Show the final position again.');
     mv.innerHTML = '<span class="exhint">Click the board to show the position again.</span>';
   }
+  // ---------- an example, enlarged: a click on its board lifts it into a popup over the sheet, where it plays on; a
+  // placeholder keeps its place. Close (the button, Esc, a click beside it) puts it back as it stands. ----------
+  var zoomed = null;
+  function exTitle(el) { // the rule an example belongs to: the nearest rule before it, or the heading of its section 7 entry
+    for (var p = el.previousElementSibling; p; p = p.previousElementSibling) {
+      if (p.tagName === 'H4') return p.textContent;
+      if (p.id && /^r-\d/.test(p.id) && p.id !== 'r-4.3s') return 'Rule ' + p.id.slice(2) + ', example';
+      if (p.tagName === 'H3') break;
+    }
+    return 'Example';
+  }
+  function zoomExample(el) {
+    if (zoomed || !el || !el._ex) return false;
+    var body = $('sheet-body'), ov = $('exzoom');
+    if (!ov) {
+      ov = document.createElement('div'); ov.id = 'exzoom'; ov.className = 'exzoom'; ov.hidden = true;
+      ov.innerHTML = '<div class="exzoom-card" role="group" aria-labelledby="exzoom-title"><div class="exzoom-head"><p id="exzoom-title"></p>' +
+        '<button type="button" class="btn exzoom-close">Close</button></div><div class="exzoom-slot"></div></div>';
+      body.appendChild(ov);
+    }
+    var ph = document.createElement('div'); ph.className = 'ex-ph'; ph.style.height = el.offsetHeight + 'px';
+    $('exzoom-title').textContent = exTitle(el);
+    el.parentNode.replaceChild(ph, el); ov.querySelector('.exzoom-slot').appendChild(el); el.classList.add('zoomed');
+    ov.hidden = false; zoomed = { el: el, ph: ph };
+    try { el.querySelector('.exboard').focus({ preventScroll: true }); } catch (e) {}
+    return true;
+  }
+  function unzoomExample() {
+    if (!zoomed) return false; var z = zoomed; zoomed = null;
+    z.el.classList.remove('zoomed'); if (z.ph.parentNode) z.ph.parentNode.replaceChild(z.el, z.ph); $('exzoom').hidden = true;
+    try { z.el.querySelector('.exboard').focus({ preventScroll: true }); } catch (e) {}
+    return true;
+  }
+  // a click on an example's board: in the sheet it enlarges the example and plays the next turn there, after a moment
+  // to see the board before it; enlarged, it plays the next turn
+  function exClick(el) {
+    if (el.classList.contains('zoomed')) { runExample(el); return; }
+    if (!zoomExample(el)) return;
+    setTimeout(function () { if (zoomed && zoomed.el === el) runExample(el); }, reduceMotion ? 0 : 450);
+  }
   var sheetDrawn = false;
   function openSheet(rule) {
-    var dlg = $('sheet'); glossSheet();
+    var dlg = $('sheet'); glossSheet(); unzoomExample(); // (a rule's number in an enlarged example's banner: to the rule)
     if (!sheetDrawn) { sheetDrawn = true; Array.prototype.forEach.call(dlg.querySelectorAll('.ex[data-ex]'), renderExample); }
     openDlg(dlg);
     var target = rule ? document.getElementById('r-' + rule) : null;

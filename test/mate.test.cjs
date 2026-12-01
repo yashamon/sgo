@@ -44,12 +44,13 @@ module.exports = {
     ok((await board(p)).occ[pt(5, 'A1')] === '3', 'by the paper\'s rules the same turn gives a q-stone (2.2a)');
   },
   'the rules sheet: its terms show their definitions on hover, link to the rule, and not where they are defined; the banner too': async (t) => {
-    const p = await open(t); await p.locator('#rules-open').click(); await until(async () => p.locator('#r-4\\.5').isVisible(), 'the rules sheet');
+    const p = await open(t); await p.locator('#rules-open').click(); await until(async () => p.locator('#r-4\\.5b').isVisible(), 'the rules sheet');
     const n = await p.locator('#sheet-body .gl').count(); ok(n > 100, 'many terms are linked: ' + n);
-    ok(await p.locator('#r-4\\.5 .gl[data-gl="qgroup"]').count() >= 2, 'q-group in 4.5');
+    ok(await p.locator('#r-4\\.5b .gl[data-gl="qgroup"]').count() >= 1, 'q-group in 4.5b');
+    ok(await p.locator('#r-2\\.2 .gl[data-gl="suicide"]').count() >= 1 && (await p.locator('#r-4\\.5a .gl[data-gl="suicide"]').count()) === 0, 'suicide: linked in 2.2, defined in 4.5a');
     ok((await p.locator('#r-3\\.1 .gl[data-gl="group"], #r-3\\.1 .gl[data-gl="qgroup"], #r-3\\.1 .gl[data-gl="liberty"]').count()) === 0, 'no link where 3.1 defines group, q-group, liberty');
     ok((await p.locator('#r-6\\.2 .gl[data-gl="region"]').count()) === 0 && (await p.locator('#r-6\\.4 .gl[data-gl="region"]').count()) === 0, 'region: not in 6.2, which defines it, nor in 6.4, which speaks of zones');
-    const q = p.locator('#r-4\\.5 .gl[data-gl="qgroup"]').first(); await q.hover();
+    const q = p.locator('#r-4\\.5b .gl[data-gl="qgroup"]').first(); await q.hover();
     await until(async () => p.locator('.rulepop').isVisible(), 'the popup');
     has(await p.locator('.rulepop').innerText(), /q-stones joined by a path of neighboring q-stones[\s\S]*Defined in rule 3\.1/, 'its definition, and where');
     await q.click(); await until(async () => (await p.locator('#r-3\\.1').getAttribute('class')).includes('hit'), 'the click goes to 3.1');
@@ -57,6 +58,28 @@ module.exports = {
     for (const c of BUILD) await alone(p, c);
     await until(async () => /checkmate/.test(await msg(p)), 'the checkmate');
     ok(await p.locator('#fired-list .gl[data-gl="zone"]').count() >= 1 && await p.locator('#fired-list .gl[data-gl="alive"]').count() >= 1, 'the banner\'s line links zone and alive');
+  },
+  'the rules sheet: the clause\'s example (2.2) plays enlarged; Esc, Close or a click beside it puts it back; 4.5 captures a white group': async (t) => {
+    const p = await open(t); await p.locator('#rules-open').click(); await until(async () => p.locator('#r-2\\.2').isVisible(), 'the rules sheet');
+    const ex = p.locator('.ex[data-ex="e22s"]'), b = ex.locator('.exboard');
+    await b.scrollIntoViewIfNeeded(); const w0 = (await b.boundingBox()).width;
+    await b.click(); await until(async () => p.locator('#exzoom').isVisible(), 'the example enlarged');
+    has(await p.locator('#exzoom-title').innerText(), /^Rule 2\.2, example$/, 'its title names the rule');
+    const w1 = (await ex.locator('.mini').boundingBox()).width; ok(w1 > 1.8 * w0, 'the board is larger: ' + w0 + ' -> ' + w1);
+    await until(async () => /Click the board to play it again/.test(await ex.locator('.exmove').innerText()), 'the turn has played', 5000);
+    has(await ex.locator('.fired-list').innerText(), /2\.2[\s\S]*Both played A1\. A white stone there would be a suicide[\s\S]*a black stone is placed[\s\S]*4\.5b[\s\S]*White (A2|B1) captured by a suicidal capture[\s\S]*White (B1|A2) captured/, 'the clause places a black stone; both white stones come off');
+    await p.keyboard.press('Escape'); await until(async () => !(await p.locator('#exzoom').isVisible()), 'Esc closes the enlarged example');
+    ok(await p.locator('#sheet').evaluate((d) => d.open), 'and not the sheet');
+    ok(await p.locator('#sheet-body > .ex[data-ex="e22s"], #sheet-body .ex[data-ex="e22s"]:not(.zoomed)').count() === 1 && (await p.locator('.ex-ph').count()) === 0, 'the example is back in its place');
+    await b.click(); await until(async () => p.locator('#exzoom').isVisible(), 'enlarged again');
+    await p.mouse.click(5, 5); await until(async () => !(await p.locator('#exzoom').isVisible()), 'a click beside it closes it');
+    ok(await p.locator('#sheet').evaluate((d) => d.open), 'the sheet stays open');
+    const e45 = p.locator('.ex[data-ex="e45"]'); await e45.locator('.exboard').scrollIntoViewIfNeeded(); await e45.locator('.exboard').click();
+    await until(async () => /play it again/.test(await e45.locator('.exmove').innerText()), 'the 4.5b example has played', 5000);
+    has(await e45.locator('.fired-list').innerText(), /4\.5b[\s\S]*White A1 B1 A2 captured by a suicidal capture/, 'the 4.5b example captures a white group, as the rule says');
+    await e45.locator('.fired-list button.rn[data-rule="4.5b"]').click();
+    await until(async () => !(await p.locator('#exzoom').isVisible()) && (await p.locator('#r-4\\.5b').getAttribute('class')).includes('hit'), 'its rule number goes to 4.5b, the example put back');
+    await p.locator('.exzoom-close').count().then((c) => ok(c === 1, 'one popup'));
   },
   'the rules sheet has rule 6.4, and the banner\'s number opens it': async (t) => {
     const p = await open(t); await sandbox(p, 5);

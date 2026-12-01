@@ -11,7 +11,7 @@ var SGOP = [
     after: 'The black group has two eyes. A white stone placed in either is captured at once. The white group has one eye: Black fills the outside, then the eye.' },
   { id: 'one-eye', kind: 'capture', title: 'One eye', rows: ['.WB..', 'WWB..', 'BBB..', '.....', '.....'], mark: ['B4'], moves: 1, sol: ['A5'],
     text: 'White only passes. Capture the marked group in one move.',
-    after: 'A stone placed on the last liberty captures, though it has no liberty itself (rule 4.5).' },
+    after: 'A stone placed on the last liberty captures, though it has no liberty itself (rule 4.5b).' },
   { id: 'three-in-a-row', kind: 'capture', title: 'One hole', rows: ['...WB', 'WWWWB', 'BBBBB', '.....', '.....'], mark: ['A4'], moves: 3, sol: ['A5', 'B5', 'C5'],
     text: 'White only passes. Capture the marked group in three moves.',
     after: 'One hole is not enough, however large. Three stones fill it, and the last one captures.' },

@@ -248,6 +248,9 @@
     document.addEventListener('pointerdown', function () { if (st.prefs.sound) audioCtx(); }, { passive: true }); // wakes the sound on phones
     $('sheet-close').addEventListener('click', closeSheet);
     $('sheet').addEventListener('click', function (e) { if (e.target === this) closeSheet(); });
+    $('sheet').addEventListener('keydown', function (e) { if (e.key === 'Escape' && unzoomExample()) { e.preventDefault(); e.stopPropagation(); } }, true); // (Esc closes an enlarged example first)
+    $('sheet').addEventListener('cancel', function (e) { if (unzoomExample()) e.preventDefault(); });
+    $('sheet').addEventListener('close', function () { unzoomExample(); });
     $('fired-list').addEventListener('click', function (e) { var b = e.target.closest('.rn, .rref'); if (b) openSheet(b.getAttribute('data-rule')); });
     (function () { // a rule number in a banner (under the board, or under an example of the sheet): the rule itself pops
       // up on a mouse hover, after a short wait, or on keyboard focus; a click or a tap goes to the rule in the sheet
@@ -296,7 +299,8 @@
       window.addEventListener('scroll', hide, true); window.addEventListener('resize', hide);
     })();
     $('sheet-body').addEventListener('click', function (e) {
-      var b = e.target.closest('.exboard'); if (b) { runExample(b.closest('.ex')); return; }
+      var b = e.target.closest('.exboard'); if (b) { exClick(b.closest('.ex')); return; }
+      if (e.target.id === 'exzoom' || e.target.closest('.exzoom-close')) { unzoomExample(); return; } // (beside the enlarged example, or its Close)
       var r = e.target.closest('.rn[data-rule], .rref[data-rule]'); if (r) { openSheet(r.getAttribute('data-rule')); return; }
       refJump(e);
     });

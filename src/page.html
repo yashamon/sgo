@@ -424,6 +424,17 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .exboard:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .exhint { color: var(--accent); }
 .exfired { width: auto; margin-top: 4px; }
+.exzoom { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; padding: 16px; background: #0008; }
+.exzoom[hidden] { display: none; }
+.exzoom-card { background: var(--bg); border: 1px solid var(--line); border-radius: 14px; padding: 10px 16px 14px; width: min(600px, 100%); max-height: 100%; overflow: auto; box-shadow: 0 30px 80px -20px var(--shadow); }
+.exzoom-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
+.exzoom-head p { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 1.05rem; }
+.ex-ph { margin: 8px 0 18px 1.4em; }
+.ex:not(.zoomed) .exboard { cursor: zoom-in; }
+.ex.zoomed { margin: 0; padding: 0; border: 0; background: none; }
+.ex.zoomed .mini { width: min(100%, max(240px, calc(100vh - 300px))); margin: 0 auto; }
+.ex.zoomed .exboard { width: 100%; }
+.ex.zoomed .exmove { font-size: 14px; }
 .cite { font-size: .5em; font-family: var(--font-body); font-weight: 600; margin-left: 2px; vertical-align: super; line-height: 0; }
 .cite { position: relative; }
 .cite > a { color: var(--accent); text-decoration: none; }
@@ -764,12 +775,13 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
     <p class="rl" id="r-1.3"><b>1.3</b> Every stone keeps the number of the turn it was placed on: its stamp. The capture rules read the stamps.</p>
     <p class="rl" id="r-1.4"><b>1.4</b> There are three kinds of stone: black, white and q-stones (quantum stones). A q-stone may be thought of as black and white at once. It appears only when both players choose the same point (2.2).</p>
     <p class="note qkey"><svg class="sw" viewBox="-10 -10 20 20" aria-hidden="true"><circle r="9" fill="url(#gQ)"/></svg> A q-stone is drawn red.</p>
-    <p class="rl" id="r-1.5"><b>1.5</b> There is no Ko rule, no suicide rule and no komi. Any empty point may be chosen.</p>
+    <p class="rl" id="r-1.5"><b>1.5</b> There is no Ko rule, no rule against suicide (4.5a) and no komi. Any empty point may be chosen.</p>
 
     <h3>2 · Placing the stones</h3>
     <p class="rl" id="r-2.1"><b>2.1</b> If the players do not choose the same point, each chosen stone is placed. A pass places nothing.</p>
     <div class="ex" data-ex="e21"></div>
-    <p class="rl" id="r-2.2"><b>2.2</b> If both choose the same point, this is a conflict. One stone is placed there. The first of 2.2a, 2.2b and 2.2c that applies decides its kind. Groups and liberties are as in Go (3.1). On this site one rule comes before them; it is the site’s, the paper does not have it. If a stone of one color there would be a suicide, and a stone of the other color would not, the other color’s stone is placed. A stone there is a suicide when it would take the last liberty of no group of the other color, and its group, with it, would have no liberty.</p>
+    <p class="rl" id="r-2.2"><b>2.2</b> If both choose the same point, this is a conflict. One stone is placed there. The first of 2.2a, 2.2b and 2.2c that applies decides its kind. Groups and liberties are as in Go (3.1). On this site one rule comes before them; it is the site’s, the paper does not have it. If a stone of one color there would be a suicide (4.5a), and a stone of the other color would not, the other color’s stone is placed. Without this clause a player could play the last liberty of his own group, in the hope that both choose it: 2.2a would place a q-stone, and the group could stand.</p>
+    <div class="ex" data-ex="e22s"></div>
     <p class="rl sub" id="r-2.2a"><b>2.2a</b> If a black stone there would take the last liberty of a white group, or a white stone there the last liberty of a black group, a q-stone is placed. This is a trapping conflict.</p>
     <div class="ex" data-ex="e22a"></div>
     <p class="rl sub" id="r-2.2b"><b>2.2b</b> If the point is next to a black stone, and to no white stone and no q-stone, a black stone is placed. Likewise with black and white swapped.</p>
@@ -784,19 +796,20 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
     <p class="rl" id="r-3.3"><b>3.3</b> A black stone is trapped by White when it is trapped. A q-stone is trapped by White when it would be trapped if it alone were a black stone, with the same stamp. Swap the colors for trapped by Black. The same with “on turn t” throughout defines trapped by White on turn t. A q-stone can be trapped by White, by Black, by both or by neither.</p>
 
     <h3>4 · Captures</h3>
-    <p id="r-4"><span class="rlead">A white group is captured on this turn when 4.1 and 4.2 both hold, and at least one of 4.3, 4.4 and 4.5 holds. For a black group swap the colors.</span> “This turn” is the turn being resolved; later stages read it as earlier turns (5.4). 4.3 is the plain capture. 4.4 takes a group left standing earlier. 4.5 is the suicidal capture.</p>
+    <p id="r-4"><span class="rlead">A white group is captured on this turn when 4.1 and 4.2 both hold, and at least one of 4.3, 4.4 and 4.5b holds. For a black group swap the colors.</span> “This turn” is the turn being resolved; later stages read it as earlier turns (5.4). 4.3 is the plain capture. 4.4 takes a group left standing earlier. 4.5a says what a suicide is; it is no condition of its own. 4.5b is the suicidal capture.</p>
     <p class="rl" id="r-4.1"><b>4.1</b> The group is trapped.</p>
     <p class="rl" id="r-4.2"><b>4.2</b> If a q-stone next to the group is also next to another trapped group, the other group is white too. Without this condition a q-stone could be next to captured groups of both colors, and 5.2 could not give it a color.</p>
     <div class="ex" data-ex="e42"></div>
     <p class="rl" id="r-4.3"><b>4.3</b> The group is trapped on this turn, and no black stone or q-stone next to it is trapped by White on this turn.</p>
     <div class="ex" data-ex="e43"></div>
-    <p class="note" id="r-4.3s">Two groups of different colors next to each other can both be trapped on the same turn. While both stay trapped, 4.3 fails for both, and so does 4.4 below. Only 4.5 can then capture one of them. This is a standoff: each group blocks the capture of the other.</p>
+    <p class="note" id="r-4.3s">Two groups of different colors next to each other can both be trapped on the same turn. While both stay trapped, 4.3 fails for both, and so does 4.4 below. Only 4.5b can then capture one of them. This is a standoff: each group blocks the capture of the other.</p>
     <div class="ex" data-ex="estand"></div>
     <p class="rl" id="r-4.4"><b>4.4</b> No black stone or q-stone next to the group is trapped by White. Unlike 4.3, this names no turn. It takes a group left without liberties on an earlier turn or stage, once no stone next to it blocks the capture. Without 4.4 such a group could stand for the rest of the game.</p>
     <div class="ex" data-ex="e44" data-rule="D"></div>
-    <p class="rl" id="r-4.5"><b>4.5</b> Suicidal capture. The group is trapped on this turn. None of its stones has this turn’s stamp. Every group or q-group next to it that is trapped on this turn holds a black stone with this turn’s stamp. A q-group holds no black stone. So 4.5 fails when a q-group next to the group is trapped on this turn. As in Go, a black stone placed where it has no liberty can capture this way: its own group is trapped on this turn, and holds a stone of this turn.</p>
+    <p class="rl" id="r-4.5a"><b>4.5a</b> Suicide. A stone of one color at an empty point is a suicide when it would take the last liberty of no group of the other color, and its group, with it, would have no liberty. A suicide may be played. Its group is then trapped on this turn, and 4.3 captures it, as in Go, unless a stone next to it blocks the capture. In a conflict the site’s clause of 2.2 comes first.</p>
+    <p class="rl" id="r-4.5b"><b>4.5b</b> Suicidal capture. The group is trapped on this turn, and none of its stones has this turn’s stamp. If a stone next to it is trapped on this turn, the group or q-group of that stone holds a stone with this turn’s stamp that is not a q-stone. As in Go, a black stone placed where it has no liberty captures this way. It takes the last liberty of the white group, so it is no suicide. It is trapped on this turn itself, so 4.3 fails, and 4.5b decides.</p>
     <div class="ex" data-ex="e45"></div>
-    <p class="note">A q-stone can block a capture too: it makes 4.2 or 4.4 fail for a trapped group next to it. The diagrams under 2.2a and 4.2 show this. Options can draw such a q-stone cyan.</p>
+    <p class="note">A q-stone can block a capture too. Next to a trapped group, it can make 4.2, 4.3 or 4.4 fail. When it is trapped on this turn, 4.5b fails as well: its q-group holds q-stones only. The diagrams under 2.2a and 4.2 show this. Options can draw such a q-stone cyan.</p>
 
     <h3>5 · Resolving a turn</h3>
     <p class="rl" id="r-5.1"><b>5.1</b> All groups that rule 4 captures are removed at the same moment.</p>
@@ -822,8 +835,8 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
     <h4>A Ko</h4>
     <p>SGo has no Ko rule. Turn 1 is F7/D6. White’s D6 captures D7. Black may recapture at D7. White can meet this on the same turn by playing D7 too. Turn 2 is D7/D7. The conflict is trapping, so it gives a q-stone (2.2a). The q-stone D7 blocks Black’s recapture of D6. Turn 3 is C5/C5. A white stone at C5 would take the last liberty of C6, so this conflict gives a q-stone too. Nothing blocks this capture: C6 is captured (4.3), and C5 turns white (5.2). D6 has a liberty again, so D7 blocks nothing now. It stays on the board. White need not defend this way. Then repetition is possible, as in Go without a Ko rule. The Ko fight remains open.</p>
     <div class="ex" data-ex="p_ko"></div>
-    <h4>The group clause of 4.5</h4>
-    <p>4.5 tests the whole group next to the captured one, not its single stones. On the 4×4 board the turns A2/A4, A3/B4, C4/A1, C2/C3 have no conflict. Now B3/B2. Black’s B3 takes the last liberty of the old white pair A4 B4. White’s B2 takes the last liberty of the black group A2 A3 B3. That group is trapped by White on this turn, so 4.3 fails for the pair, and 4.5 decides. The pair is next to the group at two stones. A3 is old. B3 has this turn’s stamp. A test stone by stone would fail at A3. But 4.5 tests the group, and the group holds B3. So 4.5 holds, and the pair is captured. Classical Go agrees: in either order of the two moves the pair is captured.</p>
+    <h4>The group clause of 4.5b</h4>
+    <p>4.5b tests the whole group next to the captured one, not its single stones. On the 4×4 board the turns A2/A4, A3/B4, C4/A1, C2/C3 have no conflict. Now B3/B2. Black’s B3 takes the last liberty of the old white pair A4 B4. White’s B2 takes the last liberty of the black group A2 A3 B3. That group is trapped by White on this turn, so 4.3 fails for the pair, and 4.5b decides. The pair is next to the group at two stones. A3 is old. B3 has this turn’s stamp. A test stone by stone would fail at A3. But 4.5b tests the group, and the group holds B3. So 4.5b holds, and the pair is captured. Classical Go agrees: in either order of the two moves the pair is captured.</p>
     <div class="ex" data-ex="p_comp"></div>
     <h4>Quantum effects</h4>
     <p>The standoff of 4.3 again, after pass/C3, C2/C1 and B3/B2. C3 and C2 are trapped yet uncaptured, with no q-stone anywhere. Call the two orders of the moves B3 and B2 the branches. In one branch Black’s B3 has captured C3. In the other White’s B2 has captured C2. Now B1/A3. The resolution captures both B3 and C1 (4.3). In the first branch only C1 would be captured, in the second only B3. So the resolution makes a joint capture that no order of the moves makes.</p>
