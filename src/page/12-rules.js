@@ -38,16 +38,73 @@
     return out;
   }
   function firedHtml(lines) {
-    // the rule's number leads the line; the rule numbers named inside the sentence are references too (ruleRefs)
-    return lines.map(function (l) { return '<li><button type="button" class="rn" data-rule="' + l.r + '" aria-label="Rule ' + l.r + '">' + l.r + '</button><span>' + ruleRefs(esc(l.t)) + '</span></li>'; }).join('');
+    // the rule's number leads the line; the rule numbers named inside the sentence are references too (ruleRefs), and
+    // so are the terms the rules sheet defines (glossHtml)
+    return lines.map(function (l) { return '<li><button type="button" class="rn" data-rule="' + l.r + '" aria-label="Rule ' + l.r + '">' + l.r + '</button><span>' + ruleRefs(glossHtml(esc(l.t))) + '</span></li>'; }).join('');
   }
+  // ---------- the terms of the rules sheet: each one shows its definition when the pointer rests on it, and a click
+  // goes to the rule that defines it. at: the element that defines it (no link there). The longest forms come first. ----------
+  var GLOSS = [
+    { k: 'trappedby', f: 'trapped by (?:White|Black)(?: on (?:this turn|turn t))?', at: 'r-3.3', d: 'A black stone is trapped by White when it is trapped. A q-stone is trapped by White when it would be trapped if it alone were a black stone, with the same stamp. Swap the colors for trapped by Black; add “on turn t” throughout for trapped by White on turn t.' },
+    { k: 'trappedon', f: 'trapped on (?:this turn|turn t|the same turn)', at: 'r-3.2', d: 'Trapped, where t is the largest stamp among the stones of the group or q-group and the stones of any kind next to it.' },
+    { k: 'trapped', f: 'trapped', at: 'r-3.1', d: 'A group or q-group with no liberty is trapped, and so is each of its stones.' },
+    { k: 'trapconf', f: 'trapping conflicts?', at: 'r-2.2a', d: 'A conflict at a point where a black stone would take the last liberty of a white group, or a white stone the last liberty of a black group. It gives a q-stone.' },
+    { k: 'conflict', f: 'conflicts?', at: 'r-2.2', d: 'Both players choose the same point. One stone is placed there; its kind is decided by the site’s suicide clause, then 2.2a, 2.2b, 2.2c.' },
+    { k: 'suicap', f: 'suicidal capture', at: 'r-4.5', d: 'A capture by 4.5: what traps the group holds a stone of this turn, though it has no liberty itself.' },
+    { k: 'suicide', f: 'suicides?', at: 'r-2.2', d: 'A stone that would take the last liberty of no group of the other color, while its own group, with it, would have no liberty.' },
+    { k: 'qgroup', f: 'q-groups?', at: 'r-3.1', d: 'q-stones joined by a path of neighboring q-stones.' },
+    { k: 'qstone', f: 'q-stones?', at: 'r-1.4', d: 'The third kind of stone, thought of as black and white at once. It appears only when both players choose the same point (2.2). It is drawn red.' },
+    { k: 'group', f: 'groups?', at: 'r-3.1', d: 'Stones of one color joined by a path of neighboring stones of that color.' },
+    { k: 'liberty', f: 'liberty|liberties', at: 'r-3.1', d: 'An empty point next to a group.' },
+    { k: 'stamp', f: 'stamps?', at: 'r-1.3', d: 'The number of the turn a stone was placed on. The stone keeps it.' },
+    { k: 'standoff', f: 'standoffs?', at: 'r-4.3s', d: 'Groups of different colors next to each other, all trapped on the same turn: each blocks the capture of the other. Only 4.5 can capture one of them.' },
+    { k: 'objred', f: 'objective reduction', at: 'r-5.4', d: 'The paper’s name for the whole resolution of a turn: rule 4 and 5.1–5.3, stage after stage (5.4).' },
+    { k: 'stage', f: 'stages?', at: 'r-5.4', d: 'One round of rule 4 and 5.1–5.3. Stage 1 reads “this turn” as the turn played, stage 2 as the turn before, and so on. The first stage that removes nothing ends the turn.' },
+    { k: 'thisturn', f: 'this turn', at: 'r-4', d: 'The turn being resolved. Later stages read it as earlier turns (5.4).' },
+    { k: 'region', f: 'regions?', at: 'r-6.2', d: 'Empty points joined by a path of neighboring empty points. A region counts for Black when it is next to a black stone and to no white stone.' },
+    { k: 'area', f: 'areas?', at: 'r-6.2', d: 'A player’s stones plus the points of the regions that count for him. The larger area wins.' },
+    { k: 'alone', f: 'moves alone|moving alone', at: 'r-6.4a', d: 'Playing every turn while the other player passes.' },
+    { k: 'hole', f: 'holes?', at: 'r-6.4a', d: 'A set of points outside a set of a player’s stones, holding empty points and the other player’s stones only, at least one point empty, all of whose neighbors lie in the hole or in the set.' },
+    { k: 'alive', f: 'alive', at: 'r-6.4a', d: 'A set of a player’s groups is alive when each of its groups has two holes, every point of which is next to that group (q-stones may belong to it, as 6.4a says). The other player, moving alone, can never capture it.' },
+    { k: 'zone', f: 'zones?', at: 'r-6.4b', d: 'In a player’s count: the points outside his largest alive set, joined by paths of such points.' },
+    { k: 'seki', f: 'seki', at: 'r-6.4b', d: 'In a checkmate count: the other player’s stones in a zone of the player, sharing a liberty with stones of the player there that are not in his alive set. They stay.' },
+    { k: 'checkmate', f: 'checkmate', at: 'r-6.4', d: 'After a turn, a player whose count (6.4b), harsh on him, wins: the game ends at once, with that count.' }
+  ];
+  var GLOSS_BY = {}, GLOSS_RE = null;
+  GLOSS.forEach(function (g) { GLOSS_BY[g.k] = g; g.re = new RegExp('^(?:' + g.f + ')$', 'i'); });
+  function glossRe() { return GLOSS_RE || (GLOSS_RE = new RegExp('(^|[^\\w\\-])(' + GLOSS.map(function (g) { return g.f; }).join('|') + ')(?![\\w\\-])', 'gi')); }
+  function glossOf(text) { for (var i = 0; i < GLOSS.length; i++) if (GLOSS[i].re.test(text)) return GLOSS[i]; return null; }
+  function glossSpan(g, text) { return '<span class="gl" tabindex="0" data-gl="' + g.k + '">' + text + '</span>'; }
+  // the terms in a piece of escaped text (no tags in it)
+  function glossHtml(html) { return html.replace(glossRe(), function (m, pre, t) { var g = glossOf(t); return g ? pre + glossSpan(g, t) : m; }); }
+  // the terms in the rules sheet, once: in the text of its paragraphs, but not where a term is defined, nor in rule
+  // numbers, headings, links, buttons or the examples
+  function glossSheet() {
+    var body = $('sheet-body'); if (!body || body.getAttribute('data-gl')) return; body.setAttribute('data-gl', '1');
+    var tw = document.createTreeWalker(body, NodeFilter.SHOW_TEXT), nodes = [], n;
+    while ((n = tw.nextNode())) { var p = n.parentNode; if (p.closest('b, a, button, h2, h3, h4, .ex, .gl, .citepop, .refs, svg')) continue; if (p.closest('p')) nodes.push(n); }
+    nodes.forEach(function (node) {
+      var text = node.nodeValue, re = glossRe(), last = 0, m, frag = null, def = node.parentNode.closest('[id]'), defId = def ? def.id : '';
+      re.lastIndex = 0;
+      while ((m = re.exec(text))) {
+        var g = glossOf(m[2]), at = m.index + m[1].length; if (!g || g.at === defId) continue;
+        frag = frag || document.createDocumentFragment();
+        frag.appendChild(document.createTextNode(text.slice(last, at)));
+        var sp = document.createElement('span'); sp.className = 'gl'; sp.tabIndex = 0; sp.setAttribute('data-gl', g.k); sp.textContent = m[2]; frag.appendChild(sp);
+        last = at + m[2].length;
+      }
+      if (frag) { frag.appendChild(document.createTextNode(text.slice(last))); node.parentNode.replaceChild(frag, node); }
+    });
+  }
+  function glossRule(k) { var g = GLOSS_BY[k]; return g ? g.at.replace(/^r-/, '') : null; } // (the sheet's element of the definition: r-<this>)
+  function glossName(k) { var r = glossRule(k); return r === '4' ? 'the lead of section 4' : r === '4.3s' ? 'the note under 4.3' : 'rule ' + r; }
   function ruleRefs(html) { // "4.3", "2.2a": a reference where the sheet has that rule
     return html.replace(/(^|[^\d.])(\d\.\d[a-c]?)(?![\d])/g, function (m, pre, r) { return document.getElementById('r-' + r) ? pre + '<button type="button" class="rref" data-rule="' + r + '">' + r + '</button>' : m; });
   }
   function mateLine(m) {
     var a = areaOf(m.k), by = m.by === S.B ? 'Black' : 'White', other = m.by === S.B ? 'White' : 'Black';
-    return 'Checkmate: by ' + by + '’s count, ' + by + ' wins, ' + a.b + ' : ' + a.w + '. ' + by + ' keeps his alive stones and their holes. ' + other +
-      ' gets every region he could live in, moving alone; ' + by + ' the other regions. ' + (m.dead.length ? 'The stones marked × come off.' : 'No stone comes off.');
+    return 'Checkmate: by ' + by + '’s count, ' + by + ' wins, ' + a.b + ' : ' + a.w + '. ' + by + ' keeps his largest alive set. ' + other +
+      ' gets every zone he could live in, moving alone; ' + by + ' the other zones. ' + (m.dead.length ? 'The stones marked × come off.' : 'No stone comes off.');
   }
   function renderFired() {
     var g = st.game, el = $('fired'); if (!g || !el) return;
@@ -225,7 +282,7 @@
   }
   var sheetDrawn = false;
   function openSheet(rule) {
-    var dlg = $('sheet');
+    var dlg = $('sheet'); glossSheet();
     if (!sheetDrawn) { sheetDrawn = true; Array.prototype.forEach.call(dlg.querySelectorAll('.ex[data-ex]'), renderExample); }
     openDlg(dlg);
     var target = rule ? document.getElementById('r-' + rule) : null;

@@ -236,6 +236,9 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .keylist .kn { font-weight: 600; }
 .keylist .km { display: block; font-size: 12px; color: var(--muted); }
 .keylist .ghostbtn.armed { font-weight: 700; }
+.gl { white-space: nowrap; text-decoration: underline dotted; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); text-underline-offset: 3px; cursor: help; }
+.gl:hover, .gl:focus-visible { text-decoration-color: var(--accent); outline: none; }
+.rulepop .term { font-weight: 600; margin-bottom: 4px; }
 .rref { appearance: none; border: 0; background: none; padding: 0; margin: 0; font: inherit; color: var(--accent); cursor: pointer; text-decoration: underline dotted; text-underline-offset: 2px; }
 .rulepop { position: fixed; z-index: 60; width: max-content; max-width: min(400px, calc(100vw - 24px)); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 10px 30px -12px var(--shadow); padding: 10px 12px; font: 400 13px/1.45 var(--font-body); color: var(--fg); pointer-events: none; }
 .rulepop p { margin: 0; }
@@ -753,7 +756,7 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
   <div class="sheet-head"><h2 id="sheet-title">The rules of SGo<sup class="cite"><a href="#ref-1" data-ref="ref-1" aria-describedby="citepop-1">[1]</a><span class="citepop" id="citepop-1" role="tooltip">For a theoretical motivation of the game, see Yasha Savelyev, <a href="https://yashamon.github.io/web2/papers/sgo.pdf" target="_blank" rel="noopener"><i>Simultaneous Go via objective quantum reduction</i></a>.</span></sup></h2><button type="button" id="sheet-close" class="btn">Close</button></div>
   <div class="sheet-body" id="sheet-body" tabindex="-1" autofocus>
     <p class="lede">SGo is Go in which both players move at the same moment. When both choose the same point, the stone placed there may be a q-stone <svg class="sw" viewBox="-10 -10 20 20" aria-hidden="true"><circle r="9" fill="url(#gQ)"/></svg>: a third kind of stone, thought of as black and white at once. Captures follow Go, with extra conditions for what simultaneous moves make possible.</p>
-    <p class="note">These are the rules of the SGo paper. Rule 6.3 is this site’s.</p>
+    <p class="note">These are the rules of the SGo paper. Three are this site’s: the clause in 2.2, and 6.3 and 6.4. A term with a dotted underline shows its definition when the pointer rests on it; a click goes to the rule that defines it.</p>
 
     <h3>1 · The board, the turn and the stones</h3>
     <p class="rl" id="r-1.1"><b>1.1</b> Black and White play on an empty square board. Two points are next to each other when a line of the board joins them directly.</p>
@@ -766,7 +769,7 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
     <h3>2 · Placing the stones</h3>
     <p class="rl" id="r-2.1"><b>2.1</b> If the players do not choose the same point, each chosen stone is placed. A pass places nothing.</p>
     <div class="ex" data-ex="e21"></div>
-    <p class="rl" id="r-2.2"><b>2.2</b> If both choose the same point, this is a conflict. One stone is placed there. The first of 2.2a, 2.2b and 2.2c that applies decides its kind. Groups and liberties are as in Go (3.1). On this site one rule comes before them; it is the site’s, the paper does not have it. If a stone of one color there would be a suicide, and a stone of the other color would not, the other color’s stone is placed. A stone is a suicide when it captures nothing and its group, with it, has no liberty.</p>
+    <p class="rl" id="r-2.2"><b>2.2</b> If both choose the same point, this is a conflict. One stone is placed there. The first of 2.2a, 2.2b and 2.2c that applies decides its kind. Groups and liberties are as in Go (3.1). On this site one rule comes before them; it is the site’s, the paper does not have it. If a stone of one color there would be a suicide, and a stone of the other color would not, the other color’s stone is placed. A stone there is a suicide when it would take the last liberty of no group of the other color, and its group, with it, would have no liberty.</p>
     <p class="rl sub" id="r-2.2a"><b>2.2a</b> If a black stone there would take the last liberty of a white group, or a white stone there the last liberty of a black group, a q-stone is placed. This is a trapping conflict.</p>
     <div class="ex" data-ex="e22a"></div>
     <p class="rl sub" id="r-2.2b"><b>2.2b</b> If the point is next to a black stone, and to no white stone and no q-stone, a black stone is placed. Likewise with black and white swapped.</p>
@@ -781,17 +784,17 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
     <p class="rl" id="r-3.3"><b>3.3</b> A black stone is trapped by White when it is trapped. A q-stone is trapped by White when it would be trapped if it alone were a black stone, with the same stamp. Swap the colors for trapped by Black. The same with “on turn t” throughout defines trapped by White on turn t. A q-stone can be trapped by White, by Black, by both or by neither.</p>
 
     <h3>4 · Captures</h3>
-    <p><span class="rlead">A white group is captured on this turn when 4.1 and 4.2 both hold, and at least one of 4.3, 4.4 and 4.5 holds. For a black group swap the colors.</span> “This turn” is the turn being resolved; later stages read it as earlier turns (5.4). 4.3 is the plain capture. 4.4 takes a group left standing earlier. 4.5 is the suicidal capture.</p>
+    <p id="r-4"><span class="rlead">A white group is captured on this turn when 4.1 and 4.2 both hold, and at least one of 4.3, 4.4 and 4.5 holds. For a black group swap the colors.</span> “This turn” is the turn being resolved; later stages read it as earlier turns (5.4). 4.3 is the plain capture. 4.4 takes a group left standing earlier. 4.5 is the suicidal capture.</p>
     <p class="rl" id="r-4.1"><b>4.1</b> The group is trapped.</p>
     <p class="rl" id="r-4.2"><b>4.2</b> If a q-stone next to the group is also next to another trapped group, the other group is white too. Without this condition a q-stone could be next to captured groups of both colors, and 5.2 could not give it a color.</p>
     <div class="ex" data-ex="e42"></div>
     <p class="rl" id="r-4.3"><b>4.3</b> The group is trapped on this turn, and no black stone or q-stone next to it is trapped by White on this turn.</p>
     <div class="ex" data-ex="e43"></div>
-    <p class="note">Two groups of different colors next to each other can both be trapped on the same turn. While both stay trapped, 4.3 fails for both, and so does 4.4 below. Only 4.5 can then capture one of them. This is a standoff: each group blocks the capture of the other.</p>
+    <p class="note" id="r-4.3s">Two groups of different colors next to each other can both be trapped on the same turn. While both stay trapped, 4.3 fails for both, and so does 4.4 below. Only 4.5 can then capture one of them. This is a standoff: each group blocks the capture of the other.</p>
     <div class="ex" data-ex="estand"></div>
     <p class="rl" id="r-4.4"><b>4.4</b> No black stone or q-stone next to the group is trapped by White. Unlike 4.3, this names no turn. It takes a group left without liberties on an earlier turn or stage, once no stone next to it blocks the capture. Without 4.4 such a group could stand for the rest of the game.</p>
     <div class="ex" data-ex="e44" data-rule="D"></div>
-    <p class="rl" id="r-4.5"><b>4.5</b> Suicidal capture. The group is trapped on this turn. None of its stones has this turn’s stamp. Every group or q-group next to it that is trapped on this turn holds a black stone with this turn’s stamp. So a trapped q-group next to it makes 4.5 fail. As in Go, a stone placed where it has no liberty can capture this way.</p>
+    <p class="rl" id="r-4.5"><b>4.5</b> Suicidal capture. The group is trapped on this turn. None of its stones has this turn’s stamp. Every group or q-group next to it that is trapped on this turn holds a black stone with this turn’s stamp. A q-group holds no black stone. So 4.5 fails when a q-group next to the group is trapped on this turn. As in Go, a black stone placed where it has no liberty can capture this way: its own group is trapped on this turn, and holds a stone of this turn.</p>
     <div class="ex" data-ex="e45"></div>
     <p class="note">A q-stone can block a capture too: it makes 4.2 or 4.4 fail for a trapped group next to it. The diagrams under 2.2a and 4.2 show this. Options can draw such a q-stone cyan.</p>
 
@@ -807,7 +810,9 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
     <p class="rl" id="r-6.1"><b>6.1</b> The game ends when the players agree to end it. This is the main way to end the game. As in Go, they may also agree to remove some black or white stones as dead. The game also ends when the board, stamps included, is unchanged after each of two turns in a row. It also ends when the board is full.</p>
     <p class="rl" id="r-6.2"><b>6.2</b> The winner is decided by area, as under Chinese rules. The empty points fall into regions, as stones fall into groups (3.1). A region counts for Black when it is next to a black stone and to no white stone. It may be next to q-stones. Black’s area is the number of black stones plus the number of points in the regions that count for Black. Likewise for White. A q-stone counts for neither player. The larger area wins. Equal areas are a draw.</p>
     <p class="rl" id="r-6.3"><b>6.3</b> On this site either player may offer to end the game (End game). Both players passing on the same turn opens the count too. Play stops, and the site marks the groups it judges dead; either player may change the marks. q-stones cannot be marked. The dead stones come off, and the area is counted as in 6.2. If both players agree to the same marking, the game ends with that count. If not, play resumes from the same turn. A player may also resign: the other player wins. A game may be played with a clock. Each player then has a bank of time, and a few seconds are added after every turn. Both clocks run from the start of a turn until the player’s move is played. A player whose time runs out loses. A game also ends at the turn cap, and is counted as it stands: 60 turns on 5×5, 120 on 7×7, 200 on 9×9, 250 on 11×11, 300 on 13×13 and 500 on 19×19.</p>
-    <p class="rl" id="r-6.4"><b>6.4</b> Checkmate. This rule is the site’s; the paper does not have it. After every turn the site makes a count for each player, harsh on him. His alive groups stay, with their holes. A group is alive when it has two holes, as in the puzzles: then the other player, moving alone, can never capture it. The other points fall into regions. A region in which the other player, moving alone, could make an alive group goes to the other player, whole. Every other region goes to him. The other player’s stones there come off, as in a capture (5.2), unless he could not capture them moving alone, or they share a liberty with his own stones there (a seki). Then the area is counted as in 6.2. If his count wins, the game ends at once: checkmate, with that count. A draw is not enough. Both players can never checkmate at once.</p>
+    <p class="rl" id="r-6.4"><b>6.4</b> Checkmate. This rule is the site’s; the paper does not have it. After every turn the site makes each player’s count (6.4b), harsh on him. If a player’s count wins, the game ends at once: checkmate, with that count. A draw is not enough. Both players can never checkmate at once.</p>
+    <p class="rl sub" id="r-6.4a"><b>6.4a</b> A player moves alone when he plays every turn and the other player passes. A hole of a set of a player’s stones is a set of points outside it, holding empty points and stones of the other player only, at least one point empty, all of whose neighbors lie in the hole or in the set. A set of a player’s groups is alive when each of its groups has two holes, every point of which is next to that group. A q-stone may belong to the set when its neighbors that are q-stones or stones of the player are in the set, and it is next to a stone of the set or has two holes, every point of which is next to it. The other player, moving alone, can never capture a stone of an alive set.</p>
+    <p class="rl sub" id="r-6.4b"><b>6.4b</b> A player’s count. His largest alive set stays. The points outside it fall into zones: two such points are in the same zone when a path of such points joins them. A zone goes to the other player, whole, when the other player could fill it with his stones, leaving empty some points all of whose neighbors are in the zone, so that a stone of his there is alive. q-stones that a capture of the player’s stones there would turn count as the other player’s. The other player may not reach that filling by play: the count errs his way. Every other zone goes to the player. The other player’s stones there come off, as in a capture (5.2), unless the player could not capture them moving alone, or they share a liberty with stones of the player there that are not in his alive set: a seki. Then the area is counted as in 6.2.</p>
 
     <h3 id="r-7">7 · More complex examples</h3>
     <p class="note">From the paper, in its order. A turn’s moves are written Black/White. Stones without a number were on the board before turn 1.</p>
@@ -3664,16 +3669,73 @@ function sgoMain() {
     return out;
   }
   function firedHtml(lines) {
-    // the rule's number leads the line; the rule numbers named inside the sentence are references too (ruleRefs)
-    return lines.map(function (l) { return '<li><button type="button" class="rn" data-rule="' + l.r + '" aria-label="Rule ' + l.r + '">' + l.r + '</button><span>' + ruleRefs(esc(l.t)) + '</span></li>'; }).join('');
+    // the rule's number leads the line; the rule numbers named inside the sentence are references too (ruleRefs), and
+    // so are the terms the rules sheet defines (glossHtml)
+    return lines.map(function (l) { return '<li><button type="button" class="rn" data-rule="' + l.r + '" aria-label="Rule ' + l.r + '">' + l.r + '</button><span>' + ruleRefs(glossHtml(esc(l.t))) + '</span></li>'; }).join('');
   }
+  // ---------- the terms of the rules sheet: each one shows its definition when the pointer rests on it, and a click
+  // goes to the rule that defines it. at: the element that defines it (no link there). The longest forms come first. ----------
+  var GLOSS = [
+    { k: 'trappedby', f: 'trapped by (?:White|Black)(?: on (?:this turn|turn t))?', at: 'r-3.3', d: 'A black stone is trapped by White when it is trapped. A q-stone is trapped by White when it would be trapped if it alone were a black stone, with the same stamp. Swap the colors for trapped by Black; add “on turn t” throughout for trapped by White on turn t.' },
+    { k: 'trappedon', f: 'trapped on (?:this turn|turn t|the same turn)', at: 'r-3.2', d: 'Trapped, where t is the largest stamp among the stones of the group or q-group and the stones of any kind next to it.' },
+    { k: 'trapped', f: 'trapped', at: 'r-3.1', d: 'A group or q-group with no liberty is trapped, and so is each of its stones.' },
+    { k: 'trapconf', f: 'trapping conflicts?', at: 'r-2.2a', d: 'A conflict at a point where a black stone would take the last liberty of a white group, or a white stone the last liberty of a black group. It gives a q-stone.' },
+    { k: 'conflict', f: 'conflicts?', at: 'r-2.2', d: 'Both players choose the same point. One stone is placed there; its kind is decided by the site’s suicide clause, then 2.2a, 2.2b, 2.2c.' },
+    { k: 'suicap', f: 'suicidal capture', at: 'r-4.5', d: 'A capture by 4.5: what traps the group holds a stone of this turn, though it has no liberty itself.' },
+    { k: 'suicide', f: 'suicides?', at: 'r-2.2', d: 'A stone that would take the last liberty of no group of the other color, while its own group, with it, would have no liberty.' },
+    { k: 'qgroup', f: 'q-groups?', at: 'r-3.1', d: 'q-stones joined by a path of neighboring q-stones.' },
+    { k: 'qstone', f: 'q-stones?', at: 'r-1.4', d: 'The third kind of stone, thought of as black and white at once. It appears only when both players choose the same point (2.2). It is drawn red.' },
+    { k: 'group', f: 'groups?', at: 'r-3.1', d: 'Stones of one color joined by a path of neighboring stones of that color.' },
+    { k: 'liberty', f: 'liberty|liberties', at: 'r-3.1', d: 'An empty point next to a group.' },
+    { k: 'stamp', f: 'stamps?', at: 'r-1.3', d: 'The number of the turn a stone was placed on. The stone keeps it.' },
+    { k: 'standoff', f: 'standoffs?', at: 'r-4.3s', d: 'Groups of different colors next to each other, all trapped on the same turn: each blocks the capture of the other. Only 4.5 can capture one of them.' },
+    { k: 'objred', f: 'objective reduction', at: 'r-5.4', d: 'The paper’s name for the whole resolution of a turn: rule 4 and 5.1–5.3, stage after stage (5.4).' },
+    { k: 'stage', f: 'stages?', at: 'r-5.4', d: 'One round of rule 4 and 5.1–5.3. Stage 1 reads “this turn” as the turn played, stage 2 as the turn before, and so on. The first stage that removes nothing ends the turn.' },
+    { k: 'thisturn', f: 'this turn', at: 'r-4', d: 'The turn being resolved. Later stages read it as earlier turns (5.4).' },
+    { k: 'region', f: 'regions?', at: 'r-6.2', d: 'Empty points joined by a path of neighboring empty points. A region counts for Black when it is next to a black stone and to no white stone.' },
+    { k: 'area', f: 'areas?', at: 'r-6.2', d: 'A player’s stones plus the points of the regions that count for him. The larger area wins.' },
+    { k: 'alone', f: 'moves alone|moving alone', at: 'r-6.4a', d: 'Playing every turn while the other player passes.' },
+    { k: 'hole', f: 'holes?', at: 'r-6.4a', d: 'A set of points outside a set of a player’s stones, holding empty points and the other player’s stones only, at least one point empty, all of whose neighbors lie in the hole or in the set.' },
+    { k: 'alive', f: 'alive', at: 'r-6.4a', d: 'A set of a player’s groups is alive when each of its groups has two holes, every point of which is next to that group (q-stones may belong to it, as 6.4a says). The other player, moving alone, can never capture it.' },
+    { k: 'zone', f: 'zones?', at: 'r-6.4b', d: 'In a player’s count: the points outside his largest alive set, joined by paths of such points.' },
+    { k: 'seki', f: 'seki', at: 'r-6.4b', d: 'In a checkmate count: the other player’s stones in a zone of the player, sharing a liberty with stones of the player there that are not in his alive set. They stay.' },
+    { k: 'checkmate', f: 'checkmate', at: 'r-6.4', d: 'After a turn, a player whose count (6.4b), harsh on him, wins: the game ends at once, with that count.' }
+  ];
+  var GLOSS_BY = {}, GLOSS_RE = null;
+  GLOSS.forEach(function (g) { GLOSS_BY[g.k] = g; g.re = new RegExp('^(?:' + g.f + ')$', 'i'); });
+  function glossRe() { return GLOSS_RE || (GLOSS_RE = new RegExp('(^|[^\\w\\-])(' + GLOSS.map(function (g) { return g.f; }).join('|') + ')(?![\\w\\-])', 'gi')); }
+  function glossOf(text) { for (var i = 0; i < GLOSS.length; i++) if (GLOSS[i].re.test(text)) return GLOSS[i]; return null; }
+  function glossSpan(g, text) { return '<span class="gl" tabindex="0" data-gl="' + g.k + '">' + text + '</span>'; }
+  // the terms in a piece of escaped text (no tags in it)
+  function glossHtml(html) { return html.replace(glossRe(), function (m, pre, t) { var g = glossOf(t); return g ? pre + glossSpan(g, t) : m; }); }
+  // the terms in the rules sheet, once: in the text of its paragraphs, but not where a term is defined, nor in rule
+  // numbers, headings, links, buttons or the examples
+  function glossSheet() {
+    var body = $('sheet-body'); if (!body || body.getAttribute('data-gl')) return; body.setAttribute('data-gl', '1');
+    var tw = document.createTreeWalker(body, NodeFilter.SHOW_TEXT), nodes = [], n;
+    while ((n = tw.nextNode())) { var p = n.parentNode; if (p.closest('b, a, button, h2, h3, h4, .ex, .gl, .citepop, .refs, svg')) continue; if (p.closest('p')) nodes.push(n); }
+    nodes.forEach(function (node) {
+      var text = node.nodeValue, re = glossRe(), last = 0, m, frag = null, def = node.parentNode.closest('[id]'), defId = def ? def.id : '';
+      re.lastIndex = 0;
+      while ((m = re.exec(text))) {
+        var g = glossOf(m[2]), at = m.index + m[1].length; if (!g || g.at === defId) continue;
+        frag = frag || document.createDocumentFragment();
+        frag.appendChild(document.createTextNode(text.slice(last, at)));
+        var sp = document.createElement('span'); sp.className = 'gl'; sp.tabIndex = 0; sp.setAttribute('data-gl', g.k); sp.textContent = m[2]; frag.appendChild(sp);
+        last = at + m[2].length;
+      }
+      if (frag) { frag.appendChild(document.createTextNode(text.slice(last))); node.parentNode.replaceChild(frag, node); }
+    });
+  }
+  function glossRule(k) { var g = GLOSS_BY[k]; return g ? g.at.replace(/^r-/, '') : null; } // (the sheet's element of the definition: r-<this>)
+  function glossName(k) { var r = glossRule(k); return r === '4' ? 'the lead of section 4' : r === '4.3s' ? 'the note under 4.3' : 'rule ' + r; }
   function ruleRefs(html) { // "4.3", "2.2a": a reference where the sheet has that rule
     return html.replace(/(^|[^\d.])(\d\.\d[a-c]?)(?![\d])/g, function (m, pre, r) { return document.getElementById('r-' + r) ? pre + '<button type="button" class="rref" data-rule="' + r + '">' + r + '</button>' : m; });
   }
   function mateLine(m) {
     var a = areaOf(m.k), by = m.by === S.B ? 'Black' : 'White', other = m.by === S.B ? 'White' : 'Black';
-    return 'Checkmate: by ' + by + '’s count, ' + by + ' wins, ' + a.b + ' : ' + a.w + '. ' + by + ' keeps his alive stones and their holes. ' + other +
-      ' gets every region he could live in, moving alone; ' + by + ' the other regions. ' + (m.dead.length ? 'The stones marked × come off.' : 'No stone comes off.');
+    return 'Checkmate: by ' + by + '’s count, ' + by + ' wins, ' + a.b + ' : ' + a.w + '. ' + by + ' keeps his largest alive set. ' + other +
+      ' gets every zone he could live in, moving alone; ' + by + ' the other zones. ' + (m.dead.length ? 'The stones marked × come off.' : 'No stone comes off.');
   }
   function renderFired() {
     var g = st.game, el = $('fired'); if (!g || !el) return;
@@ -3851,7 +3913,7 @@ function sgoMain() {
   }
   var sheetDrawn = false;
   function openSheet(rule) {
-    var dlg = $('sheet');
+    var dlg = $('sheet'); glossSheet();
     if (!sheetDrawn) { sheetDrawn = true; Array.prototype.forEach.call(dlg.querySelectorAll('.ex[data-ex]'), renderExample); }
     openDlg(dlg);
     var target = rule ? document.getElementById('r-' + rule) : null;
@@ -4608,6 +4670,7 @@ function sgoMain() {
   }
   function zenEnter() { var g = st.game; if (st.prefs.zen && !st.zen && g && g.live && !g.auto && !g.ended && !g.scoring && st.rv === null) setZen(true); }
   function wire() {
+    glossSheet(); // the terms of the rules sheet, linked to their definitions (its rules also pop up under a banner's numbers)
     var board = $('board');
     board.addEventListener('click', function (e) { st.kbd = false; var i = pointAt(e); if (st.zen) zenRules(false); else zenEnter(); clickPoint(i); drawHover(); }); // (the point is read before the board moves)
     document.addEventListener('keydown', function (e) {
@@ -4794,6 +4857,29 @@ function sgoMain() {
       document.addEventListener('focusout', function (e) { if (ref(e)) shut(); });
       var hide = function () { if (pop) pop.hidden = true; }; // the page moved under the popup: away with it (a wait that has begun goes on, and shows it if the pointer is still on the number)
       document.addEventListener('click', shut, true); window.addEventListener('scroll', hide, true); window.addEventListener('resize', hide);
+    })();
+    (function () { // a term of the rules sheet (12-rules.js, GLOSS), in the sheet or in a banner: its definition pops up on a
+      // mouse hover, after a short wait, or on keyboard focus; a click (or Enter) goes to the rule that defines it
+      var pop = null, tm = 0, at = null;
+      function shut() { clearTimeout(tm); tm = 0; at = null; if (pop) pop.hidden = true; }
+      function show(el) {
+        var k = el.getAttribute('data-gl'), g = GLOSS_BY[k]; if (!g) return;
+        if (!pop) { pop = document.createElement('div'); pop.className = 'rulepop'; pop.setAttribute('role', 'tooltip'); }
+        pop.innerHTML = '<p class="term">' + esc(el.textContent) + '</p><p>' + ruleRefs(esc(g.d)) + '</p><p class="popfoot">Defined in ' + glossName(k) + '. Click for the rules sheet.</p>';
+        (el.closest('dialog') || document.body).appendChild(pop); pop.hidden = false;
+        var b = el.getBoundingClientRect(), w = pop.offsetWidth, hh = pop.offsetHeight, x = Math.max(12, Math.min(b.left, window.innerWidth - w - 12));
+        var y = b.bottom + 6; if (y + hh > window.innerHeight - 8 && b.top - hh - 6 > 8) y = b.top - hh - 6;
+        pop.style.left = x + 'px'; pop.style.top = y + 'px';
+      }
+      var term = function (e) { return e.target && e.target.closest ? e.target.closest('.gl[data-gl]') : null; };
+      document.addEventListener('pointerover', function (e) { var el = term(e); if (!el || e.pointerType !== 'mouse' || el === at) return; shut(); at = el; tm = setTimeout(function () { tm = 0; var on = false; try { on = el.matches(':hover'); } catch (x) {} if (at === el && on) show(el); }, 220); });
+      document.addEventListener('pointerout', function (e) { var el = term(e); if (el && !(e.relatedTarget && el.contains(e.relatedTarget))) shut(); });
+      document.addEventListener('focusin', function (e) { var el = term(e), v = false; if (!el) return; try { v = el.matches(':focus-visible'); } catch (x) {} if (v) { shut(); at = el; show(el); } });
+      document.addEventListener('focusout', function (e) { if (term(e)) shut(); });
+      document.addEventListener('click', function (e) { var el = term(e); shut(); if (el) { e.preventDefault(); openSheet(glossRule(el.getAttribute('data-gl'))); } }, true);
+      document.addEventListener('keydown', function (e) { var el = term(e); if (el && e.key === 'Enter') { e.preventDefault(); shut(); openSheet(glossRule(el.getAttribute('data-gl'))); } });
+      var hide = function () { if (pop) pop.hidden = true; };
+      window.addEventListener('scroll', hide, true); window.addEventListener('resize', hide);
     })();
     $('sheet-body').addEventListener('click', function (e) {
       var b = e.target.closest('.exboard'); if (b) { runExample(b.closest('.ex')); return; }

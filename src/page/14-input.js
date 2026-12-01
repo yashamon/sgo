@@ -84,6 +84,7 @@
   }
   function zenEnter() { var g = st.game; if (st.prefs.zen && !st.zen && g && g.live && !g.auto && !g.ended && !g.scoring && st.rv === null) setZen(true); }
   function wire() {
+    glossSheet(); // the terms of the rules sheet, linked to their definitions (its rules also pop up under a banner's numbers)
     var board = $('board');
     board.addEventListener('click', function (e) { st.kbd = false; var i = pointAt(e); if (st.zen) zenRules(false); else zenEnter(); clickPoint(i); drawHover(); }); // (the point is read before the board moves)
     document.addEventListener('keydown', function (e) {
@@ -270,6 +271,29 @@
       document.addEventListener('focusout', function (e) { if (ref(e)) shut(); });
       var hide = function () { if (pop) pop.hidden = true; }; // the page moved under the popup: away with it (a wait that has begun goes on, and shows it if the pointer is still on the number)
       document.addEventListener('click', shut, true); window.addEventListener('scroll', hide, true); window.addEventListener('resize', hide);
+    })();
+    (function () { // a term of the rules sheet (12-rules.js, GLOSS), in the sheet or in a banner: its definition pops up on a
+      // mouse hover, after a short wait, or on keyboard focus; a click (or Enter) goes to the rule that defines it
+      var pop = null, tm = 0, at = null;
+      function shut() { clearTimeout(tm); tm = 0; at = null; if (pop) pop.hidden = true; }
+      function show(el) {
+        var k = el.getAttribute('data-gl'), g = GLOSS_BY[k]; if (!g) return;
+        if (!pop) { pop = document.createElement('div'); pop.className = 'rulepop'; pop.setAttribute('role', 'tooltip'); }
+        pop.innerHTML = '<p class="term">' + esc(el.textContent) + '</p><p>' + ruleRefs(esc(g.d)) + '</p><p class="popfoot">Defined in ' + glossName(k) + '. Click for the rules sheet.</p>';
+        (el.closest('dialog') || document.body).appendChild(pop); pop.hidden = false;
+        var b = el.getBoundingClientRect(), w = pop.offsetWidth, hh = pop.offsetHeight, x = Math.max(12, Math.min(b.left, window.innerWidth - w - 12));
+        var y = b.bottom + 6; if (y + hh > window.innerHeight - 8 && b.top - hh - 6 > 8) y = b.top - hh - 6;
+        pop.style.left = x + 'px'; pop.style.top = y + 'px';
+      }
+      var term = function (e) { return e.target && e.target.closest ? e.target.closest('.gl[data-gl]') : null; };
+      document.addEventListener('pointerover', function (e) { var el = term(e); if (!el || e.pointerType !== 'mouse' || el === at) return; shut(); at = el; tm = setTimeout(function () { tm = 0; var on = false; try { on = el.matches(':hover'); } catch (x) {} if (at === el && on) show(el); }, 220); });
+      document.addEventListener('pointerout', function (e) { var el = term(e); if (el && !(e.relatedTarget && el.contains(e.relatedTarget))) shut(); });
+      document.addEventListener('focusin', function (e) { var el = term(e), v = false; if (!el) return; try { v = el.matches(':focus-visible'); } catch (x) {} if (v) { shut(); at = el; show(el); } });
+      document.addEventListener('focusout', function (e) { if (term(e)) shut(); });
+      document.addEventListener('click', function (e) { var el = term(e); shut(); if (el) { e.preventDefault(); openSheet(glossRule(el.getAttribute('data-gl'))); } }, true);
+      document.addEventListener('keydown', function (e) { var el = term(e); if (el && e.key === 'Enter') { e.preventDefault(); shut(); openSheet(glossRule(el.getAttribute('data-gl'))); } });
+      var hide = function () { if (pop) pop.hidden = true; };
+      window.addEventListener('scroll', hide, true); window.addEventListener('resize', hide);
     })();
     $('sheet-body').addEventListener('click', function (e) {
       var b = e.target.closest('.exboard'); if (b) { runExample(b.closest('.ex')); return; }

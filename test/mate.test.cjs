@@ -43,6 +43,21 @@ module.exports = {
     await until(async () => /Loaded record/.test(await msg(p)), 'the record without the site\'s rules');
     ok((await board(p)).occ[pt(5, 'A1')] === '3', 'by the paper\'s rules the same turn gives a q-stone (2.2a)');
   },
+  'the rules sheet: its terms show their definitions on hover, link to the rule, and not where they are defined; the banner too': async (t) => {
+    const p = await open(t); await p.locator('#rules-open').click(); await until(async () => p.locator('#r-4\\.5').isVisible(), 'the rules sheet');
+    const n = await p.locator('#sheet-body .gl').count(); ok(n > 100, 'many terms are linked: ' + n);
+    ok(await p.locator('#r-4\\.5 .gl[data-gl="qgroup"]').count() >= 2, 'q-group in 4.5');
+    ok((await p.locator('#r-3\\.1 .gl[data-gl="group"], #r-3\\.1 .gl[data-gl="qgroup"], #r-3\\.1 .gl[data-gl="liberty"]').count()) === 0, 'no link where 3.1 defines group, q-group, liberty');
+    ok((await p.locator('#r-6\\.2 .gl[data-gl="region"]').count()) === 0 && (await p.locator('#r-6\\.4 .gl[data-gl="region"]').count()) === 0, 'region: not in 6.2, which defines it, nor in 6.4, which speaks of zones');
+    const q = p.locator('#r-4\\.5 .gl[data-gl="qgroup"]').first(); await q.hover();
+    await until(async () => p.locator('.rulepop').isVisible(), 'the popup');
+    has(await p.locator('.rulepop').innerText(), /q-stones joined by a path of neighboring q-stones[\s\S]*Defined in rule 3\.1/, 'its definition, and where');
+    await q.click(); await until(async () => (await p.locator('#r-3\\.1').getAttribute('class')).includes('hit'), 'the click goes to 3.1');
+    await p.locator('#sheet-close').click(); await sandbox(p, 5);
+    for (const c of BUILD) await alone(p, c);
+    await until(async () => /checkmate/.test(await msg(p)), 'the checkmate');
+    ok(await p.locator('#fired-list .gl[data-gl="zone"]').count() >= 1 && await p.locator('#fired-list .gl[data-gl="alive"]').count() >= 1, 'the banner\'s line links zone and alive');
+  },
   'the rules sheet has rule 6.4, and the banner\'s number opens it': async (t) => {
     const p = await open(t); await sandbox(p, 5);
     for (const c of BUILD) await alone(p, c);
