@@ -1,6 +1,6 @@
   // ---------- training: the life and death puzzles (src/puzzles.js; life as src/life.js defines it, after the Lean
   // formalization). The user is Black. Beginner puzzles: White only passes, so a move is a whole turn, played here.
-  // Intermediate puzzles (P.forced): White defends, answering each move at the same moment with his best move
+  // Intermediate puzzles (P.forced): White answers each move at the same moment with his best move (he defends his group or attacks Black's)
   // (src/puzsolve.js), under the site's rules (the clause of 2.2 and the decoherence of 5.5; no checkmate). A puzzle starts from stones set on the
   // board (the game's init). Three kinds: capture the marked groups, make the marked group alive, each within a number
   // of turns; judge which groups are safe (a click marks a group). The puzzles solved are kept with the options
@@ -17,14 +17,14 @@
   function puzzleCommit(m) {
     var g = st.game, z = g.puzzle; if (m < 0 || z.state !== 'play' || z.P.kind === 'judge') return;
     var r = -1, place = SGOPS.PLACE, P = z.P; // the site's rules, without checkmate
-    if (P.forced) { z.zs = z.zs || SGOPS.setup(S, P, SGOL); r = SGOPS.reply(S, z.zs, g.h, m, P.moves - z.used); place = SGOPS.PLACE; } // White's best defense
+    if (P.forced) { z.zs = z.zs || SGOPS.setup(S, P, SGOL); r = SGOPS.reply(S, z.zs, g.h, m, P.moves - z.used); place = SGOPS.PLACE; } // White's best answer
     var rec = playTurn(S, g.h, m, r, place);
     g.h.ended = false; g.h.streak = 0; // a puzzle ends by its own count of moves: the engine's endings do not apply
     rec.reason = ''; rec.after = { k: Array.from(g.h.k), s: Array.from(g.h.s), next: g.h.next, ended: false };
     z.used++;
     applyTurn(g, rec);
     if (puzzleSolved(g)) puzzleEnd(g, 'solved');
-    else if (z.used >= z.P.moves || (z.P.forced && !SGOPS.win(S, z.zs, g.h, z.P.moves - z.used))) puzzleEnd(g, 'failed'); // (White's defense now holds)
+    else if (z.used >= z.P.moves || (z.P.forced && !SGOPS.win(S, z.zs, g.h, z.P.moves - z.used))) puzzleEnd(g, 'failed'); // (White's answer now holds)
   }
   function puzzleSolved(g) {
     var z = g.puzzle, k = g.view.k;
@@ -79,7 +79,7 @@
     var P = z.P, body = '<p>' + esc(P.text) + '</p>';
     $('puz-head').textContent = 'Puzzle ' + (z.i + 1) + ' of ' + SGOP.length + ' · ' + P.title;
     if (z.state === 'solved') body += '<p><b class="ok">Solved.</b> ' + esc(P.after) + '</p>';
-    else if (z.state === 'failed') body += '<p><b class="no">Not solved.</b> ' + (P.forced ? 'White’s defense holds now: ' + (P.kind === 'capture' ? 'the marked stones can no longer be captured in time.' : 'the group can no longer be made alive in time.')
+    else if (z.state === 'failed') body += '<p><b class="no">Not solved.</b> ' + (P.forced ? (P.kind === 'capture' ? 'White’s defense holds now: the marked stones can no longer be captured in time.' : 'White’s attack holds now: the group can no longer be made alive in time.')
       : P.kind === 'capture' ? 'The marked stones still stand.' : 'No group is alive yet.') + '</p>';
     else if (z.wrong) body += '<p><b class="no">Not yet.</b> ' + (z.wrong === 1 ? 'One group is' : z.wrong + ' groups are') + ' judged wrongly.</p>';
     $('puz-body').innerHTML = body;
@@ -91,7 +91,7 @@
     var html = '', cur = st.game && st.game.puzzle ? st.game.puzzle.i : -1, done = 0;
     SGOP.forEach(function (P, i) {
       var ok = !!st.prefs.puz[P.id]; if (ok) done++;
-      if (i === 0 || !!SGOP[i - 1].forced !== !!P.forced) html += '<li class="puzsec">' + (P.forced ? 'Intermediate · White defends' : 'Beginner · White passes') + '</li>';
+      if (i === 0 || !!SGOP[i - 1].forced !== !!P.forced) html += '<li class="puzsec">' + (P.forced ? 'Intermediate · White answers' : 'Beginner · White passes') + '</li>';
       html += '<li' + (i === cur ? ' aria-current="true"' : '') + '><div class="gm"><span class="res">' + (i + 1) + ' · ' + esc(P.title) + (ok ? '<span class="tick" title="Solved">✓</span>' : '') +
         '</span><span class="meta">' + puzzleKind(P) + ' · ' + P.rows.length + '×' + P.rows.length + '</span></div>' +
         '<div class="gacts"><button type="button" class="ghostbtn" data-puz="' + i + '">' + (ok ? 'Again' : 'Solve') + '</button></div></li>';

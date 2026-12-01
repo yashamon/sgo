@@ -1,10 +1,10 @@
 // The forced puzzles (src/puzzles.js, kinds 'capture' and 'live'): the user is Black; White answers every move with
-// its best defense. Both move at once, as in a game: a move solves only if it works whatever White plays on that
+// its best answer (it defends its group, or attacks Black's). Both move at once, as in a game: a move solves only if it works whatever White plays on that
 // turn, the same point included (a conflict: rule 2.2, with the site's clause). The turns are the site's rules
 // without checkmate (the site's clause of 2.2 and its decoherence, 5.5, included). The search is over the points of the puzzle (P.region; else every empty point).
 //   win(E, z, g, d): Black can force the goal within d turns from g
 //   value(E, z, g, d): the fewest turns in which Black forces the goal (Infinity: not within d)
-//   reply(E, z, g, m, left): White's best defense to Black's move m, with `left` turns left (this one included):
+//   reply(E, z, g, m, left): White's best answer to Black's move m, with `left` turns left (this one included):
 //     the answer after which Black needs the most turns, or cannot force the goal at all; of equal answers the one
 //     that keeps the most white stones (no needless self-capture), then the earlier point of the region, a pass last
 //   firsts(E, z, g, d): Black's first moves that force the goal within d turns

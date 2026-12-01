@@ -47,7 +47,15 @@ module.exports = {
     await click(p, pt(7, 'A7')); await until(async () => /Solved/.test(await box(p)), 'solved in three turns');
     ok(!(pt(7, 'D5') in (await board(p)).occ), 'the group is gone'); has(await box(p), /Main line: A6\/A6, C7\/B7, A7\/A7/, 'the explanation');
     await p.locator('#puz-all').click();
-    has(await p.locator('#puz-list').innerText(), /BEGINNER · WHITE PASSES[\s\S]*INTERMEDIATE · WHITE DEFENDS/i, 'the two levels in the list');
+    has(await p.locator('#puz-list').innerText(), /BEGINNER · WHITE PASSES[\s\S]*INTERMEDIATE · WHITE ANSWERS/i, 'the two levels in the list');
+  },
+  'an intermediate life puzzle: White attacks; a wrong first move fails at once and says so': async (t) => {
+    const p = await open(t), i = 17; await puzzle(p, i);
+    has(await p.locator('#puz-head').textContent(), /^Puzzle 18 of \d+ · Dividing the corner/, 'puzzle 18');
+    has(await p.locator('#pl-w').innerText(), /White\s*attacks/, 'White attacks'); has(await box(p), /^White attacks[\s\S]*Make the marked group alive in two turns/, 'the task');
+    has(await p.locator('#last').innerText(), /^White attacks: he answers at the same moment/, 'the line under the board');
+    await click(p, pt(7, 'C5')); await until(async () => /Not solved/.test(await box(p)), 'a wrong first move fails at once');
+    has(await box(p), /White’s attack holds now: the group can no longer be made alive in time/, 'why');
   },
   'a judge puzzle: a click marks a group; a wrong answer says how many; the right one solves it': async (t) => {
     const p = await open(t); await puzzle(p, 0);
