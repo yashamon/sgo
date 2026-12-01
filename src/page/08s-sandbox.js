@@ -9,10 +9,12 @@
     return !!g && !g.self && !g.puzzle && !g.online && !g.watch && !g.label && !g.scoring && !g.init && g.agent && g.agent.kind !== 'self';
   }
   function sandboxFrom() {
-    var g = st.game; if (!sandboxOK(g)) return;
+    var g = st.game; if (overOK(g)) { sandboxOver(); return; }
+    if (!sandboxOK(g)) return;
     var k = st.rv === null ? g.records.length : st.rv;
     if (g.clk) clockHold(g.clk);
-    var from = { opp: g.agent.id, sid: g.live && !g.ended ? g.sid : null, clock: g.clk ? { key: g.clk.key, my: Math.round(g.clk.my) } : null, t: k };
+    var from = { opp: g.agent.id, sid: g.live && !g.ended ? g.sid : null, clock: g.clk ? { key: g.clk.key, my: Math.round(g.clk.my) } : null, t: k, zen: st.zen,
+      back: g.sid && savedById(g.sid) ? { sid: g.sid, live: !!(g.live && !g.ended) } : null }; // Back: the game as it was, from the saved games
     startGame(g.rule, g.agent.id, S.B, g.history.slice(0, k), null, g.size, { self: true, from: from, resumes: (g.resumes || []).filter(function (r) { return r <= k; }), cm: g.cm });
     toast('Sandbox: you play both sides. Resume continues the game against ' + from.opp + '.');
   }
@@ -23,6 +25,7 @@
     var f = g.from || { opp: resumeOpp(g), sid: null, clock: null };
     setPrefsFor(g.rule, g.size, f.opp);
     startGame(g.rule, f.opp, S.B, g.history.slice(), f.sid, g.size, { resumes: (g.resumes || []).slice(), clock: f.clock, cm: g.cm });
+    if (f.zen) zenEnter(); // (entered from zen mode)
   }
   function undoOK(g) { return !!g && g.self && g.live && st.rv === null && !st.animating && (st.self0 !== null || g.records.length > 0); }
   function redoOK(g) { return !!g && g.self && g.live && st.rv === null && !st.animating && st.self0 === null && !g.ended && !g.scoring && !!(g.redo && g.redo.length); }
@@ -63,11 +66,71 @@
   }
   function renderSandbox() {
     var g = st.game, bar = $('sandbar'), on = !!g && g.self && g.live; bar.hidden = !on;
-    var sb = $('rp-sandbox'); sb.hidden = !sandboxOK(g); if (!sb.hidden) sb.title = 'Explore the position on view: you play both sides, with undo. Resume then continues the game against ' + g.agent.id + ' from there.';
+    var sb = $('rp-sandbox'), over = overOK(g); sb.hidden = !(sandboxOK(g) || over); $('zen-sandbox').hidden = sb.hidden;
+    if (!sb.hidden) sb.title = over ? 'Explore the position on view: you play both sides, with undo. ' + (g.online && !g.watch && g.live && !g.ended ? 'The game goes on meanwhile: exit the sandbox to make your move.' : 'Exit sandbox then returns to ' + (g.puzzle ? 'the puzzle.' : 'the game.'))
+      : 'Explore the position on view: you play both sides, with undo. Resume then continues the game against ' + g.agent.id + ' from there.';
     if (!on) return;
-    $('sb-label').textContent = g.from ? 'Sandbox · from your game against ' + g.from.opp + (g.from.t ? ', after turn ' + g.from.t : '') : g.init ? 'Sandbox · from a set position' : 'Sandbox';
+    var r = st.real, bk = $('sb-back');
+    $('sb-label').textContent = r ? overLabel(r) : g.from ? 'Sandbox · from your game against ' + g.from.opp + (g.from.t ? ', after turn ' + g.from.t : '') : g.init ? 'Sandbox · from a set position' : 'Sandbox';
+    bk.hidden = !(r || (g.from && g.from.back));
+    bk.title = r ? 'Back to ' + (r.kind === 'puzzle' ? 'the puzzle' : 'the game') + ', as it stands now' : 'Back to your game against ' + (g.from ? g.from.opp : '') + ', as it was';
     $('sb-undo').disabled = !undoOK(g); $('sb-redo').disabled = !redoOK(g);
-    var rs = $('sb-resume'); rs.hidden = !!g.init; rs.disabled = !resumeOK(g);
+    var rs = $('sb-resume'); rs.hidden = !!g.init || !!r; rs.disabled = !resumeOK(g);
     rs.textContent = (g.from ? 'Resume against ' : 'Play against ') + resumeOpp(g);
     rs.title = g.from ? 'Continue your game against ' + g.from.opp + ' from this position' + (g.from.sid ? '' : ', as a new game') : 'A game against ' + resumeOpp(g) + ' (the opponent chosen in New game) from this position';
+  }
+
+  // ---------- a sandbox over a game that goes on: an online game, a game watched, a puzzle, a record. The game stays
+  // as it is underneath (st.real: its context, the fields of st that belong to the game on view): its opponent's moves,
+  // its clock and its count are handled there (withReal), and Back returns to it as it stands now. Nothing of the
+  // sandbox is kept (Exit sandbox). A game against a bot takes the sandbox above instead, which Resume continues. ----------
+  var CTX = ['game', 'committed', 'aiReady', 'aiFrac', 'animating', 'sel', 'hover', 'rv', 'self0', 'coach', 'review', 'askLeft'];
+  function ctxSave() { var c = {}; CTX.forEach(function (f) { c[f] = st[f]; }); return c; }
+  function ctxLoad(c) { CTX.forEach(function (f) { st[f] = c[f]; }); }
+  function realGame() { return st.real ? st.real.ctx.game : st.game; } // the game underneath a sandbox, else the game on view
+  function overOK(g) { return !!g && !st.real && !g.self && !g.scoring && !sandboxOK(g) && !!g.records; }
+  // f works on the game underneath: the sandbox steps aside meanwhile, and comes back after it (drawn again, unless
+  // quiet and nothing happened to the game). What happened is said in the sandbox's bar.
+  function withReal(f, quiet) {
+    var r = st.real; if (!r) return f();
+    var sb = ctxSave(); ctxLoad(r.ctx);
+    var g = st.game, k = g.records.length, ended = g.ended, sc = !!g.scoring;
+    try { return f(); } finally {
+      if (st.real === r) { // (f may have left the sandbox itself: a new game, a puzzle, a record)
+        r.ctx = ctxSave(); r.ctx.animating = false; ctxLoad(sb); st.anim++; st.animating = false;
+        var g2 = r.ctx.game, moved = g2 !== g || g2.records.length !== k || g2.ended !== ended || !!g2.scoring !== sc;
+        if (moved) r.news = g2.ended ? 'The game has ended.' : g2.scoring ? 'A count has begun: exit the sandbox.' : 'Turn ' + g2.records.length + ' has been played: exit the sandbox to make your move.';
+        if (moved || !quiet) render();
+      }
+    }
+  }
+  function overLabel(r) {
+    var g = r.ctx.game, at = r.t ? ', after turn ' + r.t : '';
+    if (r.kind === 'puzzle') return 'Sandbox · from puzzle ' + (g.puzzle.i + 1) + at + (r.note ? ': ' + r.note : '');
+    if (r.kind === 'watch') return 'Sandbox · from the game you watch' + at + '. It goes on meanwhile.';
+    if (r.kind === 'online') return 'Sandbox · from your online game' + at + '. ' + (r.news || (g.ended ? 'It has ended.' : 'It goes on meanwhile: exit the sandbox to make your move.'));
+    return 'Sandbox · from the game on view' + at;
+  }
+  function sandboxOver(extra, note) { // the position on view, and the turns `extra` after it
+    var g = st.game; if (!overOK(g)) return null;
+    var k = st.rv === null ? g.records.length : st.rv, res = (g.resumes || []).filter(function (r) { return r <= k; });
+    if (k > 0 && displayAt(k).ended) res.push(k); // the sandbox goes on after the end of a game
+    var sb = makeGame(g.rule, 'self', S.B, g.history.slice(0, k).concat(extra || []), true, g.size, { init: g.init, resumes: res, cm: g.cm });
+    if (!sb) return null;
+    sb.self = true; sb.over = true; sb.auto = true; sb.agent = { id: 'self', kind: 'self', elo: null };
+    if (sb.ended && !extra) { sb.ended = false; sb.h.ended = false; sb.h.streak = 0; sb.view = { k: sb.view.k, s: sb.view.s, next: sb.view.next, ended: false }; }
+    st.real = { ctx: ctxSave(), sb: sb, t: k, note: note || '', news: '', zen: st.zen, kind: g.puzzle ? 'puzzle' : g.watch ? 'watch' : g.online && g.live ? 'online' : 'record' };
+    st.game = sb; resetTurn(); st.rv = null; ana.side = 0; $('record').hidden = true;
+    render(); return sb;
+  }
+  function sandboxDrop() { // the sandbox goes, the game underneath is on view again (not drawn: the caller goes on)
+    var r = st.real; if (!r) return;
+    if (st.game === r.sb) ctxLoad(r.ctx); // (inside withReal the game underneath is on view already)
+    st.real = null; st.anim++; st.animating = false;
+  }
+  function sandboxLeave() { // Back: the game as it stands now
+    var g = st.game;
+    if (st.real) { var z = st.real.zen; sandboxDrop(); st.rv = null; st.sel = -1; render(); if (z) zenEnter(); return; } // (entered from zen mode: back to it)
+    var b = g && g.from && g.from.back; if (!b) return;
+    if (savedById(b.sid)) { openSaved(b.sid, b.live ? 'resume' : null); if (g.from.zen) zenEnter(); }
   }

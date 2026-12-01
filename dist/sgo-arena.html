@@ -517,12 +517,12 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
     </div>
     <div class="fired" id="fired" hidden aria-live="polite"><p class="fired-head" id="fired-head"></p><ul class="fired-list" id="fired-list"></ul></div>
     <div class="fired coachbox scorebox" id="scorebox" hidden aria-live="polite"><p class="fired-head" id="sc-head"></p><div id="sc-body"></div><div class="loadrow sc-acts"><button type="button" id="sc-agree" class="btn primary">Agree</button><button type="button" id="sc-resume" class="btn">Resume play</button></div></div>
-    <div class="fired coachbox puzbox" id="puzbox" hidden aria-live="polite"><p class="fired-head" id="puz-head"></p><div id="puz-body"></div><div class="loadrow sc-acts"><button type="button" id="puz-check" class="btn primary" hidden>Check</button><button type="button" id="puz-retry" class="btn">Retry</button><button type="button" id="puz-next" class="btn">Next puzzle</button><button type="button" id="puz-all" class="btn" aria-haspopup="dialog">All puzzles</button></div></div>
+    <div class="fired coachbox puzbox" id="puzbox" hidden aria-live="polite"><p class="fired-head" id="puz-head"></p><div id="puz-body"></div><div class="loadrow sc-acts"><button type="button" id="puz-check" class="btn primary" hidden>Check</button><button type="button" id="puz-kill" class="btn" hidden title="White alone, you passing: watch how he captures the group from here">Show how White kills</button><button type="button" id="puz-retry" class="btn">Retry</button><button type="button" id="puz-next" class="btn">Next puzzle</button><button type="button" id="puz-all" class="btn" aria-haspopup="dialog">All puzzles</button></div></div>
     <div class="fired coachbox" id="coach" hidden aria-live="polite"><p class="fired-head" id="coach-head"></p><div id="coach-body"></div></div>
     <div class="fired coachbox" id="ana" hidden aria-live="polite"><p class="fired-head" id="ana-head"></p><div id="ana-body"></div></div>
     <div class="bar sandbar" id="sandbar" hidden>
       <span class="sb-label" id="sb-label">Sandbox</span>
-      <div class="sb-acts"><button type="button" id="sb-undo" class="btn" title="Take back the last move (Ctrl+Z)">Undo</button><button type="button" id="sb-redo" class="btn" title="Play the turn taken back again (Ctrl+Y)">Redo</button><button type="button" id="sb-resume" class="btn primary" hidden>Resume</button></div>
+      <div class="sb-acts"><button type="button" id="sb-undo" class="btn" title="Take back the last move (Ctrl+Z)">Undo</button><button type="button" id="sb-redo" class="btn" title="Play the turn taken back again (Ctrl+Y)">Redo</button><button type="button" id="sb-resume" class="btn primary" hidden>Resume</button><button type="button" id="sb-back" class="btn primary" hidden>Exit sandbox</button></div>
     </div>
     <div class="bar replay" id="replaybar" hidden>
       <div class="rp-nav" role="group" aria-label="Replay">
@@ -539,7 +539,7 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
       <span id="lg-cy" hidden><i class="st cy"></i>a q-stone that blocks a capture (rules 4.2, 4.4)</span>
     </div>
     <div class="zenclock" id="zenclock" role="timer" aria-label="Time left" hidden><span class="zc" id="zc-op" hidden></span><span class="zc you" id="zc-my" hidden></span></div>
-    <div class="zenbar" id="zenbar" hidden><button type="button" id="zen-ask" class="btn zenbtn coachbtn" title="Ask the coach about the point you selected" hidden disabled>Ask coach</button><button type="button" id="zen-rules" class="btn zenbtn" aria-pressed="false" title="What the rules did on the last turn">What the rules did</button><button type="button" id="zen-exit" class="btn zenbtn" title="Leave zen mode (Esc)">Exit zen mode<span class="zk"> (Esc)</span></button></div>
+    <div class="zenbar" id="zenbar" hidden><button type="button" id="zen-ask" class="btn zenbtn coachbtn" title="Ask the coach about the point you selected" hidden disabled>Ask coach</button><button type="button" id="zen-sandbox" class="btn zenbtn" title="Explore the position in a sandbox (the sandbox is not zen mode; Exit sandbox comes back here)" hidden>Sandbox</button><button type="button" id="zen-rules" class="btn zenbtn" aria-pressed="false" title="What the rules did on the last turn">What the rules did</button><button type="button" id="zen-exit" class="btn zenbtn" title="Leave zen mode (Esc)">Exit zen mode<span class="zk"> (Esc)</span></button></div>
   </section>
 
   <section class="play" aria-label="Play">
@@ -2722,7 +2722,7 @@ function sgoMain() {
     sel: -1, committed: null, aiReady: false, aiFrac: 0, animating: false, cursor: 40, kbd: false, hover: -1, rv: null, anim: 0 };
   var EMPTY_VIEW = { k: new Array(N).fill(0), s: new Array(N).fill(0), next: 1, ended: false };
   function loadSaved() { try { var raw = localStorage.getItem(KEY); return raw ? JSON.parse(raw) : null; } catch (e) { return null; } }
-  function snapGame() { var g = st.game; return g && !g.online && !g.puzzle ? { rule: g.rule, opp: g.agent.id, userColor: g.userColor, history: g.history.slice(), ended: g.ended, live: g.live, rv: st.rv, sid: g.sid || null, size: g.size, auto: g.auto ? 1 : 0, self: g.self ? 1 : 0, from: g.from || null,
+  function snapGame() { var g = st.game; return g && !g.online && !g.puzzle && !g.over ? { rule: g.rule, opp: g.agent.id, userColor: g.userColor, history: g.history.slice(), ended: g.ended, live: g.live, rv: st.rv, sid: g.sid || null, size: g.size, auto: g.auto ? 1 : 0, self: g.self ? 1 : 0, from: g.from || null,
     resumes: (g.resumes || []).slice(), agreed: g.agreed || null, clock: g.clk ? { key: g.clk.key, my: Math.round(g.clk.my) } : null, time: g.reason === 'time' ? g.tloser : 0, resign: g.reason === 'resign' ? g.tloser : 0, cm: +g.cm || 0 } : null; }
   function save() { clearTimeout(saveT); try { localStorage.setItem(KEY, JSON.stringify({ prefs: st.prefs, game: snapGame() })); } catch (e) {} }
   var saveT = 0; function saveSoon() { clearTimeout(saveT); saveT = setTimeout(save, 250); } // while the replay slider is dragged: once, when it rests
@@ -2761,7 +2761,7 @@ function sgoMain() {
     var sec = Math.ceil(ms / 1000); return Math.floor(sec / 60) + ':' + ('0' + (sec % 60)).slice(-2);
   }
   function renderClocks() {
-    var g = st.game, c = g && g.clk, eb = $('clk-b'), ew = $('clk-w'); if (!eb || !ew) return;
+    var g = realGame(), c = g && g.clk, eb = $('clk-b'), ew = $('clk-w'); if (!eb || !ew) return;
     var mine = g.userColor === S.B ? eb : ew, theirs = g.userColor === S.B ? ew : eb;
     function put(el, ms, moved, base) {
       var t = c && ms !== null ? clockText(ms) : ''; if (el.textContent !== t) el.textContent = t;
@@ -2796,7 +2796,8 @@ function sgoMain() {
     render(); if (g.online) renderOnline();
   }
   var tickAt = 0, wokeAt = 0, offAt = 0; // the last tick; when this page last woke (a hidden tab, a locked phone, a room rejoined); when it was last off the network
-  function tickClock() { // five times a second: the clocks' text, and the flag
+  function tickClock() { withReal(tickNow, true); } // (under a sandbox: the clock of the game underneath)
+  function tickNow() { // five times a second: the clocks' text, and the flag
     var now = Date.now(), g = st.game, c = g && g.clk, off = navigator.onLine === false, woke = tickAt && now - tickAt > 1500;
     if (woke) wokeAt = now;
     if (off) offAt = now;
@@ -2945,6 +2946,7 @@ function sgoMain() {
   }
   function resetTurn() { st.sel = -1; st.committed = null; st.aiReady = false; st.aiFrac = 0; st.animating = false; st.hover = -1; st.anim++; st.askLeft = ASK_MAX; st.coach = null; st.review = null; st.self0 = null; }
   function startGame(rule, oppId, userColor, history, sid, size, ex) { // a live game against the opponent, continuing the given turns
+    sandboxDrop(); // (a sandbox over a game: that game is the one left)
     if (net.g && net.g.ref && !net.g.ref.result && st.game && st.game.online && !st.game.ended) { net.g.rs = true; netPublish(); } // leaving a rated game gives it up
     net.seek = null; netLeave();
     var kept = makeGame(rule, oppId, userColor, history || [], true, size, ex);
@@ -2963,6 +2965,7 @@ function sgoMain() {
   }
   function openRecord(rule, oppId, userColor, history, k, sid, size, label, ex) { // a loaded record, to step through; not played until "Play from here"
     var g = makeGame(rule, oppId, userColor, history, false, size, ex); if (!g) return false;
+    sandboxDrop();
     g.sid = sid || null; if (label) g.label = label;
     send({ type: 'stop' }); netLeave();
     st.game = g; resetTurn(); st.rv = typeof k === 'number' ? Math.max(0, Math.min(g.records.length, k)) : g.records.length;
@@ -2994,7 +2997,7 @@ function sgoMain() {
     startGame(g.rule, oppId, g.userColor, g.history.slice(0, k), null, g.size, { resumes: (g.resumes || []).filter(function (r) { return r <= k; }), clock: { key: st.prefs.clock }, cm: g.cm });
   }
   function choose(ch) {
-    var p = st.prefs, g = st.game;
+    var p = st.prefs, g = realGame();
     if (ch.rule && ch.rule !== p.rule) { p.rule = ch.rule; p.opp = findAgent(p.rule, p.opp, p.size).id; }
     if (ch.size && ch.size !== p.size) { p.size = ch.size; p.opp = findAgent(p.rule, p.opp, p.size).id; }
     if (ch.opp) p.opp = ch.opp;
@@ -3122,6 +3125,7 @@ function sgoMain() {
     $('puz-body').innerHTML = body;
     $('puz-check').hidden = !(P.kind === 'judge' && z.state === 'play');
     $('puz-retry').hidden = !(z.used > 0 || z.state !== 'play');
+    $('puz-kill').hidden = !(z.state === 'failed' && P.kind === 'live' && z.targets.length);
     $('puz-next').hidden = z.i + 1 >= SGOP.length; $('puz-next').classList.toggle('primary', z.state === 'solved');
   }
   function renderPuzList() {
@@ -3135,6 +3139,40 @@ function sgoMain() {
     });
     $('puz-list').innerHTML = html; $('puz-note').textContent = done + ' of ' + SGOP.length + ' solved.';
   }
+  // A life puzzle not solved: White alone, the user passing, captures the marked group from where it stands. The
+  // shortest such line of his moves, over the puzzle's points (breadth first; null when there is none within reach),
+  // is played in a sandbox over the puzzle, turn by turn
+  function killLine(g) {
+    var z = g.puzzle, zs = z.zs || SGOPS.setup(S, z.P, SGOL), pts = zs.region, seen = {}, q = [{ h: S.copyGame(g.h), line: [] }], n = 0;
+    function dead(k) { return z.targets.some(function (p) { return k[p] !== S.B; }); }
+    if (!z.targets.length || dead(g.h.k)) return null;
+    seen[g.h.k.join('')] = 1;
+    for (var i = 0; i < q.length; i++) {
+      var cur = q[i]; if (cur.line.length >= 12) continue;
+      for (var u = 0; u < pts.length; u++) {
+        var p = pts[u]; if (cur.h.k[p]) continue;
+        var nx = SGOPS.step(S, cur.h, -1, p), line = cur.line.concat([p]), key = nx.k.join('');
+        if (dead(nx.k)) return line;
+        if (seen[key]) continue; seen[key] = 1; q.push({ h: nx, line: line });
+        if (++n > 30000) return null;
+      }
+    }
+    return null;
+  }
+  var autoTok = 0;
+  function showLine(k0) { // the turns after turn k0, on the board one by one; the user's own step stops it
+    var tok = ++autoTok; goto(k0); var want = st.rv;
+    (function step() { setTimeout(function () {
+      if (tok !== autoTok || want === null || st.rv !== want) return;
+      goto(st.rv + 1, true); want = st.rv; if (want !== null) step();
+    }, 1200); })();
+  }
+  function puzzleKill() {
+    var g = st.game, z = g && g.puzzle; if (!z || z.state !== 'failed') return;
+    var line = killLine(g); if (!line) { toast('White, moving alone, finds no capture of the group from here.'); return; }
+    var k0 = g.records.length;
+    if (sandboxOver(line.map(function (p) { return [-1, p]; }), 'how White kills, you passing')) showLine(k0);
+  }
   function puzOpen() { renderPuzList(); openDlg($('puzdlg')); }
   // ---------- the sandbox: undo and redo; a game against a bot taken into the sandbox, and resumed from it. Undo first
   // drops Black's held move, then takes back the last turn; the turns taken back wait on g.redo (the last one taken
@@ -3147,10 +3185,12 @@ function sgoMain() {
     return !!g && !g.self && !g.puzzle && !g.online && !g.watch && !g.label && !g.scoring && !g.init && g.agent && g.agent.kind !== 'self';
   }
   function sandboxFrom() {
-    var g = st.game; if (!sandboxOK(g)) return;
+    var g = st.game; if (overOK(g)) { sandboxOver(); return; }
+    if (!sandboxOK(g)) return;
     var k = st.rv === null ? g.records.length : st.rv;
     if (g.clk) clockHold(g.clk);
-    var from = { opp: g.agent.id, sid: g.live && !g.ended ? g.sid : null, clock: g.clk ? { key: g.clk.key, my: Math.round(g.clk.my) } : null, t: k };
+    var from = { opp: g.agent.id, sid: g.live && !g.ended ? g.sid : null, clock: g.clk ? { key: g.clk.key, my: Math.round(g.clk.my) } : null, t: k, zen: st.zen,
+      back: g.sid && savedById(g.sid) ? { sid: g.sid, live: !!(g.live && !g.ended) } : null }; // Back: the game as it was, from the saved games
     startGame(g.rule, g.agent.id, S.B, g.history.slice(0, k), null, g.size, { self: true, from: from, resumes: (g.resumes || []).filter(function (r) { return r <= k; }), cm: g.cm });
     toast('Sandbox: you play both sides. Resume continues the game against ' + from.opp + '.');
   }
@@ -3161,6 +3201,7 @@ function sgoMain() {
     var f = g.from || { opp: resumeOpp(g), sid: null, clock: null };
     setPrefsFor(g.rule, g.size, f.opp);
     startGame(g.rule, f.opp, S.B, g.history.slice(), f.sid, g.size, { resumes: (g.resumes || []).slice(), clock: f.clock, cm: g.cm });
+    if (f.zen) zenEnter(); // (entered from zen mode)
   }
   function undoOK(g) { return !!g && g.self && g.live && st.rv === null && !st.animating && (st.self0 !== null || g.records.length > 0); }
   function redoOK(g) { return !!g && g.self && g.live && st.rv === null && !st.animating && st.self0 === null && !g.ended && !g.scoring && !!(g.redo && g.redo.length); }
@@ -3201,13 +3242,73 @@ function sgoMain() {
   }
   function renderSandbox() {
     var g = st.game, bar = $('sandbar'), on = !!g && g.self && g.live; bar.hidden = !on;
-    var sb = $('rp-sandbox'); sb.hidden = !sandboxOK(g); if (!sb.hidden) sb.title = 'Explore the position on view: you play both sides, with undo. Resume then continues the game against ' + g.agent.id + ' from there.';
+    var sb = $('rp-sandbox'), over = overOK(g); sb.hidden = !(sandboxOK(g) || over); $('zen-sandbox').hidden = sb.hidden;
+    if (!sb.hidden) sb.title = over ? 'Explore the position on view: you play both sides, with undo. ' + (g.online && !g.watch && g.live && !g.ended ? 'The game goes on meanwhile: exit the sandbox to make your move.' : 'Exit sandbox then returns to ' + (g.puzzle ? 'the puzzle.' : 'the game.'))
+      : 'Explore the position on view: you play both sides, with undo. Resume then continues the game against ' + g.agent.id + ' from there.';
     if (!on) return;
-    $('sb-label').textContent = g.from ? 'Sandbox · from your game against ' + g.from.opp + (g.from.t ? ', after turn ' + g.from.t : '') : g.init ? 'Sandbox · from a set position' : 'Sandbox';
+    var r = st.real, bk = $('sb-back');
+    $('sb-label').textContent = r ? overLabel(r) : g.from ? 'Sandbox · from your game against ' + g.from.opp + (g.from.t ? ', after turn ' + g.from.t : '') : g.init ? 'Sandbox · from a set position' : 'Sandbox';
+    bk.hidden = !(r || (g.from && g.from.back));
+    bk.title = r ? 'Back to ' + (r.kind === 'puzzle' ? 'the puzzle' : 'the game') + ', as it stands now' : 'Back to your game against ' + (g.from ? g.from.opp : '') + ', as it was';
     $('sb-undo').disabled = !undoOK(g); $('sb-redo').disabled = !redoOK(g);
-    var rs = $('sb-resume'); rs.hidden = !!g.init; rs.disabled = !resumeOK(g);
+    var rs = $('sb-resume'); rs.hidden = !!g.init || !!r; rs.disabled = !resumeOK(g);
     rs.textContent = (g.from ? 'Resume against ' : 'Play against ') + resumeOpp(g);
     rs.title = g.from ? 'Continue your game against ' + g.from.opp + ' from this position' + (g.from.sid ? '' : ', as a new game') : 'A game against ' + resumeOpp(g) + ' (the opponent chosen in New game) from this position';
+  }
+
+  // ---------- a sandbox over a game that goes on: an online game, a game watched, a puzzle, a record. The game stays
+  // as it is underneath (st.real: its context, the fields of st that belong to the game on view): its opponent's moves,
+  // its clock and its count are handled there (withReal), and Back returns to it as it stands now. Nothing of the
+  // sandbox is kept (Exit sandbox). A game against a bot takes the sandbox above instead, which Resume continues. ----------
+  var CTX = ['game', 'committed', 'aiReady', 'aiFrac', 'animating', 'sel', 'hover', 'rv', 'self0', 'coach', 'review', 'askLeft'];
+  function ctxSave() { var c = {}; CTX.forEach(function (f) { c[f] = st[f]; }); return c; }
+  function ctxLoad(c) { CTX.forEach(function (f) { st[f] = c[f]; }); }
+  function realGame() { return st.real ? st.real.ctx.game : st.game; } // the game underneath a sandbox, else the game on view
+  function overOK(g) { return !!g && !st.real && !g.self && !g.scoring && !sandboxOK(g) && !!g.records; }
+  // f works on the game underneath: the sandbox steps aside meanwhile, and comes back after it (drawn again, unless
+  // quiet and nothing happened to the game). What happened is said in the sandbox's bar.
+  function withReal(f, quiet) {
+    var r = st.real; if (!r) return f();
+    var sb = ctxSave(); ctxLoad(r.ctx);
+    var g = st.game, k = g.records.length, ended = g.ended, sc = !!g.scoring;
+    try { return f(); } finally {
+      if (st.real === r) { // (f may have left the sandbox itself: a new game, a puzzle, a record)
+        r.ctx = ctxSave(); r.ctx.animating = false; ctxLoad(sb); st.anim++; st.animating = false;
+        var g2 = r.ctx.game, moved = g2 !== g || g2.records.length !== k || g2.ended !== ended || !!g2.scoring !== sc;
+        if (moved) r.news = g2.ended ? 'The game has ended.' : g2.scoring ? 'A count has begun: exit the sandbox.' : 'Turn ' + g2.records.length + ' has been played: exit the sandbox to make your move.';
+        if (moved || !quiet) render();
+      }
+    }
+  }
+  function overLabel(r) {
+    var g = r.ctx.game, at = r.t ? ', after turn ' + r.t : '';
+    if (r.kind === 'puzzle') return 'Sandbox · from puzzle ' + (g.puzzle.i + 1) + at + (r.note ? ': ' + r.note : '');
+    if (r.kind === 'watch') return 'Sandbox · from the game you watch' + at + '. It goes on meanwhile.';
+    if (r.kind === 'online') return 'Sandbox · from your online game' + at + '. ' + (r.news || (g.ended ? 'It has ended.' : 'It goes on meanwhile: exit the sandbox to make your move.'));
+    return 'Sandbox · from the game on view' + at;
+  }
+  function sandboxOver(extra, note) { // the position on view, and the turns `extra` after it
+    var g = st.game; if (!overOK(g)) return null;
+    var k = st.rv === null ? g.records.length : st.rv, res = (g.resumes || []).filter(function (r) { return r <= k; });
+    if (k > 0 && displayAt(k).ended) res.push(k); // the sandbox goes on after the end of a game
+    var sb = makeGame(g.rule, 'self', S.B, g.history.slice(0, k).concat(extra || []), true, g.size, { init: g.init, resumes: res, cm: g.cm });
+    if (!sb) return null;
+    sb.self = true; sb.over = true; sb.auto = true; sb.agent = { id: 'self', kind: 'self', elo: null };
+    if (sb.ended && !extra) { sb.ended = false; sb.h.ended = false; sb.h.streak = 0; sb.view = { k: sb.view.k, s: sb.view.s, next: sb.view.next, ended: false }; }
+    st.real = { ctx: ctxSave(), sb: sb, t: k, note: note || '', news: '', zen: st.zen, kind: g.puzzle ? 'puzzle' : g.watch ? 'watch' : g.online && g.live ? 'online' : 'record' };
+    st.game = sb; resetTurn(); st.rv = null; ana.side = 0; $('record').hidden = true;
+    render(); return sb;
+  }
+  function sandboxDrop() { // the sandbox goes, the game underneath is on view again (not drawn: the caller goes on)
+    var r = st.real; if (!r) return;
+    if (st.game === r.sb) ctxLoad(r.ctx); // (inside withReal the game underneath is on view already)
+    st.real = null; st.anim++; st.animating = false;
+  }
+  function sandboxLeave() { // Back: the game as it stands now
+    var g = st.game;
+    if (st.real) { var z = st.real.zen; sandboxDrop(); st.rv = null; st.sel = -1; render(); if (z) zenEnter(); return; } // (entered from zen mode: back to it)
+    var b = g && g.from && g.from.back; if (!b) return;
+    if (savedById(b.sid)) { openSaved(b.sid, b.live ? 'resume' : null); if (g.from.zen) zenEnter(); }
   }
   // ---------- saved games: every turn of a live game is written to the viewer's account (the artifact's db, under
   // games/<user id>/g/<game id>); without an account (signed out, a view-only share, a copy outside claude.ai) to this
@@ -3627,8 +3728,8 @@ function sgoMain() {
   }
   function renderReplay() {
     var g = st.game, n = g.records.length, k = st.rv === null ? n : st.rv, on = st.rv !== null;
-    $('replaybar').hidden = n === 0; // (so a game enters the sandbox after its first turn: Sandbox is in this bar)
-    if (n === 0) return;
+    $('replaybar').hidden = n === 0 && !overOK(g); // (a game against a bot enters the sandbox after its first turn: Sandbox is in this bar; a puzzle or an online game at once)
+    if (n === 0) { $('rp-slider').max = 0; $('rp-slider').value = 0; $('rp-label').textContent = 'Start'; ['rp-first', 'rp-prev', 'rp-next', 'rp-last'].forEach(function (id) { $(id).disabled = true; }); $('rp-play').hidden = $('rp-live').hidden = true; return; }
     var sl = $('rp-slider'); sl.max = n; sl.value = k;
     $('rp-label').textContent = on ? (k === 0 ? 'Start' : 'Turn ' + k) + ' / ' + n : 'Live · ' + n + (n === 1 ? ' turn' : ' turns');
     $('rp-first').disabled = $('rp-prev').disabled = k === 0;
@@ -4305,7 +4406,8 @@ function sgoMain() {
     joinRoom(g).then(function () { if (g.role === 'host' && !g.oppPeer && !hist.length) lobbyOpen(true); renderOnline(); }, function () { net.msg = 'The game in progress could not be reopened.'; renderOnline(); });
     return true;
   }
-  function onGamePeers() {
+  function onGamePeers() { withReal(gamePeers); } // (under a sandbox: the game underneath)
+  function gamePeers() {
     var g = net.g, nr = net.nr; if (!g || !nr) return;
     var peers = nr.peers(), me = null, op = null;
     peers.forEach(function (p) { if (p.sameTab) me = p; });
@@ -4477,10 +4579,10 @@ function sgoMain() {
   function netCommit(m) {
     var g = net.g, game = st.game; if (!g || !game) return;
     var k = game.records.length, salt = randHex(8);
-    digest(commitText(g, k, g.role, encMv(m), salt)).then(function (h) {
+    digest(commitText(g, k, g.role, encMv(m), salt)).then(function (h) { withReal(function () {
       if (net.g !== g || st.game !== game || game.records.length !== k) return;
       g.ck = { k: k, m: m, s: salt, h: h }; if (g.clk && g.clk.mine !== null) g.ck.l = Math.round(g.clk.mine); netSave(); netPublish(); netStep();
-    });
+    }); });
   }
   // the opponent's page broke the protocol. A casual game stops for good: nothing more is taken from that page
   // (net.halt). A rated game goes on by the protocol, and the referee, which saw the same, ends it
@@ -4500,7 +4602,7 @@ function sgoMain() {
     if (g.ck && g.ck.k === k && g.rv && g.rv.k === k && ready && same && op.rv && op.rv.k === k) {
       var oppRole = g.role === 'host' ? 'guest' : 'host', om = decMv(op.rv.m), mine = g.ck.m;
       g.verifying = true;
-      digest(commitText(g, k, oppRole, op.rv.m, op.rv.s)).then(function (h) {
+      digest(commitText(g, k, oppRole, op.rv.m, op.rv.s)).then(function (h) { withReal(function () {
         g.verifying = false;
         if (net.g !== g || st.game !== game || game.records.length !== k || net.halt) return;
         if (h !== g.oppCk[k]) return netFail('The opponent’s move does not match its seal. The game stops here.');
@@ -4514,7 +4616,7 @@ function sgoMain() {
         if (g.clk) { netSave(); netPublish(); } // the clock of the new turn (said for spectators too)
         if (game.ended) renderOnline();
         netScoreSync(); netStep();
-      });
+      }); });
     }
   }
   function seekers() { // who looks for a game now, for the dialog
@@ -4567,12 +4669,12 @@ function sgoMain() {
   function watchStart(code) {
     if (!HOST || !HOST.watch) return;
     if (net.g && st.game && st.game.online && !st.game.watch && !st.game.ended && (net.g.oppPeer || net.g.oppMoves.length)) { toast('Finish your own game first.'); return; }
-    net.seek = null; netLeave(); // (netLeave ends an earlier watch too)
+    sandboxDrop(); net.seek = null; netLeave(); // (netLeave ends an earlier watch too)
     var w = wt = { code: code, nr: null, hp: null, gp: null, hs: {}, gs: {}, here: [false, false], names: null, short: null, sealed: [false, false], msg: 'connecting to the game…' };
     renderOnline();
     HOST.watch(code).then(function (nr) {
       if (wt !== w) { try { nr.leave(); } catch (e) {} return; }
-      w.nr = nr; nr.onPeers(function () { if (wt === w) watchSync(); }, function () { if (wt === w) { w.msg = 'the connection to the game was lost'; renderOnline(); } });
+      w.nr = nr; nr.onPeers(function () { if (wt === w) withReal(watchSync); }, function () { if (wt === w) { w.msg = 'the connection to the game was lost'; renderOnline(); } });
       watchSync();
       w.timer = setTimeout(function () { if (wt === w && !w.built) { w.msg = 'that game is no longer being played'; renderOnline(); } }, 6000);
     }, function () { if (wt === w) { w.msg = 'the game could not be reached'; renderOnline(); } });
@@ -4851,6 +4953,7 @@ function sgoMain() {
       else if (c && c === st.prefs.kAsk && !$('zen-ask').hidden && !$('zen-ask').disabled) { e.preventDefault(); zenRules(false); askCoach(); } // assisted mode: ask the coach
     });
     $('zen-exit').addEventListener('click', function () { setZen(false); });
+    $('zen-sandbox').addEventListener('click', sandboxFrom); // (the sandbox leaves zen mode; Exit sandbox returns to it)
     $('zen-rules').addEventListener('click', function () { zenRules(); });
     $('zen-ask').addEventListener('click', function () { zenRules(false); askCoach(); }); // (the answer takes the banner's place)
     window.addEventListener('resize', fitZen);
@@ -4904,6 +5007,7 @@ function sgoMain() {
     $('puz-list').addEventListener('click', function (e) { var b = e.target.closest('button[data-puz]'); if (b) { closeDlg($('puzdlg')); startPuzzle(+b.getAttribute('data-puz')); } });
     $('puz-check').addEventListener('click', puzzleCheck);
     $('puz-retry').addEventListener('click', function () { var z = st.game && st.game.puzzle; if (z) startPuzzle(z.i); });
+    $('puz-kill').addEventListener('click', puzzleKill);
     $('puz-next').addEventListener('click', function () { var z = st.game && st.game.puzzle; if (z) startPuzzle(z.i + 1); });
     $('puz-all').addEventListener('click', puzOpen);
     $('assist').addEventListener('click', function () { ana.on = !ana.on; renderAna(); drawCurrent(); });
@@ -5177,7 +5281,7 @@ function sgoMain() {
     $('rp-slider').addEventListener('input', function () { goto(+this.value); });
     $('rp-play').addEventListener('click', playFromHere);
     $('rp-sandbox').addEventListener('click', sandboxFrom);
-    $('sb-undo').addEventListener('click', sandboxUndo); $('sb-redo').addEventListener('click', sandboxRedo); $('sb-resume').addEventListener('click', sandboxResume);
+    $('sb-undo').addEventListener('click', sandboxUndo); $('sb-redo').addEventListener('click', sandboxRedo); $('sb-resume').addEventListener('click', sandboxResume); $('sb-back').addEventListener('click', sandboxLeave);
     document.addEventListener('keydown', function (e) { // the sandbox: Ctrl+Z takes back, Ctrl+Y (or Ctrl+Shift+Z) plays again; not while typing or in a dialog
       var g = st.game; if (!g || !g.self || !(e.ctrlKey || e.metaKey) || e.altKey || document.querySelector('dialog[open]')) return;
       var t = e.target, tag = t && t.tagName; if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (t && t.isContentEditable)) return;

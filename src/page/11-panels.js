@@ -108,8 +108,8 @@
   }
   function renderReplay() {
     var g = st.game, n = g.records.length, k = st.rv === null ? n : st.rv, on = st.rv !== null;
-    $('replaybar').hidden = n === 0; // (so a game enters the sandbox after its first turn: Sandbox is in this bar)
-    if (n === 0) return;
+    $('replaybar').hidden = n === 0 && !overOK(g); // (a game against a bot enters the sandbox after its first turn: Sandbox is in this bar; a puzzle or an online game at once)
+    if (n === 0) { $('rp-slider').max = 0; $('rp-slider').value = 0; $('rp-label').textContent = 'Start'; ['rp-first', 'rp-prev', 'rp-next', 'rp-last'].forEach(function (id) { $(id).disabled = true; }); $('rp-play').hidden = $('rp-live').hidden = true; return; }
     var sl = $('rp-slider'); sl.max = n; sl.value = k;
     $('rp-label').textContent = on ? (k === 0 ? 'Start' : 'Turn ' + k) + ' / ' + n : 'Live · ' + n + (n === 1 ? ' turn' : ' turns');
     $('rp-first').disabled = $('rp-prev').disabled = k === 0;

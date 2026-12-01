@@ -85,6 +85,7 @@
     $('puz-body').innerHTML = body;
     $('puz-check').hidden = !(P.kind === 'judge' && z.state === 'play');
     $('puz-retry').hidden = !(z.used > 0 || z.state !== 'play');
+    $('puz-kill').hidden = !(z.state === 'failed' && P.kind === 'live' && z.targets.length);
     $('puz-next').hidden = z.i + 1 >= SGOP.length; $('puz-next').classList.toggle('primary', z.state === 'solved');
   }
   function renderPuzList() {
@@ -97,5 +98,39 @@
         '<div class="gacts"><button type="button" class="ghostbtn" data-puz="' + i + '">' + (ok ? 'Again' : 'Solve') + '</button></div></li>';
     });
     $('puz-list').innerHTML = html; $('puz-note').textContent = done + ' of ' + SGOP.length + ' solved.';
+  }
+  // A life puzzle not solved: White alone, the user passing, captures the marked group from where it stands. The
+  // shortest such line of his moves, over the puzzle's points (breadth first; null when there is none within reach),
+  // is played in a sandbox over the puzzle, turn by turn
+  function killLine(g) {
+    var z = g.puzzle, zs = z.zs || SGOPS.setup(S, z.P, SGOL), pts = zs.region, seen = {}, q = [{ h: S.copyGame(g.h), line: [] }], n = 0;
+    function dead(k) { return z.targets.some(function (p) { return k[p] !== S.B; }); }
+    if (!z.targets.length || dead(g.h.k)) return null;
+    seen[g.h.k.join('')] = 1;
+    for (var i = 0; i < q.length; i++) {
+      var cur = q[i]; if (cur.line.length >= 12) continue;
+      for (var u = 0; u < pts.length; u++) {
+        var p = pts[u]; if (cur.h.k[p]) continue;
+        var nx = SGOPS.step(S, cur.h, -1, p), line = cur.line.concat([p]), key = nx.k.join('');
+        if (dead(nx.k)) return line;
+        if (seen[key]) continue; seen[key] = 1; q.push({ h: nx, line: line });
+        if (++n > 30000) return null;
+      }
+    }
+    return null;
+  }
+  var autoTok = 0;
+  function showLine(k0) { // the turns after turn k0, on the board one by one; the user's own step stops it
+    var tok = ++autoTok; goto(k0); var want = st.rv;
+    (function step() { setTimeout(function () {
+      if (tok !== autoTok || want === null || st.rv !== want) return;
+      goto(st.rv + 1, true); want = st.rv; if (want !== null) step();
+    }, 1200); })();
+  }
+  function puzzleKill() {
+    var g = st.game, z = g && g.puzzle; if (!z || z.state !== 'failed') return;
+    var line = killLine(g); if (!line) { toast('White, moving alone, finds no capture of the group from here.'); return; }
+    var k0 = g.records.length;
+    if (sandboxOver(line.map(function (p) { return [-1, p]; }), 'how White kills, you passing')) showLine(k0);
   }
   function puzOpen() { renderPuzList(); openDlg($('puzdlg')); }

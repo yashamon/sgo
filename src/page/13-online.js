@@ -207,7 +207,8 @@
     joinRoom(g).then(function () { if (g.role === 'host' && !g.oppPeer && !hist.length) lobbyOpen(true); renderOnline(); }, function () { net.msg = 'The game in progress could not be reopened.'; renderOnline(); });
     return true;
   }
-  function onGamePeers() {
+  function onGamePeers() { withReal(gamePeers); } // (under a sandbox: the game underneath)
+  function gamePeers() {
     var g = net.g, nr = net.nr; if (!g || !nr) return;
     var peers = nr.peers(), me = null, op = null;
     peers.forEach(function (p) { if (p.sameTab) me = p; });
@@ -379,10 +380,10 @@
   function netCommit(m) {
     var g = net.g, game = st.game; if (!g || !game) return;
     var k = game.records.length, salt = randHex(8);
-    digest(commitText(g, k, g.role, encMv(m), salt)).then(function (h) {
+    digest(commitText(g, k, g.role, encMv(m), salt)).then(function (h) { withReal(function () {
       if (net.g !== g || st.game !== game || game.records.length !== k) return;
       g.ck = { k: k, m: m, s: salt, h: h }; if (g.clk && g.clk.mine !== null) g.ck.l = Math.round(g.clk.mine); netSave(); netPublish(); netStep();
-    });
+    }); });
   }
   // the opponent's page broke the protocol. A casual game stops for good: nothing more is taken from that page
   // (net.halt). A rated game goes on by the protocol, and the referee, which saw the same, ends it
@@ -402,7 +403,7 @@
     if (g.ck && g.ck.k === k && g.rv && g.rv.k === k && ready && same && op.rv && op.rv.k === k) {
       var oppRole = g.role === 'host' ? 'guest' : 'host', om = decMv(op.rv.m), mine = g.ck.m;
       g.verifying = true;
-      digest(commitText(g, k, oppRole, op.rv.m, op.rv.s)).then(function (h) {
+      digest(commitText(g, k, oppRole, op.rv.m, op.rv.s)).then(function (h) { withReal(function () {
         g.verifying = false;
         if (net.g !== g || st.game !== game || game.records.length !== k || net.halt) return;
         if (h !== g.oppCk[k]) return netFail('The opponent’s move does not match its seal. The game stops here.');
@@ -416,7 +417,7 @@
         if (g.clk) { netSave(); netPublish(); } // the clock of the new turn (said for spectators too)
         if (game.ended) renderOnline();
         netScoreSync(); netStep();
-      });
+      }); });
     }
   }
   function seekers() { // who looks for a game now, for the dialog

@@ -517,12 +517,12 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
     </div>
     <div class="fired" id="fired" hidden aria-live="polite"><p class="fired-head" id="fired-head"></p><ul class="fired-list" id="fired-list"></ul></div>
     <div class="fired coachbox scorebox" id="scorebox" hidden aria-live="polite"><p class="fired-head" id="sc-head"></p><div id="sc-body"></div><div class="loadrow sc-acts"><button type="button" id="sc-agree" class="btn primary">Agree</button><button type="button" id="sc-resume" class="btn">Resume play</button></div></div>
-    <div class="fired coachbox puzbox" id="puzbox" hidden aria-live="polite"><p class="fired-head" id="puz-head"></p><div id="puz-body"></div><div class="loadrow sc-acts"><button type="button" id="puz-check" class="btn primary" hidden>Check</button><button type="button" id="puz-retry" class="btn">Retry</button><button type="button" id="puz-next" class="btn">Next puzzle</button><button type="button" id="puz-all" class="btn" aria-haspopup="dialog">All puzzles</button></div></div>
+    <div class="fired coachbox puzbox" id="puzbox" hidden aria-live="polite"><p class="fired-head" id="puz-head"></p><div id="puz-body"></div><div class="loadrow sc-acts"><button type="button" id="puz-check" class="btn primary" hidden>Check</button><button type="button" id="puz-kill" class="btn" hidden title="White alone, you passing: watch how he captures the group from here">Show how White kills</button><button type="button" id="puz-retry" class="btn">Retry</button><button type="button" id="puz-next" class="btn">Next puzzle</button><button type="button" id="puz-all" class="btn" aria-haspopup="dialog">All puzzles</button></div></div>
     <div class="fired coachbox" id="coach" hidden aria-live="polite"><p class="fired-head" id="coach-head"></p><div id="coach-body"></div></div>
     <div class="fired coachbox" id="ana" hidden aria-live="polite"><p class="fired-head" id="ana-head"></p><div id="ana-body"></div></div>
     <div class="bar sandbar" id="sandbar" hidden>
       <span class="sb-label" id="sb-label">Sandbox</span>
-      <div class="sb-acts"><button type="button" id="sb-undo" class="btn" title="Take back the last move (Ctrl+Z)">Undo</button><button type="button" id="sb-redo" class="btn" title="Play the turn taken back again (Ctrl+Y)">Redo</button><button type="button" id="sb-resume" class="btn primary" hidden>Resume</button></div>
+      <div class="sb-acts"><button type="button" id="sb-undo" class="btn" title="Take back the last move (Ctrl+Z)">Undo</button><button type="button" id="sb-redo" class="btn" title="Play the turn taken back again (Ctrl+Y)">Redo</button><button type="button" id="sb-resume" class="btn primary" hidden>Resume</button><button type="button" id="sb-back" class="btn primary" hidden>Exit sandbox</button></div>
     </div>
     <div class="bar replay" id="replaybar" hidden>
       <div class="rp-nav" role="group" aria-label="Replay">
@@ -539,7 +539,7 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
       <span id="lg-cy" hidden><i class="st cy"></i>a q-stone that blocks a capture (rules 4.2, 4.4)</span>
     </div>
     <div class="zenclock" id="zenclock" role="timer" aria-label="Time left" hidden><span class="zc" id="zc-op" hidden></span><span class="zc you" id="zc-my" hidden></span></div>
-    <div class="zenbar" id="zenbar" hidden><button type="button" id="zen-ask" class="btn zenbtn coachbtn" title="Ask the coach about the point you selected" hidden disabled>Ask coach</button><button type="button" id="zen-rules" class="btn zenbtn" aria-pressed="false" title="What the rules did on the last turn">What the rules did</button><button type="button" id="zen-exit" class="btn zenbtn" title="Leave zen mode (Esc)">Exit zen mode<span class="zk"> (Esc)</span></button></div>
+    <div class="zenbar" id="zenbar" hidden><button type="button" id="zen-ask" class="btn zenbtn coachbtn" title="Ask the coach about the point you selected" hidden disabled>Ask coach</button><button type="button" id="zen-sandbox" class="btn zenbtn" title="Explore the position in a sandbox (the sandbox is not zen mode; Exit sandbox comes back here)" hidden>Sandbox</button><button type="button" id="zen-rules" class="btn zenbtn" aria-pressed="false" title="What the rules did on the last turn">What the rules did</button><button type="button" id="zen-exit" class="btn zenbtn" title="Leave zen mode (Esc)">Exit zen mode<span class="zk"> (Esc)</span></button></div>
   </section>
 
   <section class="play" aria-label="Play">

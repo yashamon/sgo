@@ -11,12 +11,12 @@
   function watchStart(code) {
     if (!HOST || !HOST.watch) return;
     if (net.g && st.game && st.game.online && !st.game.watch && !st.game.ended && (net.g.oppPeer || net.g.oppMoves.length)) { toast('Finish your own game first.'); return; }
-    net.seek = null; netLeave(); // (netLeave ends an earlier watch too)
+    sandboxDrop(); net.seek = null; netLeave(); // (netLeave ends an earlier watch too)
     var w = wt = { code: code, nr: null, hp: null, gp: null, hs: {}, gs: {}, here: [false, false], names: null, short: null, sealed: [false, false], msg: 'connecting to the game…' };
     renderOnline();
     HOST.watch(code).then(function (nr) {
       if (wt !== w) { try { nr.leave(); } catch (e) {} return; }
-      w.nr = nr; nr.onPeers(function () { if (wt === w) watchSync(); }, function () { if (wt === w) { w.msg = 'the connection to the game was lost'; renderOnline(); } });
+      w.nr = nr; nr.onPeers(function () { if (wt === w) withReal(watchSync); }, function () { if (wt === w) { w.msg = 'the connection to the game was lost'; renderOnline(); } });
       watchSync();
       w.timer = setTimeout(function () { if (wt === w && !w.built) { w.msg = 'that game is no longer being played'; renderOnline(); } }, 6000);
     }, function () { if (wt === w) { w.msg = 'the game could not be reached'; renderOnline(); } });

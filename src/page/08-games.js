@@ -36,6 +36,7 @@
   }
   function resetTurn() { st.sel = -1; st.committed = null; st.aiReady = false; st.aiFrac = 0; st.animating = false; st.hover = -1; st.anim++; st.askLeft = ASK_MAX; st.coach = null; st.review = null; st.self0 = null; }
   function startGame(rule, oppId, userColor, history, sid, size, ex) { // a live game against the opponent, continuing the given turns
+    sandboxDrop(); // (a sandbox over a game: that game is the one left)
     if (net.g && net.g.ref && !net.g.ref.result && st.game && st.game.online && !st.game.ended) { net.g.rs = true; netPublish(); } // leaving a rated game gives it up
     net.seek = null; netLeave();
     var kept = makeGame(rule, oppId, userColor, history || [], true, size, ex);
@@ -54,6 +55,7 @@
   }
   function openRecord(rule, oppId, userColor, history, k, sid, size, label, ex) { // a loaded record, to step through; not played until "Play from here"
     var g = makeGame(rule, oppId, userColor, history, false, size, ex); if (!g) return false;
+    sandboxDrop();
     g.sid = sid || null; if (label) g.label = label;
     send({ type: 'stop' }); netLeave();
     st.game = g; resetTurn(); st.rv = typeof k === 'number' ? Math.max(0, Math.min(g.records.length, k)) : g.records.length;
@@ -85,7 +87,7 @@
     startGame(g.rule, oppId, g.userColor, g.history.slice(0, k), null, g.size, { resumes: (g.resumes || []).filter(function (r) { return r <= k; }), clock: { key: st.prefs.clock }, cm: g.cm });
   }
   function choose(ch) {
-    var p = st.prefs, g = st.game;
+    var p = st.prefs, g = realGame();
     if (ch.rule && ch.rule !== p.rule) { p.rule = ch.rule; p.opp = findAgent(p.rule, p.opp, p.size).id; }
     if (ch.size && ch.size !== p.size) { p.size = ch.size; p.opp = findAgent(p.rule, p.opp, p.size).id; }
     if (ch.opp) p.opp = ch.opp;

@@ -97,6 +97,7 @@
       else if (c && c === st.prefs.kAsk && !$('zen-ask').hidden && !$('zen-ask').disabled) { e.preventDefault(); zenRules(false); askCoach(); } // assisted mode: ask the coach
     });
     $('zen-exit').addEventListener('click', function () { setZen(false); });
+    $('zen-sandbox').addEventListener('click', sandboxFrom); // (the sandbox leaves zen mode; Exit sandbox returns to it)
     $('zen-rules').addEventListener('click', function () { zenRules(); });
     $('zen-ask').addEventListener('click', function () { zenRules(false); askCoach(); }); // (the answer takes the banner's place)
     window.addEventListener('resize', fitZen);
@@ -150,6 +151,7 @@
     $('puz-list').addEventListener('click', function (e) { var b = e.target.closest('button[data-puz]'); if (b) { closeDlg($('puzdlg')); startPuzzle(+b.getAttribute('data-puz')); } });
     $('puz-check').addEventListener('click', puzzleCheck);
     $('puz-retry').addEventListener('click', function () { var z = st.game && st.game.puzzle; if (z) startPuzzle(z.i); });
+    $('puz-kill').addEventListener('click', puzzleKill);
     $('puz-next').addEventListener('click', function () { var z = st.game && st.game.puzzle; if (z) startPuzzle(z.i + 1); });
     $('puz-all').addEventListener('click', puzOpen);
     $('assist').addEventListener('click', function () { ana.on = !ana.on; renderAna(); drawCurrent(); });
@@ -423,7 +425,7 @@
     $('rp-slider').addEventListener('input', function () { goto(+this.value); });
     $('rp-play').addEventListener('click', playFromHere);
     $('rp-sandbox').addEventListener('click', sandboxFrom);
-    $('sb-undo').addEventListener('click', sandboxUndo); $('sb-redo').addEventListener('click', sandboxRedo); $('sb-resume').addEventListener('click', sandboxResume);
+    $('sb-undo').addEventListener('click', sandboxUndo); $('sb-redo').addEventListener('click', sandboxRedo); $('sb-resume').addEventListener('click', sandboxResume); $('sb-back').addEventListener('click', sandboxLeave);
     document.addEventListener('keydown', function (e) { // the sandbox: Ctrl+Z takes back, Ctrl+Y (or Ctrl+Shift+Z) plays again; not while typing or in a dialog
       var g = st.game; if (!g || !g.self || !(e.ctrlKey || e.metaKey) || e.altKey || document.querySelector('dialog[open]')) return;
       var t = e.target, tag = t && t.tagName; if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (t && t.isContentEditable)) return;

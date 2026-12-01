@@ -56,6 +56,16 @@ module.exports = {
     await p.locator('#rp-sandbox').click(); await until(async () => /choose Black’s move/.test(await msg(p)), 'the sandbox from turn 1'); ok((await rows(p)) === 1, 'with one turn');
     has(await p.locator('#sb-label').innerText(), /after turn 1/, 'the label');
   },
+  'Back leaves the sandbox of a game against a bot: the game as it was': async (t) => {
+    const p = await open(t); await newBot(p, { size: 5 });
+    for (const i of [12, 7]) await play(p, [i]);
+    const before = await occ(p);
+    await p.locator('#rp-sandbox').click(); await until(async () => /choose Black’s move/.test(await msg(p)), 'the sandbox');
+    ok(await p.locator('#sb-back').isVisible(), 'Back'); await turn(p, 'A1', 'E5');
+    await p.locator('#sb-back').click(); await until(async () => !(await p.locator('#sandbar').isVisible()), 'back');
+    ok((await rows(p)) === 2 && (await occ(p)) === before, 'the game as it was'); has(await p.locator('#pl-w').innerText(), /mc26/, 'against mc26');
+    await play(p, [pt(5, 'C5')]); ok((await rows(p)) === 3, 'and it goes on');
+  },
   'a finished game against a bot resumes from the sandbox as a new game': async (t) => {
     const p = await open(t); await newBot(p, { size: 5 }); await play(p, [12]);
     await p.locator('#resign').click(); await p.locator('#resign').click(); await until(async () => /Game over/.test(await msg(p)), 'resigned');

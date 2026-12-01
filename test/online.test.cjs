@@ -9,6 +9,20 @@ async function seek(p, o = {}) {
   await until(async () => !(await p.locator('#on-seek').isDisabled()), 'the connection'); await p.locator('#on-seek').click();
 }
 module.exports = {
+  'a sandbox over an online game: the game goes on underneath, and Back returns to it as it stands': async (t) => {
+    const H = await open(t), G = await open(t); await pair(H, G, { size: 5 });
+    await turn(H, G, 12, 7);
+    await click(H, 6); // H's move is sealed
+    await H.locator('#rp-sandbox').click(); await until(async () => H.locator('#sandbar').isVisible(), 'H in the sandbox');
+    has(await H.locator('#sb-label').innerText(), /from your online game, after turn 1\. It goes on meanwhile: exit the sandbox to make your move/, 'the label');
+    await click(H, 0); await click(H, 4); await until(async () => (await rows(H)) === 2, 'a turn of the sandbox');
+    await click(G, 18); await until(async () => (await rows(G)) === 2, 'the online turn, on G');
+    await until(async () => /Turn 2 has been played: exit the sandbox to make your move/.test(await H.locator('#sb-label').innerText()), 'H is told, in the sandbox');
+    ok(await H.locator('#sandbar').isVisible(), 'H stays in the sandbox');
+    await H.locator('#sb-back').click(); await until(async () => !(await H.locator('#sandbar').isVisible()), 'back');
+    const b = (await board(H)).occ; ok((await rows(H)) === 2 && b[6] === '1' && b[18] === '2' && !(0 in b) && !(4 in b), 'the online game with its turn 2, not the sandbox: ' + JSON.stringify(b));
+    await turn(H, G, 10, 14); ok((await rows(H)) === 3, 'play goes on');
+  },
   'find opponent: two players who look for the same game are paired; others wait; cancel': async (t) => {
     const A = await open(t), B = await open(t), C = await open(t);
     await seek(A, { size: 5 }); await until(async () => /Looking for an opponent · 5×5/.test(await st(A)), 'A looks');

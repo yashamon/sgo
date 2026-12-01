@@ -77,7 +77,18 @@ module.exports = {
     await click(p, i); await until(async () => (await rows(p)) > r0, 'the second click plays');
     await p.reload(); await until(async () => /Turn \d/.test(await msg(p)), 'the page back'); has(await msg(p), /choose a point/, 'the choice kept');
   },
-  'zen mode: a click on the board plays and leaves the board alone, fitted to the window, with two buttons at the right; a key shows what the rules did, Esc brings the page back': async (t) => {
+  'zen mode has a Sandbox button: the sandbox is not zen mode, and Exit sandbox comes back to it': async (t) => {
+    const p = await open(t, { zen: true }); await p.setViewportSize({ width: 1000, height: 900 }); await newBot(p, { size: 5 });
+    const zen = () => p.evaluate(() => document.body.classList.contains('zen'));
+    await play(p, [12]); ok(await zen(), 'zen mode');
+    ok(await p.locator('#zen-sandbox').isVisible(), 'the Sandbox button, at the right with the others');
+    { const z = await p.locator('#zenbar').boundingBox(), s0 = await p.locator('#zen-sandbox').boundingBox(); ok(s0.x >= z.x && s0.x + s0.width <= z.x + z.width + 1 && s0.y >= z.y && s0.y + s0.height <= z.y + z.height + 1, 'among the buttons of zen mode'); }
+    await p.locator('#zen-sandbox').click(); await until(async () => p.locator('#sandbar').isVisible(), 'the sandbox');
+    ok(!(await zen()) && (await p.locator('#turns').isVisible()), 'not zen mode: the whole page');
+    await p.locator('#sb-back').click(); await until(async () => zen(), 'zen mode again');
+    ok((await rows(p)) === 1 && !(await p.locator('#sandbar').isVisible()), 'the game as it was');
+  },
+  'zen mode: a click on the board plays and leaves the board alone, fitted to the window, with its buttons at the right; a key shows what the rules did, Esc brings the page back': async (t) => {
     const p = await open(t, { zen: true }); await p.setViewportSize({ width: 1000, height: 900 }); await newBot(p, { size: 5 });
     const side = async () => Math.round((await p.locator('#board').boundingBox()).width), zen = () => p.evaluate(() => document.body.classList.contains('zen'));
     const w0 = await side(); ok(!(await zen()) && (await p.locator('#new-open').isVisible()), 'the whole page at first');
@@ -95,11 +106,11 @@ module.exports = {
     await opt(); ok(await p.locator('#fired').isVisible(), 'Option+W on a Mac, where the letter arrives as another character'); await opt(); ok(!(await p.locator('#fired').isVisible()), 'and again'); await p.locator('#zen-rules').click(); ok(await p.locator('#fired').isVisible(), 'the button does the same');
     await play(p, [6]); ok((await zen()) && !(await p.locator('#fired').isVisible()) && (await rows(p)) === 2, 'the next click plays, and the banner goes');
     await p.setViewportSize({ width: 1500, height: 800 });
-    await until(async () => { const b = await box(), x = await bx('#zen-exit'), r = await bx('#zen-rules'); return b.y >= 0 && b.y + b.height <= 800 && r.x >= b.x + b.width && x.x + x.width <= 1500 && Math.abs(r.x - x.x) < 2 && Math.abs(r.width - x.width) < 2 && r.y + r.height <= x.y && Math.abs((r.y + x.y + x.height) / 2 - 400) < 12; },
+    await until(async () => { const b = await box(), x = await bx('#zen-exit'), r = await bx('#zen-rules'); const z = await bx('#zenbar'); return b.y >= 0 && b.y + b.height <= 800 && r.x >= b.x + b.width && x.x + x.width <= 1500 && Math.abs(r.x - x.x) < 2 && Math.abs(r.width - x.width) < 2 && r.y + r.height <= x.y && Math.abs(z.y + z.height / 2 - 400) < 12; },
       'a wide window: the buttons in a column beside the board, at mid height');
     await p.keyboard.press('Alt+w'); { const f2 = await bx('#fired'), x = await bx('#zen-exit'); ok(f2.y >= x.y + x.height && f2.y + f2.height <= 800 && f2.x + f2.width > 1400, 'the banner under them'); } await p.keyboard.press('Alt+w');
     await p.setViewportSize({ width: 1300, height: 1000 });
-    await until(async () => { const b = await box(), x = await bx('#zen-exit'), r = await bx('#zen-rules'); return b.height > 960 && b.x >= 0 && b.x < (1300 - b.width) / 2 - 5 && r.x >= b.x + b.width && x.x + x.width <= 1300 && r.y + r.height <= x.y && Math.abs((r.y + x.y + x.height) / 2 - 500) < 12; },
+    await until(async () => { const b = await box(), x = await bx('#zen-exit'), r = await bx('#zen-rules'); const z = await bx('#zenbar'); return b.height > 960 && b.x >= 0 && b.x < (1300 - b.width) / 2 - 5 && r.x >= b.x + b.width && x.x + x.width <= 1300 && r.y + r.height <= x.y && Math.abs(z.y + z.height / 2 - 500) < 12; },
       'less room: the board at full height moves left, and the buttons stay at mid height on the right');
     await p.setViewportSize({ width: 500, height: 800 });
     await until(async () => { const b = await box(), x = await bx('#zen-exit'), r = await bx('#zen-rules'); return b.width <= 500 && b.y >= 0 && x.y >= b.y + b.height && x.y + x.height <= 800 && r.x >= 0 && x.x + x.width <= 500; }, 'a narrow window: the buttons under the board, within the window');

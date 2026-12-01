@@ -8,7 +8,7 @@
     sel: -1, committed: null, aiReady: false, aiFrac: 0, animating: false, cursor: 40, kbd: false, hover: -1, rv: null, anim: 0 };
   var EMPTY_VIEW = { k: new Array(N).fill(0), s: new Array(N).fill(0), next: 1, ended: false };
   function loadSaved() { try { var raw = localStorage.getItem(KEY); return raw ? JSON.parse(raw) : null; } catch (e) { return null; } }
-  function snapGame() { var g = st.game; return g && !g.online && !g.puzzle ? { rule: g.rule, opp: g.agent.id, userColor: g.userColor, history: g.history.slice(), ended: g.ended, live: g.live, rv: st.rv, sid: g.sid || null, size: g.size, auto: g.auto ? 1 : 0, self: g.self ? 1 : 0, from: g.from || null,
+  function snapGame() { var g = st.game; return g && !g.online && !g.puzzle && !g.over ? { rule: g.rule, opp: g.agent.id, userColor: g.userColor, history: g.history.slice(), ended: g.ended, live: g.live, rv: st.rv, sid: g.sid || null, size: g.size, auto: g.auto ? 1 : 0, self: g.self ? 1 : 0, from: g.from || null,
     resumes: (g.resumes || []).slice(), agreed: g.agreed || null, clock: g.clk ? { key: g.clk.key, my: Math.round(g.clk.my) } : null, time: g.reason === 'time' ? g.tloser : 0, resign: g.reason === 'resign' ? g.tloser : 0, cm: +g.cm || 0 } : null; }
   function save() { clearTimeout(saveT); try { localStorage.setItem(KEY, JSON.stringify({ prefs: st.prefs, game: snapGame() })); } catch (e) {} }
   var saveT = 0; function saveSoon() { clearTimeout(saveT); saveT = setTimeout(save, 250); } // while the replay slider is dragged: once, when it rests
@@ -47,7 +47,7 @@
     var sec = Math.ceil(ms / 1000); return Math.floor(sec / 60) + ':' + ('0' + (sec % 60)).slice(-2);
   }
   function renderClocks() {
-    var g = st.game, c = g && g.clk, eb = $('clk-b'), ew = $('clk-w'); if (!eb || !ew) return;
+    var g = realGame(), c = g && g.clk, eb = $('clk-b'), ew = $('clk-w'); if (!eb || !ew) return;
     var mine = g.userColor === S.B ? eb : ew, theirs = g.userColor === S.B ? ew : eb;
     function put(el, ms, moved, base) {
       var t = c && ms !== null ? clockText(ms) : ''; if (el.textContent !== t) el.textContent = t;
@@ -82,7 +82,8 @@
     render(); if (g.online) renderOnline();
   }
   var tickAt = 0, wokeAt = 0, offAt = 0; // the last tick; when this page last woke (a hidden tab, a locked phone, a room rejoined); when it was last off the network
-  function tickClock() { // five times a second: the clocks' text, and the flag
+  function tickClock() { withReal(tickNow, true); } // (under a sandbox: the clock of the game underneath)
+  function tickNow() { // five times a second: the clocks' text, and the flag
     var now = Date.now(), g = st.game, c = g && g.clk, off = navigator.onLine === false, woke = tickAt && now - tickAt > 1500;
     if (woke) wokeAt = now;
     if (off) offAt = now;
