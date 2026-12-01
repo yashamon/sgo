@@ -202,6 +202,9 @@ body.zen #fired, body.zen #coach { position: fixed; top: var(--zx-top, auto); bo
 .sandbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
 .sandbar[hidden] { display: none; }
 .sb-label { font-size: 13px; color: var(--muted); }
+.sb-hint { font-size: 12px; color: var(--muted); flex-basis: 100%; order: 3; }
+@media (hover: none) and (pointer: coarse) { .sb-hint { display: none; } }
+body.drawing #board { touch-action: none; }
 .sb-acts { display: flex; flex-wrap: wrap; gap: 6px; }
 .trainsub { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .trainsub[hidden] { display: none; }
@@ -521,7 +524,7 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
     <div class="fired coachbox" id="coach" hidden aria-live="polite"><p class="fired-head" id="coach-head"></p><div id="coach-body"></div></div>
     <div class="fired coachbox" id="ana" hidden aria-live="polite"><p class="fired-head" id="ana-head"></p><div id="ana-body"></div></div>
     <div class="bar sandbar" id="sandbar" hidden>
-      <span class="sb-label" id="sb-label">Sandbox</span>
+      <span class="sb-label" id="sb-label">Sandbox</span><span class="sb-hint" id="sb-hint">Shift+click: a stone of the color being chosen, the other passing; the color stays. Drag: a line of them.</span>
       <div class="sb-acts"><button type="button" id="sb-undo" class="btn" title="Take back the last move (Ctrl+Z)">Undo</button><button type="button" id="sb-redo" class="btn" title="Play the turn taken back again (Ctrl+Y)">Redo</button><button type="button" id="sb-resume" class="btn primary" hidden>Resume</button><button type="button" id="sb-back" class="btn primary" hidden>Exit sandbox</button></div>
     </div>
     <div class="bar replay" id="replaybar" hidden>

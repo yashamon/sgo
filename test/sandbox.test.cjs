@@ -56,6 +56,27 @@ module.exports = {
     await p.locator('#rp-sandbox').click(); await until(async () => /choose Black’s move/.test(await msg(p)), 'the sandbox from turn 1'); ok((await rows(p)) === 1, 'with one turn');
     has(await p.locator('#sb-label').innerText(), /after turn 1/, 'the label');
   },
+  'drawing in the sandbox: a drag lays a line of stones of one color, the other passing; Shift+click one, and the color stays': async (t) => {
+    const p = await open(t); await sandbox(p, 5);
+    const at = async (i) => { const b = await board(p), bb = await p.locator('#board').boundingBox(), s = bb.width / 420; return [bb.x + (b.m0 + b.d * (i % b.n)) * s, bb.y + (b.m0 + b.d * (b.n - 1 - Math.floor(i / b.n))) * s]; };
+    has(await p.locator('#sb-hint').innerText(), /Shift\+click/, 'the hint');
+    const [x0, y0] = await at(pt(5, 'A1')), [x1, y1] = await at(pt(5, 'D1'));
+    await p.mouse.move(x0, y0); await p.mouse.down(); await p.mouse.move(x1, y1, { steps: 3 }); await p.mouse.up();
+    await until(async () => (await rows(p)) === 4, 'four turns, one stone each');
+    let b = (await board(p)).occ; ok(['A1', 'B1', 'C1', 'D1'].every((c) => b[pt(5, c)] === '1') && !(pt(5, 'E1') in b), 'a black line A1-D1: ' + JSON.stringify(b));
+    has(await p.locator('#turns .row').first().innerText(), /D1[\s\S]*pass/, 'White passed');
+    await p.keyboard.down('Shift'); await click(p, pt(5, 'C3')); await p.keyboard.up('Shift');
+    await until(async () => (await rows(p)) === 5, 'Shift+click: one turn'); ok((await board(p)).occ[pt(5, 'C3')] === '1', 'a black stone');
+    await p.locator('#pass').click(); // Black's pass is held: White's move is being chosen
+    await p.keyboard.down('Shift'); await click(p, pt(5, 'E5')); await click(p, pt(5, 'E4')); await p.keyboard.up('Shift');
+    await until(async () => (await rows(p)) === 7, 'two more turns'); b = (await board(p)).occ; ok(b[pt(5, 'E5')] === '2' && b[pt(5, 'E4')] === '2', 'two white stones: the color stayed');
+    await p.locator('#sb-undo').click(); ok((await rows(p)) === 6 && !(pt(5, 'E4') in (await board(p)).occ), 'undo takes a stone back');
+    await p.keyboard.down('Shift'); await click(p, pt(5, 'D5')); await p.keyboard.up('Shift');
+    await until(async () => (await rows(p)) === 7, 'and the color is still White'); ok((await board(p)).occ[pt(5, 'D5')] === '2', 'a white stone');
+    await click(p, pt(5, 'B5')); await until(async () => (await rows(p)) === 8, 'a plain click: White\'s move, Black passing'); ok((await board(p)).occ[pt(5, 'B5')] === '2', 'white');
+    await click(p, pt(5, 'A2')); await click(p, pt(5, 'E2')); await until(async () => (await rows(p)) === 9, 'then turns as before: Black, then White');
+    b = (await board(p)).occ; ok(b[pt(5, 'A2')] === '1' && b[pt(5, 'E2')] === '2', 'Black A2, White E2');
+  },
   'Back leaves the sandbox of a game against a bot: the game as it was': async (t) => {
     const p = await open(t); await newBot(p, { size: 5 });
     for (const i of [12, 7]) await play(p, [i]);

@@ -554,6 +554,9 @@ body.zen #fired, body.zen #coach { position: fixed; top: var(--zx-top, auto); bo
 .sandbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
 .sandbar[hidden] { display: none; }
 .sb-label { font-size: 13px; color: var(--muted); }
+.sb-hint { font-size: 12px; color: var(--muted); flex-basis: 100%; order: 3; }
+@media (hover: none) and (pointer: coarse) { .sb-hint { display: none; } }
+body.drawing #board { touch-action: none; }
 .sb-acts { display: flex; flex-wrap: wrap; gap: 6px; }
 .trainsub { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .trainsub[hidden] { display: none; }
@@ -873,7 +876,7 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
     <div class="fired coachbox" id="coach" hidden aria-live="polite"><p class="fired-head" id="coach-head"></p><div id="coach-body"></div></div>
     <div class="fired coachbox" id="ana" hidden aria-live="polite"><p class="fired-head" id="ana-head"></p><div id="ana-body"></div></div>
     <div class="bar sandbar" id="sandbar" hidden>
-      <span class="sb-label" id="sb-label">Sandbox</span>
+      <span class="sb-label" id="sb-label">Sandbox</span><span class="sb-hint" id="sb-hint">Shift+click: a stone of the color being chosen, the other passing; the color stays. Drag: a line of them.</span>
       <div class="sb-acts"><button type="button" id="sb-undo" class="btn" title="Take back the last move (Ctrl+Z)">Undo</button><button type="button" id="sb-redo" class="btn" title="Play the turn taken back again (Ctrl+Y)">Redo</button><button type="button" id="sb-resume" class="btn primary" hidden>Resume</button><button type="button" id="sb-back" class="btn primary" hidden>Exit sandbox</button></div>
     </div>
     <div class="bar replay" id="replaybar" hidden>
@@ -3296,7 +3299,7 @@ function sgoMain() {
     g.clk = null; g.init = ex.init ? { k: Array.from(ex.init.k), s: Array.from(ex.init.s), next: 1, ended: false } : null;
     return g;
   }
-  function resetTurn() { st.sel = -1; st.committed = null; st.aiReady = false; st.aiFrac = 0; st.animating = false; st.hover = -1; st.anim++; st.askLeft = ASK_MAX; st.coach = null; st.review = null; st.self0 = null; }
+  function resetTurn() { st.sel = -1; st.committed = null; st.aiReady = false; st.aiFrac = 0; st.animating = false; st.hover = -1; st.anim++; st.askLeft = ASK_MAX; st.coach = null; st.review = null; st.self0 = null; st.penHold = false; }
   function startGame(rule, oppId, userColor, history, sid, size, ex) { // a live game against the opponent, continuing the given turns
     sandboxDrop(); // (a sandbox over a game: that game is the one left)
     if (net.g && net.g.ref && !net.g.ref.result && st.game && st.game.online && !st.game.ended) { net.g.rs = true; netPublish(); } // leaving a rated game gives it up
@@ -3338,7 +3341,7 @@ function sgoMain() {
     if (st.self0 === null) { st.self0 = m; st.sel = -1; ana.side = 1; render(); return; } // Black's move is held
     var rec = playTurn(S, g.h, st.self0, m, placeOf(g.rule), g.cm);
     rec.after = { k: Array.from(g.h.k), s: Array.from(g.h.s), next: g.h.next, ended: g.h.ended };
-    sandboxPlayed(g, [st.self0, m]); st.self0 = null; ana.side = 0;
+    sandboxPlayed(g, [st.self0, m]); st.self0 = null; st.penHold = false; ana.side = 0;
     applyTurn(g, rec);
   }
   function playFromHere() { // continue the game on view after the turn on view, against the selected opponent
@@ -3555,6 +3558,7 @@ function sgoMain() {
     startGame(g.rule, f.opp, S.B, g.history.slice(), f.sid, g.size, { resumes: (g.resumes || []).slice(), clock: f.clock, cm: g.cm });
     if (f.zen) zenEnter(); // (entered from zen mode)
   }
+  // (st.penHold: Black's pass held by the drawing of white stones)
   function undoOK(g) { return !!g && g.self && g.live && st.rv === null && !st.animating && (st.self0 !== null || g.records.length > 0); }
   function redoOK(g) { return !!g && g.self && g.live && st.rv === null && !st.animating && st.self0 === null && !g.ended && !g.scoring && !!(g.redo && g.redo.length); }
   // the sandbox game cut back to its first k turns (a count, an agreed end, the analysis beyond k go with them)
@@ -3571,9 +3575,11 @@ function sgoMain() {
   }
   function sandboxUndo() {
     var g = st.game; if (!undoOK(g)) return;
-    if (st.self0 !== null) { st.self0 = null; st.sel = -1; ana.side = 0; render(); return; } // Black's held move first
+    if (st.self0 !== null && !st.penHold) { st.self0 = null; st.sel = -1; ana.side = 0; render(); return; } // Black's held move first
+    var pen = st.penHold; // (drawing white stones: Black's pass is held by the drawing itself, and stays)
     g.redo = g.redo || []; g.redo.push(g.history[g.history.length - 1].slice());
     sandboxTo(g, g.history.length - 1);
+    if (pen && drawOK()) { st.self0 = -1; st.penHold = true; ana.side = 1; render(); }
   }
   function sandboxRedo() {
     var g = st.game; if (!redoOK(g)) return;
@@ -3593,7 +3599,7 @@ function sgoMain() {
     sandboxTo(g, k);
   }
   function renderSandbox() {
-    var g = st.game, bar = $('sandbar'), on = !!g && g.self && g.live; bar.hidden = !on;
+    var g = st.game, bar = $('sandbar'), on = !!g && g.self && g.live; bar.hidden = !on; document.body.classList.toggle('drawing', on); // (a drag on a touch screen draws, it does not scroll)
     var sb = $('rp-sandbox'), over = overOK(g); sb.hidden = !(sandboxOK(g) || over); $('zen-sandbox').hidden = sb.hidden;
     if (!sb.hidden) sb.title = over ? 'Explore the position on view: you play both sides, with undo. ' + (g.online && !g.watch && g.live && !g.ended ? 'The game goes on meanwhile: exit the sandbox to make your move.' : 'Exit sandbox then returns to ' + (g.puzzle ? 'the puzzle.' : 'the game.'))
       : 'Explore the position on view: you play both sides, with undo. Resume then continues the game against ' + g.agent.id + ' from there.';
@@ -3661,6 +3667,29 @@ function sgoMain() {
     if (st.real) { var z = st.real.zen; sandboxDrop(); st.rv = null; st.sel = -1; render(); if (z) zenEnter(); return; } // (entered from zen mode: back to it)
     var b = g && g.from && g.from.back; if (!b) return;
     if (savedById(b.sid)) { openSaved(b.sid, b.live ? 'resume' : null); if (g.from.zen) zenEnter(); }
+  }
+
+  // ---------- drawing in the sandbox: stones of one color, the other passing. Shift+click places one, of the color
+  // being chosen (Black; White once Black's move or pass is held), and that color stays for the next click: after a
+  // white stone Black's pass is held. A drag with the button down lays such a stone on every point the pointer crosses
+  // (the points between two readings filled in along the grid). Each stone is a turn of the sandbox: undo takes it back ----------
+  function drawOK() { var g = st.game; return !!g && g.self && g.live && !g.ended && !g.scoring && st.rv === null; }
+  function penColor() { return st.self0 === null ? S.B : S.W; }
+  function drawStone(i, c) {
+    var g = st.game; if (!drawOK() || i < 0 || g.view.k[i]) return false;
+    var m0 = c === S.B ? i : -1, m1 = c === S.B ? -1 : i;
+    var rec = playTurn(S, g.h, m0, m1, placeOf(g.rule), g.cm);
+    rec.after = { k: Array.from(g.h.k), s: Array.from(g.h.s), next: g.h.next, ended: g.h.ended };
+    sandboxPlayed(g, [m0, m1]); st.sel = -1;
+    applyTurn(g, rec);
+    st.anim++; st.animating = false; // (no animation: the stones follow the pointer)
+    st.self0 = c === S.B ? null : -1; st.penHold = c !== S.B; ana.side = c === S.B ? 0 : 1; // the color stays
+    render(); return true;
+  }
+  function gridLine(a, b) { // the points from a (not included) to b, a step at a time
+    var n = NS, x = a % n, y = (a / n) | 0, x1 = b % n, y1 = (b / n) | 0, dx = Math.abs(x1 - x), dy = Math.abs(y1 - y), sx = x < x1 ? 1 : -1, sy = y < y1 ? 1 : -1, err = dx - dy, out = [];
+    while (x !== x1 || y !== y1) { var e2 = 2 * err; if (e2 > -dy) { err -= dy; x += sx; } if (e2 < dx) { err += dx; y += sy; } out.push(y * n + x); }
+    return out;
   }
   // ---------- saved games: every turn of a live game is written to the viewer's account (the artifact's db, under
   // games/<user id>/g/<game id>); without an account (signed out, a view-only share, a copy outside claude.ai) to this
@@ -5294,7 +5323,26 @@ function sgoMain() {
   function wire() {
     glossSheet(); // the terms of the rules sheet, linked to their definitions (its rules also pop up under a banner's numbers)
     var board = $('board');
-    board.addEventListener('click', function (e) { st.kbd = false; var i = pointAt(e); if (st.zen) zenRules(false); else zenEnter(); clickPoint(i); drawHover(); }); // (the point is read before the board moves)
+    var drag = null; // a line of stones being drawn in the sandbox: { c: the color, start, last, moved }
+    board.addEventListener('click', function (e) {
+      st.kbd = false; var i = pointAt(e);
+      if (drag && drag.moved) { drag = null; return; } // the drag drew its line
+      drag = null;
+      if (e.shiftKey && drawOK()) { drawStone(i, penColor()); drawHover(); return; } // one stone of the color being chosen, the other passing
+      if (st.zen) zenRules(false); else zenEnter(); clickPoint(i); drawHover(); }); // (the point is read before the board moves)
+    board.addEventListener('pointerdown', function (e) {
+      drag = null; if (e.button !== 0 || !drawOK()) return;
+      var i = pointAt(e); if (i < 0) return;
+      drag = { c: penColor(), start: i, last: i, moved: false };
+      try { board.setPointerCapture(e.pointerId); } catch (er) {}
+    });
+    board.addEventListener('pointermove', function (e) {
+      if (!drag || !(e.buttons & 1)) return;
+      var i = pointAt(e); if (i < 0 || i === drag.last) return;
+      if (!drag.moved) { drag.moved = true; drawStone(drag.start, drag.c); }
+      gridLine(drag.last, i).forEach(function (p) { drawStone(p, drag.c); }); drag.last = i;
+    });
+    board.addEventListener('pointercancel', function () { drag = null; });
     document.addEventListener('keydown', function (e) {
       if (!st.zen || document.querySelector('dialog[open]')) return;
       // Esc, and the two keys of the options. They start as Alt with a letter: a bare letter is taken by keyboard

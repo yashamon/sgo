@@ -86,7 +86,26 @@
   function wire() {
     glossSheet(); // the terms of the rules sheet, linked to their definitions (its rules also pop up under a banner's numbers)
     var board = $('board');
-    board.addEventListener('click', function (e) { st.kbd = false; var i = pointAt(e); if (st.zen) zenRules(false); else zenEnter(); clickPoint(i); drawHover(); }); // (the point is read before the board moves)
+    var drag = null; // a line of stones being drawn in the sandbox: { c: the color, start, last, moved }
+    board.addEventListener('click', function (e) {
+      st.kbd = false; var i = pointAt(e);
+      if (drag && drag.moved) { drag = null; return; } // the drag drew its line
+      drag = null;
+      if (e.shiftKey && drawOK()) { drawStone(i, penColor()); drawHover(); return; } // one stone of the color being chosen, the other passing
+      if (st.zen) zenRules(false); else zenEnter(); clickPoint(i); drawHover(); }); // (the point is read before the board moves)
+    board.addEventListener('pointerdown', function (e) {
+      drag = null; if (e.button !== 0 || !drawOK()) return;
+      var i = pointAt(e); if (i < 0) return;
+      drag = { c: penColor(), start: i, last: i, moved: false };
+      try { board.setPointerCapture(e.pointerId); } catch (er) {}
+    });
+    board.addEventListener('pointermove', function (e) {
+      if (!drag || !(e.buttons & 1)) return;
+      var i = pointAt(e); if (i < 0 || i === drag.last) return;
+      if (!drag.moved) { drag.moved = true; drawStone(drag.start, drag.c); }
+      gridLine(drag.last, i).forEach(function (p) { drawStone(p, drag.c); }); drag.last = i;
+    });
+    board.addEventListener('pointercancel', function () { drag = null; });
     document.addEventListener('keydown', function (e) {
       if (!st.zen || document.querySelector('dialog[open]')) return;
       // Esc, and the two keys of the options. They start as Alt with a letter: a bare letter is taken by keyboard

@@ -27,6 +27,7 @@
     startGame(g.rule, f.opp, S.B, g.history.slice(), f.sid, g.size, { resumes: (g.resumes || []).slice(), clock: f.clock, cm: g.cm });
     if (f.zen) zenEnter(); // (entered from zen mode)
   }
+  // (st.penHold: Black's pass held by the drawing of white stones)
   function undoOK(g) { return !!g && g.self && g.live && st.rv === null && !st.animating && (st.self0 !== null || g.records.length > 0); }
   function redoOK(g) { return !!g && g.self && g.live && st.rv === null && !st.animating && st.self0 === null && !g.ended && !g.scoring && !!(g.redo && g.redo.length); }
   // the sandbox game cut back to its first k turns (a count, an agreed end, the analysis beyond k go with them)
@@ -43,9 +44,11 @@
   }
   function sandboxUndo() {
     var g = st.game; if (!undoOK(g)) return;
-    if (st.self0 !== null) { st.self0 = null; st.sel = -1; ana.side = 0; render(); return; } // Black's held move first
+    if (st.self0 !== null && !st.penHold) { st.self0 = null; st.sel = -1; ana.side = 0; render(); return; } // Black's held move first
+    var pen = st.penHold; // (drawing white stones: Black's pass is held by the drawing itself, and stays)
     g.redo = g.redo || []; g.redo.push(g.history[g.history.length - 1].slice());
     sandboxTo(g, g.history.length - 1);
+    if (pen && drawOK()) { st.self0 = -1; st.penHold = true; ana.side = 1; render(); }
   }
   function sandboxRedo() {
     var g = st.game; if (!redoOK(g)) return;
@@ -65,7 +68,7 @@
     sandboxTo(g, k);
   }
   function renderSandbox() {
-    var g = st.game, bar = $('sandbar'), on = !!g && g.self && g.live; bar.hidden = !on;
+    var g = st.game, bar = $('sandbar'), on = !!g && g.self && g.live; bar.hidden = !on; document.body.classList.toggle('drawing', on); // (a drag on a touch screen draws, it does not scroll)
     var sb = $('rp-sandbox'), over = overOK(g); sb.hidden = !(sandboxOK(g) || over); $('zen-sandbox').hidden = sb.hidden;
     if (!sb.hidden) sb.title = over ? 'Explore the position on view: you play both sides, with undo. ' + (g.online && !g.watch && g.live && !g.ended ? 'The game goes on meanwhile: exit the sandbox to make your move.' : 'Exit sandbox then returns to ' + (g.puzzle ? 'the puzzle.' : 'the game.'))
       : 'Explore the position on view: you play both sides, with undo. Resume then continues the game against ' + g.agent.id + ' from there.';
@@ -133,4 +136,27 @@
     if (st.real) { var z = st.real.zen; sandboxDrop(); st.rv = null; st.sel = -1; render(); if (z) zenEnter(); return; } // (entered from zen mode: back to it)
     var b = g && g.from && g.from.back; if (!b) return;
     if (savedById(b.sid)) { openSaved(b.sid, b.live ? 'resume' : null); if (g.from.zen) zenEnter(); }
+  }
+
+  // ---------- drawing in the sandbox: stones of one color, the other passing. Shift+click places one, of the color
+  // being chosen (Black; White once Black's move or pass is held), and that color stays for the next click: after a
+  // white stone Black's pass is held. A drag with the button down lays such a stone on every point the pointer crosses
+  // (the points between two readings filled in along the grid). Each stone is a turn of the sandbox: undo takes it back ----------
+  function drawOK() { var g = st.game; return !!g && g.self && g.live && !g.ended && !g.scoring && st.rv === null; }
+  function penColor() { return st.self0 === null ? S.B : S.W; }
+  function drawStone(i, c) {
+    var g = st.game; if (!drawOK() || i < 0 || g.view.k[i]) return false;
+    var m0 = c === S.B ? i : -1, m1 = c === S.B ? -1 : i;
+    var rec = playTurn(S, g.h, m0, m1, placeOf(g.rule), g.cm);
+    rec.after = { k: Array.from(g.h.k), s: Array.from(g.h.s), next: g.h.next, ended: g.h.ended };
+    sandboxPlayed(g, [m0, m1]); st.sel = -1;
+    applyTurn(g, rec);
+    st.anim++; st.animating = false; // (no animation: the stones follow the pointer)
+    st.self0 = c === S.B ? null : -1; st.penHold = c !== S.B; ana.side = c === S.B ? 0 : 1; // the color stays
+    render(); return true;
+  }
+  function gridLine(a, b) { // the points from a (not included) to b, a step at a time
+    var n = NS, x = a % n, y = (a / n) | 0, x1 = b % n, y1 = (b / n) | 0, dx = Math.abs(x1 - x), dy = Math.abs(y1 - y), sx = x < x1 ? 1 : -1, sy = y < y1 ? 1 : -1, err = dx - dy, out = [];
+    while (x !== x1 || y !== y1) { var e2 = 2 * err; if (e2 > -dy) { err -= dy; x += sx; } if (e2 < dx) { err += dx; y += sy; } out.push(y * n + x); }
+    return out;
   }
