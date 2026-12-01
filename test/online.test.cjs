@@ -136,7 +136,7 @@ module.exports = {
     ok(!/join=/.test(G.url()), 'the address is cleaned');
     await H.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); });
     await click(G, 60); await until(async () => /chosen/.test(await H.title()), 'the mark in the title of the tab in the background');
-    await H.evaluate(() => { delete document.hidden; document.dispatchEvent(new Event('visibilitychange')); }); await sleep(200); ok((await H.title()) === 'SGo', 'the mark goes when the tab is looked at');
+    await H.evaluate(() => { delete document.hidden; document.dispatchEvent(new Event('visibilitychange')); }); await sleep(200); ok((await H.title()) === 'SGo (alpha)', 'the mark goes when the tab is looked at');
     await click(H, 20); await until(async () => (await rows(H)) > 0 && (await rows(G)) > 0, 'the first turn');
     await G.locator('#resign').click(); await G.locator('#resign').click();
     await until(async () => /resigned: you win/.test(await msg(H)) && /you resigned/.test(await msg(G)), 'the resignation on both pages');

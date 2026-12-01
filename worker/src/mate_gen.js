@@ -232,13 +232,15 @@ var SGOS = (function () {
 //      of an alive set the defender has after moving alone lies in an open region. Tried: two eye
 //      points far apart; then every set of interior points, up to a budget; past the budget the region counts as open (which errs toward him). An open
 //      region goes to the defender whole.
+//   2b. A region that holds a q-stone, or a stone whose chain has no liberty, is open too ('unclean'): there a stone
+//      can be safe without being alive. In a clean region play is plain Go, sealed off by the attacker's alive stones.
 //   3. Any other region goes to the attacker. The defender's stones there come off, except a chain that shares an
 //      empty liberty with a chain of the attacker there (a seki), and a chain that the attacker, moving alone,
 //      cannot capture (a standoff). Q-stones next to the stones that come off take the attacker's color (5.2).
 //   4. The area is counted as in 6.2. Checkmate needs a win: a draw is not enough.
 //   SGOM.count(E, g, place, c) -> { m: the attacker's margin; k: the board after the count; regions: [{ pts, how }],
 //                                   dead: the defender's stones that came off; kept: the defender's chains kept (seki,
-//                                   standoff) }      how: 'pair' | 'search' | 'budget' (open) | 'closed'
+//                                   standoff) }      how: 'pair' | 'search' | 'budget' | 'unclean' (open) | 'closed'
 //   SGOM.check(E, g, place) -> null, or the count of the player who checkmates, with `by`
 var SGOM = (function () {
   'use strict';
@@ -288,7 +290,10 @@ var SGOM = (function () {
     var regions = [], closed = {}, anyClosed = false, u;
     rg.R.forEach(function (R, i) {
       var inR = {}; R.forEach(function (p) { inR[p] = 1; });
-      var how = open(k, NBR, R, inR, c, d);
+      // a zone that holds a q-stone, or a stone whose chain has no liberty, is open: the count does not judge it (there a
+      // stone can be safe without being alive); in a clean zone play is plain Go (Lean SgoMateZ)
+      var clean = R.every(function (p) { return k[p] !== 3 && (!k[p] || L.chain(k, NBR, p).some(function (x) { return NBR[x].some(function (y) { return !k[y]; }); })); });
+      var how = clean ? open(k, NBR, R, inR, c, d) : 'unclean';
       if (how) { // the defender's, whole
         R.forEach(function (p) { out[p] = d; });
         regions.push({ pts: R, how: how });
