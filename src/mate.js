@@ -5,8 +5,10 @@
 // checkmate at once: every point the attacker counts in his own checkmate he also counts in the other's.
 //   1. The fortress: A, the attacker's largest alive set (life.js). The points outside A fall into regions.
 //   2. A region is open when the defender can fill it with his stones but for some interior points (all neighbors
-//      in the region), the rest of the board as it is, so that a stone of his there is alive. Q-stones that a
-//      capture of the attacker's stones there would turn are his. Tried: two eye points far apart; then every set of
+//      in the region), the rest of the board as it is, so that a stone of his there is alive. Every point of the
+//      region is his to fill, the q-stones too: moving alone he can turn a q-stone to the attacker's color by giving
+//      up a group of his next to it (5.2), then capture it (a robbery found by search before this was so). Tried:
+//      two eye points far apart; then every set of
 //      interior points, up to a budget; past the budget the region counts as open (which errs toward him). An open
 //      region goes to the defender whole. The Lean theorem SgoMate.noRob (positions without q-stones): a stone the
 //      defender keeps after moving alone, the attacker's thought turn done, lies in an open region.
@@ -36,8 +38,9 @@ var SGOM = (function () {
   // defender there in his largest alive set. Returns 'pair' | 'search' | 'budget', or null (closed)
   function open(k, NBR, R, inR, c, d) {
     var K0 = k.slice(), u, j, fill = [], cand = [];
-    for (u = 0; u < R.length; u++) { var q = R[u]; if (k[q] === 3 && NBR[q].some(function (r) { return inR[r] && k[r] === c; })) K0[q] = d; } // (5.2)
-    for (u = 0; u < R.length; u++) { var x = R[u]; if (K0[x] !== 3) { fill.push(x); if (NBR[x].every(function (r) { return inR[r]; })) cand.push(x); } }
+    // every point of the region is his to fill, q-stones too: moving alone he can turn a q-stone (a group of his next
+    // to it taken off, by his own suicide if need be, turns it to the attacker's color, 5.2) and then capture it
+    for (u = 0; u < R.length; u++) { var x = R[u]; fill.push(x); if (NBR[x].every(function (r) { return inR[r]; })) cand.push(x); }
     function lives(Z) {
       var K = K0.slice(); for (var t = 0; t < fill.length; t++) K[fill[t]] = Z[fill[t]] ? 0 : d;
       var F = L.alive(K, NBR, d).F; for (var v = 0; v < fill.length; v++) if (!Z[fill[v]] && F[fill[v]]) return true;
@@ -64,8 +67,8 @@ var SGOM = (function () {
     rg.R.forEach(function (R, i) {
       var inR = {}; R.forEach(function (p) { inR[p] = 1; });
       var how = open(k, NBR, R, inR, c, d);
-      if (how) { // the defender's, whole: his stones on it, but for the q-stones no capture there turns
-        R.forEach(function (p) { if (!(k[p] === 3 && !NBR[p].some(function (r) { return inR[r] && k[r] === c; }))) out[p] = d; });
+      if (how) { // the defender's, whole
+        R.forEach(function (p) { out[p] = d; });
         regions.push({ pts: R, how: how });
       }
       else { regions.push({ pts: R, how: 'closed' }); if (R.some(function (p) { return k[p] === d; })) { closed[i] = 1; anyClosed = true; } }
