@@ -67,7 +67,7 @@
     { k: 'hole', f: 'holes?', at: 'r-6.4c', d: 'A set of points outside a set of a player’s stones, holding empty points and the other player’s stones only, at least one point empty, all of whose neighbors lie in the hole or in the set.' },
     { k: 'alive', f: 'alive', at: 'r-6.4c', d: 'A set of a player’s groups is alive when each of its groups has two holes, every point of which is next to that group (q-stones may belong to it, as 6.4c says). The other player, moving alone, can never capture it.' },
     { k: 'openzone', f: 'open zones?', at: 'r-6.4d', d: 'In a checkmate count: a zone the defender could fill with his stones, leaving empty at least two points all of whose neighbors are in the zone, so that a stone of his there is alive. It goes to the defender, whole.' },
-    { k: 'zone', f: 'zones?', at: 'r-6.4d', d: 'In a checkmate count: the points outside the attacker’s largest alive set, joined by paths of such points.' },
+    { k: 'zone', f: 'zones?', at: 'r-6.4d', d: 'In a checkmate count: the points outside the stones of the attacker’s largest alive set, joined by paths of such points.' },
     { k: 'seki', f: 'seki', at: 'r-6.4d', d: 'In a checkmate count: the defender’s stones in a zone of the attacker, sharing a liberty with stones of the attacker there that are not in his alive set. They stay.' },
     { k: 'attacker', f: 'attackers?', at: 'r-6.4', d: 'In a checkmate: the player who would win even by passing on every turn from now on. The count (6.4d) is made for him.' },
     { k: 'defender', f: 'defenders?', at: 'r-6.4', d: 'In a checkmate: the other player, who is checkmated when the attacker’s count wins.' },

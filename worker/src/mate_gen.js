@@ -222,15 +222,16 @@ var SGOS = (function () {
 // never robs the defender of what he could get if the attacker passed from now on (moving alone, the defender takes
 // what he can; then every stone of his that the attacker could capture alone comes off). Both players can never
 // checkmate at once: every point the attacker counts in his own checkmate he also counts in the other's.
-//   1. The fortress: A, the attacker's largest alive set (life.js). The points outside A fall into regions.
+//   1. The fortress: the stones of A, the attacker's largest alive set (life.js). The points outside them fall into
+//      regions; a q-stone of A lies in a region (as in the Lean theorem SgoMate.noRobQ, which allows q-stones).
 //   2. A region is open when the defender can fill it with his stones but for some interior points (all neighbors
 //      in the region), the rest of the board as it is, so that a stone of his there is alive. Every point of the
 //      region is his to fill, the q-stones too: moving alone he can turn a q-stone to the attacker's color by giving
-//      up a group of his next to it (5.2), then capture it (a robbery found by search before this was so). Tried:
-//      two eye points far apart; then every set of
-//      interior points, up to a budget; past the budget the region counts as open (which errs toward him). An open
-//      region goes to the defender whole. The Lean theorem SgoMate.noRob (positions without q-stones): a stone the
-//      defender keeps after moving alone, the attacker's thought turn done, lies in an open region.
+//      up a group of his next to it (5.2), then capture it (a robbery found by search before this was so). The Lean
+//      theorems SgoMate.noRob (no q-stones) and SgoMate.noRobQ (q-stones allowed), on a board of any size: a point
+//      of an alive set the defender has after moving alone lies in an open region. Tried: two eye
+//      points far apart; then every set of interior points, up to a budget; past the budget the region counts as open (which errs toward him). An open
+//      region goes to the defender whole.
 //   3. Any other region goes to the attacker. The defender's stones there come off, except a chain that shares an
 //      empty liberty with a chain of the attacker there (a seki), and a chain that the attacker, moving alone,
 //      cannot capture (a standoff). Q-stones next to the stones that come off take the attacker's color (5.2).
@@ -281,7 +282,9 @@ var SGOM = (function () {
     return null;
   }
   function count(E, g, place, c) {
-    var N = E.N, NBR = E.NBR, k = g.k, d = 3 - c, F = L.alive(k, NBR, c).F, rg = regionsOf(N, NBR, F), out = Int8Array.from(k);
+    var N = E.N, NBR = E.NBR, k = g.k, d = 3 - c, F = L.alive(k, NBR, c).F, out = Int8Array.from(k);
+    var Fs = new Uint8Array(N); for (var i0 = 0; i0 < N; i0++) Fs[i0] = F[i0] && k[i0] === c ? 1 : 0; // (the zones are cut by his alive stones: a q-stone of his alive set lies in a zone)
+    var rg = regionsOf(N, NBR, Fs);
     var regions = [], closed = {}, anyClosed = false, u;
     rg.R.forEach(function (R, i) {
       var inR = {}; R.forEach(function (p) { inR[p] = 1; });
