@@ -36,8 +36,10 @@ function playTurn(SGO, g, m0, m1, place, mate) {
 
 // the engine's place argument for a rule letter: D, the paper's rules (three-tier placement with the extra capture
 // route); A (three-tier alone) and B (one-tier) are the engine's variants, shown by the rules sheet's examples only.
-// cm: the site's rules (a game with checkmate): the suicide clause too (the engine's flag 32; rule 2.2 of the sheet)
-function placeOf(rule, cm) { return (rule === 'B' ? 1 : rule === 'D' ? (4 | 16) : 4) | (cm ? 32 : 0); }
+// cm, the level of the site's rules: 1 the suicide clause too (the engine's flag 32; rule 2.2 of the sheet), 2 the
+// decoherence as well (the flag 64; rule 5.5). 0 (false): the paper's rules (a game from before checkmate, a puzzle).
+var SITE_RULES = 2;
+function placeOf(rule, cm) { return (rule === 'B' ? 1 : rule === 'D' ? (4 | 16) : 4) | (cm ? 32 : 0) | (cm >= 2 ? 64 : 0); }
 
 function makeServer(ROOT, post) {
   var SGO = ROOT; // the engine of the board side in play (ROOT.make(size))
@@ -203,4 +205,4 @@ function makeServer(ROOT, post) {
     }
   };
 }
-if (typeof module !== 'undefined' && module.exports) module.exports = { makeServer: makeServer, playTurn: playTurn, placeOf: placeOf };
+if (typeof module !== 'undefined' && module.exports) module.exports = { makeServer: makeServer, playTurn: playTurn, placeOf: placeOf, SITE_RULES: SITE_RULES };

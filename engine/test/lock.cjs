@@ -1,6 +1,6 @@
 // The engine's test trace on the built WebAssembly module, through the page's binding (src/engine_wasm.js): the same
 // procedure as the Rust program src/bin/sgo_lock.rs. The two outputs must be equal byte for byte.
-//   node lock.cjs rules|play|search <scale> <engine.wasm> [hash]
+//   node lock.cjs rules|site|play|search <scale> <engine.wasm> [hash]
 // With `hash`, the trace's line count and a hash of its bytes are printed instead of the trace.
 const fs = require('fs'), path = require('path');
 const SGOW = new Function(fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'engine_wasm.js'), 'utf8') + '\nreturn SGOW;')();
@@ -30,8 +30,10 @@ function logText(log) {
   }
   return o;
 }
-function rules(scale) {
-  const configs = [[3, 20, 30], [4, 3, 20], [5, 20, 40], [5, 4, 30], [5, 1, 30], [7, 20, 20], [7, 1, 10], [9, 20, 20], [9, 4, 10], [9, 1, 10], [13, 20, 4], [19, 20, 1]];
+const RULES = [[3, 20, 30], [4, 3, 20], [5, 20, 40], [5, 4, 30], [5, 1, 30], [7, 20, 20], [7, 1, 10], [9, 20, 20], [9, 4, 10], [9, 1, 10], [13, 20, 4], [19, 20, 1]];
+// the site's rules (116: the suicide clause and the decoherence too; not the paper's), traced by the Rust engine alone
+const SITE = [[5, 116, 60], [7, 116, 30], [9, 116, 30], [13, 116, 6]];
+function rules(scale, configs) {
   for (const [n, place, games] of configs) {
     const E = SGO.make(n);
     for (let game = 0; game < games * scale; game++) {
@@ -105,7 +107,7 @@ async function search(scale) {
 (async () => {
   const part = process.argv[2], scale = +process.argv[3] || 1;
   const r = await SGOW.create(fs.readFileSync(process.argv[4])); SGO = r.SGO; ZS = r.ZS;
-  if (part === 'rules') rules(scale); else if (part === 'play') play(scale); else if (part === 'search') await search(scale);
+  if (part === 'rules') rules(scale, RULES); else if (part === 'site') rules(scale, SITE); else if (part === 'play') play(scale); else if (part === 'search') await search(scale);
   flush();
   if (HASH) console.log(part + ' ' + scale + ' ' + lines + ' ' + (h1 >>> 0).toString(16).padStart(8, '0') + (h2 >>> 0).toString(16).padStart(8, '0'));
 })();

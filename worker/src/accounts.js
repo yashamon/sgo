@@ -134,7 +134,7 @@ function cleanGame(g, now) {
   if (typeof g.tc === 'string' && /^\d{1,3}\+\d{1,3}$/.test(g.tc)) { o.tc = g.tc; if (int(g.cl, 0, 1e9)) o.cl = g.cl; }
   if (g.tl === 1 || g.tl === 2) o.tl = g.tl;
   if (typeof g.oppName === 'string') o.oppName = text(g.oppName, 60);
-  if (g.cm === 1) o.cm = 1; // played with checkmate (rule 6.4)
+  if (g.cm === 1 || g.cm === 2) o.cm = g.cm; // the level of the site's rules: 1 checkmate (rule 6.4) and the clause of 2.2, 2 the decoherence (5.5) too
   return o;
 }
 

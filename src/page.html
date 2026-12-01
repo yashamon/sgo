@@ -770,7 +770,7 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
   <div class="sheet-head"><h2 id="sheet-title">The rules of SGo<sup class="cite"><a href="#ref-1" data-ref="ref-1" aria-describedby="citepop-1">[1]</a><span class="citepop" id="citepop-1" role="tooltip">For a theoretical motivation of the game, see Yasha Savelyev, <a href="https://yashamon.github.io/web2/papers/sgo.pdf" target="_blank" rel="noopener"><i>Simultaneous Go via objective quantum reduction</i></a>.</span></sup></h2><button type="button" id="sheet-close" class="btn">Close</button></div>
   <div class="sheet-body" id="sheet-body" tabindex="-1" autofocus>
     <p class="lede">SGo is Go in which both players move at the same moment. When both choose the same point, the stone placed there may be a q-stone <svg class="sw" viewBox="-10 -10 20 20" aria-hidden="true"><circle r="9" fill="url(#gQ)"/></svg>: a third kind of stone, thought of as black and white at once. Captures follow Go, with extra conditions for what simultaneous moves make possible.</p>
-    <p class="note">These are the rules of the SGo paper. Three are this site’s: the clause in 2.2, and 6.3 and 6.4. A term with a dotted underline shows its definition when the pointer rests on it; a click goes to the rule that defines it.</p>
+    <p class="note">These are the rules of the SGo paper. Four are this site’s: the clause in 2.2, 5.5, 6.3 and 6.4. A term with a dotted underline shows its definition when the pointer rests on it; a click goes to the rule that defines it.</p>
 
     <h3>1 · The board, the turn and the stones</h3>
     <p class="rl" id="r-1.1"><b>1.1</b> Black and White play on an empty square board. Two points are next to each other when a line of the board joins them directly.</p>
@@ -791,7 +791,7 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
     <div class="ex" data-ex="e22b"></div>
     <p class="rl sub" id="r-2.2c"><b>2.2c</b> Otherwise a q-stone is placed. This covers a point next to both colors, a point next to a q-stone, and a point next to no stone.</p>
     <div class="ex" data-ex="e22c"></div>
-    <p class="rl" id="r-2.3"><b>2.3</b> A q-stone is a stone, so its point is a liberty for no group. Only black and white groups are captured (rule 4), so a q-stone is never removed. A capture next to it can turn it black or white (5.2). From then on it is an ordinary stone.</p>
+    <p class="rl" id="r-2.3"><b>2.3</b> A q-stone is a stone, so its point is a liberty for no group. Only black and white groups are captured (rule 4), so a q-stone is never removed. A capture next to it can turn it black or white (5.2). So can stones of one color around it (5.5). From then on it is an ordinary stone.</p>
 
     <h3>3 · Trapped</h3>
     <p class="rl" id="r-3.1"><b>3.1</b> As in Go, the stones of one color fall into groups: two stones are in the same group when a path of neighboring stones of that color joins them. The q-stones fall into q-groups in the same way. A liberty of a group is an empty point next to it. A group or q-group with no liberty is trapped, and so is each of its stones.</p>
@@ -822,6 +822,8 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
     <p class="rl" id="r-5.3"><b>5.3</b> Rule 4 and 5.1–5.2 are applied again until nothing changes.</p>
     <p class="rl" id="r-5.4"><b>5.4</b> Stages. So far this is stage 1. Stage 2 repeats rule 4 and 5.1–5.3 with every “this turn” read as the turn before. Stage 3 reads it as the turn before that, and so on, each stage once. The first stage that removes nothing ends the turn. The paper calls the whole resolution the objective reduction. The diagram replays the turn of the 4.4 example without 4.4, to show a stage at work: stage 2 takes the stone instead.</p>
     <div class="ex" data-ex="e44" data-rule="A"></div>
+    <p class="rl" id="r-5.5"><b>5.5</b> Decoherence. This rule is the site’s; the paper does not have it. At the end of the turn, take a trapped q-group. If every stone next to it has the same color, and none of these stones is trapped, the q-group turns that color. A stone of the other color there would be a suicide. So the q-group takes the color around it, as a conflict does by 2.2b and by the clause of 2.2. The stones keep their stamps. Nothing is removed and no empty point is filled.</p>
+    <div class="ex" data-ex="e55"></div>
 
     <h3>6 · The end and the score</h3>
     <p class="rl" id="r-6.1"><b>6.1</b> The game ends when the players agree to end it. This is the main way to end the game. As in Go, they may also agree to remove some black or white stones as dead. The game also ends when the board, stamps included, is unchanged after each of two turns in a row. It also ends when the board is full.</p>

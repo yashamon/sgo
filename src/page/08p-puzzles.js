@@ -1,7 +1,7 @@
   // ---------- training: the life and death puzzles (src/puzzles.js; life as src/life.js defines it, after the Lean
   // formalization). The user is Black. Beginner puzzles: White only passes, so a move is a whole turn, played here.
   // Intermediate puzzles (P.forced): White defends, answering each move at the same moment with his best move
-  // (src/puzsolve.js), under the site's rules (the clause of 2.2; no checkmate). A puzzle starts from stones set on the
+  // (src/puzsolve.js), under the site's rules (the clause of 2.2 and the decoherence of 5.5; no checkmate). A puzzle starts from stones set on the
   // board (the game's init). Three kinds: capture the marked groups, make the marked group alive, each within a number
   // of turns; judge which groups are safe (a click marks a group). The puzzles solved are kept with the options
   // (prefs.puz); a puzzle in progress is not kept: a reload leaves it ----------
@@ -16,7 +16,7 @@
   }
   function puzzleCommit(m) {
     var g = st.game, z = g.puzzle; if (m < 0 || z.state !== 'play' || z.P.kind === 'judge') return;
-    var r = -1, place = placeOf(g.rule), P = z.P;
+    var r = -1, place = SGOPS.PLACE, P = z.P; // the site's rules, without checkmate
     if (P.forced) { z.zs = z.zs || SGOPS.setup(S, P, SGOL); r = SGOPS.reply(S, z.zs, g.h, m, P.moves - z.used); place = SGOPS.PLACE; } // White's best defense
     var rec = playTurn(S, g.h, m, r, place);
     g.h.ended = false; g.h.streak = 0; // a puzzle ends by its own count of moves: the engine's endings do not apply

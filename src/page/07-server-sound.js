@@ -22,7 +22,7 @@
   function sendNew() {
     var g = st.game, a = g.agent;
     if (g.self || g.puzzle) { g.loading = null; g.loadErr = null; send({ type: 'stop' }); return; } // a training game or a puzzle: no opponent to ask
-    function go(opp) { send({ type: 'new', id: g.id, rule: g.rule, size: g.size, aiColor: g.aiColor, seed: seed32(), history: g.history, resumes: g.resumes || [], opp: opp, mate: !!g.cm }); }
+    function go(opp) { send({ type: 'new', id: g.id, rule: g.rule, size: g.size, aiColor: g.aiColor, seed: seed32(), history: g.history, resumes: g.resumes || [], opp: opp, mate: +g.cm || 0 }); }
     g.loadErr = null;
     if (a.kind !== 'net') { g.loading = null; go({ kind: 'mc', budget: a.budget }); return; }
     send({ type: 'stop' }); g.loading = 'Loading ' + a.id + '…';

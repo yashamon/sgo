@@ -24,7 +24,7 @@ import SGOM from './mate_gen.js'; // the checkmate count (src/mate.js), made by 
 export const LATE = 1000, ABORT_MS = 20000, AWAY_MS = 120000, REVEAL_MS = 120000, KEEP_MS = 3600000, PLACE = 20; // KEEP_MS: how long the room keeps a finished game; PLACE: the engine's number of the paper's rules
 const HEX32 = /^[0-9a-f]{32}$/, MV = /^([0-9a-z]{2}|--)$/, SALT = /^[0-9a-f]{16}$/, TC = /^(\d{1,3})\+(\d{1,3})$/;
 const dec = (s) => (s === '--' ? -1 : parseInt(s, 36));
-const placeOf = (ref) => (ref.cm ? PLACE | 32 : PLACE); // a game with the site's rules (cm): the suicide clause (32) too
+const placeOf = (ref) => (ref.cm ? PLACE | 32 : PLACE) | (ref.cm >= 2 ? 64 : 0); // the site's rules (ref.cm, a level): 1 the suicide clause (32) too, 2 the decoherence (64) as well
 async function digest(str) { // as the pages seal: SHA-256, the first 128 bits in hex
   const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
   return Array.from(new Uint8Array(d).slice(0, 16), (b) => b.toString(16).padStart(2, '0')).join('');
@@ -34,7 +34,7 @@ const commitText = (code, k, role, mv, salt, ep) => 'sgo|' + code + '|' + k + '|
 export function validClock(tc) { const m = TC.exec(tc || ''); return !!m && +m[1] > 0; }
 export function newRef(o) { // { code, size, tc, uid: [host, guest], name: [..], rt: [[rating, deviation], ..], now }
   const m = TC.exec(o.tc), base = +m[1] * 60000;
-  return { v: 1, cm: 1, code: o.code, size: o.size, tc: o.tc, inc: +m[2] * 1000, uid: o.uid, name: o.name, rt: o.rt, start: o.now, k: 0, ep: 0, ms: ['', ''], resumes: [],
+  return { v: 1, cm: 2, code: o.code, size: o.size, tc: o.tc, inc: +m[2] * 1000, uid: o.uid, name: o.name, rt: o.rt, start: o.now, k: 0, ep: 0, ms: ['', ''], resumes: [],
     seal: [null, null], rev: [null, null], t0: o.now, bank: [base, base], count: null, passed: false, here: [true, true], gone: [0, 0], result: null, change: null };
 }
 function board(ref, E) { // the position after the turns played

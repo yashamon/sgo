@@ -4,7 +4,7 @@
   function pts(cells, n) { var a = cells.map(function (i) { return coordN(i, n); }); return a.length > 6 ? a.slice(0, 6).join(' ') + ' and ' + (a.length - 6) + ' more' : a.join(' '); }
   // the lines of a turn's log: { r: the rule number of the sheet, t: plain text }
   function firedLines(ev, n, after) {
-    var out = [], stands = [], k = after && after.k;
+    var out = [], stands = [], deco = {}, k = after && after.k;
     (ev || []).forEach(function (e) {
       if (e.e === 'conflict') {
         var at = coordN(e.i, n);
@@ -17,13 +17,17 @@
         if (e.how === 3) out.push({ r: '4.3', t: who + ' captured: trapped on this turn, and no opposing stone next to it trapped on this turn too.' + stg });
         else if (e.how === 5) out.push({ r: '4.5b', t: who + ' captured by a suicidal capture: each stone next to it that is trapped on this turn is in a group that holds a stone placed this turn.' + stg });
         else out.push({ r: '4.4', t: who + ' captured: it has no liberties, and none of the opposing stones next to it is trapped.' + stg });
-      } else if (e.e === 'q') out.push({ r: '5.2', t: 'The q-stone ' + coordN(e.i, n) + ' turns ' + CL[e.k] + ': it was next to captured ' + CL[3 - e.k] + ' stones.' });
+      } else if (e.e === 'q' && e.st === 0) deco[e.k] = (deco[e.k] || []).concat([e.i]);
+      else if (e.e === 'q') out.push({ r: '5.2', t: 'The q-stone ' + coordN(e.i, n) + ' turns ' + CL[e.k] + ': it was next to captured ' + CL[3 - e.k] + ' stones.' });
       else if (e.e === 'stand') {
         if (e.why.r === 'c2') out.push({ r: '4.2', t: CN[e.c] + ' ' + pts(e.cells, n) + ' has no liberties but stays: the q-stone ' + coordN(e.why.q, n) + ' next to it is also next to the trapped ' + CN[e.why.o] + ' ' + pts(e.why.oc, n) + '.' });
         else stands.push(e);
       } else if (e.e === 'left') out.push({ r: '4.4', t: CN[e.c] + ' ' + pts(e.cells, n) + ' stays without liberties for good: nothing next to it is trapped any more. Rule 4.4 would capture it.' });
       else if (e.e === 'end') out.push({ r: '6.1', t: 'Game over: ' + ({ pass: 'both passed', still: 'the board stayed the same for two turns', full: 'the board is full', cap: 'the turn cap' }[e.why] || 'the end') + '.' });
     });
+    // the site's decoherence (5.5), after the stages: one line per color
+    [1, 2].forEach(function (c) { var d = deco[c]; if (!d) return;
+      out.push({ r: '5.5', t: (d.length > 1 ? 'The q-stones ' : 'The q-stone ') + pts(d, n) + ' turn' + (d.length > 1 ? '' : 's') + ' ' + CL[c] + ': trapped, next to ' + CL[c] + ' stones only, none of them trapped. A ' + CL[3 - c] + ' stone there would be a suicide.' }); });
     // components trapped on this turn that block each other: one standoff line; the others one line each
     var inStand = {}; stands.forEach(function (e) { e.cells.forEach(function (c) { inStand[c] = 1; }); });
     var mutual = stands.filter(function (e) { return e.why.by.length && e.why.by.every(function (c) { return inStand[c]; }); });
@@ -135,6 +139,7 @@
     e45a: { n: 5, setup: [['A3', 'A2'], ['B2', 'B1'], ['C1', 'pass']], turn: ['pass', 'A1'] }, // (the stones of e22s; White alone)
     e45: { n: 5, setup: [['A3', 'A1'], ['C1', 'A2'], ['E5', 'B1'], ['E4', 'C2'], ['D5', 'B3']], turn: ['B2', 'E1'] },
     e52: { n: 5, setup: [['B1', 'A1']], turn: ['A2', 'A2'] },
+    e55: { n: 5, setup: [['C3', 'C3'], ['B3', 'E5'], ['D3', 'A5'], ['C2', 'E1']], turn: ['C4', 'pass'] }, // (the site's decoherence)
     // the paper's examples (section 3 of the paper): stones = the position before turn 1 (stamp 0, drawn without a
     // number), tri = the stones the paper marks, count = an agreed end with dead stones, counted on click
     p_cascade: { n: 6, stones: { B: 'B3 D4 D2 F4 D6 F3 F5 C5 E6 B4 A5', W: 'D5 D3 E4 E3 E5 B5', Q: 'E2' }, turns: [['C3', 'C4'], ['B6', 'C6'], ['F6', 'F6'], ['F2', 'F2']] },
@@ -195,7 +200,7 @@
   // an example's turns as the live game plays them (server.js playTurn), by the site's rules (the clause of 2.2; no
   // checkmate): the display before each, and its record
   function playExample(ex, rule) {
-    var E = SGO.make(ex.n), g = E.newGame(), place = placeOf(rule, true), n = ex.n, kinds = { B: 1, W: 2, Q: 3 };
+    var E = SGO.make(ex.n), g = E.newGame(), place = placeOf(rule, SITE_RULES), n = ex.n, kinds = { B: 1, W: 2, Q: 3 };
     Object.keys(ex.stones || {}).forEach(function (c) { ex.stones[c].split(/\s+/).filter(Boolean).forEach(function (p) { g.k[ptN(n, p)] = kinds[c]; }); });
     (ex.setup || []).forEach(function (t) { E.turn(g, ptN(n, t[0]), ptN(n, t[1]), place); });
     var out = { n: n, start: { k: Array.from(g.k), s: Array.from(g.s) }, recs: [] };

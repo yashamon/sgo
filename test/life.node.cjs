@@ -64,7 +64,7 @@ function certified(E, k, c, F, H) {
 // White alone (Black passing), by the engine, breadth first, until every stone of `want` was lost somewhere:
 // true when all were; false when every position White can reach was visited first; null when the search grew too large
 const CAP = 300000;
-function capturesAll(E, k0, want) {
+function capturesAll(E, k0, want, place = PLACE) {
   const N = E.N, seen = new Set(), queue = [Int8Array.from(k0)], lost = new Uint8Array(N); let left = want.length, head = 0;
   if (!left) return true;
   seen.add(queue[0].join(''));
@@ -73,7 +73,7 @@ function capturesAll(E, k0, want) {
     for (let p = 0; p < N; p++) {
       if (k[p]) continue;
       const g = { k: Int8Array.from(k), s: new Int16Array(N), next: 1, streak: 0, ended: false };
-      E.turn(g, -1, p, PLACE);
+      E.turn(g, -1, p, place);
       for (let u = 0; u < want.length; u++) { const i = want[u]; if (!lost[i] && g.k[i] !== 1) { lost[i] = 1; if (!--left) return true; } }
       const key = g.k.join(''); if (!seen.has(key)) { seen.add(key); queue.push(g.k); }
     }
@@ -104,7 +104,8 @@ const Q = +process.argv[2] || 1;
 sweep(4, 4000 * Q, 0.45, 0.25, 0); sweep(4, 3000 * Q, 0.6, 0.2, 0); sweep(5, 3000 * Q, 0.5, 0.25, 0); sweep(6, 1500 * Q, 0.5, 0.28, 0);
 sweep(5, 3000 * Q, 0.45, 0.2, 0.08); sweep(9, 400 * Q, 0.45, 0.2, 0.05);
 
-// ---------- the puzzles ----------
+// ---------- the puzzles (played under the site's rules: the clause of 2.2 and the decoherence of 5.5) ----------
+const SITE = SGOPS.PLACE;
 const COLS = 'ABCDEFGHJKLMNOPQRST', pt = (n, c) => (+c.slice(1) - 1) * n + COLS.indexOf(c[0]);
 // color c moves alone from k0 (the other passes); the least number of moves, up to max, after which goal(k) holds; -1: none
 function least(E, k0, c, goal, max) {
@@ -115,7 +116,7 @@ function least(E, k0, c, goal, max) {
     for (const k of frontier) for (let p = 0; p < E.N; p++) {
       if (k[p]) continue;
       const g = { k: Int8Array.from(k), s: new Int16Array(E.N), next: 1, streak: 0, ended: false };
-      E.turn(g, c === 1 ? p : -1, c === 1 ? -1 : p, PLACE);
+      E.turn(g, c === 1 ? p : -1, c === 1 ? -1 : p, SITE);
       if (goal(g.k)) return d;
       const key = g.k.join(''); if (!seen.has(key)) { seen.add(key); next.push(g.k); }
     }
@@ -133,7 +134,7 @@ for (const P of SGOP) {
       const a = SGOL.alive(k, E.NBR, c), rest = [];
       for (let i = 0; i < E.N; i++) if (k[i] === c) { ok(!!a.F[i] === !!safe[i], name + 'the stone at ' + i + ' is ' + (a.F[i] ? 'alive' : 'not alive')); if (!a.F[i]) rest.push(i); }
       // the stones outside the alive set: captured by the other side alone (the search plays White, so Black's turn is the swapped board)
-      const r = capturesAll(E, c === 1 ? k : swap(k), rest);
+      const r = capturesAll(E, c === 1 ? k : swap(k), rest, SITE);
       ok(r === true, name + 'every stone of color ' + c + ' outside the alive set is captured by the other side alone');
     }
     continue;
@@ -155,7 +156,7 @@ for (const P of SGOP) {
     : (kk) => { const a = SGOL.alive(kk, E.NBR, 1); let any = false; for (let i = 0; i < E.N; i++) { if (marks[i] && !a.F[i]) return false; if (kk[i] === 1 && a.F[i]) any = true; } return P.mark.length ? true : any; };
   ok((P.mark || []).every((c) => k[pt(n, c)] === (P.kind === 'capture' ? 2 : 1)), name + 'the marks are on ' + (P.kind === 'capture' ? 'white' : 'black') + ' stones');
   const g = { k: Int8Array.from(k), s: new Int16Array(E.N), next: 1, streak: 0, ended: false }; let early = false;
-  P.sol.forEach((c, j) => { E.turn(g, pt(n, c), -1, PLACE); g.ended = false; g.streak = 0; if (j < P.sol.length - 1 && goal(g.k)) early = true; });
+  P.sol.forEach((c, j) => { E.turn(g, pt(n, c), -1, SITE); g.ended = false; g.streak = 0; if (j < P.sol.length - 1 && goal(g.k)) early = true; });
   ok(P.sol.length === P.moves && goal(g.k) && !early, name + 'its solution solves it in ' + P.moves + ' moves');
   ok(least(E, k, 1, goal, P.moves - 1) === -1, name + 'no solution in fewer than ' + P.moves + ' moves');
 }

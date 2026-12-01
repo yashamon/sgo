@@ -213,7 +213,7 @@ await test('referee: turns, the clock, a count both agree to', async () => {
 });
 await test('referee: checkmate ends a rated game, by the count (rule 6.4)', async () => {
   const ref = fresh(), pl = players(ref);
-  ok(ref.cm === 1, 'a new rated game has checkmate');
+  ok(ref.cm === 2, 'a new rated game has the site\'s rules: checkmate, the clause of 2.2 and the decoherence of 5.5');
   const black = [10, 11, 12, 13, 14, 5, 6, 7, 8, 9, 1]; let t = 2000; // Black builds three rows with two eyes, White passes
   for (const m of black) { ok(!ref.result, 'no end before turn ' + (ref.k + 1)); await pl.turn(m, -1, t += 2000); }
   ok(ref.result && ref.result.why === 'mate' && ref.result.w === 0 && ref.result.margin === 5 && ref.k === 11,

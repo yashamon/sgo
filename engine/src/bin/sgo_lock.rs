@@ -1,7 +1,7 @@
 //! The engine's test traces: a fixed random procedure printing every state, record and number. The same procedure
 //! runs on the built WebAssembly module through the page's binding (test/lock.cjs); the two outputs must be equal
 //! byte for byte, and equal to the stored hashes (test/golden.txt), which were taken when the traces also equalled
-//! those of the JavaScript engine the app first ran on. `sgo_lock rules|play|search|exp [scale] [hash]`.
+//! those of the JavaScript engine the app first ran on. `sgo_lock rules|site|play|search|exp [scale] [hash]`.
 
 use sgo_engine::play::{pick, Mc};
 use sgo_engine::rng::Rng;
@@ -33,9 +33,12 @@ fn sstr(s: &[i16]) -> String { s.iter().map(|x| x.to_string()).collect::<Vec<_>>
 fn f32bits(v: &[f32]) -> String { v.iter().map(|x| format!("{:08x}", x.to_bits())).collect::<Vec<_>>().join("") }
 fn f64bits(x: f64) -> String { format!("{:016x}", x.to_bits()) }
 
-fn rules(out: &mut impl std::io::Write, scale: u32) {
-    let configs: [(usize, i32, u32); 12] = [(3, 20, 30), (4, 3, 20), (5, 20, 40), (5, 4, 30), (5, 1, 30), (7, 20, 20), (7, 1, 10), (9, 20, 20), (9, 4, 10), (9, 1, 10), (13, 20, 4), (19, 20, 1)];
-    for (n, place, games) in configs {
+const RULES: [(usize, i32, u32); 12] = [(3, 20, 30), (4, 3, 20), (5, 20, 40), (5, 4, 30), (5, 1, 30), (7, 20, 20), (7, 1, 10), (9, 20, 20), (9, 4, 10), (9, 1, 10), (13, 20, 4), (19, 20, 1)];
+/// The site's rules (116: the suicide clause and the decoherence too; not the paper's), traced by this engine alone.
+const SITE: [(usize, i32, u32); 4] = [(5, 116, 60), (7, 116, 30), (9, 116, 30), (13, 116, 6)];
+
+fn rules(out: &mut impl std::io::Write, scale: u32, configs: &[(usize, i32, u32)]) {
+    for &(n, place, games) in configs {
         let mut e = Engine::new(n);
         let mut terr = vec![0i8; n * n];
         for game in 0..games * scale {
@@ -166,7 +169,7 @@ fn main() {
     let scale: u32 = args.get(2).and_then(|s| s.parse().ok()).unwrap_or(1);
     let stdout = std::io::stdout();
     let mut out = Hashing { inner: std::io::BufWriter::new(stdout.lock()), on: args.iter().any(|a| a == "hash"), h1: 2166136261, h2: 0x9747b28c, lines: 0 };
-    match part { "rules" => rules(&mut out, scale), "play" => play(&mut out, scale), "search" => search(&mut out, scale), "exp" => exps(&mut out, scale), _ => eprintln!("sgo_lock rules|play|search|exp [scale] [hash]") }
+    match part { "rules" => rules(&mut out, scale, &RULES), "site" => rules(&mut out, scale, &SITE), "play" => play(&mut out, scale), "search" => search(&mut out, scale), "exp" => exps(&mut out, scale), _ => eprintln!("sgo_lock rules|site|play|search|exp [scale] [hash]") }
     if out.on { let line = format!("{} {} {} {:08x}{:08x}\n", part, scale, out.lines, out.h1, out.h2); out.on = false; out.write_all(line.as_bytes()).unwrap(); }
     out.flush().unwrap();
 }

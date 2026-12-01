@@ -22,7 +22,7 @@
   // a game ended by agreement, cm: false for a game played before checkmate (6.4) came (a puzzle has none either) }
   function makeGame(rule, oppId, userColor, history, live, size, ex) {
     setSize(size || 9); ex = ex || {};
-    var cm = ex.cm === undefined ? !ex.puzzle : !!ex.cm;
+    var cm = ex.cm === undefined ? (ex.puzzle ? 0 : SITE_RULES) : ex.cm === true ? SITE_RULES : +ex.cm || 0;
     var r = replay(rule, history, ex.resumes, ex.init, cm); if (r.bad >= 0) return null;
     var g = { id: ++st.seq, rule: rule, size: NS, h: r.h, agent: findAgent(rule, oppId, NS), userColor: userColor, aiColor: S.opp(userColor), history: history.slice(),
       records: r.recs, view: { k: Array.from(r.h.k), s: Array.from(r.h.s), next: r.h.next, ended: r.h.ended }, ended: r.h.ended,

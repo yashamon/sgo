@@ -7,7 +7,9 @@
 //! 1: rule B, every conflict yields a q-stone), the extra capture route of rule D as the flag 16, and the site's
 //! suicide clause as the flag 32 (not the paper's: a conflict at a point where a stone of one color would be a
 //! classical suicide, and one of the other color would not, places the other color's stone; the trainer's sgo.cpp
-//! has the same clause).
+//! has the same clause), and the site's decoherence as the flag 64 (not the paper's either: at the end of a turn, a
+//! q-group without liberties next to stones of one color only, none of them in a component without liberties, takes
+//! that color; rule 5.5 of the site's rules sheet).
 //!
 //! A turn can record what the rules did (`Ev`): the conflict and the rule that decided it, every capture with its
 //! condition and stage, the q-stones that took a color, the components left trapped, and the end of the game.
@@ -21,6 +23,8 @@ pub const R: i8 = 3;
 pub const ORPHAN: i32 = 16;
 /// The flag of the site's suicide clause (rule 2.2 of the site's rules sheet; not the paper's).
 pub const CLAUSE: i32 = 32;
+/// The flag of the site's decoherence (rule 5.5 of the site's rules sheet; not the paper's).
+pub const DECO: i32 = 64;
 /// A pass, as a move of a turn. (The page's `PASS` is another thing: the pass's index, n * n, in a policy array.)
 pub const PASS: i32 = -1;
 
@@ -333,6 +337,48 @@ impl Engine {
         self.place_joint(k, s, t, m0, m1, place);
         let mut st = t;
         while st >= 1 { self.logstage = t - st + 1; if !self.cap_fix(k, s, st) { break; } st -= 1; }
+        if (place & DECO) != 0 { self.decohere(k); }
+    }
+    /// The site's decoherence, after the stages: a q-group without liberties whose neighbours are stones of one color
+    /// only, none of them in a component without liberties, takes that color; the stamps stay. A white stone there
+    /// would be a classical suicide, so the q-group resolves to the bounding color, as a conflict does under the
+    /// placement rules. Two q-groups are never next to each other and the step fills no empty point, so the q-groups
+    /// can be taken in any order. Recorded as q-stones taking a color at stage 0.
+    fn decohere(&mut self, k: &mut [i8]) {
+        if !k.iter().any(|&x| x == R) { return; }
+        self.seen.fill(0);
+        let mut flips: Vec<(usize, i8)> = Vec::new();
+        for p in 0..self.nn {
+            if k[p] != R || self.seen[p] != 0 { continue; }
+            self.component(k, p, CA);
+            for u in 0..self.comp[CA].sz { let q = self.comp[CA].cells[u] as usize; self.seen[q] = 1; }
+            if !self.no_lib(k, CA) { continue; }
+            // the stones next to the q-group: of one color (none is empty, none is a q-stone)
+            let mut nadj = 0;
+            let mut col = EMPTY;
+            let mut one = true;
+            self.seenadj.fill(0);
+            for u in 0..self.comp[CA].sz {
+                let q = self.comp[CA].cells[u] as usize;
+                for a in 0..self.nbc[q] as usize {
+                    let z = self.nb0[q * 4 + a] as usize;
+                    if self.comp[CA].mark[z] != 0 || self.seenadj[z] != 0 { continue; }
+                    self.seenadj[z] = 1; self.adj[nadj] = z as i16; nadj += 1;
+                    if col == EMPTY { col = k[z]; } else if k[z] != col { one = false; }
+                }
+            }
+            if !one || (col != B && col != W) { continue; }
+            // none of them in a component without liberties
+            let mut free = true;
+            for v in 0..nadj { let z = self.adj[v] as usize; self.component(k, z, CB); if self.no_lib(k, CB) { free = false; break; } }
+            if !free { continue; }
+            for u in 0..self.comp[CA].sz { flips.push((self.comp[CA].cells[u] as usize, col)); }
+        }
+        flips.sort();
+        for &(q, c) in &flips {
+            k[q] = c;
+            if let Some(l) = self.log.as_mut() { l.push(Ev::Q { st: 0, i: q as i32, k: c }); }
+        }
     }
     /// Why the component in scratch CF, trapped on turn t, stands.
     fn why_not(&mut self, k: &mut [i8], s: &[i16], c: i8, t: i32) -> WhyNot {

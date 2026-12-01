@@ -13,7 +13,7 @@ fn get_rng() -> Rng { unsafe { let s = buf::<u32>(10, 4); Rng::from_state([s[0],
 
 #[test]
 fn turns_and_records() {
-    for (n, place) in [(5usize, 20), (9, 20), (9, 1), (7, 4), (13, 20), (9, 52), (5, 52)] { // (52: with the site's suicide clause)
+    for (n, place) in [(5usize, 20), (9, 20), (9, 1), (7, 4), (13, 20), (9, 52), (5, 52), (9, 116), (5, 116)] { // (52: with the site's suicide clause; 116: and its decoherence)
         let mut e = Engine::new(n);
         for game in 0..25u32 {
             let mut rng = Rng::new(5000 + game + n as u32);
@@ -114,4 +114,28 @@ fn suicide_clause() {
         let white = g.k.iter().filter(|&&k| k == W).count();
         assert_eq!(white, if want == B { 0 } else { 3 });
     }
+}
+
+/// The site's decoherence (the flag 64): a q-stone made in the open, then walled in by black stones that have
+/// liberties, turns black at the end of the turn that walls it in; without the flag it stays a q-stone. Walled in by
+/// both colors it stays a q-stone.
+#[test]
+fn decoherence() {
+    use sgo_engine::rules::{Ev, R};
+    let n = 5; let mut e = Engine::new(n); let pt = |x: usize, y: usize| (y * n + x) as i32;
+    for (place, want) in [(52, R), (116, B)] {
+        let mut g = e.new_game();
+        e.turn(&mut g, pt(2, 2), pt(2, 2), place, false); // a conflict next to no stone: a q-stone
+        assert_eq!(g.k[pt(2, 2) as usize], R);
+        for (b, w) in [(pt(1, 2), pt(4, 4)), (pt(3, 2), pt(0, 4)), (pt(2, 1), pt(4, 0))] { e.turn(&mut g, b, w, place, false); assert_eq!(g.k[pt(2, 2) as usize], R); }
+        let log = e.turn(&mut g, pt(2, 3), -1, place, true).unwrap();
+        assert_eq!(g.k[pt(2, 2) as usize], want);
+        assert_eq!(g.s[pt(2, 2) as usize], 1); // the stamp stays
+        assert_eq!(log.iter().any(|ev| matches!(ev, Ev::Q { st: 0, .. })), want == B);
+    }
+    // next to both colors: it stays a q-stone
+    let mut g = e.new_game();
+    e.turn(&mut g, pt(2, 2), pt(2, 2), 116, false);
+    for (b, w) in [(pt(1, 2), pt(3, 2)), (pt(2, 1), pt(2, 3))] { e.turn(&mut g, b, w, 116, false); }
+    assert_eq!(g.k[pt(2, 2) as usize], R);
 }

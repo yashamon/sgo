@@ -33,7 +33,7 @@
     return true;
   }
   function netSave() {
-    var g = net.g; try { if (!g || g.finished) localStorage.removeItem(NKEY); else localStorage.setItem(NKEY, JSON.stringify({ code: g.code, role: g.role, rule: g.rule, size: g.size, myColor: g.myColor,
+    var g = net.g; try { if (!g || g.finished) localStorage.removeItem(NKEY); else localStorage.setItem(NKEY, JSON.stringify({ code: g.code, role: g.role, rule: g.rule, size: g.size, cm: g.cm, myColor: g.myColor,
       myMoves: g.myMoves, oppMoves: g.oppMoves, ck: g.ck, rv: g.rv, oppCk: g.oppCk, oppBy: g.oppBy, sid: g.sid, created: g.created, ep: g.ep || 0, resumes: g.resumes || [], clk: g.clk || null, sv: g.sv || null, quick: !!g.quick, rated: !!g.rated, at: Date.now() })); } catch (e) {}
   }
   function netPublish() {
@@ -52,7 +52,7 @@
   }
   function lobbyOpen(on) {
     var g = net.g; if (!net.room) return;
-    net.room.presence({ open: on && g ? { code: g.code, rule: g.rule, size: g.size, hc: g.myColor === S.B ? 'b' : 'w', tc: g.clk ? g.clk.key : null, q: g.quick ? 1 : undefined, rt: g.rated ? 1 : undefined } : null }).then(null, function () {});
+    net.room.presence({ open: on && g ? { code: g.code, rule: g.rule, size: g.size, cm: g.cm, hc: g.myColor === S.B ? 'b' : 'w', tc: g.clk ? g.clk.key : null, q: g.quick ? 1 : undefined, rt: g.rated ? 1 : undefined } : null }).then(null, function () {});
   }
   // the page connects only when a person is chosen as the opponent (New game), or to resume an online game
   function netNeed() { if (net.state !== 'idle') return; net.state = 'connecting'; renderOnline(); netInit(); }
@@ -108,7 +108,7 @@
   // the board for an online game: the turns known on both sides
   function onlineGame(g, history) {
     send({ type: 'stop' });
-    st.game = makeGame(g.rule, 'online', g.myColor, history, true, g.size, { resumes: g.resumes || [], cm: true }) || makeGame(g.rule, 'online', g.myColor, [], true, g.size, { cm: true });
+    st.game = makeGame(g.rule, 'online', g.myColor, history, true, g.size, { resumes: g.resumes || [], cm: g.cm || 1 }) || makeGame(g.rule, 'online', g.myColor, [], true, g.size, { cm: g.cm || 1 }); // cm: the host's level of the site's rules (1 from an older page)
     st.game.online = true; st.game.agent = { id: 'online', kind: 'human', name: '' }; st.game.sid = g.sid; st.game.created = g.created;
     st.game.clk = g.clk || null; // the game's clock is the online game's own (kept by netSave)
     syncOppName(); resetTurn(); st.rv = null; $('record').hidden = true;
@@ -128,7 +128,7 @@
     if (!net.room) return;
     netLeave(); var p = st.prefs, c = prefColor(), rated = quick === true && net.seek ? !!net.seek.rated : ratedWanted();
     var code = randHex(6).replace(/[^a-z0-9]/g, '').slice(0, 6); while (code.length < 6) code += randHex(1)[0];
-    net.g = { code: code, role: 'host', rule: p.rule, size: p.size, myColor: c, myMoves: [], oppMoves: [], ck: null, rv: null, ep: 0, sc: null, resumes: [], oppCk: {}, oppPeer: null, oppBy: null, sid: newId(), created: Date.now(), clk: newClock(p.clock, true), quick: quick === true, rated: rated }; // the clock starts when a guest joins
+    net.g = { code: code, role: 'host', rule: p.rule, size: p.size, cm: SITE_RULES, myColor: c, myMoves: [], oppMoves: [], ck: null, rv: null, ep: 0, sc: null, resumes: [], oppCk: {}, oppPeer: null, oppBy: null, sid: newId(), created: Date.now(), clk: newClock(p.clock, true), quick: quick === true, rated: rated }; // the clock starts when a guest joins
     net.bad = ''; net.halt = false; net.msg = ''; onlineGame(net.g, []); netSave();
     joinRoom(net.g).then(function () { lobbyOpen(true); renderOnline(); render(); }, function (e) { net.msg = 'The game could not be opened (' + ((e && e.code) || 'error') + ').'; net.g = null; netSave(); renderOnline(); });
     renderOnline();
@@ -196,7 +196,7 @@
   function netResume() {
     var raw = null; try { raw = JSON.parse(localStorage.getItem(NKEY) || 'null'); } catch (e) {}
     if (!raw || !CODE_RE.test(raw.code) || raw.rule !== 'D' || SIZES.indexOf(raw.size) < 0 || Date.now() - (raw.at || 0) > 3 * 86400000) { try { localStorage.removeItem(NKEY); } catch (e) {} return false; } // (not kept: the page would connect for it on every load)
-    var g = { code: raw.code, role: raw.role, rule: raw.rule, size: raw.size, myColor: raw.myColor, myMoves: raw.myMoves || [], oppMoves: raw.oppMoves || [], ck: raw.ck || null, rv: raw.rv || null,
+    var g = { code: raw.code, role: raw.role, rule: raw.rule, size: raw.size, cm: raw.cm === 2 ? 2 : 1, myColor: raw.myColor, myMoves: raw.myMoves || [], oppMoves: raw.oppMoves || [], ck: raw.ck || null, rv: raw.rv || null,
       oppCk: raw.oppCk || {}, oppPeer: null, oppBy: raw.oppBy || null, sid: raw.sid || newId(), created: raw.created || Date.now(), resumed: true,
       ep: Number.isInteger(raw.ep) ? raw.ep : 0, resumes: Array.isArray(raw.resumes) ? raw.resumes : [], sc: null,
       clk: raw.clk && typeof raw.clk.key === 'string' && typeof raw.clk.my === 'number' && typeof raw.clk.op === 'number' && typeof raw.clk.ts === 'number' ? raw.clk : null, sv: raw.sv && typeof raw.sv === 'object' ? raw.sv : null, quick: !!raw.quick, rated: !!raw.rated };
@@ -242,7 +242,7 @@
         if (op) g.sawHost = true; else if (g.sawHost) { seekSkip(g.code); netLeave(); seekStep(); renderOnline(); return; }
         if (op && !(me && hp.pair === me.peer)) op = null;
       }
-      if (op && !g.rule) { g.rule = hp.rule; g.size = hp.size; g.myColor = S.B; g.rated = !!hp.rt; net.msg = ''; g.clk = newClock(hp.tc, true); if (g.clk) clockStart(g.clk); if (net.seek) { net.seek = null; attention('Opponent found'); } onlineGame(g, []); netSave(); netPublish(); closeNew(); } // the host's game: its rule, size and clock; each player is Black on its own board (hc is for older pages)
+      if (op && !g.rule) { g.rule = hp.rule; g.size = hp.size; g.cm = hp.cm === 2 ? 2 : 1; g.myColor = S.B; g.rated = !!hp.rt; net.msg = ''; g.clk = newClock(hp.tc, true); if (g.clk) clockStart(g.clk); if (net.seek) { net.seek = null; attention('Opponent found'); } onlineGame(g, []); netSave(); netPublish(); closeNew(); } // the host's game: its rule, size and clock; each player is Black on its own board (hc is for older pages)
       if (op) { g.oppPeer = op.peer; g.oppBy = op.by || g.oppBy; }
     }
     net.op = op ? op.presence : null; net.oppHere = !!op;

@@ -1,7 +1,7 @@
 // The forced puzzles (src/puzzles.js, kinds 'capture' and 'live'): the user is Black; White answers every move with
 // its best defense. Both move at once, as in a game: a move solves only if it works whatever White plays on that
 // turn, the same point included (a conflict: rule 2.2, with the site's clause). The turns are the site's rules
-// without checkmate. The search is over the points of the puzzle (P.region; else every empty point).
+// without checkmate (the site's clause of 2.2 and its decoherence, 5.5, included). The search is over the points of the puzzle (P.region; else every empty point).
 //   win(E, z, g, d): Black can force the goal within d turns from g
 //   value(E, z, g, d): the fewest turns in which Black forces the goal (Infinity: not within d)
 //   reply(E, z, g, m, left): White's best defense to Black's move m, with `left` turns left (this one included):
@@ -11,7 +11,7 @@
 // z = SGOPS.setup(E, P): { k, targets, region } for a puzzle P; goal(z, k) says whether the goal is reached.
 var SGOPS = (function () {
   'use strict';
-  var PLACE = 4 | 16 | 32, COLS = 'ABCDEFGHJKLMNOPQRST';
+  var PLACE = 4 | 16 | 32 | 64, COLS = 'ABCDEFGHJKLMNOPQRST';
   function pt(n, c) { return (+c.slice(1) - 1) * n + COLS.indexOf(c[0]); }
   function setup(E, P, SGOL) {
     var n = P.rows.length, k = new Int8Array(n * n), at = {}, i;

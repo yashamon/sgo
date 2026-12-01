@@ -19,13 +19,13 @@ module.exports = {
     ok(terr === 10, 'the two rows above are marked White\'s: ' + terr);
     ok(!(await p.locator('#pass').isEnabled()) || /Game over/.test(await msg(p)), 'no more moves');
     const rec = await record(p);
-    has(rec, /^SGo 5x5, with checkmate\./, 'the record names the rule'); has(rec, /\nResult: B\+5, checkmate by Black\.$/, 'and the result');
+    has(rec, /^SGo 5x5, with checkmate and decoherence\./, 'the record names the rules'); has(rec, /\nResult: B\+5, checkmate by Black\.$/, 'and the result');
     // the record comes back, ended the same way; without the rule's name the same turns are a game that goes on
     await p.locator('#loadbtn').click(); await p.locator('#loadtext').fill(rec); await p.locator('#loadgo').click();
     await until(async () => /Loaded record/.test(await msg(p)), 'the record loaded');
     has(await msg(p), /after turn 11 of 11/, 'all its turns, on view at the end');
     has(await p.locator('#fired-list').innerText(), /Checkmate/, 'its last turn is the checkmate');
-    await p.locator('#loadbtn').click(); await p.locator('#loadtext').fill(rec.replace(', with checkmate', '')); await p.locator('#loadgo').click();
+    await p.locator('#loadbtn').click(); await p.locator('#loadtext').fill(rec.replace(', with checkmate and decoherence', '')); await p.locator('#loadgo').click();
     await until(async () => /Loaded record/.test(await msg(p)), 'the record without the rule loaded');
     ok(!(await p.locator('#fired').isVisible()) || !/Checkmate/.test(await p.locator('#fired-list').innerText()), 'an old record: no checkmate in the banner');
     ok(!/checkmate/.test(await msg(p)) && !/15 : 10/.test(await p.locator('#score').innerText()), 'nor in the message or the area: ' + (await p.locator('#score').innerText()));
@@ -39,7 +39,7 @@ module.exports = {
     ok(b[pt(5, 'A1')] === '1' && !(pt(5, 'A2') in b) && !(pt(5, 'B2') in b) && !(pt(5, 'B1') in b), 'a black stone on A1, White\'s three stones captured: ' + JSON.stringify(b));
     has(await p.locator('#fired-list').innerText(), /2\.2[\s\S]*Both played A1\. A white stone there would be a suicide[\s\S]*suicide clause, a black stone is placed/, 'the banner names the clause');
     const rec = await record(p);
-    await p.locator('#loadbtn').click(); await p.locator('#loadtext').fill(rec.replace(', with checkmate', '')); await p.locator('#loadgo').click();
+    await p.locator('#loadbtn').click(); await p.locator('#loadtext').fill(rec.replace(', with checkmate and decoherence', '')); await p.locator('#loadgo').click();
     await until(async () => /Loaded record/.test(await msg(p)), 'the record without the site\'s rules');
     ok((await board(p)).occ[pt(5, 'A1')] === '3', 'by the paper\'s rules the same turn gives a q-stone (2.2a)');
   },
@@ -89,6 +89,15 @@ module.exports = {
     has(await p.locator('#exzoom-title').innerText(), /^Rule 4\.5a, example$/, 'its title');
     await until(async () => /play it again/.test(await ex.locator('.exmove').innerText()), 'the turn has played', 5000);
     has(await ex.locator('.fired-list').innerText(), /^4\.3\s+White (A1|A2|B1) (A1|A2|B1) (A1|A2|B1) captured: trapped on this turn/, 'one group of three, captured by 4.3');
+  },
+  'the rules sheet: 5.5\'s example: the q-stone walled in by black stones that have liberties turns black (the site\'s decoherence)': async (t) => {
+    const p = await open(t); await p.locator('#rules-open').click(); await until(async () => p.locator('#r-5\\.5').isVisible(), 'the rules sheet');
+    has(await p.locator('#r-5\\.5').innerText(), /^5\.5\s*Decoherence\. This rule is the site’s; the paper does not have it\./, 'the rule says it is the site\'s');
+    const ex = p.locator('.ex[data-ex="e55"]'); await ex.locator('.exboard').scrollIntoViewIfNeeded();
+    has(await ex.locator('.exmove').innerText(), /Turn 5: Black C4, White pass/, 'the move');
+    await ex.locator('.exboard').click(); await until(async () => p.locator('#exzoom').isVisible(), 'enlarged');
+    await until(async () => /play it again/.test(await ex.locator('.exmove').innerText()), 'the turn has played', 5000);
+    has(await ex.locator('.fired-list').innerText(), /^5\.5\s+The q-stone C3 turns black: trapped, next to black stones only, none of them trapped\./, 'the q-stone turns black by 5.5');
   },
   'the rules sheet has rule 6.4, and the banner\'s number opens it': async (t) => {
     const p = await open(t); await sandbox(p, 5);
