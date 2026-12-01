@@ -81,6 +81,15 @@ module.exports = {
     await until(async () => !(await p.locator('#exzoom').isVisible()) && (await p.locator('#r-4\\.5b').getAttribute('class')).includes('hit'), 'its rule number goes to 4.5b, the example put back');
     await p.locator('.exzoom-close').count().then((c) => ok(c === 1, 'one popup'));
   },
+  'the rules sheet: 4.5a\'s example: White plays the last liberty his two stones share, a suicide; 4.3 captures them': async (t) => {
+    const p = await open(t); await p.locator('#rules-open').click(); await until(async () => p.locator('#r-4\\.5a').isVisible(), 'the rules sheet');
+    const ex = p.locator('.ex[data-ex="e45a"]'); await ex.locator('.exboard').scrollIntoViewIfNeeded();
+    has(await ex.locator('.exmove').innerText(), /Turn 4: Black pass, White A1/, 'the move');
+    await ex.locator('.exboard').click(); await until(async () => p.locator('#exzoom').isVisible(), 'enlarged');
+    has(await p.locator('#exzoom-title').innerText(), /^Rule 4\.5a, example$/, 'its title');
+    await until(async () => /play it again/.test(await ex.locator('.exmove').innerText()), 'the turn has played', 5000);
+    has(await ex.locator('.fired-list').innerText(), /^4\.3\s+White (A1|A2|B1) (A1|A2|B1) (A1|A2|B1) captured: trapped on this turn/, 'one group of three, captured by 4.3');
+  },
   'the rules sheet has rule 6.4, and the banner\'s number opens it': async (t) => {
     const p = await open(t); await sandbox(p, 5);
     for (const c of BUILD) await alone(p, c);

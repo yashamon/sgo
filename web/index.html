@@ -1159,6 +1159,7 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
     <p class="rl" id="r-4.4"><b>4.4</b> No black stone or q-stone next to the group is trapped by White. Unlike 4.3, this names no turn. It takes a group left without liberties on an earlier turn or stage, once no stone next to it blocks the capture. Without 4.4 such a group could stand for the rest of the game.</p>
     <div class="ex" data-ex="e44" data-rule="D"></div>
     <p class="rl" id="r-4.5a"><b>4.5a</b> Suicide. A stone of one color at an empty point is a suicide when it would take the last liberty of no group of the other color, and its group, with it, would have no liberty. A suicide may be played. Its group is then trapped on this turn, and 4.3 captures it, as in Go, unless a stone next to it blocks the capture. In a conflict the site’s clause of 2.2 comes first.</p>
+    <div class="ex" data-ex="e45a"></div>
     <p class="rl" id="r-4.5b"><b>4.5b</b> Suicidal capture. The group is trapped on this turn, and none of its stones has this turn’s stamp. If a stone next to it is trapped on this turn, the group or q-group of that stone holds a stone with this turn’s stamp that is not a q-stone. As in Go, a black stone placed where it has no liberty captures this way. It takes the last liberty of the white group, so it is no suicide. It is trapped on this turn itself, so 4.3 fails, and 4.5b decides.</p>
     <div class="ex" data-ex="e45"></div>
     <p class="note">A q-stone can block a capture too. Next to a trapped group, it can make 4.2, 4.3 or 4.4 fail. When it is trapped on this turn, 4.5b fails as well: its q-group holds q-stones only. The diagrams under 2.2a and 4.2 show this. Options can draw such a q-stone cyan.</p>
@@ -4124,6 +4125,7 @@ function sgoMain() {
     e43: { n: 5, setup: [['B3', 'C3'], ['C4', 'E5'], ['D3', 'E4']], turn: ['C2', 'A5'] },
     estand: { n: 3, setup: [['pass', 'C3'], ['C2', 'C1']], turn: ['B3', 'B2'] },
     e44: { n: 3, setup: [['pass', 'C3'], ['C2', 'C1'], ['B3', 'B2']], turn: ['B1', 'pass'] },
+    e45a: { n: 5, setup: [['A3', 'A2'], ['B2', 'B1'], ['C1', 'pass']], turn: ['pass', 'A1'] }, // (the stones of e22s; White alone)
     e45: { n: 5, setup: [['A3', 'A1'], ['C1', 'A2'], ['E5', 'B1'], ['E4', 'C2'], ['D5', 'B3']], turn: ['B2', 'E1'] },
     e52: { n: 5, setup: [['B1', 'A1']], turn: ['A2', 'A2'] },
     // the paper's examples (section 3 of the paper): stones = the position before turn 1 (stamp 0, drawn without a

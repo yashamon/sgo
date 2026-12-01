@@ -128,6 +128,7 @@
     e43: { n: 5, setup: [['B3', 'C3'], ['C4', 'E5'], ['D3', 'E4']], turn: ['C2', 'A5'] },
     estand: { n: 3, setup: [['pass', 'C3'], ['C2', 'C1']], turn: ['B3', 'B2'] },
     e44: { n: 3, setup: [['pass', 'C3'], ['C2', 'C1'], ['B3', 'B2']], turn: ['B1', 'pass'] },
+    e45a: { n: 5, setup: [['A3', 'A2'], ['B2', 'B1'], ['C1', 'pass']], turn: ['pass', 'A1'] }, // (the stones of e22s; White alone)
     e45: { n: 5, setup: [['A3', 'A1'], ['C1', 'A2'], ['E5', 'B1'], ['E4', 'C2'], ['D5', 'B3']], turn: ['B2', 'E1'] },
     e52: { n: 5, setup: [['B1', 'A1']], turn: ['A2', 'A2'] },
     // the paper's examples (section 3 of the paper): stones = the position before turn 1 (stamp 0, drawn without a
