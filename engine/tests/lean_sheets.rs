@@ -1,6 +1,7 @@
 //! The engine against the sheets that Lean checks (sgolean TestsD.lean and TestSerial.lean: Lean's resolveTurn and
 //! sgoEv pass them): 1,722 display resolutions on 3x3 and 240 games on 3x3 and 5x5 under the paper's rules (rule D), through the
-//! display rules (`rules`) and, with the feature `trainer`, the fast position.
+//! display rules (`rules`) and, with the feature `trainer`, the fast position. And the sheet of the site's rules (the
+//! suicide clause, the decoherence; sgolean TestSite.lean: SgoSite.resolveTurnSite replays it): 748 games.
 use sgo_engine::rules::{Engine, Game};
 
 const PLACE: i32 = 4 | 16; // rule D: rule (2) of the placement rule, the extra route of def_captured
@@ -36,28 +37,32 @@ fn display_vectors() {
     }
 }
 
-#[test]
-fn games() {
+fn replay(sheet: &str, place: i32, check_fin: bool) -> usize {
     let mut turns = 0;
-    for l in include_str!("data/lean_serial.txt").lines().filter(|l| !l.starts_with('#')) {
+    for l in sheet.lines().filter(|l| !l.starts_with('#')) {
         let f: Vec<&str> = l.split('\t').collect();
         let mv = |s: &str| if s == "p" { -1 } else { s.parse::<i32>().unwrap() };
         let moves: Vec<(i32, i32)> = f[1].split(';').map(|p| { let (a, b) = p.split_once(':').unwrap(); (mv(a), mv(b)) }).collect();
         let disps: Vec<&str> = f[2].split('|').collect();
-        let fins: Vec<char> = f[3].chars().collect();
         let n: usize = f[0].parse().unwrap(); let nn = n * n;
         let mut e = Engine::new(n); let mut g: Game = e.new_game();
         #[cfg(feature = "trainer")]
-        let (mut fa, mut h) = (sgo_engine::fast::Fast::new(n, PLACE, true), sgo_engine::fast::SGame::new(nn));
+        let (mut fa, mut h) = (sgo_engine::fast::Fast::new(n, place, true), sgo_engine::fast::SGame::new(nn));
         for (u, &(m0, m1)) in moves.iter().enumerate() {
-            e.turn(&mut g, m0, m1, PLACE, false);
+            e.turn(&mut g, m0, m1, place, false);
             let enc: Vec<String> = (0..nn).map(|i| if g.k[i] == 0 { ".".to_string() } else { format!("{}{}", ['.', 'b', 'w', 'r'][g.k[i] as usize], g.s[i]) }).collect();
             assert_eq!(enc.join(","), disps[u], "{} turn {}", f[1], u + 1);
-            assert_eq!(fins[u] == '1', m0 < 0 && m1 < 0, "the formal finality: a double pass");
+            if check_fin { assert_eq!(f[3].as_bytes()[u] == b'1', m0 < 0 && m1 < 0, "the formal finality: a double pass"); }
             #[cfg(feature = "trainer")]
             { fa.sgo_turn(1000, &mut h, m0, m1); assert_eq!((&h.p.k[..nn], &h.p.s[..nn]), (&g.k[..], &g.s[..]), "the fast position, {} turn {}", f[1], u + 1); }
             turns += 1;
         }
     }
-    assert_eq!(turns, 1917);
+    turns
 }
+
+#[test]
+fn site_games() { assert_eq!(replay(include_str!("data/site_games.txt"), PLACE | 32 | 64, false), 12969); }
+
+#[test]
+fn games() { assert_eq!(replay(include_str!("data/lean_serial.txt"), PLACE, true), 1917); }
