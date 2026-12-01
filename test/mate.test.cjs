@@ -14,7 +14,7 @@ module.exports = {
     has(await msg(p), /Game over · Black wins by 5 \(checkmate\)/, 'Black wins by his count: 15 against White\'s 10');
     has(await p.locator('#score').innerText(), /15 : 10/, 'the area shown is the count\'s');
     ok(await p.locator('#fired').isVisible(), 'the banner');
-    has(await p.locator('#fired-list').innerText(), /6\.4[\s\S]*Checkmate: by Black’s count, Black wins, 15 : 10/, 'its line for rule 6.4');
+    has(await p.locator('#fired-list').innerText(), /6\.4[\s\S]*Checkmate: White could not win even if Black passed from now on\. By Black’s count, Black wins, 15 : 10/, 'its line for rule 6.4');
     const terr = await p.evaluate(() => document.querySelectorAll('#board rect.terr.k2').length);
     ok(terr === 10, 'the two rows above are marked White\'s: ' + terr);
     ok(!(await p.locator('#pass').isEnabled()) || /Game over/.test(await msg(p)), 'no more moves');
@@ -96,6 +96,10 @@ module.exports = {
     await until(async () => /checkmate/.test(await msg(p)), 'the checkmate');
     await p.locator('#fired-list button.rn[data-rule="6.4"]').click();
     await until(async () => p.locator('#r-6\\.4').isVisible(), 'the rules sheet at 6.4');
-    has(await p.locator('#r-6\\.4').innerText(), /6\.4 Checkmate\. This rule is the site’s/, 'the rule');
+    has(await p.locator('#r-6\\.4').innerText(), /^6\.4\s*Checkmate\. A player is checkmated when the other player would win even by passing on every turn from now on\./, 'the rule opens with the idea');
+    has(await p.locator('#r-6\\.4a').innerText(), /^6\.4a\s*The idea in more detail\./, 'then the idea in more detail');
+    has(await p.locator('#r-6\\.4b').innerText(), /^6\.4b\s*The test\. It is deterministic[\s\S]*checked by computer, in Lean/, 'then the test: deterministic, and what Lean proves');
+    has(await p.locator('#r-6\\.4c').innerText(), /^6\.4c\s*Alive\./, 'alive sets'); has(await p.locator('#r-6\\.4d').innerText(), /^6\.4d\s*The count, with a player as the attacker\./, 'and the count');
+    ok(await p.locator('#r-6\\.4a .gl[data-gl="attacker"]').count() >= 1 && (await p.locator('#r-6\\.4 .gl[data-gl="attacker"]').count()) === 0, 'attacker: defined in 6.4, linked in 6.4a');
   }
 };

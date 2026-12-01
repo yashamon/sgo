@@ -63,12 +63,15 @@
     { k: 'thisturn', f: 'this turn', at: 'r-4', d: 'The turn being resolved. Later stages read it as earlier turns (5.4).' },
     { k: 'region', f: 'regions?', at: 'r-6.2', d: 'Empty points joined by a path of neighboring empty points. A region counts for Black when it is next to a black stone and to no white stone.' },
     { k: 'area', f: 'areas?', at: 'r-6.2', d: 'A player’s stones plus the points of the regions that count for him. The larger area wins.' },
-    { k: 'alone', f: 'moves alone|moving alone', at: 'r-6.4a', d: 'Playing every turn while the other player passes.' },
-    { k: 'hole', f: 'holes?', at: 'r-6.4a', d: 'A set of points outside a set of a player’s stones, holding empty points and the other player’s stones only, at least one point empty, all of whose neighbors lie in the hole or in the set.' },
-    { k: 'alive', f: 'alive', at: 'r-6.4a', d: 'A set of a player’s groups is alive when each of its groups has two holes, every point of which is next to that group (q-stones may belong to it, as 6.4a says). The other player, moving alone, can never capture it.' },
-    { k: 'zone', f: 'zones?', at: 'r-6.4b', d: 'In a player’s count: the points outside his largest alive set, joined by paths of such points.' },
-    { k: 'seki', f: 'seki', at: 'r-6.4b', d: 'In a checkmate count: the other player’s stones in a zone of the player, sharing a liberty with stones of the player there that are not in his alive set. They stay.' },
-    { k: 'checkmate', f: 'checkmate', at: 'r-6.4', d: 'After a turn, a player whose count (6.4b), harsh on him, wins: the game ends at once, with that count.' }
+    { k: 'alone', f: 'moves alone|moving alone|plays? alone|playing alone', at: 'r-6.4c', d: 'Playing every turn while the other player passes.' },
+    { k: 'hole', f: 'holes?', at: 'r-6.4c', d: 'A set of points outside a set of a player’s stones, holding empty points and the other player’s stones only, at least one point empty, all of whose neighbors lie in the hole or in the set.' },
+    { k: 'alive', f: 'alive', at: 'r-6.4c', d: 'A set of a player’s groups is alive when each of its groups has two holes, every point of which is next to that group (q-stones may belong to it, as 6.4c says). The other player, moving alone, can never capture it.' },
+    { k: 'openzone', f: 'open zones?', at: 'r-6.4d', d: 'In a checkmate count: a zone the defender could fill with his stones, leaving empty at least two points all of whose neighbors are in the zone, so that a stone of his there is alive. It goes to the defender, whole.' },
+    { k: 'zone', f: 'zones?', at: 'r-6.4d', d: 'In a checkmate count: the points outside the attacker’s largest alive set, joined by paths of such points.' },
+    { k: 'seki', f: 'seki', at: 'r-6.4d', d: 'In a checkmate count: the defender’s stones in a zone of the attacker, sharing a liberty with stones of the attacker there that are not in his alive set. They stay.' },
+    { k: 'attacker', f: 'attackers?', at: 'r-6.4', d: 'In a checkmate: the player who would win even by passing on every turn from now on. The count (6.4d) is made for him.' },
+    { k: 'defender', f: 'defenders?', at: 'r-6.4', d: 'In a checkmate: the other player, who is checkmated when the attacker’s count wins.' },
+    { k: 'checkmate', f: 'checkmated|checkmates|checkmate', at: 'r-6.4', d: 'A player is checkmated when the other player would win even by passing on every turn from now on. The site tests it after every turn by a fixed count (6.4d); the game ends at once.' }
   ];
   var GLOSS_BY = {}, GLOSS_RE = null;
   GLOSS.forEach(function (g) { GLOSS_BY[g.k] = g; g.re = new RegExp('^(?:' + g.f + ')$', 'i'); });
@@ -99,12 +102,13 @@
   function glossRule(k) { var g = GLOSS_BY[k]; return g ? g.at.replace(/^r-/, '') : null; } // (the sheet's element of the definition: r-<this>)
   function glossName(k) { var r = glossRule(k); return r === '4' ? 'the lead of section 4' : r === '4.3s' ? 'the note under 4.3' : 'rule ' + r; }
   function ruleRefs(html) { // "4.3", "2.2a": a reference where the sheet has that rule
-    return html.replace(/(^|[^\d.])(\d\.\d[a-c]?)(?![\d])/g, function (m, pre, r) { return document.getElementById('r-' + r) ? pre + '<button type="button" class="rref" data-rule="' + r + '">' + r + '</button>' : m; });
+    return html.replace(/(^|[^\d.])(\d\.\d[a-d]?)(?![\d])/g, function (m, pre, r) { return document.getElementById('r-' + r) ? pre + '<button type="button" class="rref" data-rule="' + r + '">' + r + '</button>' : m; });
   }
   function mateLine(m) {
     var a = areaOf(m.k), by = m.by === S.B ? 'Black' : 'White', other = m.by === S.B ? 'White' : 'Black';
-    return 'Checkmate: by ' + by + '’s count, ' + by + ' wins, ' + a.b + ' : ' + a.w + '. ' + by + ' keeps his largest alive set. ' + other +
-      ' gets every zone he could live in, moving alone; ' + by + ' the other zones. ' + (m.dead.length ? 'The stones marked × come off.' : 'No stone comes off.');
+    return 'Checkmate: ' + other + ' could not win even if ' + by + ' passed from now on. By ' + by + '’s count, ' + by + ' wins, ' + a.b + ' : ' + a.w + '. ' + by +
+      ' keeps his largest alive set. ' + other + ' gets every open zone, where he could still make a group alive; ' + by + ' the other zones. ' +
+      (m.dead.length ? 'The stones marked × come off.' : 'No stone comes off.');
   }
   function renderFired() {
     var g = st.game, el = $('fired'); if (!g || !el) return;
