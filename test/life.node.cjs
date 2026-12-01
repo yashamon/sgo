@@ -160,6 +160,15 @@ for (const P of SGOP) {
   ok(P.sol.length === P.moves && goal(g.k) && !early, name + 'its solution solves it in ' + P.moves + ' moves');
   ok(least(E, k, 1, goal, P.moves - 1) === -1, name + 'no solution in fewer than ' + P.moves + ' moves');
 }
+// 5. The sheet of alive sets that Lean checks (sgolean TestAlive.lean: SgoAliveG.aliveG, proved the largest alive set):
+//    the module returns the same set of each color on every position.
+{ let k = 0;
+  fs.readFileSync(path.join(__dirname, '..', 'engine', 'tests', 'data', 'alive_sheet.txt'), 'utf8').split('\n').forEach((l) => {
+    if (!l || l[0] === '#') return;
+    const [n, ks, wb, ww] = l.split('\t'), E = ENG.SGO.make(+n), kk = Int8Array.from(ks, (ch) => '.bwr'.indexOf(ch));
+    [[1, wb], [2, ww]].forEach(([c, want]) => { const a = SGOL.alive(kk, E.NBR, c); ok(Array.from(a.F, (x) => (x ? '1' : '0')).join('') === want, ks + ': the alive set of color ' + c + ' differs from Lean\'s'); });
+    k++; });
+  ok(k === 222, 'the alive sheet has 222 positions'); console.log('alive sets checked against the Lean sheet: ' + k); }
 console.log('puzzles: ' + SGOP.length);
 console.log(failed ? failed + ' FAILED' : 'all passed');
 process.exit(failed ? 1 : 0);

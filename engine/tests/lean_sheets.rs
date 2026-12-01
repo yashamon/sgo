@@ -1,7 +1,9 @@
 //! The engine against the sheets that Lean checks (sgolean TestsD.lean and TestSerial.lean: Lean's resolveTurn and
 //! sgoEv pass them): 1,722 display resolutions on 3x3 and 240 games on 3x3 and 5x5 under the paper's rules (rule D), through the
 //! display rules (`rules`) and, with the feature `trainer`, the fast position. And the sheet of the site's rules (the
-//! suicide clause, the decoherence; sgolean TestSite.lean: SgoSite.resolveTurnSite replays it): 748 games.
+//! suicide clause, the decoherence; sgolean TestSite.lean: SgoSite.resolveTurnSite replays it): 748 games. And, with the
+//! feature `trainer`, the alive sets of the checkmate count against Lean's largest alive set (sgolean TestAlive.lean:
+//! SgoAliveG.aliveG): 222 positions.
 use sgo_engine::rules::{Engine, Game};
 
 const PLACE: i32 = 4 | 16; // rule D: rule (2) of the placement rule, the extra route of def_captured
@@ -66,3 +68,22 @@ fn site_games() { assert_eq!(replay(include_str!("data/site_games.txt"), PLACE |
 
 #[test]
 fn games() { assert_eq!(replay(include_str!("data/lean_serial.txt"), PLACE, true), 1917); }
+
+#[cfg(feature = "trainer")]
+#[test]
+fn alive_sets() {
+    let mut k = 0;
+    for l in include_str!("data/alive_sheet.txt").lines().filter(|l| !l.starts_with('#')) {
+        let f: Vec<&str> = l.split('\t').collect();
+        let n: usize = f[0].parse().unwrap();
+        let kinds: Vec<i8> = f[1].chars().map(kind).collect();
+        let fa = sgo_engine::fast::Fast::new(n, PLACE | 32 | 64, true);
+        for (c, want) in [(1i8, f[2]), (2i8, f[3])] {
+            let mut s = Vec::new(); fa.alive_set(&kinds, c, &mut s);
+            let got: String = s.iter().map(|&x| if x != 0 { '1' } else { '0' }).collect();
+            assert_eq!(got, want, "{} color {}", f[1], c);
+        }
+        k += 1;
+    }
+    assert_eq!(k, 222);
+}
