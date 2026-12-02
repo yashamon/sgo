@@ -238,7 +238,12 @@ turn is played in the page (`selfCommit`, 08-games.js); no bot is asked, there i
 AI assist button turns the analysis of `coach.js` on in live play: the coach's moves for both sides and Black's
 winning chance, with the board showing the side whose move is being chosen. The coach follows the board side: on 9×9
 its net is g48, on 19×19 the last net of the 19×19 line (`coachNet`), with fewer simulations; the analysis of a
-finished 19×19 game uses it too. Assisted mode and the review stay on 9×9. A sandbox game comes back after a reload
+finished 19×19 game uses it too. Assisted mode and the review stay on 9×9. With the analysis on (Analysis, or AI assist) an
+evaluation bar stands at the left of the board, as on Lichess (`renderEval`, 04-coach.js): Black's winning chance at the
+position on view, in black from the user's side (the bottom; the top when the user is White), the leading side's
+percentage at its end. While a position is searched it keeps the last value, faded; at the last position of a game over
+it shows the result. Its numbers are those of the coach's net: they get better as the nets trained under the game's
+rules replace g48. A sandbox game comes back after a reload
 (`self` in the stored game) and is not kept among the saved games, whose records name an opponent.
 
 The sandbox has Undo and Redo (also Ctrl+Z and Ctrl+Y; `src/page/08s-sandbox.js`). Undo first drops Black's held

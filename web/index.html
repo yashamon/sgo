@@ -403,6 +403,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = SGOQR;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
+    --eb-b: #4A504D; /* (the evaluation bar's black, lighter than the page) */
     --bg: #101513; --surface: #171E1B; --fg: #E3EAE6; --muted: #93A29C; --line: #29332F; --hover: #1E2723; --chip: #222B27;
     --track: #27312D; --ink: #C9D3CF; --accent: #E5576D; --accent-fg: #1B0A0E; --accent-soft: #E5576D33; --good: #5CC08A;
     --shadow: #000000A6; --wood-hi: #C49A5C; --wood: #B48A4E; --wood-lo: #9C7540; --grid: #2C1F08; --stone-shadow: #00000073;
@@ -410,6 +411,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = SGOQR;
   }
 }
 :root[data-theme="dark"] {
+  --eb-b: #4A504D;
   --bg: #101513; --surface: #171E1B; --fg: #E3EAE6; --muted: #93A29C; --line: #29332F; --hover: #1E2723; --chip: #222B27;
   --track: #27312D; --ink: #C9D3CF; --accent: #E5576D; --accent-fg: #1B0A0E; --accent-soft: #E5576D33; --good: #5CC08A;
   --shadow: #000000A6; --wood-hi: #C49A5C; --wood: #B48A4E; --wood-lo: #9C7540; --grid: #2C1F08; --stone-shadow: #00000073;
@@ -508,7 +510,17 @@ body.zen #fired, body.zen #coach { position: fixed; top: var(--zx-top, auto); bo
 .table { --bw: max(300px, calc(100vh - 220px)); display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; justify-items: center; min-width: 0; }
 @supports (height: 100svh) { .table { --bw: max(300px, calc(100svh - 220px)); } }
 .bar { width: min(100%, var(--bw)); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
-.board-wrap { width: min(100%, var(--bw)); aspect-ratio: 1; max-width: 100%; }
+.board-wrap { width: min(100%, var(--bw)); aspect-ratio: 1; max-width: 100%; position: relative; }
+/* the evaluation bar, at the left of the board in analysis mode (and AI assist), as on Lichess: Black's winning chance
+   in black from the user's side (the bottom, or the top when the user is White), the leading side's percentage at its end;
+   faded while the position on view is searched, still showing the last one */
+.evalbar { position: absolute; top: 0; bottom: 0; right: calc(100% + 8px); width: 16px; border-radius: 4px; overflow: hidden; background: var(--stone-w); box-shadow: 0 0 0 1px var(--line); transition: opacity .2s; }
+.evalbar[hidden] { display: none; } .evalbar.wait { opacity: .5; }
+.evalbar::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: #8a8a8a; opacity: .7; }
+.eb-fill { position: absolute; left: 0; right: 0; bottom: 0; height: 50%; background: var(--eb-b, var(--stone-b)); transition: height .4s ease; } .evalbar.top .eb-fill { top: 0; bottom: auto; }
+.eb-n { position: absolute; left: 0; right: 0; z-index: 1; text-align: center; font: 600 9px/1 var(--font-mono); padding: 4px 0; } .eb-n.lo { bottom: 0; } .eb-n.hi { top: 0; }
+.eb-n.onb { color: var(--stone-w); } .eb-n.onw { color: var(--stone-b); }
+@media (max-width: 919px) { .evalbar { width: 8px; right: calc(100% + 4px); border-radius: 3px; } .eb-n { display: none; } } /* (in the page's margin)*/
 #board { display: block; width: 100%; height: 100%; border-radius: 8px; box-shadow: 0 26px 50px -26px var(--shadow), 0 2px 6px -2px var(--shadow); touch-action: manipulation; user-select: none; -webkit-user-select: none; cursor: pointer; }
 #board:focus { outline: none; }
 #board:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
@@ -878,6 +890,7 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
     <div class="fclk op" id="fc-op"><span class="zc" id="fc-opt" hidden></span><span class="zn" id="fn-op"></span></div>
     <div class="fclk my" id="fc-my"><span class="zc" id="fc-myt" hidden></span><span class="zn" id="fn-my"></span></div>
     <div class="board-wrap">
+      <div class="evalbar" id="evalbar" role="meter" aria-label="Black’s winning chance" aria-valuemin="0" aria-valuemax="100" hidden><div class="eb-fill" id="eb-fill"></div><span class="eb-n" id="eb-n"></span></div>
       <svg id="board" viewBox="0 0 420 420" tabindex="0" role="img" aria-label="The 9 by 9 board. Arrow keys move the cursor, Enter plays the point (or selects it first, by the option), P passes.">
         <defs>
           <linearGradient id="gWood" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color: var(--wood-hi)"/><stop offset=".55" style="stop-color: var(--wood)"/><stop offset="1" style="stop-color: var(--wood-lo)"/></linearGradient>
@@ -2862,12 +2875,27 @@ function sgoMain() {
     if (m.type === 'analyse') { p.g.ana = p.g.ana || {}; p.g.ana[p.k] = m.result; } else ana.err = m.message || 'The analysis failed.';
     renderAna(); drawCurrent(); analyse();
   }
+  // the evaluation bar beside the board (as on Lichess): Black's winning chance at the position on view; the result at the
+  // end of the game; while a position is searched, the last value, faded
+  function renderEval(g, on) {
+    var e = $('evalbar'); e.hidden = !on; if (!on) return;
+    var k = anaK(), r = anaRes(), end = g.ended && k === g.records.length, b = null, tip = '';
+    // (the last position of a game over: its result, however it ended)
+    if (end) { var m = g.reason === 'time' || g.reason === 'resign' ? (g.tloser === S.B ? -1 : 1) : marginOf(g); b = m > 0 ? 1 : m < 0 ? 0 : 0.5; tip = resultText(g); }
+    else if (r) { b = chance(r.value); tip = 'Black’s winning chance ' + pct(r.value); }
+    e.classList.toggle('wait', b === null); var top = g.userColor === S.W; e.classList.toggle('top', top); // (the user's side at the bottom)
+    if (b === null) return;
+    $('eb-fill').style.height = (100 * b).toFixed(1) + '%';
+    var lead = b >= 0.5, n = $('eb-n'); n.textContent = end ? '' : String(Math.min(99, Math.round(100 * (lead ? b : 1 - b))));
+    n.className = 'eb-n ' + (lead !== top ? 'lo' : 'hi') + (lead ? ' onb' : ' onw');
+    e.setAttribute('aria-valuenow', String(Math.round(100 * b))); e.setAttribute('aria-valuetext', tip); e.title = tip;
+  }
   function anaRes() { var g = st.game; return ana.on && analysisOK(g) && g.ana ? g.ana[anaK()] || null : null; }
   function renderAna() {
     var g = st.game, el = $('ana'), btn = $('anabtn'), ok = analysisOK(g), as = $('assist'), tr = !!g.self && g.live && !g.ended && !g.scoring;
     as.hidden = !tr; as.disabled = !ok; as.textContent = !ok ? 'AI assist: 9×9 and 19×19' : ana.on ? 'AI assist on' : 'AI assist'; as.setAttribute('aria-pressed', ok && ana.on ? 'true' : 'false');
     btn.hidden = !ok; btn.textContent = ana.on ? 'Analysis on' : 'Analysis'; btn.setAttribute('aria-pressed', ana.on ? 'true' : 'false');
-    el.hidden = !(ok && ana.on); if (el.hidden) return;
+    el.hidden = !(ok && ana.on); renderEval(g, !el.hidden); if (el.hidden) return;
     var k = anaK(), r = anaRes(), body;
     $('ana-head').textContent = (tr && st.rv === null ? 'AI assist' : 'Analysis') + ' · turn ' + (k + 1) + ', both sides to move';
     if (displayAt(k).ended) body = '<p>The game is over at this position.</p>';

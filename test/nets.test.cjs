@@ -18,6 +18,13 @@ module.exports = {
     await p.locator('#rp-prev').click(); await sleep(300);
     ok(await p.locator('#anabtn').isVisible(), 'a finished 9×9 game offers the analysis');
     await p.locator('#anabtn').click(); await until(async () => /%/.test(await p.locator('#ana').innerText()), 'the analysis', 240000);
+    const eb = p.locator('#evalbar'); ok(await eb.isVisible(), 'the evaluation bar'); await until(async () => !(await eb.getAttribute('class')).includes('wait'), 'its value');
+    { const e = await eb.boundingBox(), b = await p.locator('#board').boundingBox(), v = +(await eb.getAttribute('aria-valuenow')), pc = /Black’s winning chance (\d+)%/.exec(await p.locator('#ana').innerText());
+      ok(e.x + e.width <= b.x && b.x - (e.x + e.width) < 12 && Math.abs(e.height - b.height) < 2, 'at the left of the board, as tall');
+      ok(pc && Math.abs(v - +pc[1]) <= 1, 'Black\'s winning chance: ' + v + ' / ' + (pc && pc[1]));
+      await until(async () => { const f = await p.locator('#eb-fill').boundingBox(); return Math.abs(f.y + f.height - (e.y + e.height)) < 2 && Math.abs(f.height / e.height - v / 100) < 0.03; }, 'in black from the bottom', 3000); }
+    await p.locator('#rp-last').click(); await until(async () => !(await eb.getAttribute('class')).includes('wait') && (await eb.getAttribute('title') || '').startsWith('Game over'), 'the end of the game: the result', 8000);
+    await p.locator('#anabtn').click(); ok(!(await eb.isVisible()), 'Analysis off: no bar');
   },
   'training on 9×9: AI assist shows the coach\'s moves for the side being chosen, turn after turn': async (t) => {
     const p = await open(t); await sandbox(p, 9);

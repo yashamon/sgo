@@ -82,12 +82,27 @@
     if (m.type === 'analyse') { p.g.ana = p.g.ana || {}; p.g.ana[p.k] = m.result; } else ana.err = m.message || 'The analysis failed.';
     renderAna(); drawCurrent(); analyse();
   }
+  // the evaluation bar beside the board (as on Lichess): Black's winning chance at the position on view; the result at the
+  // end of the game; while a position is searched, the last value, faded
+  function renderEval(g, on) {
+    var e = $('evalbar'); e.hidden = !on; if (!on) return;
+    var k = anaK(), r = anaRes(), end = g.ended && k === g.records.length, b = null, tip = '';
+    // (the last position of a game over: its result, however it ended)
+    if (end) { var m = g.reason === 'time' || g.reason === 'resign' ? (g.tloser === S.B ? -1 : 1) : marginOf(g); b = m > 0 ? 1 : m < 0 ? 0 : 0.5; tip = resultText(g); }
+    else if (r) { b = chance(r.value); tip = 'Black’s winning chance ' + pct(r.value); }
+    e.classList.toggle('wait', b === null); var top = g.userColor === S.W; e.classList.toggle('top', top); // (the user's side at the bottom)
+    if (b === null) return;
+    $('eb-fill').style.height = (100 * b).toFixed(1) + '%';
+    var lead = b >= 0.5, n = $('eb-n'); n.textContent = end ? '' : String(Math.min(99, Math.round(100 * (lead ? b : 1 - b))));
+    n.className = 'eb-n ' + (lead !== top ? 'lo' : 'hi') + (lead ? ' onb' : ' onw');
+    e.setAttribute('aria-valuenow', String(Math.round(100 * b))); e.setAttribute('aria-valuetext', tip); e.title = tip;
+  }
   function anaRes() { var g = st.game; return ana.on && analysisOK(g) && g.ana ? g.ana[anaK()] || null : null; }
   function renderAna() {
     var g = st.game, el = $('ana'), btn = $('anabtn'), ok = analysisOK(g), as = $('assist'), tr = !!g.self && g.live && !g.ended && !g.scoring;
     as.hidden = !tr; as.disabled = !ok; as.textContent = !ok ? 'AI assist: 9×9 and 19×19' : ana.on ? 'AI assist on' : 'AI assist'; as.setAttribute('aria-pressed', ok && ana.on ? 'true' : 'false');
     btn.hidden = !ok; btn.textContent = ana.on ? 'Analysis on' : 'Analysis'; btn.setAttribute('aria-pressed', ana.on ? 'true' : 'false');
-    el.hidden = !(ok && ana.on); if (el.hidden) return;
+    el.hidden = !(ok && ana.on); renderEval(g, !el.hidden); if (el.hidden) return;
     var k = anaK(), r = anaRes(), body;
     $('ana-head').textContent = (tr && st.rv === null ? 'AI assist' : 'Analysis') + ' · turn ' + (k + 1) + ', both sides to move';
     if (displayAt(k).ended) body = '<p>The game is over at this position.</p>';
