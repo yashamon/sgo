@@ -450,15 +450,14 @@ body.zen .arena { display: block; max-width: none; }
    top of the board, the user's with its bottom, the turns and the banner between them, Options at the top right corner;
    the page's own grid takes the table's parts (display: contents) */
 body.focus .play, body.focus .games, body.focus .foot, body.focus #acct-open { display: none; }
-/* the title and its Rules, smaller, above Options */
-body.focus .brand { flex-direction: column; align-items: flex-end; gap: 8px; } body.focus .brand h1 { margin: 0; font-size: 1.35rem; }
+/* the title and its Rules, smaller, to the left of Options */
+body.focus .brand { flex-wrap: nowrap; align-items: center; justify-content: flex-end; gap: 10px; } body.focus .brand h1 { margin: 0; font-size: 1.35rem; }
 body.focus .brand .mark { width: 22px; height: 22px; } body.focus .titlebtn { gap: 7px; padding: 3px 4px 3px 6px; border-radius: 10px; }
 body.focus .titlebtn .tsub { font-size: 13px; min-height: 24px; padding: 0 8px 0 9px; } body.focus .titlebtn .tsub::after { font-size: 15px; }
 body.focus .alpha { top: -6px; left: 7px; font-size: 8px; } body.focus .brand .optbtn { padding-block: 4px; min-height: 0; }
 .fclk { display: none; align-items: center; gap: 8px; }
 @media (min-width: 920px) {
-  body.focus .table { --bw: max(300px, calc(100vh - 250px)); }
-  body.focus .arena { grid-template-columns: minmax(0, max(300px, calc(100vh - 250px))) 320px; grid-template-rows: auto auto 1fr auto auto 1fr auto; grid-template-areas: none; align-items: start; row-gap: 12px; }
+  body.focus .arena { grid-template-columns: minmax(0, max(300px, calc(100vh - 220px))) 320px; grid-template-rows: auto auto 1fr auto auto 1fr auto; grid-template-areas: none; align-items: start; row-gap: 12px; }
   body.focus .table { display: contents; }
   body.focus .head { grid-column: 2; grid-row: 1; align-self: center; }
   body.focus .table > * { grid-column: 1; justify-self: center; }
