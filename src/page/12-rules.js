@@ -57,7 +57,7 @@
     { k: 'suicap', f: 'suicidal capture', at: 'r-4.5b', d: 'A capture by 4.5b. As in Go, a stone placed where it has no liberty captures this way: it is trapped on this turn too, and its group holds a stone of this turn.' },
     { k: 'suicide', f: 'suicides?', at: 'r-4.5a', d: 'A stone that would take the last liberty of no group of the other color, while its own group, with it, would have no liberty. It may be played; 4.3 then captures its group, unless a stone next to it blocks the capture.' },
     { k: 'qgroup', f: 'q-groups?', at: 'r-3.1', d: 'q-stones joined by a path of neighboring q-stones.' },
-    { k: 'qstone', f: 'q-stones?', at: 'r-1.4', d: 'The third kind of stone, thought of as black and white at once. It appears only when both players choose the same point (2.2). It is drawn red.' },
+    { k: 'qstone', f: 'q-stones?', at: 'r-1.4', d: 'A kind of quantum stone, thought of as simultaneously black and white. It appears only when both players choose the same point (2.2). It is drawn red.' },
     { k: 'group', f: 'groups?', at: 'r-3.1', d: 'Stones of one color joined by a path of neighboring stones of that color.' },
     { k: 'liberty', f: 'liberty|liberties', at: 'r-3.1', d: 'An empty point next to a group.' },
     { k: 'stamp', f: 'stamps?', at: 'r-1.3', d: 'The number of the turn a stone was placed on. The stone keeps it.' },

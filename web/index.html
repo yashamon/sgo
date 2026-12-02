@@ -1167,14 +1167,14 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 <dialog id="sheet" class="sheet" aria-labelledby="sheet-title">
   <div class="sheet-head"><h2 id="sheet-title">The rules of SGo<sup class="cite"><a href="#ref-1" data-ref="ref-1" aria-describedby="citepop-1">[1]</a><span class="citepop" id="citepop-1" role="tooltip">For a theoretical motivation of the game, see Yasha Savelyev, <a href="https://yashamon.github.io/web2/papers/sgo.pdf" target="_blank" rel="noopener"><i>Simultaneous Go via objective quantum reduction</i></a>.</span></sup></h2><button type="button" id="sheet-close" class="btn">Close</button></div>
   <div class="sheet-body" id="sheet-body" tabindex="-1" autofocus>
-    <p class="lede">SGo is Go in which both players move at the same moment. When both choose the same point, the stone placed there may be a q-stone <svg class="sw" viewBox="-10 -10 20 20" aria-hidden="true"><circle r="9" fill="url(#gQ)"/></svg>: a third kind of stone, thought of as black and white at once. Captures follow Go, with extra conditions for what simultaneous moves make possible.</p>
+    <p class="lede">SGo is Go in which both players move at the same moment. When both choose the same point, the stone placed there may be a q-stone <svg class="sw" viewBox="-10 -10 20 20" aria-hidden="true"><circle r="9" fill="url(#gQ)"/></svg>: a kind of quantum stone, thought of as simultaneously black and white. Captures follow Go, with extra conditions for what simultaneous moves make possible.</p>
     <p class="note">These are the rules of SGo. They follow the paper, with four additions: the clause in 2.2, 5.5, 6.3 and 6.4. A term with a dotted underline shows its definition when the pointer rests on it; a click goes to the rule that defines it.</p>
 
     <h3>1 · The board, the turn and the stones</h3>
     <p class="rl" id="r-1.1"><b>1.1</b> Black and White play on an empty square board. Two points are next to each other when a line of the board joins them directly.</p>
     <p class="rl" id="r-1.2"><b>1.2</b> Each turn both players choose an empty point, or pass, without seeing the other’s choice. Then both moves take effect at once.</p>
     <p class="rl" id="r-1.3"><b>1.3</b> Every stone keeps the number of the turn it was placed on: its stamp. The capture rules read the stamps.</p>
-    <p class="rl" id="r-1.4"><b>1.4</b> There are three kinds of stone: black, white and q-stones (quantum stones). A q-stone may be thought of as black and white at once. It appears only when both players choose the same point (2.2).</p>
+    <p class="rl" id="r-1.4"><b>1.4</b> There are three kinds of stone: black, white and q-stones (quantum stones). A q-stone may be thought of as simultaneously black and white. It appears only when both players choose the same point (2.2).</p>
     <p class="note qkey"><svg class="sw" viewBox="-10 -10 20 20" aria-hidden="true"><circle r="9" fill="url(#gQ)"/></svg> A q-stone is drawn red.</p>
     <p class="rl" id="r-1.5"><b>1.5</b> There is no Ko rule, no rule against suicide (4.5a) and no komi. Any empty point may be chosen.</p>
 
@@ -1189,7 +1189,7 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
     <div class="ex" data-ex="e22b"></div>
     <p class="rl sub" id="r-2.2c"><b>2.2c</b> Otherwise a q-stone is placed. This covers a point next to both colors, a point next to a q-stone, and a point next to no stone.</p>
     <div class="ex" data-ex="e22c"></div>
-    <p class="rl" id="r-2.3"><b>2.3</b> A q-stone is a stone, so its point is a liberty for no group. Only black and white groups are captured (rule 4), so a q-stone is never removed. A capture next to it can turn it black or white (5.2). So can stones of one color around it (5.5). From then on it is an ordinary stone.</p>
+    <p class="rl" id="r-2.3"><b>2.3</b> A q-stone is a stone, so its point is a liberty for no group. Only black and white groups are captured (rule 4), so a q-stone is never removed directly. But it can be converted to black or white: by a capture next to it (5.2), or by stones of one color around it (5.5). Converted, it is captured as any stone of its new color. From then on it is an ordinary stone.</p>
 
     <h3>3 · Trapped</h3>
     <p class="rl" id="r-3.1"><b>3.1</b> As in Go, the stones of one color fall into groups: two stones are in the same group when a path of neighboring stones of that color joins them. The q-stones fall into q-groups in the same way. A liberty of a group is an empty point next to it. A group or q-group with no liberty is trapped, and so is each of its stones.</p>
@@ -4382,7 +4382,7 @@ function sgoMain() {
     { k: 'suicap', f: 'suicidal capture', at: 'r-4.5b', d: 'A capture by 4.5b. As in Go, a stone placed where it has no liberty captures this way: it is trapped on this turn too, and its group holds a stone of this turn.' },
     { k: 'suicide', f: 'suicides?', at: 'r-4.5a', d: 'A stone that would take the last liberty of no group of the other color, while its own group, with it, would have no liberty. It may be played; 4.3 then captures its group, unless a stone next to it blocks the capture.' },
     { k: 'qgroup', f: 'q-groups?', at: 'r-3.1', d: 'q-stones joined by a path of neighboring q-stones.' },
-    { k: 'qstone', f: 'q-stones?', at: 'r-1.4', d: 'The third kind of stone, thought of as black and white at once. It appears only when both players choose the same point (2.2). It is drawn red.' },
+    { k: 'qstone', f: 'q-stones?', at: 'r-1.4', d: 'A kind of quantum stone, thought of as simultaneously black and white. It appears only when both players choose the same point (2.2). It is drawn red.' },
     { k: 'group', f: 'groups?', at: 'r-3.1', d: 'Stones of one color joined by a path of neighboring stones of that color.' },
     { k: 'liberty', f: 'liberty|liberties', at: 'r-3.1', d: 'An empty point next to a group.' },
     { k: 'stamp', f: 'stamps?', at: 'r-1.3', d: 'The number of the turn a stone was placed on. The stone keeps it.' },
