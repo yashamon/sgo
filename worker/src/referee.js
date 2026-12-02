@@ -15,7 +15,11 @@
 //     protocol (a reveal that does not match its seal, a changed seal, an occupied point);
 //   - before the first turn is complete nothing is rated: a resignation, a time-out or a player away for ABORT_MS
 //     aborts the game;
-//   - a count holds the clocks, so a player who stays away from a count for AWAY_MS loses on time;
+//   - a count holds the clocks, so a player who stays away from a count for AWAY_MS loses on time. A count a player
+//     offered (End game) that ends in play resuming is charged to that player's clock: from the offer to the
+//     resumption (the pages charge the same, by the server's stamps of the two), so an offer is no free pause;
+//   - the pages reveal a move only once the referee holds both seals of the turn (view: sealed), so a seal the referee
+//     does not hold (from a connection not signed in as that player) never draws the other's move out;
 //   - a sealed turn cannot be taken back: a player whose move is sealed cannot open a count (it may have seen the
 //     other move), and once both moves are sealed each player has REVEAL_MS to reveal its own (a page does so at
 //     once): the one who holds its move back, or left, loses on time.
@@ -68,7 +72,7 @@ export function deadline(ref) {
   if (ref.k === 0) for (let i = 0; i < 2; i++) if (!ref.here[i] && ref.gone[i]) t = Math.min(t, ref.gone[i] + ABORT_MS);
   if (!ref.count) for (let i = 0; i < 2; i++) { if (!ref.seal[i]) t = Math.min(t, ref.t0 + ref.bank[i] + LATE + 20); }
   if (!ref.count && ref.seal[0] && ref.seal[1]) t = Math.min(t, Math.max(ref.seal[0].t, ref.seal[1].t) + REVEAL_MS);
-  else for (let i = 0; i < 2; i++) if (!ref.here[i] && ref.gone[i]) t = Math.min(t, ref.gone[i] + AWAY_MS);
+  else if (ref.count) for (let i = 0; i < 2; i++) if (!ref.here[i] && ref.gone[i]) t = Math.min(t, ref.gone[i] + AWAY_MS); // (an absence counts only in a count: tick)
   return t === Infinity ? null : t;
 }
 export function present(ref, i, here, now) { if (ref.here[i] === here) return false; ref.here[i] = here; ref.gone[i] = here ? 0 : now; return true; }
@@ -82,6 +86,7 @@ export async function step(ref, i, p, now, E) {
   if (p.tl && p.tl.k === ref.k && !ref.count) return lose(ref, i, 'time', now); // "I ran out of time" is believed
   let changed = false;
   if (ref.count && p.ep === ref.ep + 1) { // play resumes from the same turn; the seals are made again
+    const by = ref.count.by; if (by === 0 || by === 1) ref.bank[by] = Math.max(0, ref.bank[by] - Math.max(0, now - ref.count.t)); // an offered count: its time is the offerer's
     ref.ep++; ref.count = null; if (ref.passed) { ref.resumes.push(ref.k); ref.passed = false; }
     ref.t0 = now; ref.seal = [null, null]; ref.rev = [null, null]; changed = true;
   }
@@ -90,7 +95,7 @@ export async function step(ref, i, p, now, E) {
     if (!ref.count) { // the count begins: the clocks stop here
       if (ref.seal[i]) return changed; // not by a player whose move is sealed: that turn is played first
       for (let j = 0; j < 2; j++) ref.bank[j] = Math.max(0, ref.bank[j] - Math.max(0, (ref.seal[j] ? Math.min(ref.seal[j].t, now) : now) - ref.t0));
-      ref.seal = [null, null]; ref.rev = [null, null]; ref.count = { t: now, sc: [null, null] };
+      ref.seal = [null, null]; ref.rev = [null, null]; ref.count = { t: now, sc: [null, null], by: i }; // offered by i
     }
     ref.count.sc[i] = { v: p.sc.v, d: p.sc.d, ok: p.sc.ok }; changed = true;
     const a = ref.count.sc[0], b = ref.count.sc[1];
@@ -131,5 +136,5 @@ export async function step(ref, i, p, now, E) {
 }
 // what the pages are told
 export function view(ref) {
-  return { uid: ref.uid, name: ref.name, rt: ref.rt, size: ref.size, tc: ref.tc, k: ref.k, ep: ref.ep, count: !!ref.count, bank: ref.bank.map(Math.round), t0: ref.t0, result: ref.result, change: ref.change };
+  return { uid: ref.uid, name: ref.name, rt: ref.rt, size: ref.size, tc: ref.tc, k: ref.k, ep: ref.ep, count: !!ref.count, sealed: [!!ref.seal[0], !!ref.seal[1]], bank: ref.bank.map(Math.round), t0: ref.t0, result: ref.result, change: ref.change };
 }

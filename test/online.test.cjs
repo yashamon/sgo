@@ -166,9 +166,10 @@ module.exports = {
     ok(g.my > 180000 - 12000 + 5000, 'the guest paid the real seconds, not its own clock\'s thirty');
     await H.locator('#endbtn').click(); await until(async () => /Click a group/.test(await G.locator('#sc-body').innerText()) && /Click a group/.test(await H.locator('#sc-body').innerText()), 'the count', 60000); await sleep(1000);
     h = await banks(H); g = await banks(G); ok(h.my === g.op && h.op === g.my, 'the same times on both pages during the count (' + JSON.stringify(h) + ' ' + JSON.stringify(g) + ')');
-    await G.locator('#sc-resume').click(); await until(async () => /click a point/.test(await msg(H)), 'play resumed'); await sleep(500);
+    const hc = h, gc = g; await G.locator('#sc-resume').click(); await until(async () => /click a point/.test(await msg(H)), 'play resumed'); await sleep(500);
     await turn(H, G, 24, 56); await sleep(700);
     h = await banks(H); g = await banks(G); ok(h.my === g.op && h.op === g.my, 'the same times on both pages after the resumption');
+    ok((hc.my - h.my) - (gc.my - g.my) > 1000, 'the host offered the count: its time is the host\'s (' + JSON.stringify([hc, h, gc, g]) + ')');
     await G.reload(); await until(async () => /playing/.test(await G.locator('#on-status').innerText()), 'the guest back after a reload');
     await turn(H, G, 30, 50); await sleep(700);
     h = await banks(H); g = await banks(G); ok(h.my === g.op && h.op === g.my, 'the same times on both pages after a reload');

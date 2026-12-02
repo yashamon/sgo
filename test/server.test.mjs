@@ -6,8 +6,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { glicko2, makeAccounts, b64u, RATING, LIVE, PER_IP } from '../worker/src/accounts.js';
-import { newRef, step, tick, deadline, present, LATE, ABORT_MS, AWAY_MS, REVEAL_MS, KEEP_MS } from '../worker/src/referee.js';
-import { newAttachment, admits, opened, handle, closed, alarmed, liveOf, LIMITS } from '../worker/src/room.js';
+import { newRef, step, tick, deadline, present, view, LATE, ABORT_MS, AWAY_MS, REVEAL_MS, KEEP_MS } from '../worker/src/referee.js';
+import { newAttachment, admits, opened, handle, closed, alarmed, liveOf, LIMITS, RATE_RETRY_MS } from '../worker/src/room.js';
 import SGOW from '../worker/src/engine_gen.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -288,6 +288,21 @@ await test('referee: a sealed turn is not taken back: no count for a player whos
   ref = fresh(); pl = players(ref); await pl.turn(12, 7, 5000); pl.seal(0, 6); await step(ref, 0, pl.P[0], 6000, E.make(5));
   pl.P[1].sc = { k: 1, v: 0, d: '', ok: false }; await step(ref, 1, pl.P[1], 6500, E.make(5)); ok(ref.count && !ref.seal[0], 'a player who has not sealed may ask for a count: the other seal is void');
 });
+await test('referee: an offered count is charged to the player who offered it; the view says which seals it holds; an absence outside a count sets no alarm', async () => {
+  let ref = fresh(), pl = players(ref);
+  await pl.turn(12, 7, 5000); const b = ref.bank.slice(); // turn 2 starts at 5000
+  pl.P[1].sc = { k: 1, v: 0, d: '', ok: false }; await step(ref, 1, pl.P[1], 6000, E.make(5)); ok(ref.count && ref.count.by === 1, 'the guest offered a count at 6000');
+  pl.P[1].sc = null; pl.P[1].ep = 1; await step(ref, 1, pl.P[1], 66000, E.make(5));
+  ok(ref.ep === 1 && ref.bank[1] === b[1] - 1000 - 60000 && ref.bank[0] === b[0] - 1000, 'resumed a minute later: the guest pays the minute, the host only its second before the offer: ' + JSON.stringify([b, ref.bank]));
+  ref = fresh(); pl = players(ref); await pl.turn(12, 7, 5000); await pl.turn(-1, -1, 7000); await pl.turn(-1, -1, 8000);
+  const b2 = ref.bank.slice(); pl.P[1].sc = { k: 3, v: 0, d: '', ok: false }; await step(ref, 1, pl.P[1], 9000, E.make(5)); pl.P[1].sc = null; pl.P[1].ep = 1; await step(ref, 1, pl.P[1], 99000, E.make(5));
+  ok(ref.ep === 1 && ref.bank[0] === b2[0] && ref.bank[1] === b2[1], 'a count after two double passes is no one\'s: no charge');
+  ref = fresh(); pl = players(ref); await pl.turn(12, 7, 5000);
+  ok(JSON.stringify(view(ref).sealed) === '[false,false]', 'no seal held'); pl.seal(0, 6); await step(ref, 0, pl.P[0], 6000, E.make(5));
+  ok(JSON.stringify(view(ref).sealed) === '[true,false]', 'the host\'s seal held'); pl.seal(1, 8); await step(ref, 1, pl.P[1], 6500, E.make(5)); ok(JSON.stringify(view(ref).sealed) === '[true,true]', 'both: the pages reveal now');
+  ref = fresh(); pl = players(ref); await pl.turn(12, 7, 5000); present(ref, 1, false, 6000);
+  const dl = deadline(ref); ok(dl === 5000 + ref.bank[0] + LATE + 20 || dl === 5000 + Math.min(ref.bank[0], ref.bank[1]) + LATE + 20, 'the guest away outside a count: the alarm is the clock\'s, not the absence\'s (which tick does not act on): ' + dl);
+});
 
 // ---------- a rated game through the room logic: two connections, as the platform holds them ----------
 await test('room: a rated game from pairing to the new ratings; a casual game has no referee', async () => {
@@ -298,7 +313,7 @@ await test('room: a rated game from pairing to the new ratings; a casual game ha
   const h = conn('sgo-abc123'), g = conn('sgo-abc123'), say = (c, m) => handle(c, JSON.stringify(m), () => set, env);
   await say(h, { t: 'a', a: A.token }); await say(g, { t: 'a', a: B.token });
   ok(h.att.acct.name === 'Ann' && h.att.name === 'Ann' && g.att.acct.uid === B.me.uid, 'the connections carry the accounts');
-  const P = [{ v: 1, role: 'host', code: 'abc123', ms: '', ck: null, rv: null, ep: 0, sc: null, rule: 'D', size: 5, tc: '3+5', pair: null }, { v: 1, role: 'guest', code: 'abc123', ms: '', ck: null, rv: null, ep: 0, sc: null }];
+  const P = [{ v: 1, role: 'host', code: 'abc123', ms: '', ck: null, rv: null, ep: 0, sc: null, rule: 'D', cm: 3, size: 5, tc: '3+5', pair: null }, { v: 1, role: 'guest', code: 'abc123', ms: '', ck: null, rv: null, ep: 0, sc: null }];
   await say(g, { t: 'p', p: P[1] }); await say(h, { t: 'p', p: Object.assign(P[0], { pair: g.att.peer }) });
   ok(ref === null, 'not rated unless the host says so');
   await say(h, { t: 'p', p: Object.assign(P[0], { rt: 1 }) });
@@ -320,6 +335,29 @@ await test('room: a rated game from pairing to the new ratings; a casual game ha
   // an account cannot be put on by a page: acct in a presence object is just data
   const x = conn('sgo-abc123'); await say(x, { t: 'p', p: { v: 1, role: 'host', code: 'abc123', ms: '', acct: { uid: A.me.uid } } }); ok(!x.att.acct, 'only the server sets acct');
   set.splice(set.indexOf(g), 1); await closed(() => set, env);
+});
+await test('room: a player of a rated game keeps its account on its connection; a page of older rules plays unrated; a rating that fails is kept and tried again; an earlier reveal is read again', async () => {
+  const st = memStore(), acc = makeAccounts(st), A = await signUp(acc, 'Ann'), B = await signUp(acc, 'Bob');
+  const set = [], conn = (room) => { const c = { att: newAttachment(room, 'x', 'n'), send: () => {}, save: (a) => { c.att = a; } }; set.push(c); return c; };
+  let ref = null, alarm = null, fail = 0; const rate = (q) => (fail > 0 ? (fail--, Promise.reject(new Error('the accounts are away'))) : acc.rate(q));
+  const env = { code: 'abc123', accounts: { session: (t, n) => acc.session(t, n), rate }, engine: (n) => E.make(n), ref: { get: async () => ref, put: async (r) => { ref = structuredClone(r); }, del: async () => { ref = null; } }, alarm: (t) => { alarm = t; } };
+  const h = conn('sgo-abc123'), g = conn('sgo-abc123'), say = (c, m) => handle(c, JSON.stringify(m), () => set, env);
+  await say(h, { t: 'a', a: A.token }); await say(g, { t: 'a', a: B.token });
+  const P = [{ v: 1, role: 'host', code: 'abc123', ms: '', ck: null, rv: null, ep: 0, sc: null, rule: 'D', cm: 2, size: 5, tc: '3+5', pair: null, rt: 1 }, { v: 1, role: 'guest', code: 'abc123', ms: '', ck: null, rv: null, ep: 0, sc: null, rt: 1 }];
+  await say(g, { t: 'p', p: P[1] }); await say(h, { t: 'p', p: Object.assign(P[0], { pair: g.att.peer }) });
+  ok(ref === null, 'a host page of older rules (cm 2): no referee, the game is not rated');
+  await say(h, { t: 'p', p: Object.assign(P[0], { cm: 3 }) }); ok(ref && ref.cm === 3, 'the game\'s rules: the referee takes it');
+  await say(g, { t: 'a', a: null }); ok(g.att.acct && g.att.acct.uid === B.me.uid, 'the guest cannot sign out its connection while the game is on');
+  const pl = players(ref); pl.P[0] = P[0]; pl.P[1] = P[1];
+  const mv = async (i, f) => { f(); await say(i ? g : h, { t: 'p', p: pl.P[i] }); };
+  await mv(0, () => pl.seal(0, 12)); await mv(0, () => pl.reveal(0)); // the host reveals before the guest has sealed (a page from before)
+  ok(ref.seal[0] && !ref.rev[0], 'a reveal before both seals is not taken');
+  await mv(1, () => pl.seal(1, 7)); ok(ref.rev[0], 'the second seal: the host\'s reveal is read again');
+  await mv(1, () => pl.reveal(1)); ok(ref.k === 1, 'the turn is played');
+  fail = 1; await mv(1, () => { pl.P[1].rs = true; });
+  ok(ref.result && ref.result.why === 'resign' && !ref.change && alarm === ref.result.at + RATE_RETRY_MS, 'the rating failed: the result is kept, and the alarm comes back for the rating: ' + alarm);
+  await alarmed(() => set, env); ok(ref.change && ref.change[0].after.r > 1500, 'the alarm rated the game');
+  await say(g, { t: 'a', a: null }); ok(!g.att.acct, 'the game over: the connection may sign out');
 });
 
 // ---------- spectators, and the list of games in progress ----------

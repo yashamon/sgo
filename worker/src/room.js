@@ -95,10 +95,15 @@ function sides(ref, conns, now) { // who is here
   for (let i = 0; i < 2; i++) ch = present(ref, i, conns.some((c) => !c.att.w && c.att.acct && c.att.acct.uid === ref.uid[i]), now) || ch;
   return ch;
 }
-async function settle(ref, env, now) { // a change of the referee's state: the ratings once the game is over, the state kept, the next alarm
-  if (ref.result && ref.result.w !== null && !ref.change)
-    ref.change = await env.accounts.rate({ id: ref.code + '-' + ref.start, size: ref.size, a: ref.uid[0], b: ref.uid[1], score: ref.result.w === 0 ? 1 : ref.result.w === 1 ? 0 : 0.5, now });
-  await env.ref.put(ref); env.alarm(deadline(ref));
+export const RATE_RETRY_MS = 30000;
+async function settle(ref, env, now) { // a change of the referee's state: the state kept, the ratings once the game is over, the next alarm
+  await env.ref.put(ref); // first: a result is never lost to a rating that fails
+  let retry = false;
+  if (ref.result && ref.result.w !== null && !ref.change) {
+    try { ref.change = await env.accounts.rate({ id: ref.code + '-' + ref.start, size: ref.size, a: ref.uid[0], b: ref.uid[1], score: ref.result.w === 0 ? 1 : ref.result.w === 1 ? 0 : 0.5, now }); await env.ref.put(ref); }
+    catch (e) { retry = true; } // (the rating is kept by the game's id: a retry never rates it twice)
+  }
+  env.alarm(retry ? now + RATE_RETRY_MS : deadline(ref));
 }
 async function referee(me, conns, env, now) {
   if (!env.code) return null;
@@ -109,7 +114,7 @@ async function referee(me, conns, env, now) {
   // pages make a new code for every game), so there is at most one rated game per room
   if (!ref) {
     const fresh = (c, role) => c && c.att.acct && c.att.p && c.att.p.role === role && c.att.p.rt === 1 && c.att.p.code === env.code && c.att.p.ms === '';
-    const H = list.find((c) => fresh(c, 'host') && typeof c.att.p.pair === 'string' && c.att.p.rule === 'D' && POOLS.indexOf(c.att.p.size) >= 0 && validClock(c.att.p.tc));
+    const H = list.find((c) => fresh(c, 'host') && typeof c.att.p.pair === 'string' && c.att.p.rule === 'D' && c.att.p.cm === 3 && POOLS.indexOf(c.att.p.size) >= 0 && validClock(c.att.p.tc)); // (cm: the game's rules, the referee's: a page of older rules plays unrated)
     const G = H && list.find((c) => c.att.peer === H.att.p.pair);
     if (H && fresh(G, 'guest') && G.att.acct.uid !== H.att.acct.uid) {
       const hp = H.att.p, rt = (x) => (x.rt && x.rt[hp.size]) || [RATING.r, RATING.rd];
@@ -119,10 +124,20 @@ async function referee(me, conns, env, now) {
   }
   if (!ref) return null;
   if (!ref.result) {
-    changed = sides(ref, list, now) || changed;
-    const i = a.acct ? ref.uid.indexOf(a.acct.uid) : -1;
-    if (i >= 0) changed = (await step(ref, i, p, now, env.engine(ref.size))) || changed;
-    changed = tick(ref, now) || changed;
+    // the turn is judged on a copy, kept only when judging it went through: an error (an engine that trapped) leaves
+    // the state as it was, and the next message tries again
+    const work = structuredClone(ref);
+    changed = sides(work, list, now) || changed;
+    const i = a.acct ? work.uid.indexOf(a.acct.uid) : -1, E = env.engine(work.size);
+    if (i >= 0) changed = (await step(work, i, p, now, E)) || changed;
+    // a reveal that came before the referee held both seals was not taken then: the other player's is read again
+    for (let j = 0; j < 2 && !work.result; j++) {
+      if (j === i || !work.seal[0] || !work.seal[1] || work.rev[j]) continue;
+      const c = list.find((x) => !x.att.w && x.att.acct && x.att.acct.uid === work.uid[j] && x.att.p && x.att.p.rv && x.att.p.rv.k === work.k);
+      if (c) { const q = c.att.p; changed = (await step(work, j, { code: q.code, role: q.role, ep: q.ep, rv: q.rv }, now, E)) || changed; }
+    }
+    changed = tick(work, now) || changed;
+    ref = work;
   }
   if (changed) await settle(ref, env, now);
   return ref;
@@ -160,6 +175,10 @@ export async function handle(me, data, conns, env) {
   if (a.w) { me.save(a); return; } // a spectator says nothing
   if (m.t === 'a') { // signing in or out on this connection
     const acct = typeof m.a === 'string' ? await env.accounts.session(m.a, now) : null;
+    // a player of a rated game in progress keeps its account on this connection till the game ends: a connection
+    // signed out could publish a seal the referee does not hold (referee.js), and a page could take it for the real one
+    const ref = a.kind === 'game' && a.acct && env.code ? await env.ref.get() : null;
+    if (ref && !ref.result && ref.uid.indexOf(a.acct.uid) >= 0 && !(acct && acct.uid === a.acct.uid)) { me.save(a); return; }
     a.acct = acct || undefined; if (acct) a.name = acct.name; me.save(a);
   } else if (m.t === 'p') { if (!setPresence(me, m, now)) return; }
   else if (m.t === 'n') { if (!a.acct) a.name = cleanName(m.n); me.save(a); }
@@ -177,6 +196,7 @@ export async function closed(conns, env) {
 // the alarm asked for by settle: the clock or an absence may have ended the game
 export async function alarmed(conns, env) {
   const ref = await env.ref.get(), now = Date.now(); if (!ref) return;
+  if (ref.result && ref.result.w !== null && !ref.change) { await settle(ref, env, now); const list = conns(); broadcast(list, ref); return; } // a rating that failed: again
   if (ref.result) { if (now - ref.result.at >= KEEP_MS) await env.ref.del(); else env.alarm(deadline(ref)); return; } // a finished game is forgotten after an hour
   if (tick(ref, now)) { await settle(ref, env, now); const list = conns(); await announce(list, ref, env); broadcast(list, ref); } else env.alarm(deadline(ref));
 }

@@ -215,6 +215,11 @@
     if (!me && g.clk) g.clk.blind = true; else if (me && !net.here) wokeAt = Date.now(); // off the network, and back
     net.here = !!me;
     var others = peers.filter(function (p) { return !p.sameTab && p.kind === 'viewer' && validP(p.presence) && p.presence.code === g.code; });
+    var ref0 = nr.ref ? nr.ref() : null; if (ref0 && ref0.uid && ref0.uid[g.role === 'host' ? 0 : 1] === myUid()) g.ref = ref0; // the referee's view (a rated game of mine)
+    // a rated game: the opponent is the connection signed in as the account the referee holds, and no other (a seal
+    // from another connection is one the referee does not hold)
+    var refOpp = g.ref && !g.ref.result ? g.ref.uid[g.role === 'host' ? 1 : 0] : null;
+    if (refOpp) others = others.filter(function (p) { return p.presence.role !== (g.role === 'host' ? 'guest' : 'host') || (p.acct && p.acct.uid === refOpp); });
     var twin = others.filter(function (p) { return p.isMe && p.presence.role === g.role; })[0]; // this game in another tab of this account
     if (twin && me && ((twin.presence.t0 || 0) > net.t0 || ((twin.presence.t0 || 0) === net.t0 && twin.peer > me.peer))) { standDown(); return; }
     if (g.role === 'host') {
@@ -237,6 +242,7 @@
         net.elsewhere = peers.some(function (p) { return p.peer === hp.pair && p.isMe; }); op = null;
       }
       if (op && !g.rule && hp.rt && !(HOST && HOST.account.signedIn())) { net.msg = 'That game is rated. Sign in to join it.'; seekSkip(g.code); netLeave(); seekStep(); renderOnline(); render(); return; }
+      if (op && !g.rule && hp.rt && hp.cm !== SITE_RULES) { net.msg = 'That rated game was opened by a page with older rules. Its player needs to reload the page.'; seekSkip(g.code); netLeave(); seekStep(); renderOnline(); render(); return; } // (the referee plays the game's rules: it would not judge that game)
       // a player sent here by Find opponent takes the game only once the host has paired it: that host may be on its
       // way out, to another seeker's game
       if (g.seek && !g.rule) {
@@ -248,8 +254,8 @@
     }
     net.op = op ? op.presence : null; net.oppHere = !!op;
     if (op) nameLookup([op.by]);
-    var ref = nr.ref ? nr.ref() : null; // the referee's view, when the game is rated and I am one of its players
-    if (ref && ref.uid[g.role === 'host' ? 0 : 1] === myUid()) { g.ref = ref; if (ref.result && !g.judged) { g.judged = true; verdict(ref); } }
+    var ref = g.ref && g.ref === ref0 ? ref0 : null; // the referee's view, when the game is rated and I am one of its players
+    if (ref && ref.result && !g.judged) { g.judged = true; verdict(ref); }
     syncOppName();
     if (net.op && net.op.rs && st.game && st.game.online && !st.game.ended) lostBy('resign', st.game.aiColor); // the opponent resigned
     netStamps(me, op); netTimeSync(); netScoreSync(); netStep(); netStamps(me, op); renderOnline(); if (st.game && st.game.online) { renderAI(); renderMsg(); renderTop(); renderScore(); drawCurrent(); }
@@ -342,6 +348,8 @@
       else if (k === 0) t0 = host && host.presence && host.presence.pair && host.st && host.st.pair ? host.st.pair : null;
       else if (sv.rmy != null && sv.rop != null) t0 = Math.max(sv.rmy, sv.rop);
       if (t0 === null) return;
+      if (sv.epk === k && sv.cOffer && sv.cK === k && sv.cEp === ep - 1 && typeof sv.cE === 'number') { // play resumed after a count a player offered: its time is that player's (referee.js)
+        var charge = Math.max(0, t0 - sv.cE); if (sv.cMine) c.my = Math.max(0, c.my - charge); else if (c.op !== null) c.op = Math.max(0, c.op - charge); sv.cOffer = false; }
       sv.t0 = t0; sv.t0k = k; sv.t0ep = ep; if (c.held === null && c.ts) c.ts = t0 + off; netSave();
     }
     var cur = function (stamp) { return !(sv.epk === k && stamp < sv.t0); }; // a seal from before the resumption does not count
@@ -351,6 +359,7 @@
       if (!game.scoring || !c.hb) return;
       var e1 = mp.sc && mp.sc.k === k && ms.sc && cur(ms.sc) ? ms.sc : null, e2 = opp && os && opp.sc && opp.sc.k === k && os.sc && cur(os.sc) ? os.sc : null;
       var E = e1 !== null && e2 !== null ? Math.min(e1, e2) : e1 !== null ? e1 : e2; if (E === null) return;
+      sv.cE = E; sv.cMine = e1 !== null && e1 === E; sv.cOffer = game.scoring.from !== 'pass'; sv.cK = k; sv.cEp = ep; // (who opened the count, and when: an offered count's time is charged at the resumption)
       c.my = Math.max(0, c.hb.my - Math.max(0, (sv.my != null ? Math.min(sv.my, E) : E) - sv.t0));
       c.op = Math.max(0, c.hb.op - Math.max(0, (sv.op != null ? Math.min(sv.op, E) : E) - sv.t0));
       return;
@@ -399,7 +408,10 @@
       else if (g.oppCk[k] !== op.ck.h) return netFail('The opponent changed a sealed move. The game stops here.');
     }
     var ready = k in g.oppCk; if (st.aiReady !== ready) { st.aiReady = ready; st.aiFrac = ready ? 1 : 0; renderAI(); renderMsg(); }
-    if (g.ck && g.ck.k === k && ready && !(g.rv && g.rv.k === k)) { g.rv = { k: k, m: encMv(g.ck.m), s: g.ck.s }; netSave(); netPublish(); }
+    // a rated game: the move is revealed only once the referee holds both seals of this turn (its view: sealed), so a
+    // seal it does not hold never draws my move out
+    var refOk = !(g.ref && !g.ref.result) || !g.ref.sealed || (g.ref.k === k && g.ref.ep === (g.ep || 0) && !g.ref.count && g.ref.sealed[0] && g.ref.sealed[1]); // (!sealed: a server from before)
+    if (g.ck && g.ck.k === k && ready && refOk && !(g.rv && g.rv.k === k)) { g.rv = { k: k, m: encMv(g.ck.m), s: g.ck.s }; netSave(); netPublish(); }
     if (g.ck && g.ck.k === k && g.rv && g.rv.k === k && ready && same && op.rv && op.rv.k === k) {
       var oppRole = g.role === 'host' ? 'guest' : 'host', om = decMv(op.rv.m), mine = g.ck.m;
       g.verifying = true;
