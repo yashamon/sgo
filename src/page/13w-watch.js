@@ -160,7 +160,7 @@
   }
   function watchScore(g) { // the count's box: the marking and who agrees to it
     var sc = g.scoring, a = areaWith(g.view.k, sc.dead), b = watchSide(g, S.B), wn = watchSide(g, S.W);
-    $('sc-head').textContent = 'Counting · ' + (sc.from === 'pass' ? (g.cm >= 3 ? 'both passed twice' : 'both passed') : 'a player offered to end the game');
+    $('sc-head').textContent = 'Counting · ' + (sc.from === 'pass' ? (g.cm >= 3 ? 'two pseudo passes in a row' : 'both passed') : 'a player offered to end the game');
     $('sc-body').innerHTML = '<p>The players mark the dead stones. Dead stones come off, and their points count for the side around them.</p>' +
       '<p><b>Black ' + a.b + ' : White ' + a.w + '</b> · ' + leadText(a.b - a.w) + '</p>' +
       '<p class="sub">' + esc(sc.ok && sc.oppOk ? 'Both agree.' : sc.ok ? b + ' agrees to this marking.' : sc.oppOk ? wn + ' agrees to this marking.' : 'Neither has agreed yet. They may also resume play.') + '</p>';

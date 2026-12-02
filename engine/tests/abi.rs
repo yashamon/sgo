@@ -178,3 +178,33 @@ fn checkmate_as_the_trainer_counts() {
     }
     assert!(checks > 1000 && mates > 20, "{} positions, {} checkmates", checks, mates);
 }
+
+/// The game's ending (PASS2, rule 6.3): two pseudo passes in a row, turns that are double passes or leave the display
+/// as it was (stamps included), open the count (End: pass); with PASS2 the display unchanged never ends the game by
+/// itself (End: still), and one pseudo pass is not enough.
+#[test]
+fn two_pseudo_passes_open_the_count() {
+    use sgo_engine::rules::Ev;
+    let (mut pseudo_ends, mut games) = (0, 0);
+    for n in [5usize, 7] {
+        let mut e = Engine::new(n);
+        for game in 0..400u32 {
+            let mut rng = Rng::new(7300 + game + 1000 * n as u32); let mut g = e.new_game(); let mut quiet_before = false; games += 1;
+            while !g.ended {
+                let emp: Vec<i32> = (0..n * n).filter(|&i| g.k[i] == 0).map(|i| i as i32).collect();
+                let pick = |r: &mut Rng| if emp.is_empty() || r.below(5) == 0 { -1 } else { emp[r.below(emp.len() as u32) as usize] };
+                let (m0, m1) = (pick(&mut rng), pick(&mut rng));
+                let (k0, s0) = (g.k.clone(), g.s.clone());
+                let log = e.turn(&mut g, m0, m1, 244, true).unwrap();
+                let same = (0..n * n).all(|i| g.k[i] == k0[i] && (g.k[i] == 0 || g.s[i] == s0[i]));
+                let quiet = (m0 < 0 && m1 < 0) || same;
+                let end = log.iter().find_map(|ev| if let Ev::End { why } = ev { Some(*why) } else { None });
+                assert_ne!(end, Some(1), "with PASS2 an unchanged display alone never ends the game");
+                if quiet && quiet_before { assert_eq!(end, Some(0), "two pseudo passes in a row: the count opens"); if !(m0 < 0 && m1 < 0) { pseudo_ends += 1; } }
+                else if end == Some(0) { panic!("the count opened without two pseudo passes in a row"); }
+                quiet_before = quiet;
+            }
+        }
+    }
+    assert!(pseudo_ends > 0, "{} games, {} counts opened by a turn that was no double pass", games, pseudo_ends);
+}

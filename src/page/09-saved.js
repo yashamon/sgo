@@ -25,7 +25,7 @@
     if (g.clk) { r.tc = g.clk.key; r.cl = Math.round(g.clk.my); if (g.clk.op !== null && !g.online) r.co = Math.round(g.clk.op); }
     if (g.reason === 'time' || g.reason === 'resign') r.tl = g.tloser;
     if (g.online) { r.opp = 'online'; r.oppName = (g.agent.name || 'Opponent').slice(0, 60); }
-    if (g.cm) r.cm = +g.cm; // the level of the site's rules: 1 checkmate (6.4) and the clause of 2.2, 2 the decoherence (5.5) too, 3 the ending by two double passes (6.3) as well; a record without it is from before
+    if (g.cm) r.cm = +g.cm; // the level of the site's rules: 1 checkmate (6.4) and the clause of 2.2, 2 the decoherence (5.5) too, 3 the ending by two pseudo passes in a row (6.3) as well; a record without it is from before
     return r;
   }
   function historyOf(rec) { var h = []; for (var i = 0; i + 1 < rec.moves.length; i += 2) h.push([rec.moves[i], rec.moves[i + 1]]); return h; }
@@ -172,7 +172,7 @@
     return c >= 0 && c < n && r >= 0 && r < n ? r * n + c : null;
   }
   function parseRecord(text) { // the format of Copy record; the header line and the result line are optional
-    var out = { rule: null, size: null, black: null, white: null, hist: [], resumes: [], dead: null, time: 0, err: null, cm: /^\s*sgo\b[^\n]*\btwo double passes\b/im.test(text) ? 3 : /^\s*sgo\b[^\n]*\bdecoherence\b/im.test(text) ? 2 : /^\s*sgo\b[^\n]*\bcheckmate\b/im.test(text) ? 1 : 0 }, lines = text.split(/\r?\n/); // cm: the header names checkmate (6.4)
+    var out = { rule: null, size: null, black: null, white: null, hist: [], resumes: [], dead: null, time: 0, err: null, cm: /^\s*sgo\b[^\n]*\btwo (double|pseudo) passes\b/im.test(text) ? 3 : /^\s*sgo\b[^\n]*\bdecoherence\b/im.test(text) ? 2 : /^\s*sgo\b[^\n]*\bcheckmate\b/im.test(text) ? 1 : 0 }, lines = text.split(/\r?\n/); // cm: the header names checkmate (6.4)
     var ms = /\bsgo\s+(\d{1,2})\s*[x×]\s*(\d{1,2})/i.exec(text);
     if (ms && ms[1] === ms[2] && SIZES.indexOf(+ms[1]) >= 0) out.size = +ms[1];
     var n = out.size || st.prefs.size;

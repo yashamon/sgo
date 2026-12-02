@@ -122,6 +122,13 @@
   // whether the game is over after k turns: its display says ended, and play did not go on there (a count resumed, a
   // sandbox where both passed: the record keeps the turn's own display, ended)
   function overAt(k) { return !!displayAt(k).ended && (st.game.resumes || []).indexOf(k) < 0; }
+  // whether turn k (k >= 1) was a pseudo pass (6.3): a double pass, or a turn after which the board, stamps included, is
+  // as it was before (engine/src/rules.rs, PASS2)
+  function pseudoPass(k) {
+    var r = st.game.records[k - 1], a = displayAt(k - 1), b = displayAt(k); if (!r) return false; if (r.m0 < 0 && r.m1 < 0) return true;
+    for (var i = 0; i < a.k.length; i++) if (a.k[i] !== b.k[i] || (b.k[i] !== 0 && a.s[i] !== b.s[i])) return false;
+    return true;
+  }
   function shown() { return st.rv === null ? st.game.view : displayAt(st.rv); }
   function goto(k, step) { // show the display after turn k; step: animate a single step forward
     var g = st.game, n = g.records.length, prev = st.rv === null ? n : st.rv;

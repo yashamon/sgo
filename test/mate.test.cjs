@@ -19,13 +19,13 @@ module.exports = {
     ok(!(await p.locator('#pass').isEnabled()) && /Game over/.test(await msg(p)), 'no more moves: Pass is off');
     { const r0 = await rows(p); await click(p, 24); await sleep(300); ok((await rows(p)) === r0, 'and a click on the board plays nothing'); }
     const rec = await record(p);
-    has(rec, /^SGo 5x5, with checkmate, decoherence and two double passes to end\./, 'the record names the rules'); has(rec, /\nResult: B\+5, checkmate by Black\.$/, 'and the result');
+    has(rec, /^SGo 5x5, with checkmate, decoherence and two pseudo passes to end\./, 'the record names the rules'); has(rec, /\nResult: B\+5, checkmate by Black\.$/, 'and the result');
     // the record comes back, ended the same way; without the rule's name the same turns are a game that goes on
     await p.locator('#loadbtn').click(); await p.locator('#loadtext').fill(rec); await p.locator('#loadgo').click();
     await until(async () => /Loaded record/.test(await msg(p)), 'the record loaded');
     has(await msg(p), /after turn 11 of 11/, 'all its turns, on view at the end');
     has(await p.locator('#fired-list').innerText(), /Checkmate/, 'its last turn is the checkmate');
-    await p.locator('#loadbtn').click(); await p.locator('#loadtext').fill(rec.replace(', with checkmate, decoherence and two double passes to end', '')); await p.locator('#loadgo').click();
+    await p.locator('#loadbtn').click(); await p.locator('#loadtext').fill(rec.replace(', with checkmate, decoherence and two pseudo passes to end', '')); await p.locator('#loadgo').click();
     await until(async () => /Loaded record/.test(await msg(p)), 'the record without the rule loaded');
     ok(!(await p.locator('#fired').isVisible()) || !/Checkmate/.test(await p.locator('#fired-list').innerText()), 'an old record: no checkmate in the banner');
     ok(!/checkmate/.test(await msg(p)), 'nor in the message');
@@ -39,7 +39,7 @@ module.exports = {
     ok(b[pt(5, 'A1')] === '1' && !(pt(5, 'A2') in b) && !(pt(5, 'B2') in b) && !(pt(5, 'B1') in b), 'a black stone on A1, White\'s three stones captured: ' + JSON.stringify(b));
     has(await p.locator('#fired-list').innerText(), /2\.2[\s\S]*Both played A1\. A white stone there would be a suicide[\s\S]*suicide clause, a black stone is placed/, 'the banner names the clause');
     const rec = await record(p);
-    await p.locator('#loadbtn').click(); await p.locator('#loadtext').fill(rec.replace(', with checkmate, decoherence and two double passes to end', '')); await p.locator('#loadgo').click();
+    await p.locator('#loadbtn').click(); await p.locator('#loadtext').fill(rec.replace(', with checkmate, decoherence and two pseudo passes to end', '')); await p.locator('#loadgo').click();
     await until(async () => /Loaded record/.test(await msg(p)), 'the record without the site\'s rules');
     ok((await board(p)).occ[pt(5, 'A1')] === '3', 'by the paper\'s rules the same turn gives a q-stone (2.2a)');
   },

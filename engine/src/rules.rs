@@ -25,8 +25,10 @@ pub const ORPHAN: i32 = 16;
 pub const CLAUSE: i32 = 32;
 /// The flag of the site's decoherence (rule 5.5 of the site's rules sheet; not the paper's).
 pub const DECO: i32 = 64;
-/// The flag of the site's ending by passes (rule 6.3 of the site's rules sheet; not the paper's): a double pass ends the
-/// game only when the turn before was a double pass too.
+/// The flag of the game's ending by turns that change nothing (rule 6.3 of the game's rules sheet; not the paper's): a
+/// turn that is a double pass, or that leaves the display unchanged (stamps included), ends the game (the count opens,
+/// in the app) only when the turn before was such a turn too. Without it a double pass ends the game at once, and so
+/// does the display unchanged after each of two turns in a row.
 pub const PASS2: i32 = 128;
 /// A pass, as a move of a turn. (The page's `PASS` is another thing: the pass's index, n * n, in a policy array.)
 pub const PASS: i32 = -1;
@@ -458,8 +460,9 @@ impl Engine {
         }
         self.bk = kb;
     }
-    /// One turn with the printed end rules: a double pass (with PASS2, the second in a row); the display unchanged after
-    /// two consecutive turns; a full board; the cap. With `want_log` the record of what the rules did is returned.
+    /// One turn with the printed end rules: a double pass (with PASS2: the second turn in a row that is a double pass or
+    /// changes nothing); the display unchanged after two consecutive turns; a full board; the cap. With `want_log` the
+    /// record of what the rules did is returned.
     pub fn turn(&mut self, g: &mut Game, m0: i32, m1: i32, place: i32, want_log: bool) -> Option<Vec<Ev>> {
         self.bk.copy_from_slice(&g.k); self.bs.copy_from_slice(&g.s);
         self.log = if want_log { Some(Vec::new()) } else { None };
@@ -473,9 +476,10 @@ impl Engine {
             if g.k[i] == EMPTY { full = false; }
         }
         g.streak = if same { g.streak + 1 } else { 0 };
-        let both_pass = m0 < 0 && m1 < 0;
-        g.passes = if both_pass { g.passes + 1 } else { 0 };
-        let pass_end = both_pass && ((place & PASS2) == 0 || g.passes >= 2);
+        let both_pass = m0 < 0 && m1 < 0; let pass2 = (place & PASS2) != 0;
+        // passes: the turns in a row that were double passes (with PASS2: or changed nothing, a pseudo pass)
+        g.passes = if both_pass || (pass2 && same) { g.passes + 1 } else { 0 };
+        let pass_end = if pass2 { g.passes >= 2 } else { both_pass };
         if pass_end || g.streak >= 2 || full || g.next > self.cap { g.ended = true; }
         if g.ended { if let Some(l) = self.log.as_mut() { l.push(Ev::End { why: if pass_end { 0 } else if g.streak >= 2 { 1 } else if full { 2 } else { 3 } }); } }
         self.log.take()

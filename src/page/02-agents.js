@@ -2,7 +2,7 @@
   // the game is the paper's rules with the game's additions (the code's rule D; the paper's variants A and B are not
   // offered). On 9×9: g60, the net of the GPU line (sgoz: 10 residual blocks of 128 channels, trained from scratch under
   // the paper's rules to g56) trained on to g60 under the game's rules (the suicide clause, checkmate, decoherence, two
-  // double passes), at 100 simulations a move, and the paper's Monte Carlo agents, rated on the ladder played under the
+  // pseudo passes, 6.3), at 100 simulations a move, and the paper's Monte Carlo agents, rated on the ladder played under the
   // game's rules (sgoz9d runs/ladder_site_o4.txt, 12-02: Bradley-Terry, 96 games a neighbouring pair and 32 a second
   // neighbour, the first four turns sampled, mc26 = 0; random is not placed). The nets that learned the paper's rules
   // only (g1-g48) are gone; a 9×9 line from scratch under the game's rules is in training. The rule letter stays in
@@ -65,7 +65,7 @@
         a.line + '×' + a.line + ' on its own games' + (RULES_FROM[a.line] ? ': the paper’s rules to generation ' + (RULES_FROM[a.line] - 1) + ', then the game’s.' : ', under the paper’s rules; its training goes on under the game’s.') + ' Unrated: there is no ' + a.line + '×' + a.line + ' ladder yet. ' +
         (a.sims || 100) + '-simulation search, ' + timeOf(a, size) + '. Its first game downloads the net (' + (HOST ? 3 : 6) + ' MB).';
     if (a.kind === 'net')
-      return a.id + ': self-play net, generation ' + a.gen + '. A residual net of 10 blocks and 128 channels, trained from scratch on its own games: the paper’s rules to generation ' + a.tune + ', then the game’s (the suicide clause, checkmate, decoherence, two double passes). ' +
+      return a.id + ': self-play net, generation ' + a.gen + '. A residual net of 10 blocks and 128 channels, trained from scratch on its own games: the paper’s rules to generation ' + a.tune + ', then the game’s (the suicide clause, checkmate, decoherence, the end by two pseudo passes). ' +
         (a.sims || 100) + '-simulation search, ' + timeOf(a) + '. Its first game downloads the net (' + (HOST ? 3 : 6) + ' MB).';
     if (!a.budget) return 'random: a random move that is not suicide and does not fill its own eye.' + (rule === 'D' && (size || 9) === 9 ? ' Unrated: it won 1 of 96 ladder games against mc26.' : '');
     return a.id + ': the paper’s Monte Carlo agent. 5 candidate moves, ' + a.budget + ' random playouts each, ' + timeOf(a, size) + '.' +

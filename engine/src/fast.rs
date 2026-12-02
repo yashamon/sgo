@@ -450,19 +450,20 @@ impl SGame {
 }
 
 impl Fast {
-    /// One SGo turn with the printed end rules: a double pass (with PASS2, the second in a row), the display unchanged
+    /// One SGo turn with the printed end rules: a double pass (with PASS2, the second turn in a row that is a double pass
+    /// or changes nothing), the display unchanged
     /// after each of two turns in a row, a full board, the cap.
     pub fn sgo_turn(&mut self, cap: i32, g: &mut SGame, m0: i32, m1: i32) {
-        let h0 = g.p.hash; let turn = g.next;
+        let h0 = g.p.hash; let turn = g.next; let pass2 = (self.place & PASS2) != 0;
         self.resolve_turn(&mut g.p, turn, m0, m1);
         g.ko_b = -1; g.ko_w = -1;
         g.next += 1;
-        let unchanged2 = g.p.hash == h0 && h0 == g.prev_hash;
+        let same = g.p.hash == h0; let unchanged2 = same && h0 == g.prev_hash;
         g.prev_hash = h0;
         let full = g.p.nemp == 0;
         let double_pass = m0 < 0 && m1 < 0;
-        g.passes = if double_pass { g.passes + 1 } else { 0 };
-        let pass_end = double_pass && ((self.place & PASS2) == 0 || g.passes >= 2);
+        g.passes = if double_pass || (pass2 && same) { g.passes + 1 } else { 0 }; // (with PASS2 a turn that changed nothing counts as a pass: rules.rs)
+        let pass_end = if pass2 { g.passes >= 2 } else { double_pass };
         if pass_end || unchanged2 || full || g.next > cap { g.ended = true; }
     }
     /// A random continuation; Black's area margin.

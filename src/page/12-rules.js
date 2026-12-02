@@ -23,7 +23,7 @@
         if (e.why.r === 'c2') out.push({ r: '4.2', t: CN[e.c] + ' ' + pts(e.cells, n) + ' has no liberties but stays: the q-stone ' + coordN(e.why.q, n) + ' next to it is also next to the trapped ' + CN[e.why.o] + ' ' + pts(e.why.oc, n) + '.' });
         else stands.push(e);
       } else if (e.e === 'left') out.push({ r: '4.4', t: CN[e.c] + ' ' + pts(e.cells, n) + ' stays without liberties for good: nothing next to it is trapped any more. Rule 4.4 would capture it.' });
-      else if (e.e === 'end') out.push({ r: e.why === 'cap' ? '6.3' : '6.1', t: 'Game over: ' + ({ pass: 'both passed', still: 'the board stayed the same for two turns', full: 'the board is full', cap: 'the turn cap' }[e.why] || 'the end') + '.' });
+      else if (e.e === 'end') out.push({ r: e.why === 'cap' || e.why === 'pass' ? '6.3' : '6.1', t: 'Game over: ' + ({ pass: 'both passed', still: 'the board stayed the same for two turns', full: 'the board is full', cap: 'the turn cap' }[e.why] || 'the end') + '.' });
     });
     // the site's decoherence (5.5), after the stages: one line per color
     [1, 2].forEach(function (c) { var d = deco[c]; if (!d) return;
@@ -53,6 +53,7 @@
     { k: 'trappedon', f: 'trapped on (?:this turn|turn t|the same turn)', at: 'r-3.2', d: 'Trapped, where t is the largest stamp among the stones of the group or q-group and the stones of any kind next to it.' },
     { k: 'trapped', f: 'trapped', at: 'r-3.1', d: 'A group or q-group with no liberty is trapped, and so is each of its stones.' },
     { k: 'trapconf', f: 'trapping conflicts?', at: 'r-2.2a', d: 'A conflict at a point where a black stone would take the last liberty of a white group, or a white stone the last liberty of a black group. It gives a q-stone.' },
+    { k: 'pseudo', f: 'pseudo pass(?:es)?', at: 'r-6.3', d: 'A turn after which the board, stamps included, is as it was; a double pass is one too. Two in a row open the count.' },
     { k: 'conflict', f: 'conflicts?', at: 'r-2.2', d: 'Both players choose the same point. One stone is placed there; its kind is decided by the suicide clause, then 2.2a, 2.2b, 2.2c.' },
     { k: 'suicap', f: 'suicidal capture', at: 'r-4.5b', d: 'A capture by 4.5b. As in Go, a stone placed where it has no liberty captures this way: it is trapped on this turn too, and its group holds a stone of this turn.' },
     { k: 'suicide', f: 'suicides?', at: 'r-4.5a', d: 'A stone that would take the last liberty of no group of the other color, while its own group, with it, would have no liberty. It may be played; 4.3 then captures its group, unless a stone next to it blocks the capture.' },
@@ -120,11 +121,13 @@
     if (st.zen && st.animating) { el.hidden = !st.zenRules; return; } // (in zen mode the banner is shown when asked for: it keeps what it says while a turn lands)
     var lines = rec && !st.animating ? firedLines(rec.fired, g.size, rec.after) : [];
     if (rec && rec.mate && !st.animating) lines.push({ r: '6.4', t: mateLine(rec.mate) });
-    if (rec && !st.animating && rec.m0 < 0 && rec.m1 < 0) { // both passed: what follows on this site (6.3)
-      lines = lines.filter(function (l) { return !/^Game over: both passed/.test(l.t); });
-      if (g.self) lines.push({ r: '6.3', t: 'Both passed. In the sandbox play goes on: End game opens the count.' });
-      else if (rec.reason === 'pass') lines.push({ r: '6.3', t: 'Both passed' + (g.cm >= 3 ? ' on two turns in a row' : '') + ': the count opens.' });
-      else if (!rec.reason && g.cm >= 3) lines.push({ r: '6.3', t: 'Both passed. Play goes on: if both pass on the next turn too, the count opens.' });
+    var kq = st.rv === null ? g.records.length : st.rv, dbl = !!rec && rec.m0 < 0 && rec.m1 < 0;
+    if (rec && !st.animating && (dbl || (g.cm >= 3 && pseudoPass(kq)))) { // a double pass, or a turn that changed nothing: what follows in the game (6.3)
+      lines = lines.filter(function (l) { return !/^Game over: (both passed|the board stayed)/.test(l.t); });
+      var what = dbl ? 'Both passed' : 'This turn changed nothing, a pseudo pass';
+      if (g.self && rec.reason === 'pass') lines.push({ r: '6.3', t: what + (g.cm >= 3 ? ', after a pseudo pass' : '') + '. In the sandbox play goes on: End game opens the count.' });
+      else if (rec.reason === 'pass') lines.push({ r: '6.3', t: what + (g.cm >= 3 ? ', after a pseudo pass on the turn before' : '') + ': the count opens.' });
+      else if (!rec.reason && g.cm >= 3) lines.push({ r: '6.3', t: what + '. Play goes on: if the next turn is a pseudo pass too, the count opens.' });
     }
     el.hidden = st.zen ? !st.zenRules : (!lines.length || !st.prefs.banner);
     if (lines.length) { $('fired-head').textContent = 'Turn ' + rec.t + ' · what the rules did'; $('fired-list').innerHTML = firedHtml(lines); }

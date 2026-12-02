@@ -195,7 +195,7 @@
     var g = st.game, on = oppName(g).replace(/[^A-Za-z0-9]+/g, '') || 'opponent';
     var b = g.userColor === S.B ? 'you' : on, w = g.userColor === S.W ? 'you' : on;
     if (g.watch) { b = watchSide(g, S.B).replace(/[^A-Za-z0-9]+/g, '') || 'Black'; w = watchSide(g, S.W).replace(/[^A-Za-z0-9]+/g, '') || 'White'; }
-    var lines = ['SGo ' + g.size + 'x' + g.size + (g.cm >= 3 ? ', with checkmate, decoherence and two double passes to end' : g.cm >= 2 ? ', with checkmate and decoherence' : g.cm ? ', with checkmate' : '') + '. Black: ' + b + '. White: ' + w + '. Turn, Black, White:'];
+    var lines = ['SGo ' + g.size + 'x' + g.size + (g.cm >= 3 ? ', with checkmate, decoherence and two pseudo passes to end' : g.cm >= 2 ? ', with checkmate and decoherence' : g.cm ? ', with checkmate' : '') + '. Black: ' + b + '. White: ' + w + '. Turn, Black, White:'];
     g.records.forEach(function (r) { lines.push(r.t + ' ' + coord(r.m0) + ' ' + coord(r.m1)); if ((g.resumes || []).indexOf(r.t) >= 0) lines.push('Resume'); });
     if (g.agreed) lines.push('Dead: ' + (g.agreed.dead.length ? g.agreed.dead.map(coord).join(' ') : 'none'));
     if (g.ended && (g.reason === 'time' || g.reason === 'resign')) lines.push('Result: ' + (g.tloser === S.B ? 'W' : 'B') + '+' + g.reason + '.');

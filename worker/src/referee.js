@@ -27,7 +27,7 @@
 export const LATE = 1000, ABORT_MS = 20000, AWAY_MS = 120000, REVEAL_MS = 120000, KEEP_MS = 3600000, PLACE = 20; // KEEP_MS: how long the room keeps a finished game; PLACE: the engine's number of the paper's rules
 const HEX32 = /^[0-9a-f]{32}$/, MV = /^([0-9a-z]{2}|--)$/, SALT = /^[0-9a-f]{16}$/, TC = /^(\d{1,3})\+(\d{1,3})$/;
 const dec = (s) => (s === '--' ? -1 : parseInt(s, 36));
-const placeOf = (ref) => (ref.cm ? PLACE | 32 : PLACE) | (ref.cm >= 2 ? 64 : 0) | (ref.cm >= 3 ? 128 : 0); // the site's rules (ref.cm, a level): 1 the suicide clause (32) too, 2 the decoherence (64) as well, 3 the ending by two double passes in a row (128)
+const placeOf = (ref) => (ref.cm ? PLACE | 32 : PLACE) | (ref.cm >= 2 ? 64 : 0) | (ref.cm >= 3 ? 128 : 0); // the site's rules (ref.cm, a level): 1 the suicide clause (32) too, 2 the decoherence (64) as well, 3 the ending by two pseudo passes in a row (128)
 async function digest(str) { // as the pages seal: SHA-256, the first 128 bits in hex
   const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
   return Array.from(new Uint8Array(d).slice(0, 16), (b) => b.toString(16).padStart(2, '0')).join('');
@@ -124,7 +124,7 @@ export async function step(ref, i, p, now, E) {
       for (let j = 0; j < 2; j++) ref.bank[j] = Math.max(0, ref.bank[j] - Math.max(0, ref.seal[j].t - ref.t0)) + ref.inc;
       ref.t0 = now; ref.seal = [null, null]; ref.rev = [null, null];
       if (g.ended) {
-        if (ev.some((e) => e.e === 'end' && e.why === 'pass')) { ref.passed = true; ref.count = { t: now, sc: [null, null] }; } // both passed (twice in a row, at level 3): the count opens
+        if (ev.some((e) => e.e === 'end' && e.why === 'pass')) { ref.passed = true; ref.count = { t: now, sc: [null, null] }; } // two pseudo passes in a row (level 3; before it, one double pass): the count opens
         else { const mg = E.margin(g.k); return finish(ref, mg > 0 ? 0 : mg < 0 ? 1 : -1, 'rules', mg, now); }
       } else if (ref.cm) {
         const r = E.mateCheck(g, placeOf(ref)); // checkmate (the engine's count, engine/src/mate.rs): the board of the host is Black's
