@@ -9,6 +9,7 @@ import { glicko2, makeAccounts, b64u, RATING, LIVE, PER_IP } from '../worker/src
 import { newRef, step, tick, deadline, present, LATE, ABORT_MS, AWAY_MS, REVEAL_MS, KEEP_MS } from '../worker/src/referee.js';
 import { newAttachment, admits, opened, handle, closed, alarmed, liveOf, LIMITS } from '../worker/src/room.js';
 import SGOW from '../worker/src/engine_gen.js';
+import SGOM from '../worker/src/mate_gen.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ENG = SGOW.createSync(fs.readFileSync(path.join(HERE, '..', 'worker', 'src', 'engine.wasm'))), E = ENG.SGO;
@@ -204,16 +205,20 @@ await test('referee: turns, the clock, a count both agree to', async () => {
   ok(ref.k === 1 && ref.ms[0] === '0c' && ref.ms[1] === '07', 'turn 1 is played');
   ok(ref.bank[0] === 180000 - 2000 + 5000 && ref.bank[1] === 180000 - 4000 + 5000 && ref.t0 === 6000, 'the clocks: time used off, increment on, the next turn from the second reveal: ' + JSON.stringify(ref.bank));
   await pl.turn(6, 8, 9000); await pl.turn(-1, -1, 12000);
-  ok(ref.k === 3 && ref.count && ref.passed && !ref.result, 'both passed: the count opens');
+  ok(ref.k === 3 && !ref.count && !ref.result, 'both passed once: play goes on (rule 6.3, level 3)');
+  await pl.turn(-1, -1, 13000);
+  ok(ref.k === 4 && ref.count && ref.passed && !ref.result, 'both passed on two turns in a row: the count opens');
   ok(deadline(ref) === null, 'no clock runs in a count');
-  pl.P[0].sc = { k: 3, v: 0, d: '', ok: true }; await step(ref, 0, pl.P[0], 20000, E.make(5)); ok(!ref.result, 'one ok is not enough');
-  pl.P[1].sc = { k: 3, v: 0, d: '07', ok: true }; await step(ref, 1, pl.P[1], 21000, E.make(5)); ok(!ref.result, 'different marks are not an agreement');
-  pl.P[0].sc = { k: 3, v: 0, d: '07', ok: true }; await step(ref, 0, pl.P[0], 22000, E.make(5));
+  pl.P[0].sc = { k: 4, v: 0, d: '', ok: true }; await step(ref, 0, pl.P[0], 20000, E.make(5)); ok(!ref.result, 'one ok is not enough');
+  pl.P[1].sc = { k: 4, v: 0, d: '07', ok: true }; await step(ref, 1, pl.P[1], 21000, E.make(5)); ok(!ref.result, 'different marks are not an agreement');
+  pl.P[0].sc = { k: 4, v: 0, d: '07', ok: true }; await step(ref, 0, pl.P[0], 22000, E.make(5));
   ok(ref.result && ref.result.why === 'count' && ref.result.w === 0 && ref.result.margin === 1, 'agreed with the white stone at 7 dead: two black stones against one white: ' + JSON.stringify(ref.result));
+  const old = fresh(); old.cm = 2; const po = players(old); // a game of level 2, from before: one double pass opens the count
+  await po.turn(12, 7, 5000); await po.turn(-1, -1, 8000); ok(old.k === 2 && old.count && old.passed, 'level 2: one double pass opens the count');
 });
 await test('referee: checkmate ends a rated game, by the count (rule 6.4)', async () => {
   const ref = fresh(), pl = players(ref);
-  ok(ref.cm === 2, 'a new rated game has the site\'s rules: checkmate, the clause of 2.2 and the decoherence of 5.5');
+  ok(ref.cm === 3, 'a new rated game has the site\'s rules: checkmate, the clause of 2.2, the decoherence of 5.5, the ending of 6.3');
   const black = [10, 11, 12, 13, 14, 5, 6, 7, 8, 9, 1]; let t = 2000; // Black builds three rows with two eyes, White passes
   for (const m of black) { ok(!ref.result, 'no end before turn ' + (ref.k + 1)); await pl.turn(m, -1, t += 2000); }
   ok(ref.result && ref.result.why === 'mate' && ref.result.w === 0 && ref.result.margin === 5 && ref.k === 11,
@@ -224,13 +229,15 @@ await test('referee: checkmate ends a rated game, by the count (rule 6.4)', asyn
 });
 await test('referee: a count, then play resumes; seals carry the count\'s number', async () => {
   const ref = fresh(), pl = players(ref);
-  await pl.turn(12, 7, 5000); await pl.turn(-1, -1, 8000);
-  pl.P[1].sc = { k: 2, v: 0, d: '', ok: false }; await step(ref, 1, pl.P[1], 9000, E.make(5));
+  await pl.turn(12, 7, 5000); await pl.turn(-1, -1, 7000); await pl.turn(-1, -1, 8000);
+  pl.P[1].sc = { k: 3, v: 0, d: '', ok: false }; await step(ref, 1, pl.P[1], 9000, E.make(5));
   pl.P[0].ep = 1; pl.P[0].sc = null; await step(ref, 0, pl.P[0], 30000, E.make(5));
-  ok(ref.ep === 1 && !ref.count && ref.t0 === 30000 && ref.resumes[0] === 2, 'resumed: the clock restarts');
+  ok(ref.ep === 1 && !ref.count && ref.t0 === 30000 && ref.resumes[0] === 3, 'resumed: the clock restarts');
   await step(ref, 1, pl.P[1], 30500, E.make(5)); ok(ref.ep === 1 && !ref.count, 'the other page still on the old count changes nothing');
-  pl.P[1].ep = 1; pl.P[1].sc = null; await pl.turn(6, 8, 33000);
-  ok(ref.k === 3 && !ref.result, 'a turn after the resumption');
+  pl.P[1].ep = 1; pl.P[1].sc = null; await pl.turn(-1, -1, 33000);
+  ok(ref.k === 4 && !ref.result && !ref.count, 'after the resumption one double pass is not enough again');
+  await pl.turn(6, 8, 34000);
+  ok(ref.k === 5 && !ref.result, 'a turn after the resumption');
 });
 await test('referee: breaking the protocol loses', async () => {
   let ref = fresh(), pl = players(ref); await pl.turn(12, 7, 5000);
@@ -259,7 +266,7 @@ await test('referee: resignation, time, and nothing rated before the first turn'
   ref = fresh(); present(ref, 1, false, 4000); ok(deadline(ref) === 4000 + ABORT_MS && !tick(ref, 4000 + ABORT_MS - 1), 'away before the first turn: an alarm');
   ok(tick(ref, 4000 + ABORT_MS) && ref.result.why === 'abort', 'away for too long before the first turn: aborted');
   ref = fresh(); present(ref, 1, false, 4000); present(ref, 1, true, 9000); ok(!tick(ref, 4000 + ABORT_MS), 'back in time: the game goes on');
-  ref = fresh(); pl = players(ref); await pl.turn(12, 7, 5000); await pl.turn(-1, -1, 8000); ok(ref.count && deadline(ref) === null, 'a count: no clock');
+  ref = fresh(); pl = players(ref); await pl.turn(12, 7, 5000); await pl.turn(-1, -1, 7000); await pl.turn(-1, -1, 8000); ok(ref.count && deadline(ref) === null, 'a count: no clock');
   present(ref, 0, false, 10000); ok(deadline(ref) === 10000 + AWAY_MS && !tick(ref, 10000 + AWAY_MS - 1), 'away from a count: an alarm');
   ok(tick(ref, 10000 + AWAY_MS) && ref.result.why === 'time' && ref.result.w === 1, 'away from a count for too long: lost');
   ok(deadline(ref) === ref.result.at + KEEP_MS, 'a finished game is kept for an hour');
@@ -390,6 +397,26 @@ await test('accounts: the list of games in progress holds no more than LIVE.max;
 });
 
 // ---------- the engine's module, called as a page with a mistake in it would call it ----------
+await test('the pages\' turn (server.js playTurn) plays the site\'s rules of the game\'s level: the decoherence (5.5) from level 2, the ending by two double passes (6.3) at level 3', async () => {
+  const SRV = new Function('SGOM', fs.readFileSync(path.join(HERE, '..', 'src', 'server.js'), 'utf8') + '\nreturn { playTurn: playTurn, placeOf: placeOf };')(SGOM); // (the page has mate.js beside it)
+  const S5 = E.make(5), at = (s) => (s === 'pass' ? -1 : (+s.slice(1) - 1) * 5 + 'ABCDE'.indexOf(s[0])), C3 = at('C3');
+  const turns = [['C3', 'C3'], ['B3', 'E5'], ['D3', 'A5'], ['C2', 'E1'], ['C4', 'pass']]; // (the example of 5.5)
+  for (const cm of [1, 2, 3]) {
+    const g = S5.newGame(), h = S5.newGame();
+    for (const [b, w] of turns) { SRV.playTurn(S5, g, at(b), at(w), SRV.placeOf('D'), cm); S5.turn(h, at(b), at(w), SRV.placeOf('D', cm)); }
+    ok(g.k.join() === h.k.join(), 'level ' + cm + ': the board of the engine at that level');
+    ok(g.k[C3] === (cm >= 2 ? 1 : 3), 'level ' + cm + ': the q-stone C3 ' + (cm >= 2 ? 'turns black' : 'stays a q-stone'));
+  }
+  for (const cm of [2, 3]) {
+    const g = S5.newGame(); SRV.playTurn(S5, g, at('C3'), at('D2'), SRV.placeOf('D'), cm);
+    const r1 = SRV.playTurn(S5, g, -1, -1, SRV.placeOf('D'), cm);
+    if (cm === 2) { ok(r1.reason === 'pass' && g.ended, 'level 2: one double pass ends the game'); continue; }
+    ok(r1.reason === '' && !g.ended && g.passes === 1, 'level 3: one double pass does not');
+    const r2 = SRV.playTurn(S5, g, at('A1'), -1, SRV.placeOf('D'), cm); ok(!g.ended && g.passes === 0, 'a stone between');
+    SRV.playTurn(S5, g, -1, -1, SRV.placeOf('D'), cm); const r3 = SRV.playTurn(S5, g, -1, -1, SRV.placeOf('D'), cm);
+    ok(r2.reason === '' && r3.reason === 'pass' && g.ended, 'level 3: two double passes in a row end it: ' + r3.reason);
+  }
+});
 await test('engine: a call that names no point of the board is refused, and the module goes on answering', async () => {
   const bytes = fs.readFileSync(path.join(HERE, '..', 'worker', 'src', 'engine.wasm'));
   const X = new WebAssembly.Instance(new WebAssembly.Module(bytes), {}).exports, P = [0, 1, 2].map((i) => X.sgo_buf(i));

@@ -1,0 +1,118 @@
+# Checkmate in SGo
+
+Rule 6.4 of the rules of SGo says:
+
+> A player is checkmated when the other player would win even by passing on every turn from now on. The game then
+> ends at once, and the other player wins.
+
+That is: however the checkmated player plays on, alone, he cannot reach the other player's area. This page explains
+how the game tests it, and why the test never calls a false checkmate. The rule numbers below are those of the rules
+sheet in the game (the **Rules** button).
+
+## Terms
+
+**Attacker.** The player who would win by passing on every turn from now on. The count below is made for him.
+
+**Defender.** The other player. He is checkmated when the attacker's count wins.
+
+**Moving alone.** Playing every turn while the other player passes.
+
+**Hole.** A hole of a set of a player's stones is a set of points outside it such that
+
+- it holds empty points and stones of the other player only,
+- at least one of its points is empty, and
+- every neighbor of its points lies in the hole or in the set.
+
+A hole is an eye in a wide sense: it may be large, and it may hold stones of the other player.
+
+**Alive set.** A set of a player's groups is alive when each of its groups has two holes, every point of which is next
+to that group. A q-stone may belong to the set when its neighbors that are q-stones or stones of the player are in the
+set, and it is next to a stone of the set or has two holes, every point of which is next to it.
+
+The other player, moving alone, can never capture a stone of an alive set.
+
+**Zone.** The points outside the attacker's largest alive set fall into zones: two such points are in the same zone
+when a path of such points joins them. A q-stone of the set lies in a zone.
+
+**Inner point** of a zone. A point all of whose neighbors are in the zone.
+
+**Open zone.** A zone the defender could make his own: see step 3 of the count.
+
+**Seki.** Stones of the defender in a zone of the attacker that share a liberty with stones of the attacker there
+that are not in his alive set.
+
+Groups, liberties, q-stones and areas are as in the rules sheet (1.4, 3.1 and 6.2).
+
+## The idea
+
+Suppose the attacker passes from now on, and the defender plays alone for as long as he likes. When he stops, his
+stones that the attacker could capture come off as dead, as at any end of the game (6.1).
+
+The attacker's alive stones can never be captured in this way. They cut the rest of the board into zones. Take one
+zone. Either the defender can make a group there that is alive in its turn, or he cannot.
+
+- If he can, the count gives him the whole zone, the attacker's stones in it included.
+- If he cannot, the stones he has or places there are dead, with two exceptions (step 5), and the zone is the
+  attacker's.
+
+The test plays nothing out to decide this. It tries the best the defender could hope for: the zone full of his
+stones, but for some inner points left empty, his eyes. If no such filling holds an alive stone, no play of the
+defender reaches one. For a group made alive by play would show such a filling: leave its eyes empty and fill the rest
+of the zone.
+
+So the count gives the defender at least what any play of his would. If the attacker's area is still the larger, the
+defender has lost.
+
+## The count
+
+After every turn the game makes the count twice, once with each player as the attacker.
+
+1. **The attacker's stones that stay.** His largest alive set.
+
+2. **The zones.** The points outside that set, joined by paths, as defined above.
+
+3. **Which zones are open.** A zone is open when the defender could fill it with his stones, leaving empty at least
+   two inner points, so that a stone of his there is alive.
+
+   In the filling his stones replace everything in the zone, the attacker's stones and the q-stones too. (Moving alone
+   he can turn a q-stone to the attacker's color, by giving up a group of his next to it (5.2), and then capture it.)
+   The defender need not be able to reach the filling by play: the count errs his way.
+
+   Two kinds of zone count as open without this test:
+
+   - a zone with more than twelve inner points: there not every filling is tried;
+   - a zone that holds a q-stone, or a stone whose group has no liberty. There a stone can be safe without being alive,
+     and the count does not judge it.
+
+4. **Open zones go to the defender**, whole.
+
+5. **Every other zone goes to the attacker.** The defender's stones there come off, and the q-stones next to them
+   take the attacker's color, as in a capture (5.2). Two kinds of his stones stay:
+
+   - stones that the attacker could not capture moving alone;
+   - stones in seki.
+
+6. **The areas** are counted as in 6.2. If the attacker's area is the larger, the defender is checkmated. Equal areas
+   are not enough.
+
+Both players are never checkmated at once.
+
+## Why it never calls a false checkmate
+
+The test is deterministic: a fixed computation on the board, with no playouts, no chance and no judgement. The same
+board always gives the same answer.
+
+It is stricter than the idea. It can miss a checkmate, but it is built never to call a false one. This is proved for
+a board of any size, q-stones included, and the proof is checked by computer, in Lean.
+
+**The theorem.** Let the defender play alone for as long as he likes. Every stone of his that the attacker, playing
+alone, could then never capture lies in a zone that the count gives him. So the count takes from the defender nothing
+that he could keep.
+
+**The areas.** Lean checks these too. When the defender stops, his stones that the attacker could capture come off.
+Then his area is at most the count's, and the attacker's at least the count's. So a checkmate takes no win that he
+could still secure.
+
+**Safe and alive.** A stone can be safe without being alive only where a q-stone, or a group without a liberty,
+blocks a capture. The count gives every zone holding one of these to the defender (step 3). In the other zones play
+is plain Go, sealed off by the attacker's alive stones. There safe and alive are the same; Lean checks this too.

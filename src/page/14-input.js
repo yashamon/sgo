@@ -80,7 +80,8 @@
     var r = $('zen-rules'), a = $('zen-ask');
     r.innerHTML = 'What the rules did<span class="zk"> (' + esc(st.prefs.kRules) + ')</span>'; r.title = 'What the rules did on the last turn (' + st.prefs.kRules + ')';
     a.title = 'Ask the coach about the point you selected (' + st.prefs.kAsk + ')';
-    if (st.game) renderCoach(); fitZen();
+    $('zen-sandbox').title = 'Explore the position in a sandbox (' + st.prefs.kSand + '; the sandbox is not zen mode: Exit sandbox comes back here)';
+    if (st.game) { renderCoach(); renderSandbox(); } fitZen();
   }
   function zenEnter() { var g = st.game; if (st.prefs.zen && !st.zen && g && g.live && !g.auto && !g.ended && !g.scoring && st.rv === null) setZen(true); }
   function wire() {
@@ -114,6 +115,13 @@
       if (c === 'Escape') setZen(false);
       else if (c && c === st.prefs.kRules) { e.preventDefault(); zenRules(); }
       else if (c && c === st.prefs.kAsk && !$('zen-ask').hidden && !$('zen-ask').disabled) { e.preventDefault(); zenRules(false); askCoach(); } // assisted mode: ask the coach
+    });
+    // the key of the sandbox (the options' Sandbox, Alt+B at first), in zen mode or not: into a sandbox at the position on
+    // view, as its buttons do, and out of it again (Exit sandbox). Not while a dialog is open or a field is being typed in.
+    document.addEventListener('keydown', function (e) {
+      var c = comboOf(e), t = e.target; if (!c || c !== st.prefs.kSand || document.querySelector('dialog[open]')) return;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
+      e.preventDefault(); sandboxKey();
     });
     $('zen-exit').addEventListener('click', function () { setZen(false); });
     $('zen-sandbox').addEventListener('click', sandboxFrom); // (the sandbox leaves zen mode; Exit sandbox returns to it)
@@ -210,10 +218,10 @@
     window.addEventListener('keydown', function (e) {
       if (!keycap) return;
       e.preventDefault(); e.stopPropagation();
-      var c = comboOf(e), other = keycap === 'kRules' ? 'kAsk' : 'kRules'; if (!c) return; // a modifier alone: the combination is still being pressed
+      var c = comboOf(e), other = Object.keys(KEYS).filter(function (k) { return k !== keycap && st.prefs[k] === c; })[0]; if (!c) return; // a modifier alone: the combination is still being pressed
       if (c === 'Escape') { keycap = null; capEsc = Date.now(); renderKeys(); return; }
       if (KEY_TAKEN.test(c)) { renderKeys(c + ' already has a use on the board. Press another.'); return; }
-      if (c === st.prefs[other]) { renderKeys(c + ' is the key of “' + KEY_NAMES[other] + '”. Press another.'); return; }
+      if (other) { renderKeys(c + ' is the key of “' + KEY_NAMES[other] + '”. Press another.'); return; }
       st.prefs[keycap] = c; keycap = null; save(); renderKeys(); zenKeys();
     }, true);
     $('optdlg').addEventListener('cancel', function (e) { if (keycap || Date.now() - capEsc < 400) { e.preventDefault(); keycap = null; renderKeys(); } }); // (Esc ends the choice, not the dialog)

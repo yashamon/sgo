@@ -26,9 +26,9 @@
     return [n, a ? n + ' (' + (a.rt && a.rt[size] ? rtShow(a.rt[size][0], a.rt[size][1]) : '1500?') + ')' : n];
   }
   // the turn counts after which play resumed: as the players say (rm), and wherever the record goes on after an ending
-  function watchResumes(rule, size, hist, rm) {
+  function watchResumes(rule, size, hist, rm, cm) {
     setSize(size); var res = rm.slice();
-    for (var n = 0; n < 80; n++) { var r = replay(rule, hist, res, undefined, true); if (r.bad < 0 || !/already ended/.test(r.why || '') || res.indexOf(r.bad) >= 0) break; res.push(r.bad); }
+    for (var n = 0; n < 80; n++) { var r = replay(rule, hist, res, undefined, cm); if (r.bad < 0 || !/already ended/.test(r.why || '') || res.indexOf(r.bad) >= 0) break; res.push(r.bad); }
     return res;
   }
   function watchSync() {
@@ -42,7 +42,7 @@
     if (G && w.hp) { w.gp = G.presence; w.gs = G.st || {}; w.gby = G.by || w.gby; w.gn = watchWho(G, w.hp.size); }
     w.here = [!!H, !!G];
     if (!w.hp || !w.gp) { renderOnline(); return; } // not both heard yet
-    var hp = w.hp, gp = w.gp, rule = hp.rule, size = hp.size;
+    var hp = w.hp, gp = w.gp, rule = hp.rule, size = hp.size, cm = hp.cm === 2 || hp.cm === 3 ? hp.cm : 1; // (the level of the site's rules the game is played with)
     w.short = ref ? [ref.name[0], ref.name[1]] : [w.hn[0], w.gn[0]];
     w.names = ref ? [ref.name[0] + ' (' + rtShow(ref.rt[0][0], ref.rt[0][1]) + ')', ref.name[1] + ' (' + rtShow(ref.rt[1][0], ref.rt[1][1]) + ')'] : [w.hn[1], w.gn[1]];
     var K = Math.min(hp.ms.length, gp.ms.length) >> 1, hist = [], i;
@@ -50,14 +50,14 @@
     var rm = (Array.isArray(hp.rm) ? hp.rm : Array.isArray(gp.rm) ? gp.rm : []).filter(function (x) { return Number.isInteger(x) && x >= 0 && x <= K; });
     // the board: the game on view with the new turns added, or built from the record
     var g = st.game && st.game.watch === w ? st.game : null, added = null;
-    var keep = !!g && g.rule === rule && g.size === size && g.history.length <= K && g.history.every(function (t, u) { return t[0] === hist[u][0] && t[1] === hist[u][1]; });
+    var keep = !!g && g.rule === rule && g.size === size && g.cm === cm && g.history.length <= K && g.history.every(function (t, u) { return t[0] === hist[u][0] && t[1] === hist[u][1]; });
     if (keep) {
       for (var u = g.history.length; u < K; u++) {
         var t = hist[u], bad = false;
-        if (g.h.ended) { if (g.resumes.indexOf(u) < 0) g.resumes.push(u); g.h.ended = false; g.h.streak = 0; } // the record goes on: play had resumed
+        if (g.h.ended) { if (g.resumes.indexOf(u) < 0) g.resumes.push(u); g.h.ended = false; g.h.streak = 0; g.h.passes = 0; } // the record goes on: play had resumed
         for (var j = 0; j < 2; j++) if (t[j] !== -1 && !(t[j] >= 0 && t[j] < N && g.h.k[t[j]] === 0)) bad = true;
         if (bad) { keep = false; break; }
-        var rec = playTurn(S, g.h, t[0], t[1], placeOf(rule), true);
+        var rec = playTurn(S, g.h, t[0], t[1], placeOf(rule), cm);
         rec.after = { k: Array.from(g.h.k), s: Array.from(g.h.s), next: g.h.next, ended: g.h.ended };
         g.history.push([t[0], t[1]]); g.records.push(rec); g.view = rec.after;
         added = added === null ? rec : false; // a single new turn is shown landing
@@ -65,8 +65,8 @@
     }
     if (!keep) {
       var rv = g && st.rv !== null ? Math.min(st.rv, K) : null;
-      g = makeGame(rule, 'online', S.B, hist, true, size, { resumes: watchResumes(rule, size, hist, rm) });
-      if (!g) { g = makeGame(rule, 'online', S.B, [], true, size); w.msg = 'this game cannot be shown: its record does not replay'; }
+      g = makeGame(rule, 'online', S.B, hist, true, size, { resumes: watchResumes(rule, size, hist, rm, cm), cm: cm });
+      if (!g) { g = makeGame(rule, 'online', S.B, [], true, size, { cm: cm }); w.msg = 'this game cannot be shown: its record does not replay'; }
       else w.msg = '';
       g.online = true; g.watch = w; g.agent = { id: 'online', kind: 'human', name: '' };
       send({ type: 'stop' }); st.game = g; resetTurn(); st.rv = rv; $('record').hidden = true; added = null; w.built = true;
@@ -75,7 +75,7 @@
     K = g.history.length;
     var lastWhy = K ? g.records[K - 1].reason : '';
     if (g.h.ended && lastWhy === 'pass' && rm.indexOf(K) >= 0) { // play resumed after the two passes
-      g.h.ended = false; g.h.streak = 0; g.view = { k: g.view.k, s: g.view.s, next: g.view.next, ended: false }; if (g.resumes.indexOf(K) < 0) g.resumes.push(K);
+      g.h.ended = false; g.h.streak = 0; g.h.passes = 0; g.view = { k: g.view.k, s: g.view.s, next: g.view.next, ended: false }; if (g.resumes.indexOf(K) < 0) g.resumes.push(K);
     }
     // the turn in hand: who has sealed; the count, if one is on (the newer marking stands, the host's on a tie)
     var ep = Math.max(hp.ep || 0, gp.ep || 0), cur = function (p) { return (p.ep || 0) === ep; };
@@ -160,7 +160,7 @@
   }
   function watchScore(g) { // the count's box: the marking and who agrees to it
     var sc = g.scoring, a = areaWith(g.view.k, sc.dead), b = watchSide(g, S.B), wn = watchSide(g, S.W);
-    $('sc-head').textContent = 'Counting · ' + (sc.from === 'pass' ? 'both passed' : 'a player offered to end the game');
+    $('sc-head').textContent = 'Counting · ' + (sc.from === 'pass' ? (g.cm >= 3 ? 'both passed twice' : 'both passed') : 'a player offered to end the game');
     $('sc-body').innerHTML = '<p>The players mark the dead stones. Dead stones come off, and their points count for the side around them.</p>' +
       '<p><b>Black ' + a.b + ' : White ' + a.w + '</b> · ' + leadText(a.b - a.w) + '</p>' +
       '<p class="sub">' + esc(sc.ok && sc.oppOk ? 'Both agree.' : sc.ok ? b + ' agrees to this marking.' : sc.oppOk ? wn + ' agrees to this marking.' : 'Neither has agreed yet. They may also resume play.') + '</p>';

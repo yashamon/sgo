@@ -9,7 +9,7 @@
       if (e.e === 'conflict') {
         var at = coordN(e.i, n);
         if (e.why === 'trap') out.push({ r: '2.2a', t: 'Both played ' + at + '. A black or a white stone there would take the last liberty of a group of the other color, so a q-stone is placed.' });
-        else if (e.why === 'clause') out.push({ r: '2.2', t: 'Both played ' + at + '. A ' + CL[3 - e.k] + ' stone there would be a suicide, capturing nothing; a ' + CL[e.k] + ' stone would not. By the site’s suicide clause, a ' + CL[e.k] + ' stone is placed.' });
+        else if (e.why === 'clause') out.push({ r: '2.2', t: 'Both played ' + at + '. A ' + CL[3 - e.k] + ' stone there would be a suicide, capturing nothing; a ' + CL[e.k] + ' stone would not. By the suicide clause, a ' + CL[e.k] + ' stone is placed.' });
         else if (e.why === 'one') out.push({ r: '2.2b', t: 'Both played ' + at + '. It is next to ' + CL[e.k] + ' stones, and to no ' + CL[3 - e.k] + ' stone or q-stone, so a ' + CL[e.k] + ' stone is placed.' });
         else out.push({ r: '2.2c', t: 'Both played ' + at + '. It is next to ' + (e.why === 'q' ? 'a q-stone' : e.why === 'both' ? 'stones of both colors' : 'no stone') + ', so a q-stone is placed.' });
       } else if (e.e === 'cap') {
@@ -53,7 +53,7 @@
     { k: 'trappedon', f: 'trapped on (?:this turn|turn t|the same turn)', at: 'r-3.2', d: 'Trapped, where t is the largest stamp among the stones of the group or q-group and the stones of any kind next to it.' },
     { k: 'trapped', f: 'trapped', at: 'r-3.1', d: 'A group or q-group with no liberty is trapped, and so is each of its stones.' },
     { k: 'trapconf', f: 'trapping conflicts?', at: 'r-2.2a', d: 'A conflict at a point where a black stone would take the last liberty of a white group, or a white stone the last liberty of a black group. It gives a q-stone.' },
-    { k: 'conflict', f: 'conflicts?', at: 'r-2.2', d: 'Both players choose the same point. One stone is placed there; its kind is decided by the site’s suicide clause, then 2.2a, 2.2b, 2.2c.' },
+    { k: 'conflict', f: 'conflicts?', at: 'r-2.2', d: 'Both players choose the same point. One stone is placed there; its kind is decided by the suicide clause, then 2.2a, 2.2b, 2.2c.' },
     { k: 'suicap', f: 'suicidal capture', at: 'r-4.5b', d: 'A capture by 4.5b. As in Go, a stone placed where it has no liberty captures this way: it is trapped on this turn too, and its group holds a stone of this turn.' },
     { k: 'suicide', f: 'suicides?', at: 'r-4.5a', d: 'A stone that would take the last liberty of no group of the other color, while its own group, with it, would have no liberty. It may be played; 4.3 then captures its group, unless a stone next to it blocks the capture.' },
     { k: 'qgroup', f: 'q-groups?', at: 'r-3.1', d: 'q-stones joined by a path of neighboring q-stones.' },
@@ -67,15 +67,15 @@
     { k: 'thisturn', f: 'this turn', at: 'r-4', d: 'The turn being resolved. Later stages read it as earlier turns (5.4).' },
     { k: 'region', f: 'regions?', at: 'r-6.2', d: 'Empty points joined by a path of neighboring empty points. A region counts for Black when it is next to a black stone and to no white stone.' },
     { k: 'area', f: 'areas?', at: 'r-6.2', d: 'A player’s stones plus the points of the regions that count for him. The larger area wins.' },
-    { k: 'alone', f: 'moves alone|moving alone|plays? alone|playing alone', at: 'r-6.4c', d: 'Playing every turn while the other player passes.' },
-    { k: 'hole', f: 'holes?', at: 'r-6.4c', d: 'A set of points outside a set of a player’s stones, holding empty points and the other player’s stones only, at least one point empty, all of whose neighbors lie in the hole or in the set.' },
-    { k: 'alive', f: 'alive', at: 'r-6.4c', d: 'A set of a player’s groups is alive when each of its groups has two holes, every point of which is next to that group (q-stones may belong to it, as 6.4c says). The other player, moving alone, can never capture it.' },
-    { k: 'openzone', f: 'open zones?', at: 'r-6.4d', d: 'In a checkmate count: a zone the defender could fill with his stones, leaving empty at least two points all of whose neighbors are in the zone, so that a stone of his there is alive. It goes to the defender, whole.' },
-    { k: 'zone', f: 'zones?', at: 'r-6.4d', d: 'In a checkmate count: the points outside the stones of the attacker’s largest alive set, joined by paths of such points.' },
-    { k: 'seki', f: 'seki', at: 'r-6.4d', d: 'In a checkmate count: the defender’s stones in a zone of the attacker, sharing a liberty with stones of the attacker there that are not in his alive set. They stay.' },
-    { k: 'attacker', f: 'attackers?', at: 'r-6.4', d: 'In a checkmate: the player who would win even by passing on every turn from now on. The count (6.4d) is made for him.' },
+    { k: 'alone', f: 'moves alone|moving alone|plays? alone|playing alone', at: 'r-6.4', d: 'Playing every turn while the other player passes.' },
+    { k: 'hole', f: 'holes?', at: 'r-6.4', d: 'A set of points outside a set of a player’s stones, holding empty points and the other player’s stones only, at least one point empty, all of whose neighbors lie in the hole or in the set.' },
+    { k: 'alive', f: 'alive', at: 'r-6.4', d: 'A set of a player’s groups is alive when each of its groups has two holes, every point of which is next to that group (q-stones may belong to it, as 6.4c says). The other player, moving alone, can never capture it.' },
+    { k: 'openzone', f: 'open zones?', at: 'r-6.4', d: 'In a checkmate count: a zone the defender could fill with his stones, leaving empty at least two points all of whose neighbors are in the zone, so that a stone of his there is alive. It goes to the defender, whole.' },
+    { k: 'zone', f: 'zones?', at: 'r-6.4', d: 'In a checkmate count: the points outside the stones of the attacker’s largest alive set, joined by paths of such points.' },
+    { k: 'seki', f: 'seki', at: 'r-6.4', d: 'In a checkmate count: the defender’s stones in a zone of the attacker, sharing a liberty with stones of the attacker there that are not in his alive set. They stay.' },
+    { k: 'attacker', f: 'attackers?', at: 'r-6.4', d: 'In a checkmate: the player who would win even by passing on every turn from now on. The checkmate count is made for him.' },
     { k: 'defender', f: 'defenders?', at: 'r-6.4', d: 'In a checkmate: the other player, who is checkmated when the attacker’s count wins.' },
-    { k: 'checkmate', f: 'checkmated|checkmates|checkmate', at: 'r-6.4', d: 'A player is checkmated when the other player would win even by passing on every turn from now on. The site tests it after every turn by a fixed count (6.4d); the game ends at once.' }
+    { k: 'checkmate', f: 'checkmated|checkmates|checkmate', at: 'r-6.4', d: 'A player is checkmated when the other player would win even by passing on every turn from now on. It is tested after every turn by a fixed count; the game ends at once.' }
   ];
   var GLOSS_BY = {}, GLOSS_RE = null;
   GLOSS.forEach(function (g) { GLOSS_BY[g.k] = g; g.re = new RegExp('^(?:' + g.f + ')$', 'i'); });
@@ -120,6 +120,12 @@
     if (st.zen && st.animating) { el.hidden = !st.zenRules; return; } // (in zen mode the banner is shown when asked for: it keeps what it says while a turn lands)
     var lines = rec && !st.animating ? firedLines(rec.fired, g.size, rec.after) : [];
     if (rec && rec.mate && !st.animating) lines.push({ r: '6.4', t: mateLine(rec.mate) });
+    if (rec && !st.animating && rec.m0 < 0 && rec.m1 < 0) { // both passed: what follows on this site (6.3)
+      lines = lines.filter(function (l) { return !/^Game over: both passed/.test(l.t); });
+      if (g.self) lines.push({ r: '6.3', t: 'Both passed. In the sandbox play goes on: End game opens the count.' });
+      else if (rec.reason === 'pass') lines.push({ r: '6.3', t: 'Both passed' + (g.cm >= 3 ? ' on two turns in a row' : '') + ': the count opens.' });
+      else if (!rec.reason && g.cm >= 3) lines.push({ r: '6.3', t: 'Both passed. Play goes on: if both pass on the next turn too, the count opens.' });
+    }
     el.hidden = st.zen ? !st.zenRules : (!lines.length || !st.prefs.banner);
     if (lines.length) { $('fired-head').textContent = 'Turn ' + rec.t + ' · what the rules did'; $('fired-list').innerHTML = firedHtml(lines); }
     else if (st.zen) { $('fired-head').textContent = rec ? 'Turn ' + rec.t + ' · what the rules did' : 'What the rules did'; $('fired-list').innerHTML = '<li>' + (rec ? 'The stones were placed. No other rule acted.' : 'No turn has been played yet.') + '</li>'; }

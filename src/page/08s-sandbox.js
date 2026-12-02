@@ -39,7 +39,7 @@
     g.ended = r.h.ended; g.reason = r.recs.length ? r.recs[r.recs.length - 1].reason : ''; g.scoring = null; g.agreed = null; g.mate = r.recs.length && r.recs[r.recs.length - 1].mate || null;
     if (g.ana) Object.keys(g.ana).forEach(function (j) { if (+j > k) delete g.ana[j]; });
     resetTurn(); ana.side = 0; st.rv = null;
-    if (g.ended && g.reason === 'pass') { g.ended = false; enterScoring('pass'); } // (back to a double pass that was not resumed: its count)
+    if (g.ended && g.reason === 'pass') sandboxPassOn(g); // (back to a double pass that was not resumed: play goes on after it)
     save(); render();
   }
   function sandboxUndo() {
@@ -57,6 +57,12 @@
     st.sel = -1; ana.side = 0;
     applyTurn(g, rec);
   }
+  // in a sandbox both passing opens no count (End game does): play goes on after the turn, as after a count resumed
+  function sandboxPassOn(g) {
+    var k = g.history.length; g.resumes = g.resumes || []; if (g.resumes.indexOf(k) < 0) g.resumes.push(k);
+    g.ended = false; g.view = { k: g.view.k, s: g.view.s, next: g.view.next, ended: false };
+    if (g.h) { g.h.ended = false; g.h.streak = 0; g.h.passes = 0; }
+  }
   // a turn played in the sandbox: the turn taken back next is followed when it is the same, else the turns taken back are dropped
   function sandboxPlayed(g, t) {
     var r = g.redo; if (!r || !r.length) return;
@@ -70,13 +76,14 @@
   function renderSandbox() {
     var g = st.game, bar = $('sandbar'), on = !!g && g.self && g.live; bar.hidden = !on; document.body.classList.toggle('drawing', on); // (a drag on a touch screen draws, it does not scroll)
     var sb = $('rp-sandbox'), over = overOK(g); sb.hidden = !(sandboxOK(g) || over); $('zen-sandbox').hidden = sb.hidden;
-    if (!sb.hidden) sb.title = over ? 'Explore the position on view: you play both sides, with undo. ' + (g.online && !g.watch && g.live && !g.ended ? 'The game goes on meanwhile: exit the sandbox to make your move.' : 'Exit sandbox then returns to ' + (g.puzzle ? 'the puzzle.' : 'the game.'))
-      : 'Explore the position on view: you play both sides, with undo. Resume then continues the game against ' + g.agent.id + ' from there.';
+    var kb = ' (' + st.prefs.kSand + ')';
+    if (!sb.hidden) sb.title = (over ? 'Explore the position on view: you play both sides, with undo. ' + (g.online && !g.watch && g.live && !g.ended ? 'The game goes on meanwhile: exit the sandbox to make your move.' : 'Exit sandbox then returns to ' + (g.puzzle ? 'the puzzle.' : 'the game.'))
+      : 'Explore the position on view: you play both sides, with undo. Resume then continues the game against ' + g.agent.id + ' from there.') + kb;
     if (!on) return;
     var r = st.real, bk = $('sb-back');
     $('sb-label').textContent = r ? overLabel(r) : g.from ? 'Sandbox · from your game against ' + g.from.opp + (g.from.t ? ', after turn ' + g.from.t : '') : g.init ? 'Sandbox · from a set position' : 'Sandbox';
     bk.hidden = !(r || (g.from && g.from.back));
-    bk.title = r ? 'Back to ' + (r.kind === 'puzzle' ? 'the puzzle' : 'the game') + ', as it stands now' : 'Back to your game against ' + (g.from ? g.from.opp : '') + ', as it was';
+    bk.title = (r ? 'Back to ' + (r.kind === 'puzzle' ? 'the puzzle' : 'the game') + ', as it stands now' : 'Back to your game against ' + (g.from ? g.from.opp : '') + ', as it was') + kb;
     $('sb-undo').disabled = !undoOK(g); $('sb-redo').disabled = !redoOK(g);
     var rs = $('sb-resume'); rs.hidden = !!g.init || !!r; rs.disabled = !resumeOK(g);
     rs.textContent = (g.from ? 'Resume against ' : 'Play against ') + resumeOpp(g);
@@ -121,7 +128,7 @@
     var sb = makeGame(g.rule, 'self', S.B, g.history.slice(0, k).concat(extra || []), true, g.size, { init: g.init, resumes: res, cm: g.cm });
     if (!sb) return null;
     sb.self = true; sb.over = true; sb.auto = true; sb.agent = { id: 'self', kind: 'self', elo: null };
-    if (sb.ended && !extra) { sb.ended = false; sb.h.ended = false; sb.h.streak = 0; sb.view = { k: sb.view.k, s: sb.view.s, next: sb.view.next, ended: false }; }
+    if (sb.ended && !extra) { sb.ended = false; sb.h.ended = false; sb.h.streak = 0; sb.h.passes = 0; sb.view = { k: sb.view.k, s: sb.view.s, next: sb.view.next, ended: false }; }
     st.real = { ctx: ctxSave(), sb: sb, t: k, note: note || '', news: '', zen: st.zen, kind: g.puzzle ? 'puzzle' : g.watch ? 'watch' : g.online && g.live ? 'online' : 'record' };
     st.game = sb; resetTurn(); st.rv = null; ana.side = 0; $('record').hidden = true;
     render(); return sb;
@@ -130,6 +137,11 @@
     var r = st.real; if (!r) return;
     if (st.game === r.sb) ctxLoad(r.ctx); // (inside withReal the game underneath is on view already)
     st.real = null; st.anim++; st.animating = false;
+  }
+  function sandboxKey() { // the options' key of the sandbox: out of the sandbox when Exit sandbox is offered, else into one
+    var g = st.game; if (!g || st.animating) return;
+    if (st.real || (g.self && g.live && g.from && g.from.back)) sandboxLeave();
+    else if (sandboxOK(g) || overOK(g)) sandboxFrom();
   }
   function sandboxLeave() { // Back: the game as it stands now
     var g = st.game;

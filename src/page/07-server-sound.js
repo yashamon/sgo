@@ -86,7 +86,8 @@
   function applyTurn(g, rec) {
     g.history.push([rec.m0, rec.m1]); g.records.push(rec); g.view = rec.after; g.ended = rec.after.ended; g.reason = rec.reason; if (rec.mate) g.mate = rec.mate;
     if (g.clk) { if (g.clk.ts) clockTurn(g.clk); else clockStart(g.clk); if (g.ended && rec.reason !== 'pass') clockHold(g.clk); } // against a bot the first turn is not timed
-    if (g.ended && g.live && rec.reason === 'pass') { g.ended = false; enterScoring('pass'); } // both passed: the count, not the end
+    if (g.ended && g.live && rec.reason === 'pass') { if (g.self) sandboxPassOn(g); else { g.ended = false; enterScoring('pass'); } } // both passed: the count, not the end (in a sandbox, play goes on)
+    else if (!g.ended && g.live && !g.self && !g.watch && rec.m0 < 0 && rec.m1 < 0 && g.cm >= 3) toast('Both passed. If both pass again on the next turn, the count opens.'); // (6.3)
     st.committed = null; st.aiReady = false; st.aiFrac = 0; st.sel = -1; st.askLeft = ASK_MAX; st.coach = null;
     if (g.live) attention(g.ended ? 'Game over' : 'Your turn');
     save(); persist(g);

@@ -14,7 +14,7 @@
       var rec = playTurn(S, h, t[0], t[1], place, cm);
       rec.after = { k: Array.from(h.k), s: Array.from(h.s), next: h.next, ended: h.ended };
       recs.push(rec);
-      if (resumes && resumes.indexOf(u + 1) >= 0) { h.ended = false; h.streak = 0; } // play resumed after this turn
+      if (resumes && resumes.indexOf(u + 1) >= 0) { h.ended = false; h.streak = 0; h.passes = 0; } // play resumed after this turn
     }
     return { recs: recs, h: h, bad: -1 };
   }
@@ -50,7 +50,7 @@
     var ck = ex && ex.clock, c0 = ck ? newClock(ck.key, false) : null; // the user's clock: it starts when the first turn here is played
     if (c0 && !st.game.ended) { if (typeof ck.my === 'number' && ck.my > 0) c0.my = ck.my; st.game.clk = c0; }
     sendNew();
-    var g0 = st.game; if (g0.ended && g0.reason === 'pass' && !g0.agreed) { g0.ended = false; enterScoring('pass'); } // saved during a count
+    var g0 = st.game; if (g0.ended && g0.reason === 'pass' && !g0.agreed) { if (g0.self) sandboxPassOn(g0); else { g0.ended = false; enterScoring('pass'); } } // saved during a count (a sandbox: play goes on)
     save(); render();
   }
   function openRecord(rule, oppId, userColor, history, k, sid, size, label, ex) { // a loaded record, to step through; not played until "Play from here"

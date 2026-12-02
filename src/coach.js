@@ -21,7 +21,7 @@ function countMoves(S, k, c) {
 }
 async function netJudge(S, net, g0, place, rng, opt) {
   var N = S.N, NA = N + 1, h = S.copyGame(g0), sims = opt.sims || 32, turns = 0;
-  h.ended = h.next > S.CAP; h.streak = 0;
+  h.ended = h.next > S.CAP; h.streak = 0; h.passes = 0;
   while (!h.ended) {
     var cand = [countMoves(S, h.k, S.B), countMoves(S, h.k, S.W)], mv = [-1, -1];
     if (cand[0].length || cand[1].length) {
@@ -52,7 +52,7 @@ async function netJudge(S, net, g0, place, rng, opt) {
 // evaluate(x, k) -> Promise of { logits, value } for k positions.
 async function policyJudge(S, ZS, evaluate, g0, place, rng, n) {
   var N = S.N, NA = N + 1, F = ZS.NF * N, games = [], own = new Float32Array(N), j;
-  for (j = 0; j < n; j++) { var h0 = S.copyGame(g0); h0.ended = h0.next > S.CAP; h0.streak = 0; games.push(h0); }
+  for (j = 0; j < n; j++) { var h0 = S.copyGame(g0); h0.ended = h0.next > S.CAP; h0.streak = 0; h0.passes = 0; games.push(h0); }
   for (;;) {
     var live = games.filter(function (h) { return !h.ended; }); if (!live.length) break;
     var xs = new Float32Array(live.length * F); live.forEach(function (h, i) { ZS.features(S, h, xs, i * F); });
@@ -177,7 +177,7 @@ function makeCoach(post) {
       var own2 = null, nP = msg.n || 48, nS = msg.k || 2, sum = null;
       Promise.resolve(Z.ready).then(function () {
         var g = S.newGame(), rs = msg.resumes || [], rng = new S.Rng(msg.seed >>> 0), last = 0;
-        (msg.history || []).forEach(function (t, u) { S.turn(g, t[0], t[1], msg.place); if (rs.indexOf(u + 1) >= 0) { g.ended = false; g.streak = 0; } });
+        (msg.history || []).forEach(function (t, u) { S.turn(g, t[0], t[1], msg.place); if (rs.indexOf(u + 1) >= 0) { g.ended = false; g.streak = 0; g.passes = 0; } });
         post({ type: 'judging', req: msg.req, turns: 0 });
         var pt = 0;
         return policyJudge(S, ZS, function (x, k) { post({ type: 'judging', req: msg.req, turns: ++pt }); return evaluate(x, k); }, g, msg.place, new S.Rng((msg.seed ^ 0x5bd1e995) >>> 0), nP).then(function (o2) { own2 = o2;

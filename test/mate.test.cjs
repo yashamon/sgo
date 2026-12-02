@@ -19,18 +19,18 @@ module.exports = {
     ok(terr === 10, 'the two rows above are marked White\'s: ' + terr);
     ok(!(await p.locator('#pass').isEnabled()) || /Game over/.test(await msg(p)), 'no more moves');
     const rec = await record(p);
-    has(rec, /^SGo 5x5, with checkmate and decoherence\./, 'the record names the rules'); has(rec, /\nResult: B\+5, checkmate by Black\.$/, 'and the result');
+    has(rec, /^SGo 5x5, with checkmate, decoherence and two double passes to end\./, 'the record names the rules'); has(rec, /\nResult: B\+5, checkmate by Black\.$/, 'and the result');
     // the record comes back, ended the same way; without the rule's name the same turns are a game that goes on
     await p.locator('#loadbtn').click(); await p.locator('#loadtext').fill(rec); await p.locator('#loadgo').click();
     await until(async () => /Loaded record/.test(await msg(p)), 'the record loaded');
     has(await msg(p), /after turn 11 of 11/, 'all its turns, on view at the end');
     has(await p.locator('#fired-list').innerText(), /Checkmate/, 'its last turn is the checkmate');
-    await p.locator('#loadbtn').click(); await p.locator('#loadtext').fill(rec.replace(', with checkmate and decoherence', '')); await p.locator('#loadgo').click();
+    await p.locator('#loadbtn').click(); await p.locator('#loadtext').fill(rec.replace(', with checkmate, decoherence and two double passes to end', '')); await p.locator('#loadgo').click();
     await until(async () => /Loaded record/.test(await msg(p)), 'the record without the rule loaded');
     ok(!(await p.locator('#fired').isVisible()) || !/Checkmate/.test(await p.locator('#fired-list').innerText()), 'an old record: no checkmate in the banner');
     ok(!/checkmate/.test(await msg(p)) && !/15 : 10/.test(await p.locator('#score').innerText()), 'nor in the message or the area: ' + (await p.locator('#score').innerText()));
   },
-  'the suicide clause (rule 2.2, the site\'s): both choose White\'s last eye; Black\'s stone is placed and captures': async (t) => {
+  'the suicide clause (rule 2.2): both choose White\'s last eye; Black\'s stone is placed and captures': async (t) => {
     const p = await open(t); await sandbox(p, 5);
     async function turn(b, w) { const r = await rows(p); await click(p, pt(5, b)); if (w === 'pass') await p.locator('#pass').click(); else await click(p, pt(5, w)); await until(async () => (await rows(p)) === r + 1, 'the turn ' + b + ' ' + w); }
     await turn('A3', 'A2'); await turn('B3', 'B2'); await turn('C2', 'B1'); await turn('C1', 'pass');
@@ -39,7 +39,7 @@ module.exports = {
     ok(b[pt(5, 'A1')] === '1' && !(pt(5, 'A2') in b) && !(pt(5, 'B2') in b) && !(pt(5, 'B1') in b), 'a black stone on A1, White\'s three stones captured: ' + JSON.stringify(b));
     has(await p.locator('#fired-list').innerText(), /2\.2[\s\S]*Both played A1\. A white stone there would be a suicide[\s\S]*suicide clause, a black stone is placed/, 'the banner names the clause');
     const rec = await record(p);
-    await p.locator('#loadbtn').click(); await p.locator('#loadtext').fill(rec.replace(', with checkmate and decoherence', '')); await p.locator('#loadgo').click();
+    await p.locator('#loadbtn').click(); await p.locator('#loadtext').fill(rec.replace(', with checkmate, decoherence and two double passes to end', '')); await p.locator('#loadgo').click();
     await until(async () => /Loaded record/.test(await msg(p)), 'the record without the site\'s rules');
     ok((await board(p)).occ[pt(5, 'A1')] === '3', 'by the paper\'s rules the same turn gives a q-stone (2.2a)');
   },
@@ -90,9 +90,9 @@ module.exports = {
     await until(async () => /play it again/.test(await ex.locator('.exmove').innerText()), 'the turn has played', 5000);
     has(await ex.locator('.fired-list').innerText(), /^4\.3\s+White (A1|A2|B1) (A1|A2|B1) (A1|A2|B1) captured: trapped on this turn/, 'one group of three, captured by 4.3');
   },
-  'the rules sheet: 5.5\'s example: the q-stone walled in by black stones that have liberties turns black (the site\'s decoherence)': async (t) => {
+  'the rules sheet: 5.5\'s example: the q-stone walled in by black stones that have liberties turns black (decoherence)': async (t) => {
     const p = await open(t); await p.locator('#rules-open').click(); await until(async () => p.locator('#r-5\\.5').isVisible(), 'the rules sheet');
-    has(await p.locator('#r-5\\.5').innerText(), /^5\.5\s*Decoherence\. This rule is the site’s; the paper does not have it\./, 'the rule says it is the site\'s');
+    has(await p.locator('#r-5\\.5').innerText(), /^5\.5\s*Decoherence\. At the end of the turn, take a trapped q-group\./, 'the rule opens with what it does');
     const ex = p.locator('.ex[data-ex="e55"]'); await ex.locator('.exboard').scrollIntoViewIfNeeded();
     has(await ex.locator('.exmove').innerText(), /Turn 5: Black C4, White pass/, 'the move');
     await ex.locator('.exboard').click(); await until(async () => p.locator('#exzoom').isVisible(), 'enlarged');
@@ -106,9 +106,8 @@ module.exports = {
     await p.locator('#fired-list button.rn[data-rule="6.4"]').click();
     await until(async () => p.locator('#r-6\\.4').isVisible(), 'the rules sheet at 6.4');
     has(await p.locator('#r-6\\.4').innerText(), /^6\.4\s*Checkmate\. A player is checkmated when the other player would win even by passing on every turn from now on\./, 'the rule opens with the idea');
-    has(await p.locator('#r-6\\.4a').innerText(), /^6\.4a\s*The idea in more detail\./, 'then the idea in more detail');
-    has(await p.locator('#r-6\\.4b').innerText(), /^6\.4b\s*The test\. It is deterministic[\s\S]*q-stones included\. The proof is checked by computer, in Lean/, 'then the test: deterministic, and what Lean proves');
-    has(await p.locator('#r-6\\.4c').innerText(), /^6\.4c\s*Alive\./, 'alive sets'); has(await p.locator('#r-6\\.4d').innerText(), /^6\.4d\s*The count, with a player as the attacker\./, 'and the count');
-    ok(await p.locator('#r-6\\.4a .gl[data-gl="attacker"]').count() >= 1 && (await p.locator('#r-6\\.4 .gl[data-gl="attacker"]').count()) === 0, 'attacker: defined in 6.4, linked in 6.4a');
+    ok((await p.locator('#r-6\\.4 a[href="https://github.com/yashamon/sgo/blob/main/docs/checkmate.md"]').count()) === 1, 'the count and its proof: a link to docs/checkmate.md');
+    ok((await p.locator('#r-6\\.4a, #r-6\\.4b, #r-6\\.4c, #r-6\\.4d').count()) === 0, 'not in the sheet');
+    ok((await p.locator('#fired-list .gl[data-gl="openzone"]').count()) >= 1 && (await p.locator('#fired-list .gl[data-gl="alive"]').count()) >= 1, 'the banner\'s terms of the count keep their definitions');
   }
 };

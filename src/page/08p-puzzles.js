@@ -19,7 +19,7 @@
     var r = -1, place = SGOPS.PLACE, P = z.P; // the site's rules, without checkmate
     if (P.forced) { z.zs = z.zs || SGOPS.setup(S, P, SGOL); r = SGOPS.reply(S, z.zs, g.h, m, P.moves - z.used); place = SGOPS.PLACE; } // White's best answer
     var rec = playTurn(S, g.h, m, r, place);
-    g.h.ended = false; g.h.streak = 0; // a puzzle ends by its own count of moves: the engine's endings do not apply
+    g.h.ended = false; g.h.streak = 0; g.h.passes = 0; // a puzzle ends by its own count of moves: the engine's endings do not apply
     rec.reason = ''; rec.after = { k: Array.from(g.h.k), s: Array.from(g.h.s), next: g.h.next, ended: false };
     z.used++;
     applyTurn(g, rec);

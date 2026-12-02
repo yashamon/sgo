@@ -9,7 +9,7 @@
     try { localStorage.removeItem('sgo-arena-allrules'); } catch (e) {} // the old flag of rules A and B
     if (SIZES.indexOf(st.prefs.size) < 0) st.prefs.size = 9;
     Object.keys(KEYS).forEach(function (k) { var v = st.prefs[k]; if (typeof v !== 'string' || !v || v.length > 40) st.prefs[k] = KEYS[k]; });
-    if (st.prefs.kRules === st.prefs.kAsk) { st.prefs.kRules = KEYS.kRules; st.prefs.kAsk = KEYS.kAsk; }
+    var kv = Object.keys(KEYS).map(function (k) { return st.prefs[k]; }); if (kv.some(function (v, i) { return kv.indexOf(v) !== i; })) Object.keys(KEYS).forEach(function (k) { st.prefs[k] = KEYS[k]; }); // (two actions on one key: the defaults)
     st.prefs.color = 'black';
     if (CLOCKS.indexOf(st.prefs.clock) < 0) st.prefs.clock = 'none';
     if (!st.prefs.puz || typeof st.prefs.puz !== 'object' || Array.isArray(st.prefs.puz)) st.prefs.puz = {}; // the puzzles solved, by their names
@@ -22,7 +22,7 @@
     try { if (c && c.rule === 'D' && Array.isArray(c.history) && c.history.length && (c.userColor === 1 || c.userColor === 2)) {
       var cs = SIZES.indexOf(c.size) >= 0 ? c.size : 9, csid = typeof c.sid === 'string' ? c.sid : null, isPt = function (x) { return Number.isInteger(x) && x >= 0 && x < cs * cs; };
       var cex = { resumes: Array.isArray(c.resumes) ? c.resumes.filter(Number.isInteger) : [], agreed: c.agreed && Array.isArray(c.agreed.dead) && c.agreed.dead.every(isPt) ? { dead: c.agreed.dead } : null,
-        clock: c.clock && typeof c.clock.key === 'string' ? c.clock : null, time: c.time === 1 || c.time === 2 ? c.time : 0, resign: c.resign === 1 || c.resign === 2 ? c.resign : 0, self: c.self === 1, cm: c.cm === 1 || c.cm === 2 ? c.cm : 0, // (a game from before checkmate came keeps the old rules)
+        clock: c.clock && typeof c.clock.key === 'string' ? c.clock : null, time: c.time === 1 || c.time === 2 ? c.time : 0, resign: c.resign === 1 || c.resign === 2 ? c.resign : 0, self: c.self === 1, cm: c.cm === 1 || c.cm === 2 || c.cm === 3 ? c.cm : 0, // (a game from before checkmate came keeps the old rules)
         from: c.from && typeof c.from.opp === 'string' ? { opp: c.from.opp, sid: typeof c.from.sid === 'string' ? c.from.sid : null, t: Number.isInteger(c.from.t) ? c.from.t : 0,
           clock: c.from.clock && typeof c.from.clock.key === 'string' ? { key: c.from.clock.key, my: +c.from.clock.my || 0 } : null } : null };
       if (c.live === false) ok = openRecord(c.rule, c.opp, c.userColor, c.history, c.rv, csid, cs, null, cex);

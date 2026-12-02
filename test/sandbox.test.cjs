@@ -21,16 +21,38 @@ module.exports = {
     await turn(p, 'B3', 'B2'); ok(await dis(p, 'sb-redo'), 'playing the turn taken back follows it: nothing left to redo');
     await p.locator('#sb-undo').click(); await p.locator('#sb-undo').click(); ok((await rows(p)) === 1, 'two turns back');
     await turn(p, 'E5', 'A5'); ok(await dis(p, 'sb-redo'), 'a different turn drops the turns taken back');
-    // a count, undone
-    await p.locator('#pass').click(); await p.locator('#pass').click(); await until(async () => /Counting/.test(await msg(p)), 'both pass: the count');
-    await p.locator('#sb-undo').click(); await until(async () => /choose Black’s move/.test(await msg(p)), 'undo drops the count and the passes');
-    ok((await rows(p)) === 2 && !(await p.locator('#scorebox').isVisible()), 'back before the passes');
+    // both passing opens no count in the sandbox, even twice in a row: play goes on; End game counts; a count, undone
+    await p.locator('#pass').click(); await p.locator('#pass').click(); await until(async () => (await rows(p)) === 3, 'both pass');
+    await p.locator('#pass').click(); await p.locator('#pass').click(); await until(async () => (await rows(p)) === 4, 'both pass again');
+    await sleep(300); has(await msg(p), /Turn 5 · choose Black’s move/, 'no count: play goes on'); ok(!(await p.locator('#scorebox').isVisible()), 'no count');
+    await p.locator('#endbtn').click(); await until(async () => /Counting/.test(await msg(p)), 'End game: the count');
+    await p.locator('#sb-undo').click(); await until(async () => /choose Black’s move/.test(await msg(p)), 'undo drops the count and the last turn');
+    await p.locator('#sb-undo').click(); await until(async () => (await rows(p)) === 2, 'and the passes before it');
+    ok(!(await p.locator('#scorebox').isVisible()), 'back before the passes');
     // Play from here in the sandbox: back to that turn, the rest kept for redo
     await turn(p, 'A1', 'E1'); await p.locator('#turns .row').nth(2).click(); has(await msg(p), /after turn 1 of 3/, 'the replay at turn 1');
     has(await p.locator('#rp-play').getAttribute('title'), /Go back to this turn/, 'Play from here says what it does in the sandbox');
     await p.locator('#rp-play').click(); ok((await rows(p)) === 1 && (await occ(p)) === b1, 'the sandbox goes back to turn 1');
     await p.locator('#sb-redo').click(); await until(async () => (await rows(p)) === 2, 'redo'); await p.locator('#sb-redo').click(); await until(async () => (await rows(p)) === 3, 'redo again');
     has(await p.locator('#turns .row').first().innerText(), /A1[\s\S]*E1/, 'the turns come back in order');
+  },
+  'the sandbox key, Alt+B at first and an option: into a sandbox at the position on view, and out of it again': async (t) => {
+    const p = await open(t); await newBot(p, { size: 5 });
+    for (const i of [12, 7]) await play(p, [i]);
+    const before = await occ(p), bar = () => p.locator('#sandbar').isVisible();
+    has(await p.locator('#rp-sandbox').getAttribute('title'), /\(Alt\+B\)$/, 'the Sandbox button names its key');
+    await p.keyboard.press('Alt+b'); await until(async () => (await bar()) && /choose Black’s move/.test(await msg(p)), 'Alt+B: the sandbox');
+    ok((await rows(p)) === 2 && (await occ(p)) === before, 'at the position on view');
+    has(await p.locator('#sb-back').getAttribute('title'), /\(Alt\+B\)$/, 'Exit sandbox names the key');
+    await turn(p, 'A1', 'E5');
+    await p.keyboard.press('Alt+b'); await until(async () => !(await bar()), 'Alt+B again: back to the game');
+    ok((await rows(p)) === 2 && (await occ(p)) === before, 'the game as it was');
+    await p.locator('#opt-open').click(); const kb = p.locator('#optdlg .keybtn[data-key="kSand"]'); has(await kb.innerText(), /^Alt\+B$/, 'the option');
+    await kb.click(); await p.keyboard.press('Alt+w'); has(await p.locator('#keys-msg').innerText(), /Alt\+W is the key of .What the rules did/, 'the key of another action is refused');
+    await p.keyboard.press('Alt+x'); has(await kb.innerText(), /^Alt\+X$/, 'a new key');
+    await p.locator('#optdlg-close').click();
+    await p.keyboard.press('Alt+b'); await sleep(300); ok(!(await bar()), 'the old key does nothing');
+    await p.keyboard.press('Alt+x'); await until(bar, 'the new key opens the sandbox');
   },
   'a game against a bot enters the sandbox at the position on view, and is resumed from the sandbox\'s position': async (t) => {
     const p = await open(t); await newBot(p, { size: 5 });

@@ -127,7 +127,7 @@
     var k = g.history.length; g.scoring = null;
     if (g.view.ended) { // the count followed a double pass: the game goes on after it
       g.resumes.push(k); g.view = { k: g.view.k, s: g.view.s, next: g.view.next, ended: false };
-      if (g.h) { g.h.ended = false; g.h.streak = 0; }
+      if (g.h) { g.h.ended = false; g.h.streak = 0; g.h.passes = 0; }
     }
     resetTurn(); if (g.clk) clockGo(g.clk);
     if (g.online) netScoreResume(remote); else sendNew();
@@ -151,7 +151,7 @@
     box.hidden = !sc || st.rv !== null; if (box.hidden) return;
     $('sc-agree').parentNode.hidden = !!g.watch; if (g.watch) { watchScore(g); return; } // a spectator reads the count
     var opp = oppName(g), a = areaWith(g.view.k, sc.dead), body;
-    $('sc-head').textContent = 'Counting · ' + (sc.from === 'pass' ? 'both passed' : sc.by === 'you' ? 'you offered to end the game' : opp + ' offered to end the game');
+    $('sc-head').textContent = 'Counting · ' + (sc.from === 'pass' ? (g.cm >= 3 ? 'both passed twice' : 'both passed') : sc.by === 'you' ? 'you offered to end the game' : opp + ' offered to end the game');
     if (sc.state === 'judging') body = '<p>Estimating which stones are dead…' + (sc.turns ? ' The net g48 plays the position out' + (sc.playout ? ' with search, ' + (sc.playout === 1 ? 'once' : 'a second time') : ', many times by its policy') + ': turn ' + sc.turns + '.' : '') + '</p>';
     else {
       body = '<p>' + (sc.how === 'net' ? 'The net g48 played the position out ' + (sc.n || 50) + ' times, twice with search, as g48+ plays. A group is marked dead where it died in at least 98% of them. One eye does not save a group there.' : 'The dead stones are marked as random playouts judge them.') + ' Click a group to change its mark. Dead stones come off, and their points count for the side around them. q-stones stay.</p>' +

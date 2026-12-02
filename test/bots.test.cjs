@@ -31,11 +31,12 @@ module.exports = {
     has(await p.locator('#turns .row').first().innerText(), /C3[\s\S]*C2/, 'both moves in the list');
     await click(p, 13); await click(p, 13); await until(async () => (await rows(p)) === 2, 'both on one point');
     await p.locator('#pass').click(); has(await msg(p), /Black passes · choose White’s move/, 'a pass for Black');
-    await p.locator('#pass').click(); await until(async () => /Counting/.test(await msg(p)), 'both pass: the count');
-    await p.locator('#sc-resume').click(); await until(async () => /choose Black’s move/.test(await msg(p)), 'play resumed');
+    await p.locator('#pass').click(); await until(async () => (await rows(p)) === 3, 'both pass');
+    await p.locator('#pass').click(); await p.locator('#pass').click(); await until(async () => (await rows(p)) === 4, 'both pass again');
+    await sleep(300); has(await msg(p), /choose Black’s move/, 'no count in training: play goes on (End game counts)');
     has(await p.locator('#glist').innerText(), /No saved games yet/, 'not among the saved games');
     await p.reload(); await until(async () => /choose Black’s move/.test(await msg(p)), 'the training game after a reload');
-    ok((await rows(p)) === 3, 'with its turns'); await click(p, 6); has(await msg(p), /Black plays B2/, 'and it is still self play');
+    ok((await rows(p)) === 4, 'with its turns'); await click(p, 6); has(await msg(p), /Black plays B2/, 'and it is still self play');
   },
   'resign takes two clicks': async (t) => {
     const p = await open(t); await newBot(p, { size: 5 }); await play(p, [12]);

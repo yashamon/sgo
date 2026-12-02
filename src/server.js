@@ -5,12 +5,13 @@
 
 // one turn of the game g (mutated), with the record the page shows: the display right after placement, the stones
 // removed by kind, the q-stones that took a color, why the game ended, and what the rules did (fired: the engine's log).
-// mate: the game is played with the site's rules: the suicide clause (2.2) and checkmate (6.4; mate.js): after the
-// turn, a player whose checkmate count wins wins.
+// mate: the level of the site's rules the game is played with (placeOf; true: 1): the suicide clause (2.2) and
+// checkmate (6.4; mate.js): after the turn, a player whose checkmate count wins wins; 2 the decoherence (5.5) too; 3 the
+// ending by two double passes in a row (6.3) as well.
 // The game then ends ('mate'), and the record says by whom: mate = { by, margin (Black's), dead: the stones the count
 // takes off, k: the board of the count }
 function playTurn(SGO, g, m0, m1, place, mate) {
-  if (mate) place |= 32; // the site's rules come together: checkmate and the suicide clause
+  if (mate) place |= 32 | (mate >= 2 ? 64 : 0) | (mate >= 3 ? 128 : 0); // the site's rules come together, by their level (placeOf): checkmate and the suicide clause; the decoherence; the ending by two double passes
   var t = g.next, placed = SGO.copyGame(g), fired = [];
   SGO.placeJoint(placed.k, placed.s, t, m0, m1, place);
   SGO.turn(g, m0, m1, place, fired);
@@ -20,7 +21,8 @@ function playTurn(SGO, g, m0, m1, place, mate) {
     if (placed.k[i] === SGO.R && (g.k[i] === SGO.B || g.k[i] === SGO.W)) recolored.push([i, g.k[i]]);
     if (!g.k[i]) full = false;
   }
-  var reason = !g.ended ? '' : (m0 < 0 && m1 < 0 ? 'pass' : (g.streak >= 2 ? 'still' : (full ? 'full' : 'cap'))), cm = null;
+  var end = fired.filter(function (e) { return e.e === 'end'; })[0]; // why the engine ended the game: pass, still, full, cap
+  var reason = !g.ended ? '' : end ? end.why : (m0 < 0 && m1 < 0 ? 'pass' : (g.streak >= 2 ? 'still' : (full ? 'full' : 'cap'))), cm = null;
   if (mate && !g.ended) {
     var r = SGOM.check(SGO, g, place);
     if (r) {
@@ -37,9 +39,10 @@ function playTurn(SGO, g, m0, m1, place, mate) {
 // the engine's place argument for a rule letter: D, the paper's rules (three-tier placement with the extra capture
 // route); A (three-tier alone) and B (one-tier) are the engine's variants, shown by the rules sheet's examples only.
 // cm, the level of the site's rules: 1 the suicide clause too (the engine's flag 32; rule 2.2 of the sheet), 2 the
-// decoherence as well (the flag 64; rule 5.5). 0 (false): the paper's rules (a game from before checkmate, a puzzle).
-var SITE_RULES = 2;
-function placeOf(rule, cm) { return (rule === 'B' ? 1 : rule === 'D' ? (4 | 16) : 4) | (cm ? 32 : 0) | (cm >= 2 ? 64 : 0); }
+// decoherence as well (the flag 64; rule 5.5), 3 and the ending by two double passes in a row (the flag 128; rule 6.3).
+// 0 (false): the paper's rules (a game from before checkmate, a puzzle).
+var SITE_RULES = 3;
+function placeOf(rule, cm) { return (rule === 'B' ? 1 : rule === 'D' ? (4 | 16) : 4) | (cm ? 32 : 0) | (cm >= 2 ? 64 : 0) | (cm >= 3 ? 128 : 0); }
 
 function makeServer(ROOT, post) {
   var SGO = ROOT; // the engine of the board side in play (ROOT.make(size))
@@ -49,7 +52,7 @@ function makeServer(ROOT, post) {
   function keyOf(g) { return g.k.join(''); }
   function view(g) { return { k: Array.from(g.k), s: Array.from(g.s), next: g.next, ended: g.ended }; }
   // after the user's pass the agent passes too when it leads on the current area count, or (a net) when its search
-  // sees the game as lost: both passing on one turn ends the game
+  // sees the game as lost: both passing on one turn (on two turns in a row, by the site's rules of level 3) ends the game
   function userPassed(c) { var h = cur.history; return h.length > 0 && h[h.length - 1][c === SGO.B ? 1 : 0] === -1; }
   function leads(c) { var m = SGO.margin(cur.g.k); return c === SGO.B ? m > 0 : m < 0; }
   // ---------- the nets: the forward pass in WebAssembly (znet.js), here and in helper workers that share each round of
@@ -188,7 +191,7 @@ function makeServer(ROOT, post) {
         // (resumes: the turn counts after which the players resumed play instead of ending: the game goes on there)
         var rs = msg.resumes || [];
         (msg.history || []).forEach(function (t, u) { if (cur.g.ended) return; cur.seen.add(keyOf(cur.g)); playTurn(SGO, cur.g, t[0], t[1], place, cur.mate); cur.history.push(t);
-          if (rs.indexOf(u + 1) >= 0) { cur.g.ended = false; cur.g.streak = 0; } });
+          if (rs.indexOf(u + 1) >= 0) { cur.g.ended = false; cur.g.streak = 0; cur.g.passes = 0; } });
         post({ type: 'state', id: cur.id, state: view(cur.g) });
         if (!cur.g.ended) think();
       } else if (msg.type === 'move') {
@@ -198,7 +201,7 @@ function makeServer(ROOT, post) {
         cur.userMove = m; maybeResolve();
       } else if (msg.type === 'judge') { // the end-game judgment of a position: the ownership of each point
         var E = ROOT.make(msg.size || 9), pl = placeOf(msg.rule, msg.cm), h = E.newGame(), rs2 = msg.resumes || [];
-        (msg.history || []).forEach(function (t, u) { E.turn(h, t[0], t[1], pl); if (rs2.indexOf(u + 1) >= 0) { h.ended = false; h.streak = 0; } });
+        (msg.history || []).forEach(function (t, u) { E.turn(h, t[0], t[1], pl); if (rs2.indexOf(u + 1) >= 0) { h.ended = false; h.streak = 0; h.passes = 0; } });
         var own = E.ownership(h, pl, new E.Rng(msg.seed >>> 0), msg.n || 200);
         post({ type: 'judged', req: msg.req, own: Array.from(own) });
       } else if (msg.type === 'stop') { cur = null; netsIdle(); }
