@@ -145,7 +145,7 @@
   function renderSetup() {
     var p = st.prefs, g = st.game, html = '';
     SIZES.forEach(function (n) { $('size-' + n).setAttribute('aria-checked', String(p.size === n)); });
-    $('size-hint').textContent = p.size === 9 ? 'The nets play 9×9 and 19×19.' : (p.size === 19 ? 'On 19×19 the opponents are the nets of the 19×19 line, every fourth generation and the last, unrated.' : 'Off 9×9 and 19×19 the opponents are the Monte Carlo agents, unrated.') + ' Turn cap ' + SGO.make(p.size).CAP + '.';
+    $('size-hint').textContent = p.size === 9 ? 'The nets play ' + netSides() + '.' : (p.size === 19 ? 'On 19×19 the opponents are the nets of the 19×19 line, every fourth generation and the last, unrated.' : NETS[p.size] ? 'On ' + p.size + '×' + p.size + ' the opponents are the last net of the ' + p.size + '×' + p.size + ' line and the Monte Carlo agents, unrated.' : 'Off ' + netSides() + ' the opponents are the Monte Carlo agents, unrated.') + ' Turn cap ' + SGO.make(p.size).CAP + '.';
     $('opp-sub').textContent = p.size !== 9 ? 'unrated on ' + p.size + '×' + p.size : 'ladder Elo, mc26 = 0';
     var list = agentsFor(p.rule, p.size), top = Math.max.apply(null, [1600].concat(list.map(function (a) { return a.elo || 0; }))); // the bar of the top agent fills its track
     list.forEach(function (a) {
@@ -160,7 +160,7 @@
     $('t-train').setAttribute('aria-pressed', String(!!p.train)); $('t-train').textContent = p.train ? 'On' : 'Off';
     $('train-hint').textContent = p.size !== 9 ? 'The coach plays 9×9 only.'
       : p.train ? 'Select a point, then Ask coach: it rates your move and shows ' + 'what the opponent is likely to play. Two questions a turn. It never proposes a move.'
-      : 'A coach (net g48) rates the move you are considering, without proposing one. After any game, Review marks your mistakes.';
+      : 'A coach (net ' + COACH_NET + ') rates the move you are considering, without proposing one. After any game, Review marks your mistakes.';
     var cur = findAgent(p.rule, p.opp, p.size);
     var rpt = g && g.self ? 'Back to this turn' : 'Play from here'; if ($('rp-play').textContent !== rpt) $('rp-play').textContent = rpt; // (in a sandbox Play from here is the sandbox's own button: continue against the bot)
     $('rp-play').title = g && !g.live ? 'Continues the record against ' + (p.rule === g.rule && p.size === g.size ? cur.id : findAgent(g.rule, g.agent.id, g.size).id) : g && g.self ? 'Go back to this turn: the later turns can be played again with Redo' : '';

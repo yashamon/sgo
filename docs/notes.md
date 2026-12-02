@@ -122,8 +122,8 @@ Every player is Black on its own board, against a bot and against a person. The 
 (463,502 random turns under rules A, B and D, played with the colors swapped, gave mirror positions every time), so
 no color is chosen, and the two boards of an online game are mirror images in the colors.
 
-At the count the site marks the stones it judges dead, and the players may change the marks. On 9×9 the net g48
-judges, alone. It plays the position out up to fifty times: twice with search, as g48+ plays, and 48
+At the count the site marks the stones it judges dead, and the players may change the marks. On 9×9 the net g60
+judges, alone. It plays the position out up to fifty times: twice with search, as g60+ plays, and 48
 times by its policy (fewer on an emptier board where there is no GPU; a count late in a game has them all). Neither
 side passes while it has a move, and a group is marked dead where its points went to the other side in at least 98%
 of the playouts. On the other boards, and where the net cannot be loaded or has no answer within forty seconds,
@@ -237,13 +237,13 @@ The sandbox is self play on the board last chosen in New game: the user chooses 
 turn is played in the page (`selfCommit`, 08-games.js); no bot is asked, there is no clock and nothing to resign. The
 AI assist button turns the analysis of `coach.js` on in live play: the coach's moves for both sides and Black's
 winning chance, with the board showing the side whose move is being chosen. The coach follows the board side: on 9×9
-its net is g48, on 19×19 the last net of the 19×19 line (`coachNet`), with fewer simulations; the analysis of a
-finished 19×19 game uses it too. Assisted mode and the review stay on 9×9. With the analysis on (Analysis, or AI assist) an
+its net is g60 (`TOP9`), on 11×11 and 19×19 the last net of that side's line (`coachNet`), with fewer simulations; the
+analysis of a finished game on those sides uses it too. Assisted mode and the review stay on 9×9. With the analysis on (Analysis, or AI assist) an
 evaluation bar stands at the left of the board, as on Lichess (`renderEval`, 04-coach.js): Black's winning chance at the
 position on view, in black from the user's side (the bottom; the top when the user is White), the leading side's
 percentage at its end. While a position is searched it keeps the last value, faded; at the last position of a game over
-it shows the result. Its numbers are those of the coach's net: they get better as the nets trained under the game's
-rules replace g48. A sandbox game comes back after a reload
+it shows the result. Its numbers are those of the coach's net: they get better as the nets learn the game's rules (g60
+has: the paper's rules to g56, then the game's). A sandbox game comes back after a reload
 (`self` in the stored game) and is not kept among the saved games, whose records name an opponent.
 
 The sandbox has Undo and Redo (also Ctrl+Z and Ctrl+Y; `src/page/08s-sandbox.js`). Undo first drops Black's held
@@ -258,7 +258,7 @@ same against the opponent chosen in New game (Play against); a sandbox from a se
 
 Zen mode begins only in a game the user started or resumed: New game, a game in progress that comes back when the
 page loads, Play from here (a record, or a sandbox), a game online. The page also puts a fresh game up by itself, against the opponent
-last chosen (g48 at first): when it loads with no game to resume, and when an online search, an online game or a game
+last chosen (g60 at first): when it loads with no game to resume, and when an online search, an online game or a game
 watched is left. Such a game (`auto` on the game) keeps the whole page: a click on its board plays and nothing else.
 Once it has a turn and the page is loaded again, it is a game resumed.
 
@@ -354,6 +354,16 @@ The net is fully convolutional: one file serves every board side, and the page g
 `src/wasm/net.c`, sides 3 to 19). Only the global pooling depends on the side (KataGo's `mean * (side - 14) / 10`).
 The engine's features and search already took any side.
 
+On 9×9 (12-02) the opponents are g60 and the Monte Carlo agents. g60 is the GPU line (sgoz) trained from scratch under
+the paper's rules to g56, then on to g60 under the game's rules (sgoz9d). The nets that learned only the paper's rules
+(g1-g48) are gone; a 9×9 line from scratch under the game's rules (sgoz9n, in `sgoz/queue.sh`) will fill the ladder
+between the Monte Carlo agents and g60. The Elo values are those of the ladder played under the game's rules
+(sgoz9d `runs/ladder_site_o4.txt`: the paper's method, the first four turns of a game sampled from the search; mc26 =
+0, g60 +3458, the old nets as rungs). A saved 9×9 game against a net no longer offered resumes against g60.
+
+On 11×11 the opponent is g60 of the 11×11 line (`nets/g60-11.txt`: the paper's rules to g54, then the game's), with the
+Monte Carlo agents below it (up to mc819), unrated.
+
 On 19×19 the opponents are the nets of the 19×19 line: every fourth generation and the last (g4, g8,
 … g28, g31; files `nets/g31-19.txt` and so on). The Monte Carlo agents are not offered there: on 19×19 they take
 seconds a move and play far weaker. A saved 19×19 game against one of them resumes against g31. The 19×19 line is the same net, trained from scratch on
@@ -363,8 +373,8 @@ the helper workers of more cores. The count of a 19×19 game is by random playou
 the coach stays 9×9.
 
 `python3 tools/znet_pack.py models/g31.pt web/nets/g31-19.txt` makes a net file from the training's `.pt` file;
-it needs numpy only (the `.pt` file is read without torch). Then `tools/znet_q8.py` makes its 8-bit file. The 11×11
-and 13×13 lines are training (`sgoz/queue.sh` in the SGo folder); their nets join the same way.
+it needs numpy only (the `.pt` file is read without torch). Then `tools/znet_q8.py` makes its 8-bit file. The 13×13
+line is training (`sgoz/queue.sh` in the SGo folder); its nets join the same way.
 
 ## The Rust engine
 

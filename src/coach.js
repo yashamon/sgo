@@ -1,9 +1,9 @@
 // The coach of assisted mode, in its own worker: it never proposes a move during play.  For a move the player is
 // considering it reports the winning chance against the best move's (without naming it), the opponent's likely moves
-// this turn, and what the rules would do to each pair.  After a game it reviews every turn.  Its net (g48) runs here
+// this turn, and what the rules would do to each pair.  After a game it reviews every turn.  Its net (g60 on 9x9) runs here
 // in WebAssembly, or on the page's GPU ('geval' messages, as the game server's).
 // The end-game judgment by the net: the position is played on to its end by the net with search, as its agents play
-// (g48+ is this net with more search). Neither side passes while it has a move of the count (countMoves: the playout
+// (g60+ is this net with more search). Neither side passes while it has a move of the count (countMoves: the playout
 // policy's moves, never into a player's own single eye), so dead stones do get taken. A side's move is the most visited of those moves; where
 // the search visited none of them (the net would pass), the one its policy rates highest; after a turn that changed
 // nothing the moves are drawn by the visits, so that the two sides do not meet on one point for ever.

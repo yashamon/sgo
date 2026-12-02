@@ -20,8 +20,8 @@
     }
     return dead.sort(function (a, b) { return a - b; });
   }
-  // The estimate of the dead stones: then(dead, by, give). On 9x9 under rule D the net g48 judges (the coach's
-  // worker, coach.js): it plays the position out up to fifty times, twice with search, as g48+ plays (at up to an
+  // The estimate of the dead stones: then(dead, by, give). On 9x9 under rule D the net TOP9 (g60) judges (the coach's
+  // worker, coach.js): it plays the position out up to fifty times, twice with search, as TOP9+ plays (at up to an
   // eighth of a second a turn on this device), and 48 times by its policy alone (fewer on an emptier board where
   // there is no GPU: a count late in a game has them all). A group is marked dead where its points
   // went to the other side in at least 98% of these playouts (SURE: the mean owner at 0.96 or beyond). In them no
@@ -152,9 +152,9 @@
     $('sc-agree').parentNode.hidden = !!g.watch; if (g.watch) { watchScore(g); return; } // a spectator reads the count
     var opp = oppName(g), a = areaWith(g.view.k, sc.dead), body;
     $('sc-head').textContent = 'Counting · ' + (sc.from === 'pass' ? (g.cm >= 3 ? 'both passed twice' : 'both passed') : sc.by === 'you' ? 'you offered to end the game' : opp + ' offered to end the game');
-    if (sc.state === 'judging') body = '<p>Estimating which stones are dead…' + (sc.turns ? ' The net g48 plays the position out' + (sc.playout ? ' with search, ' + (sc.playout === 1 ? 'once' : 'a second time') : ', many times by its policy') + ': turn ' + sc.turns + '.' : '') + '</p>';
+    if (sc.state === 'judging') body = '<p>Estimating which stones are dead…' + (sc.turns ? ' The net ' + COACH_NET + ' plays the position out' + (sc.playout ? ' with search, ' + (sc.playout === 1 ? 'once' : 'a second time') : ', many times by its policy') + ': turn ' + sc.turns + '.' : '') + '</p>';
     else {
-      body = '<p>' + (sc.how === 'net' ? 'The net g48 played the position out ' + (sc.n || 50) + ' times, twice with search, as g48+ plays. A group is marked dead where it died in at least 98% of them. One eye does not save a group there.' : 'The dead stones are marked as random playouts judge them.') + ' Click a group to change its mark. Dead stones come off, and their points count for the side around them. q-stones stay.</p>' +
+      body = '<p>' + (sc.how === 'net' ? 'The net ' + COACH_NET + ' played the position out ' + (sc.n || 50) + ' times, twice with search, as ' + COACH_NET + '+ plays. A group is marked dead where it died in at least 98% of them. One eye does not save a group there.' : 'The dead stones are marked as random playouts judge them.') + ' Click a group to change its mark. Dead stones come off, and their points count for the side around them. q-stones stay.</p>' +
         '<p><b>Black ' + a.b + ' : White ' + a.w + '</b> · ' + leadText(a.b - a.w) + '</p>';
       if (!g.online) body += '<p class="sub">' + countText(sc.suggest) + ' judged dead. ' + esc(opp) + ' agrees to any marking that counts no better for you than ' + (sc.how === 'net' ? 'that one with, besides, its own groups that died in more than half of the playouts.' : 'that one.') + '</p>';
       else body += '<p class="sub">' + (sc.ok ? 'You agree. Waiting for ' + esc(opp) + '.' : sc.oppOk ? esc(opp) + ' agrees to this marking.' : 'Both players must agree to the same marking.') + '</p>';

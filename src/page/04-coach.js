@@ -1,6 +1,6 @@
-  // ---------- assisted mode: the coach (coach.js in its own worker, net g48) evaluates a move the player is
+  // ---------- assisted mode: the coach (coach.js in its own worker, net TOP9: g60) evaluates a move the player is
   // considering, without proposing one; after a game it reviews every turn ----------
-  var COACH_NET = 'g48', ASK_MAX = 2, MODE_NAME = 'Assisted mode';
+  var COACH_NET = TOP9, ASK_MAX = 2, MODE_NAME = 'Assisted mode';
   var coach = { w: null, seq: 0, inited: false, loaded: null, name: null };
   function coachNet(size) { return size !== 9 && NETS[size] ? NETS[size][0].net : COACH_NET; } // on a side with a line of nets of its own: the last of the line
   function coachSide(size) { return size !== 9 && NETS[size] ? size : 9; }
@@ -73,7 +73,7 @@
     var k = anaK(); g.ana = g.ana || {};
     if (g.ana[k] || displayAt(k).ended) return;
     var id = ++coach.seq; ana.pend = { id: id, g: g, k: k }; ana.err = null;
-    coachReady(g.size).then(function () { // (on 19×19 a search costs several times more: fewer simulations)
+    coachReady(g.size).then(function () { // (off 9×9 a search costs several times more: fewer simulations)
       coach.w.postMessage({ type: 'analyse', id: id, place: placeOf(g.rule, g.cm), history: g.history, upto: k, sims: g.size === 9 ? (GPU.ok ? 1600 : 400) : (GPU.ok ? 800 : 100), seed: seed32() });
     }, function () { ana.pend = null; ana.err = 'The analysis could not load its net.'; renderAna(); });
   }
@@ -100,7 +100,7 @@
   function anaRes() { var g = st.game; return ana.on && analysisOK(g) && g.ana ? g.ana[anaK()] || null : null; }
   function renderAna() {
     var g = st.game, el = $('ana'), btn = $('anabtn'), ok = analysisOK(g), as = $('assist'), tr = !!g.self && g.live && !g.ended && !g.scoring;
-    as.hidden = !tr; as.disabled = !ok; as.textContent = !ok ? 'AI assist: 9×9 and 19×19' : ana.on ? 'AI assist on' : 'AI assist'; as.setAttribute('aria-pressed', ok && ana.on ? 'true' : 'false');
+    as.hidden = !tr; as.disabled = !ok; as.textContent = !ok ? 'AI assist: ' + netSides() : ana.on ? 'AI assist on' : 'AI assist'; as.setAttribute('aria-pressed', ok && ana.on ? 'true' : 'false');
     btn.hidden = !ok; btn.textContent = ana.on ? 'Analysis on' : 'Analysis'; btn.setAttribute('aria-pressed', ana.on ? 'true' : 'false');
     el.hidden = !(ok && ana.on); renderEval(g, !el.hidden); if (el.hidden) return;
     var k = anaK(), r = anaRes(), body;

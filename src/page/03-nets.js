@@ -51,15 +51,15 @@
   }
 
   // ---------- the GPU (WebGPU, zgpu.js): a probe at start times a batch of 8 positions on a net of zeros; a GPU that
-  // takes at most GPU_MS for it plays the nets (the game server sends its leaves here), and g48+ joins the ladder ----------
+  // takes at most GPU_MS for it plays the nets (the game server sends its leaves here), and TOP9+ (g60+) joins the ladder ----------
   var GPU = { ok: false, ms: 0, probe: null, nets: {}, uses: 0 }, GPU_MS = window.ZGPU_TEST_MS || 80; // ZGPU_TEST_MS: tests only
   var GPU_KEY = 'sgo-gpu-v1', GPU_DAYS = 7; // the timing is kept in this browser for a week: a later visit skips the probe
-  var DEEP = { id: 'g48+', kind: 'net', net: 'g48', gen: 48, elo: null, sims: 800, deep: true };
+  var DEEP = { id: TOP9 + '+', kind: 'net', net: TOP9, gen: +TOP9.slice(1), elo: null, sims: 800, deep: true };
   function gpuSeen() { // the timing kept by an earlier visit, while it holds (null: none)
     var seen = null; try { seen = JSON.parse(localStorage.getItem(GPU_KEY) || 'null'); } catch (e) {}
     return seen && seen.ua === navigator.userAgent && typeof seen.ms === 'number' && Date.now() - seen.at < GPU_DAYS * 86400000 && !window.ZGPU_TEST_MS ? seen : null;
   }
-  // g48+ in the ladder or not. At start it is put there on the word of an earlier visit (gpuEarly), so that a game
+  // TOP9+ in the ladder or not. At start it is put there on the word of an earlier visit (gpuEarly), so that a game
   // against it, or the choice of it, comes back as it was; the probe then confirms or takes it out
   function deepSet(on) {
     if ((AGENTS.D[0] === DEEP) === on) return false;

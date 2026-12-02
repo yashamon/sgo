@@ -105,7 +105,7 @@ def web():
                      {'src': '/icons/maskable-192.png', 'sizes': '192x192', 'type': 'image/png', 'purpose': 'maskable'},
                      {'src': '/icons/maskable-512.png', 'sizes': '512x512', 'type': 'image/png', 'purpose': 'maskable'}]}
     wr(os.path.join(WEB, 'manifest.webmanifest'), json.dumps(man, indent=1) + '\n')
-    missing = [f for f in ('icons/icon-512.png', 'nets/g48.txt') if not os.path.exists(os.path.join(WEB, f))]
+    missing = [f for f in ('icons/icon-512.png', 'nets/g60.txt') if not os.path.exists(os.path.join(WEB, f))]
     print(os.path.join(WEB, 'index.html'), len(skel.encode()), 'bytes; version', ver, '; fonts:', 'own' if own else 'Google Fonts', '; missing: ' + ', '.join(missing) if missing else '')
 
 if __name__ == '__main__':

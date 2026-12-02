@@ -1,9 +1,9 @@
-// The nets (needs web/nets/): a game against g48, the coach of assisted mode, the review and the analysis; a 19×19 net.
+// The nets (needs web/nets/): a game against g60, the coach of assisted mode, the review and the analysis; a 19×19 net.
 const { ok, has, until, sleep, open, msg, rows, click, free, play, newBot, sandbox, endGame } = require('./lib.cjs');
 module.exports = {
-  'a turn against g48; the coach rates a move; review and analysis after the game': async (t) => {
+  'a turn against g60; the coach rates a move; review and analysis after the game': async (t) => {
     const p = await open(t);
-    await p.locator('#new-open').click(); await p.locator('#size-9').click(); await p.locator('#ladder button[data-id="g48"]').click();
+    await p.locator('#new-open').click(); await p.locator('#size-9').click(); await p.locator('#ladder button[data-id="g60"]').click();
     if ((await p.locator('#t-train').getAttribute('aria-pressed')) !== 'true') await p.locator('#t-train').click();
     await p.locator('#new').click(); await sleep(500);
     const i = await free(p, [40]); await click(p, i); has(await msg(p), /selected/, 'assisted mode selects first');
@@ -12,7 +12,7 @@ module.exports = {
     const r0 = await rows(p); await click(p, i); await until(async () => (await rows(p)) > r0, 'the turn against the net', 180000);
     for (const j of [22, 58]) { const r = await rows(p), k = await free(p, [j]); await click(p, k); await click(p, k); await until(async () => (await rows(p)) > r, 'a turn', 180000); }
     await p.locator('#endbtn').click(); await until(async () => /Click a group/.test(await p.locator('#sc-body').innerText()), 'the count', 120000);
-    has(await p.locator('#sc-body').innerText(), /The net g48 played the position out \d+ times|marked as random playouts judge them/, 'the count says who judged (the net, or the playouts alone when the net took over twenty seconds)');
+    has(await p.locator('#sc-body').innerText(), /The net g60 played the position out \d+ times|marked as random playouts judge them/, 'the count says who judged (the net, or the playouts alone when the net took over twenty seconds)');
     await p.locator('#sc-agree').click(); await until(async () => /Game over/.test(await msg(p)), 'the count as the site marked it is agreed: the game is over');
     await p.locator('#reviewbtn').click(); await sleep(1000);
     await p.locator('#rp-prev').click(); await sleep(300);
@@ -50,7 +50,7 @@ module.exports = {
     await sandbox(p, 9);
     await until(async () => /AI assist · turn 1/i.test(await p.locator('#ana-head').innerText()) && /winning chance/i.test(await p.locator('#ana').innerText()), 'the assist on 9×9 after 19×19', 240000);
   },
-  'on a GPU the opponent\'s net and the coach\'s are held together: asking the coach while the bot thinks does not stop the GPU': async (t) => {
+  'on a GPU the opponent and the coach share their net, and asking the coach while the bot thinks does not stop the GPU; two nets are held, a third takes the place of the older': async (t) => {
     // a GPU of the test's own: every net made on it is noted, with each device given back; a round on a device given back fails, as on a real one
     const p = await open(t, { init: () => {
       window.ZGPU_TEST_MS = 1e9; window.__gpu = { made: [], gone: [] };
@@ -61,26 +61,27 @@ module.exports = {
     } });
     const gpu = () => p.evaluate(() => ({ made: window.__gpu.made.length, gone: window.__gpu.gone.filter((id) => id > 0).length })), toast = () => p.locator('#toast').innerText().catch(() => '');
     await p.locator('#new-open').click(); await p.locator('#size-9').click();
-    await until(async () => (await p.locator('#ladder button[data-id="g48+"]').count()) === 1, 'the GPU is found: g48+ is offered');
-    await p.locator('#ladder button[data-id="g16"]').click(); if ((await p.locator('#t-train').getAttribute('aria-pressed')) !== 'true') await p.locator('#t-train').click();
+    await until(async () => (await p.locator('#ladder button[data-id="g60+"]').count()) === 1, 'the GPU is found: g60+ is offered');
+    await p.locator('#ladder button[data-id="g60"]').click(); if ((await p.locator('#t-train').getAttribute('aria-pressed')) !== 'true') await p.locator('#t-train').click();
     await p.locator('#new').click(); await sleep(300);
     // each turn: a point is selected, the coach is asked, and the move is played at once: the coach's search of that
     // question goes on while the bot thinks about the next turn
     for (const j of [40, 22, 58]) { const r = await rows(p), k = await free(p, [j]); await click(p, k); await p.locator('#ask').click(); await sleep(150); await click(p, k);
-      await until(async () => (await rows(p)) > r, 'a turn against g16 on the GPU', 60000); }
-    let g = await gpu(); ok(g.made === 3 && g.gone === 0, 'two nets are on the GPU (after the probe\'s), and neither was taken from under the other: ' + JSON.stringify(g));
+      await until(async () => (await rows(p)) > r, 'a turn against g60 on the GPU', 60000); }
+    let g = await gpu(); ok(g.made === 2 && g.gone === 0, 'the opponent and the coach use the one net on the GPU (after the probe\'s), never taken from under either: ' + JSON.stringify(g));
     ok(!/GPU stopped/.test(await toast()), 'the GPU did not "stop"');
-    // a third net takes the place of the one used longest ago, once its rounds are back
-    await endGame(p); await p.locator('#new-open').click(); await p.locator('#ladder button[data-id="g8"]').click(); await p.locator('#new').click(); await sleep(300);
-    const r1 = await rows(p), k1 = await free(p, [40]); await click(p, k1); await click(p, k1); await until(async () => (await rows(p)) > r1, 'a turn against g8', 60000);
-    g = await gpu(); ok(g.made === 4 && g.gone === 1, 'a third net: one of the two before is given back: ' + JSON.stringify(g));
-    await endGame(p); await p.locator('#new-open').click(); ok((await p.locator('#ladder button[data-id="g48+"]').count()) === 1 && !/GPU stopped/.test(await toast()), 'and the GPU is still in use');
+    // a second net is held beside it; a third takes the place of the one used longest ago, once its rounds are back
+    await endGame(p); await p.locator('#new-open').click(); await p.locator('#size-11').click(); await p.locator('#ladder button[data-id="g60"]').click(); await p.locator('#new').click(); await sleep(300);
+    await play(p, [60], 60000); g = await gpu(); ok(g.made === 3 && g.gone === 0, 'the 11×11 net beside it: ' + JSON.stringify(g));
+    await endGame(p); await p.locator('#new-open').click(); await p.locator('#size-19').click(); await p.locator('#ladder button[data-id="g4"]').click(); await p.locator('#new').click(); await sleep(300);
+    await play(p, [180], 60000); g = await gpu(); ok(g.made === 4 && g.gone === 1, 'a third net: one of the two before is given back: ' + JSON.stringify(g));
+    await endGame(p); await p.locator('#new-open').click(); await p.locator('#size-9').click(); ok((await p.locator('#ladder button[data-id="g60+"]').count()) === 1 && !/GPU stopped/.test(await toast()), 'and the GPU is still in use');
   },
   'a net whose 8-bit file is missing is read from the full file': async (t) => {
     const p = await open(t); let asked = 0, full = 0;
-    await p.route('**/nets/g4.q8.txt', (r) => { asked++; return r.fulfill({ status: 404, body: 'not found' }); });
-    p.on('request', (r) => { if (/\/nets\/g4\.txt$/.test(r.url())) full++; });
-    await p.locator('#new-open').click(); await p.locator('#size-9').click(); await p.locator('#ladder button[data-id="g4"]').click(); await p.locator('#new').click();
+    await p.route('**/nets/g60-11.q8.txt', (r) => { asked++; return r.fulfill({ status: 404, body: 'not found' }); }); // (11×11: a net the page has not loaded yet)
+    p.on('request', (r) => { if (/\/nets\/g60-11\.txt$/.test(r.url())) full++; });
+    await p.locator('#new-open').click(); await p.locator('#size-11').click(); await p.locator('#ladder button[data-id="g60"]').click(); await p.locator('#new').click();
     const i = await free(p, [40]); await click(p, i);
     await until(async () => (await rows(p)) === 1, 'the turn against the net', 120000);
     ok(asked >= 1 && full >= 1, 'the 8-bit file was asked for (' + asked + '), then the full one (' + full + ')');
@@ -93,6 +94,23 @@ module.exports = {
     await p.waitForFunction(() => /Turn \d|Game over|Loaded|Replay/.test(document.getElementById('msg').textContent), null, { timeout: 30000 });
     ok(await p.evaluate(() => !!window.SGO_STANDALONE), 'the page came back with the site\'s script');
     await newBot(p, { size: 5, bot: 'mc26' }); const r0 = await rows(p); await click(p, 12); await until(async () => (await rows(p)) > r0, 'a turn against a bot, offline');
+  },
+  'an 11×11 game against g60 of the 11×11 line, unrated, with the Monte Carlo agents below it; the net answers a move': async (t) => {
+    const p = await open(t);
+    await p.locator('#new-open').click(); await p.locator('#size-11').click();
+    const ids = await p.locator('#ladder .rung').evaluateAll((bs) => bs.map((b) => b.getAttribute('data-id') + ':' + b.querySelector('.elo').textContent));
+    ok(ids[0] === 'g60:—' && ids.slice(1).every((x) => /^(mc\d+|random):/.test(x)) && !ids.includes('mc3277:—'), 'the net, unrated, then the Monte Carlo agents (' + ids.join(' ') + ')');
+    has(await p.locator('#size-hint').innerText(), /On 11×11 the opponents are the last net of the 11×11 line and the Monte Carlo agents, unrated/, 'the hint');
+    await p.locator('#ladder button[data-id="g60"]').click(); has(await p.locator('#opp-detail').innerText(), /g60: self-play net of the 11×11 line, generation 60.*the paper’s rules to generation 54, then the game’s.*Unrated/, 'its description');
+    await p.locator('#new').click(); await sleep(500);
+    await play(p, [60], 240000); ok((await rows(p)) === 1, 'the net answered the first move');
+  },
+  'the 9×9 opponents: g60, then the Monte Carlo agents, rated on the ladder under the game\'s rules': async (t) => {
+    const p = await open(t);
+    await p.locator('#new-open').click(); await p.locator('#size-9').click();
+    const ids = await p.locator('#ladder .rung').evaluateAll((bs) => bs.map((b) => b.getAttribute('data-id') + ':' + b.querySelector('.elo').textContent));
+    ok(/^(g60\+:— )?g60:\+3458 mc3277:\+690 mc205:\+456 mc26:0 random:—$/.test(ids.join(' ')), 'the list (' + ids.join(' ') + ')');
+    await p.locator('#ladder button[data-id="g60"]').click(); has(await p.locator('#opp-detail').innerText(), /g60: self-play net, generation 60\..*the paper’s rules to generation 56, then the game’s/, 'its description');
   },
   'a 19×19 game against a net of the 19×19 line: its nets every fourth generation, unrated, no Monte Carlo agent; the net answers a move': async (t) => {
     const p = await open(t);
@@ -108,15 +126,15 @@ module.exports = {
   },
   'a move made while the net is still downloading is kept, and played when the net has loaded': async (t) => {
     const p = await open(t);
-    await p.route('**/nets/g8*', async (r) => { await sleep(2500); await r.continue(); }); // a slow download
-    await p.locator('#new-open').click(); await p.locator('#size-9').click(); await p.locator('#ladder button[data-id="g8"]').click(); await p.locator('#new').click();
-    await sleep(300); has(await p.locator('#ai-text').innerText().catch(() => '') + ' ' + await msg(p), /Loading g8/, 'the net is loading');
+    await p.route('**/nets/g60-11*', async (r) => { await sleep(2500); await r.continue(); }); // a slow download (11×11: a net the page has not loaded yet)
+    await p.locator('#new-open').click(); await p.locator('#size-11').click(); await p.locator('#ladder button[data-id="g60"]').click(); await p.locator('#new').click();
+    await sleep(300); has(await p.locator('#ai-text').innerText().catch(() => '') + ' ' + await msg(p), /Loading g60/, 'the net is loading');
     const i = await free(p, [40]); await click(p, i);
     await until(async () => (await rows(p)) === 1, 'the turn, once the net has loaded', 120000);
   },
   'zen mode in assisted mode: a third small button asks the coach, and the answer shows on the right': async (t) => {
     const p = await open(t, { zen: true }); await p.setViewportSize({ width: 1600, height: 900 }); // room beside the board: the buttons are a column there
-    await p.locator('#new-open').click(); await p.locator('#size-9').click(); await p.locator('#ladder button[data-id="g48"]').click();
+    await p.locator('#new-open').click(); await p.locator('#size-9').click(); await p.locator('#ladder button[data-id="g60"]').click();
     if ((await p.locator('#t-train').getAttribute('aria-pressed')) !== 'true') await p.locator('#t-train').click();
     await p.locator('#new').click(); await sleep(500);
     const i = await free(p, [40]); await click(p, i);

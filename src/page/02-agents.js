@@ -1,19 +1,18 @@
   // ---------- the opponents, by ladder Elo (mc26 = 0) ----------
-  // the game is the paper's rules (the code's rule D; the paper's variants A and B are not offered). The nets of the GPU
-  // line (sgoz: 10 residual blocks of 128 channels, trained from scratch under these rules) at 100 simulations a move
-  // and the paper's Monte Carlo agents, rated on that line's depth ladder as the paper prints it (section 7.1:
-  // Bradley-Terry, 96 games a neighbouring pair and 32 a second neighbour, mc26 = 0; random is not placed). The rule
-  // letter stays in games, records and messages: a record or game of another rule is refused.
+  // the game is the paper's rules with the game's additions (the code's rule D; the paper's variants A and B are not
+  // offered). On 9×9: g60, the net of the GPU line (sgoz: 10 residual blocks of 128 channels, trained from scratch under
+  // the paper's rules to g56) trained on to g60 under the game's rules (the suicide clause, checkmate, decoherence, two
+  // double passes), at 100 simulations a move, and the paper's Monte Carlo agents, rated on the ladder played under the
+  // game's rules (sgoz9d runs/ladder_site_o4.txt, 12-02: Bradley-Terry, 96 games a neighbouring pair and 32 a second
+  // neighbour, the first four turns sampled, mc26 = 0; random is not placed). The nets that learned the paper's rules
+  // only (g1-g48) are gone; a 9×9 line from scratch under the game's rules is in training. The rule letter stays in
+  // games, records and messages: a record or game of another rule is refused.
+  var TOP9 = 'g60'; // the 9×9 net of the coach, the count's estimate and TOP9+ (GPU)
   var AGENTS = {
     D: [
-      { id: 'g48', kind: 'net', net: 'g48', gen: 48, elo: 2809 },
-      { id: 'g16', kind: 'net', net: 'g16', gen: 16, elo: 2336 },
-      { id: 'g8', kind: 'net', net: 'g8', gen: 8, elo: 1999 },
-      { id: 'g4', kind: 'net', net: 'g4', gen: 4, elo: 1702 },
-      { id: 'g2', kind: 'net', net: 'g2', gen: 2, elo: 1451 },
-      { id: 'g1', kind: 'net', net: 'g1', gen: 1, elo: 1077 },
-      { id: 'mc3277', kind: 'mc', budget: 3277, elo: 675 },
-      { id: 'mc205', kind: 'mc', budget: 205, elo: 417 },
+      { id: 'g60', kind: 'net', net: 'g60', gen: 60, elo: 3458, tune: 56 },
+      { id: 'mc3277', kind: 'mc', budget: 3277, elo: 690 },
+      { id: 'mc205', kind: 'mc', budget: 205, elo: 456 },
       { id: 'mc26', kind: 'mc', budget: 26, elo: 0 },
       { id: 'random', kind: 'mc', budget: 0, elo: null } // not placed: it won 1 of 96 games against mc26
     ]
@@ -26,20 +25,25 @@
   var MC_ALL = [{ id: 'mc3277', kind: 'mc', budget: 3277 }, { id: 'mc819', kind: 'mc', budget: 819 }, { id: 'mc205', kind: 'mc', budget: 205 },
     { id: 'mc26', kind: 'mc', budget: 26 }, { id: 'mc3', kind: 'mc', budget: 3 }, { id: 'random', kind: 'mc', budget: 0 }];
   var MAXBUDGET = { 5: 3277, 7: 3277, 11: 819, 13: 819, 19: 205 }, PLAYOUT_MS = { 5: 0.07, 7: 0.2, 9: 0.5, 11: 0.9, 13: 1.6, 19: 6.3 };
-  // 19×19 under rule D: the nets of the 19×19 line, every fourth generation and the last (the same net, trained from
-  // scratch on 19×19 by the 9×9 recipe; its training stopped at generation 31 and goes on later), unrated: there is no
-  // 19×19 ladder yet. No Monte Carlo agent there: on 19×19 they take seconds a move and play far weaker. The net files
-  // are named by generation and side (nets/g31-19.txt); the ids are the generations, as on 9×9, within the side's list
+  // the sides with nets of their own lines (the same net, trained from scratch on that side by the 9×9 recipe), unrated:
+  // there is no ladder of them yet. 11×11: g60 of the 11×11 line (the paper's rules to g54, then the game's), with the
+  // Monte Carlo agents below it. 19×19: every fourth generation and the last (the paper's rules; the training stopped at
+  // generation 31 and goes on under the game's rules), and no Monte Carlo agent: on 19×19 they take seconds a move and
+  // play far weaker. The net files are named by generation and side (nets/g31-19.txt); the ids are the generations, as
+  // on 9×9, within the side's list. RULES_FROM: the generation from which a line learned the game's rules
   function line(side, gens) { return gens.map(function (k) { return { id: 'g' + k, kind: 'net', net: 'g' + k + '-' + side, gen: k, elo: null, line: side }; }); }
-  var NETS = { 19: line(19, [31, 28, 24, 20, 16, 12, 8, 4]) };
+  var NETS = { 11: line(11, [60]), 19: line(19, [31, 28, 24, 20, 16, 12, 8, 4]) }, RULES_FROM = { 11: 55 };
+  function mcFor(size) { return MC_ALL.filter(function (a) { return a.budget <= (MAXBUDGET[size] || 205); }); }
   function agentsFor(rule, size) {
     if ((size || 9) === 9) return AGENTS.D;
-    if (NETS[size]) return NETS[size];
-    return MC_ALL.filter(function (a) { return a.budget <= (MAXBUDGET[size] || 205); });
+    if (NETS[size]) return size === 19 ? NETS[size] : NETS[size].concat(mcFor(size));
+    return mcFor(size);
   }
+  function netSides() { var s = [9].concat(Object.keys(NETS).map(Number)).map(function (n) { return n + '×' + n; }); return s.slice(0, -1).join(', ') + ' and ' + s[s.length - 1]; } // '9×9, 11×11 and 19×19'
   function findAgent(rule, id, size) {
     var list = agentsFor(rule, size), i;
     for (i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+    for (i = 0; i < list.length; i++) if (!list[i].deep) return list[i]; // an opponent no longer offered: the top one at the ladder's search (g60, not g60+)
     return list[0];
   }
   function kindOf(a) { if (a.kind === 'net') return 'self-play net'; return a.budget ? 'Monte Carlo' : 'random mover'; }
@@ -54,14 +58,14 @@
   }
   function describeAgent(rule, a, size) {
     if (a.kind === 'net' && a.deep)
-      return a.id + ': g48 with ' + a.sims + ' simulations a move instead of 100. Unrated: more search makes it stronger than g48, by an amount not measured. ' +
+      return a.id + ': ' + a.net + ' with ' + a.sims + ' simulations a move instead of 100. Unrated: more search makes it stronger than ' + a.net + ', by an amount not measured. ' +
         'Offered because this browser runs the net on the GPU (' + timeOf(a) + ').';
     if (a.kind === 'net' && a.line)
-      return a.id + ': self-play net of the ' + a.line + '×' + a.line + ' line, generation ' + a.gen + '. The same residual net as the 9×9 nets (10 blocks, 128 channels), trained from scratch on ' +
-        a.line + '×' + a.line + ' under these rules on its own games; its training goes on. Unrated: there is no ' + a.line + '×' + a.line + ' ladder yet. ' +
+      return a.id + ': self-play net of the ' + a.line + '×' + a.line + ' line, generation ' + a.gen + '. The same residual net as the 9×9 net (10 blocks, 128 channels), trained from scratch on ' +
+        a.line + '×' + a.line + ' on its own games' + (RULES_FROM[a.line] ? ': the paper’s rules to generation ' + (RULES_FROM[a.line] - 1) + ', then the game’s.' : ', under the paper’s rules; its training goes on under the game’s.') + ' Unrated: there is no ' + a.line + '×' + a.line + ' ladder yet. ' +
         (a.sims || 100) + '-simulation search, ' + timeOf(a, size) + '. Its first game downloads the net (' + (HOST ? 3 : 6) + ' MB).';
     if (a.kind === 'net')
-      return a.id + ': self-play net, generation ' + a.gen + ' of 56. A residual net of 10 blocks and 128 channels, trained from scratch under these rules on its own games. ' +
+      return a.id + ': self-play net, generation ' + a.gen + '. A residual net of 10 blocks and 128 channels, trained from scratch on its own games: the paper’s rules to generation ' + a.tune + ', then the game’s (the suicide clause, checkmate, decoherence, two double passes). ' +
         (a.sims || 100) + '-simulation search, ' + timeOf(a) + '. Its first game downloads the net (' + (HOST ? 3 : 6) + ' MB).';
     if (!a.budget) return 'random: a random move that is not suicide and does not fill its own eye.' + (rule === 'D' && (size || 9) === 9 ? ' Unrated: it won 1 of 96 ladder games against mc26.' : '');
     return a.id + ': the paper’s Monte Carlo agent. 5 candidate moves, ' + a.budget + ' random playouts each, ' + timeOf(a, size) + '.' +
