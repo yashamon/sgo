@@ -122,7 +122,8 @@ function makeServer(ROOT, post) {
     else {
       loadNet(me.netName, me.netBytes);
       try { await Z.ready; } catch (e) { if (cur === me) post({ type: 'error', id: id, message: 'the net could not start: ' + (e && e.message || e) }); return null; }
-      if (cur !== me || !Z.net) return null;
+      if (cur !== me) return null;
+      if (!Z.net) { post({ type: 'error', id: id, message: 'the net could not start' }); return null; } // (said, not left at "thinking")
       batch = Math.max(4, Math.min(12, 2 * ((Z.helpers || []).length + 1)));
     }
     var s = new ZS.Search(SGO, cur.place, cur.rng), t0 = Date.now(), r;
@@ -133,7 +134,8 @@ function makeServer(ROOT, post) {
     }, batch, function () { return cur === me; }, function (f) { post({ type: 'thinking', id: id, frac: f }); }, function () { return overTime(me); }); }
     catch (e) { // the GPU failed: this game goes on with the CPU
       if (!gpu || cur !== me) return null;
-      me.gpu = false; post({ type: 'gpufail', id: id, message: String(e && e.message || e) }); return netMove(c, me);
+      me.gpu = false; if (me.sims > SIMS0) me.sims = SIMS0; // (a deeper search was for the GPU: on the CPU it would take minutes a move)
+      post({ type: 'gpufail', id: id, message: String(e && e.message || e) }); return netMove(c, me);
     }
     if (!r || cur !== me) return null;
     var pol = c === SGO.B ? r.polB : r.polW, val = c === SGO.B ? r.value : -r.value;
@@ -179,7 +181,7 @@ function makeServer(ROOT, post) {
     var rec = playTurn(SGO, cur.g, m0, m1, cur.place, cur.mate);
     cur.history.push([m0, m1]); cur.aiMove = null; cur.userMove = null;
     post({ type: 'turn', id: cur.id, rec: rec, state: view(cur.g) });
-    if (!cur.g.ended) think();
+    if (!cur.g.ended) think(); else if (!(rec.reason === 'pass')) netsIdle(); // (the game is over: its nets go after the idle time; after both passed a count may resume play)
   }
   return {
     handle: function (msg) {

@@ -108,15 +108,19 @@ body.focus .titlebtn .tsub { font-size: 13px; min-height: 24px; padding: 0 8px 0
 body.focus .alpha { top: -6px; left: 7px; font-size: 8px; } body.focus .brand .optbtn { padding-block: 4px; min-height: 0; }
 .fclk { display: none; align-items: center; gap: 8px; }
 @media (min-width: 920px) {
-  body.focus .table { --bw: max(300px, calc(100vh - 170px)); } /* (no bar above the board: a larger board, the game's buttons still in view) */
-  body.focus .arena { grid-template-columns: minmax(0, max(300px, calc(100vh - 170px))) 320px; grid-template-rows: auto minmax(12px, 1fr) auto minmax(12px, 1fr) auto auto minmax(12px, 1fr) auto; grid-template-areas: none; align-items: start; row-gap: 0; } /* (the four on the right, the clocks, the title with Options, the turns with the banner, equally spaced) */
+  body.focus .arena, body.focus .table { --bw: max(300px, calc(100vh - 170px)); } /* (no bar above the board: a larger board, the game's buttons still in view; on .arena too: the right column's parts take shares of it) */
+  body.focus .arena { grid-template-columns: minmax(0, max(300px, calc(100vh - 170px))) 320px; grid-template-rows: auto minmax(12px, 1fr) auto minmax(12px, 1fr) auto auto auto minmax(12px, 1fr) auto; grid-template-areas: none; align-items: start; row-gap: 0; } /* (the four on the right, the clocks, the title with Options, the turns with the banner (and the count or the coach's answer), equally spaced) */
   body.focus .table { display: contents; }
   body.focus .table > * { grid-column: 1; justify-self: center; }
   body.focus .table > .bar.top { display: none; }
-  body.focus .board-wrap { grid-row: 1 / 9; }
-  body.focus .fclk { display: flex; grid-column: 2; justify-self: start; } body.focus #fc-op { grid-row: 1; align-self: start; } body.focus #fc-my { grid-row: 8; align-self: end; }
+  body.focus .board-wrap { grid-row: 1 / 10; }
+  body.focus .fclk { display: flex; grid-column: 2; justify-self: start; } body.focus #fc-op { grid-row: 1; align-self: start; } body.focus #fc-my { grid-row: 9; align-self: end; }
   body.focus .head { grid-column: 2; grid-row: 3; justify-self: start; }
   body.focus .log { grid-column: 2; grid-row: 5; } body.focus .table > #fired { grid-column: 2; grid-row: 6; width: 100%; margin-top: 12px; }
+  /* the count and the coach's answer under them; each part of the column has a share of the board's height, and scrolls
+     beyond it, so the column never runs past the board (the user's clock level with its bottom, the buttons under it) */
+  body.focus .table > #scorebox, body.focus .table > #coach { grid-column: 2; grid-row: 7; width: 100%; margin-top: 12px; max-height: calc(var(--bw) * 0.45); overflow-y: auto; }
+  body.focus .turns { max-height: calc(var(--bw) * 0.3); } body.focus .table > #fired { max-height: calc(var(--bw) * 0.28); overflow-y: auto; }
 }
 body.zen .head, body.zen .play, body.zen .log, body.zen .games, body.zen .foot, body.zen .table > .bar, body.zen #ana, body.zen #scorebox { display: none; }
 body.zen .table { position: static; padding-right: var(--zen-pad, 0px); }

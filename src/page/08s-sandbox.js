@@ -74,7 +74,7 @@
     sandboxTo(g, k);
   }
   function renderSandbox() {
-    var g = st.game, bar = $('sandbar'), on = !!g && g.self && g.live; bar.hidden = !on; document.body.classList.toggle('drawing', on); // (a drag on a touch screen draws, it does not scroll)
+    var g = st.game, bar = $('sandbar'), on = !!(g && g.self && g.live); bar.hidden = !on; document.body.classList.toggle('drawing', on); // (a drag on a touch screen draws, it does not scroll)
     var sb = $('rp-sandbox'), over = overOK(g); sb.hidden = !(sandboxOK(g) || over); $('zen-sandbox').hidden = sb.hidden;
     var kb = ' (' + st.prefs.kSand + ')';
     if (!sb.hidden) sb.title = (over ? 'Explore the position on view: you play both sides, with undo. ' + (g.online && !g.watch && g.live && !g.ended ? 'The game goes on meanwhile: exit the sandbox to make your move.' : 'Exit sandbox then returns to ' + (g.puzzle ? 'the puzzle.' : 'the game.'))
@@ -104,10 +104,12 @@
   function withReal(f, quiet) {
     var r = st.real; if (!r) return f();
     var sb = ctxSave(); ctxLoad(r.ctx);
-    var g = st.game, k = g.records.length, ended = g.ended, sc = !!g.scoring;
+    var g = st.game, k = g.records.length, ended = g.ended, sc = !!g.scoring, anim0 = st.anim;
     try { return f(); } finally {
       if (st.real === r) { // (f may have left the sandbox itself: a new game, a puzzle, a record)
-        r.ctx = ctxSave(); r.ctx.animating = false; ctxLoad(sb); st.anim++; st.animating = false;
+        // an animation f started for the game underneath stops (it is not on view), and so does the sandbox's own,
+        // which it cut off; when f animated nothing, the sandbox's animation goes on (f runs five times a second)
+        var cut = st.anim !== anim0; r.ctx = ctxSave(); r.ctx.animating = false; ctxLoad(sb); if (cut) { st.anim++; st.animating = false; }
         var g2 = r.ctx.game, moved = g2 !== g || g2.records.length !== k || g2.ended !== ended || !!g2.scoring !== sc;
         if (moved) r.news = g2.ended ? 'The game has ended.' : g2.scoring ? 'A count has begun: exit the sandbox.' : 'Turn ' + g2.records.length + ' has been played: exit the sandbox to make your move.';
         if (moved || !quiet) render();

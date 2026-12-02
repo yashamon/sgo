@@ -74,7 +74,7 @@ module.exports = {
     await endGame(p); await p.locator('#new-open').click(); await p.locator('#size-11').click(); await p.locator('#ladder button[data-id="g60"]').click(); await p.locator('#new').click(); await sleep(300);
     await play(p, [60], 60000); g = await gpu(); ok(g.made === 3 && g.gone === 0, 'the 11×11 net beside it: ' + JSON.stringify(g));
     await endGame(p); await p.locator('#new-open').click(); await p.locator('#size-19').click(); await p.locator('#ladder button[data-id="g4"]').click(); await p.locator('#new').click(); await sleep(300);
-    await play(p, [180], 60000); g = await gpu(); ok(g.made === 4 && g.gone === 1, 'a third net: one of the two before is given back: ' + JSON.stringify(g));
+    await play(p, [180], 60000); { const w = await p.evaluate(() => window.__gpu); ok(w.made.length >= 4 && w.made.length - w.gone.length === 2 && w.gone.includes(2), 'a third net (19×19; the size\'s click may start a game against another of its nets first): the GPU holds two, the 11×11 one given back: ' + JSON.stringify(w)); }
     await endGame(p); await p.locator('#new-open').click(); await p.locator('#size-9').click(); ok((await p.locator('#ladder button[data-id="g60+"]').count()) === 1 && !/GPU stopped/.test(await toast()), 'and the GPU is still in use');
   },
   'a net whose 8-bit file is missing is read from the full file': async (t) => {

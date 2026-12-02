@@ -58,8 +58,8 @@
     ready.then(function () {
       if (!judgeWait[req] || nets) return;
       // the playouts by the policy: 48, or fewer on an emptier board without a GPU (about 800 positions to evaluate in all)
-      var nPol = GPU.ok ? 48 : Math.max(12, Math.min(48, Math.round(800 / Math.max(12, empty / 1.6))));
-      asked = true; coach.w.postMessage({ type: 'judge', req: req, place: placeOf('D', g.cm), history: msg.history, resumes: msg.resumes, seed: seed, n: nPol, k: 2, sims: GPU.ok ? 64 : 32, ms: Math.round(perTurn * 0.45), max: GPU.ok ? 200 : 96 });
+      var nPol = coach.gpu ? 48 : Math.max(12, Math.min(48, Math.round(800 / Math.max(12, empty / 1.6))));
+      asked = true; coach.w.postMessage({ type: 'judge', req: req, place: placeOf('D', g.cm), history: msg.history, resumes: msg.resumes, seed: seed, n: nPol, k: 2, sims: coachSims(64, 32), ms: Math.round(perTurn * 0.45), max: coachSims(200, 96) });
       setTimeout(function () { if (judgeFall[req]) judgeFall[req](); }, 40000);
     }, function () { if (judgeFall[req]) judgeFall[req](); });
   }

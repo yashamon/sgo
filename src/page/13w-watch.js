@@ -10,7 +10,7 @@
   function watchStop() { watchLeave(); startFromPrefs(true); renderOnline(); }
   function watchStart(code) {
     if (!HOST || !HOST.watch) return;
-    if (net.g && st.game && st.game.online && !st.game.watch && !st.game.ended && (net.g.oppPeer || net.g.oppMoves.length)) { toast('Finish your own game first.'); return; }
+    if (onlineBusy()) { toast('Finish your own game first.'); return; }
     sandboxDrop(); net.seek = null; netLeave(); // (netLeave ends an earlier watch too)
     var w = wt = { code: code, nr: null, hp: null, gp: null, hs: {}, gs: {}, here: [false, false], names: null, short: null, sealed: [false, false], msg: 'connecting to the game…' };
     renderOnline();

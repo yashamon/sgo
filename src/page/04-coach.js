@@ -1,7 +1,7 @@
   // ---------- assisted mode: the coach (coach.js in its own worker, net TOP9: g60) evaluates a move the player is
   // considering, without proposing one; after a game it reviews every turn ----------
-  var COACH_NET = TOP9, ASK_MAX = 2, MODE_NAME = 'Assisted mode';
-  var coach = { w: null, seq: 0, inited: false, loaded: null, name: null };
+  var COACH_NET = TOP9, ASK_MAX = 2;
+  var coach = { w: null, seq: 0, loaded: null, name: null, gpu: false };
   function coachNet(size) { return size !== 9 && NETS[size] ? NETS[size][0].net : COACH_NET; } // on a side with a line of nets of its own: the last of the line
   function coachSide(size) { return size !== 9 && NETS[size] ? size : 9; }
   function coachWorker() {
@@ -14,14 +14,16 @@
   }
   function coachReady(size) { // the worker, the net of the board side (9 when not given) and the choice of GPU or CPU
     var name = coachNet(size || 9), side = coachSide(size || 9);
-    if (!coach.loaded || coach.name !== name) {
-      var w = coachWorker(); coach.name = name;
+    if (!coach.loaded || coach.name !== name || (coach.ready && coach.gpu !== GPU.ok)) { // (a new net, or the GPU found or lost since it loaded)
+      var w = coachWorker(); coach.name = name; coach.ready = false;
       var pr = coach.loaded = Promise.all([netBytes(name), Promise.race([gpuProbe(), new Promise(function (r) { setTimeout(function () { r(false); }, 6000); })])]).then(function (r) {
-        w.postMessage({ type: 'init', wasm: wasmBytes() }); w.postMessage({ type: 'load', name: name, side: side, bytes: r[0], gpu: GPU.ok }); });
+        coach.gpu = GPU.ok; coach.ready = true;
+        w.postMessage({ type: 'init', wasm: wasmBytes() }); w.postMessage({ type: 'load', name: name, side: side, bytes: r[0], gpu: coach.gpu }); });
       pr.then(null, function () { if (coach.loaded === pr) coach.loaded = null; });
     }
     return coach.loaded;
   }
+  function coachSims(gpu, cpu) { return coach.gpu ? gpu : cpu; } // the coach's budget: by where its net runs (it has no helper workers on the CPU)
   function trainOK(g) { return !!g && st.prefs.train && !g.online && !g.self && !g.puzzle && g.size === 9 && g.rule === 'D'; }
   function reviewOK(g) { return !!g && !g.online && !g.self && !g.puzzle && g.size === 9 && g.rule === 'D' && (g.ended || !g.live) && g.history.length > 0 && (g.userColor === S.B || g.userColor === S.W); }
   function chance(q) { return Math.max(0, Math.min(1, (q + 1) / 2)); }
@@ -33,14 +35,14 @@
     var id = ++coach.seq, move = st.sel; st.askLeft--;
     st.coach = { id: id, state: 'busy', move: move, t: g.view.next, gid: g.id }; renderCoach(); renderMsg();
     coachReady().then(function () {
-      coach.w.postMessage({ type: 'advise', id: id, place: placeOf(g.rule, g.cm), color: g.userColor, history: g.history, move: move, sims: GPU.ok ? 800 : 200, seed: seed32() });
+      coach.w.postMessage({ type: 'advise', id: id, place: placeOf(g.rule, g.cm), color: g.userColor, history: g.history, resumes: g.resumes || [], move: move, sims: coachSims(800, 200), seed: seed32() });
     }, function () { coachFail('The coach could not load its net.'); });
   }
   function startReview() {
     var g = st.game; if (!reviewOK(g) || (st.review && st.review.state === 'busy')) return;
     var id = ++coach.seq; st.review = { id: id, state: 'busy', frac: 0, gid: g.id }; renderCoach(); renderLog();
     coachReady().then(function () {
-      coach.w.postMessage({ type: 'review', id: id, place: placeOf(g.rule, g.cm), color: g.userColor, history: g.history, sims: GPU.ok ? 200 : 64, seed: seed32() });
+      coach.w.postMessage({ type: 'review', id: id, place: placeOf(g.rule, g.cm), color: g.userColor, history: g.history, resumes: g.resumes || [], sims: coachSims(200, 64), seed: seed32() });
     }, function () { coachFail('The coach could not load its net.'); });
   }
   function coachFail(msg) { if (st.coach && st.coach.state === 'busy') { st.coach.state = 'error'; st.coach.err = msg; } if (st.review && st.review.state === 'busy') { st.review.state = 'error'; st.review.err = msg; } renderCoach(); }
@@ -71,15 +73,16 @@
   function analyse() {
     var g = st.game; if (!ana.on || !analysisOK(g) || ana.pend) return;
     var k = anaK(); g.ana = g.ana || {};
-    if (g.ana[k] || displayAt(k).ended) return;
-    var id = ++coach.seq; ana.pend = { id: id, g: g, k: k }; ana.err = null;
+    if (g.ana[k] || overAt(k)) return;
+    var id = ++coach.seq; ana.pend = { id: id, g: g, k: k, line: JSON.stringify([g.history.slice(0, k), g.resumes || []]) }; ana.err = null;
     coachReady(g.size).then(function () { // (off 9×9 a search costs several times more: fewer simulations)
-      coach.w.postMessage({ type: 'analyse', id: id, place: placeOf(g.rule, g.cm), history: g.history, upto: k, sims: g.size === 9 ? (GPU.ok ? 1600 : 400) : (GPU.ok ? 800 : 100), seed: seed32() });
+      coach.w.postMessage({ type: 'analyse', id: id, place: placeOf(g.rule, g.cm), history: g.history, resumes: g.resumes || [], upto: k, sims: g.size === 9 ? coachSims(1600, 400) : coachSims(800, 100), seed: seed32() });
     }, function () { ana.pend = null; ana.err = 'The analysis could not load its net.'; renderAna(); });
   }
   function onAna(m) {
     var p = ana.pend; ana.pend = null;
-    if (m.type === 'analyse') { p.g.ana = p.g.ana || {}; p.g.ana[p.k] = m.result; } else ana.err = m.message || 'The analysis failed.';
+    var same = p.g.history.length >= p.k && JSON.stringify([p.g.history.slice(0, p.k), p.g.resumes || []]) === p.line; // (a sandbox's Undo may have changed the line since it was asked)
+    if (!same) {} else if (m.type === 'analyse') { p.g.ana = p.g.ana || {}; p.g.ana[p.k] = m.result; } else ana.err = m.message || 'The analysis failed.';
     renderAna(); drawCurrent(); analyse();
   }
   // the evaluation bar beside the board (as on Lichess): Black's winning chance at the position on view; the result at the
@@ -89,11 +92,13 @@
     var k = anaK(), r = anaRes(), end = g.ended && k === g.records.length, b = null, tip = '';
     // (the last position of a game over: its result, however it ended)
     if (end) { var m = g.reason === 'time' || g.reason === 'resign' ? (g.tloser === S.B ? -1 : 1) : marginOf(g); b = m > 0 ? 1 : m < 0 ? 0 : 0.5; tip = resultText(g); }
-    else if (r) { b = chance(r.value); tip = 'Black’s winning chance ' + pct(r.value); }
+    else if (r && !r.ended) { b = chance(r.value); tip = 'Black’s winning chance ' + pct(r.value); }
     e.classList.toggle('wait', b === null); var top = g.userColor === S.W; e.classList.toggle('top', top); // (the user's side at the bottom)
+    if (b === null && e.dataset.gid !== String(g.id)) b = 0.5; // (another game: no value of the one before; even, faded, while searched)
     if (b === null) return;
+    e.dataset.gid = String(g.id);
     $('eb-fill').style.height = (100 * b).toFixed(1) + '%';
-    var lead = b >= 0.5, n = $('eb-n'); n.textContent = end ? '' : String(Math.min(99, Math.round(100 * (lead ? b : 1 - b))));
+    var lead = b >= 0.5, n = $('eb-n'); n.textContent = end || !r ? '' : String(Math.min(99, Math.round(100 * (lead ? b : 1 - b))));
     n.className = 'eb-n ' + (lead !== top ? 'lo' : 'hi') + (lead ? ' onb' : ' onw');
     e.setAttribute('aria-valuenow', String(Math.round(100 * b))); e.setAttribute('aria-valuetext', tip); e.title = tip;
   }
@@ -105,7 +110,7 @@
     el.hidden = !(ok && ana.on); renderEval(g, !el.hidden); if (el.hidden) return;
     var k = anaK(), r = anaRes(), body;
     $('ana-head').textContent = (tr && st.rv === null ? 'AI assist' : 'Analysis') + ' · turn ' + (k + 1) + ', both sides to move';
-    if (displayAt(k).ended) body = '<p>The game is over at this position.</p>';
+    if (overAt(k) || (r && r.ended)) body = '<p>The game is over at this position.</p>';
     else if (!r) body = ana.err ? '<p>' + esc(ana.err) + '</p>' : '<p>Searching…</p>';
     else {
       var col = function (c) {

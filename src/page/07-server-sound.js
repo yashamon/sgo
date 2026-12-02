@@ -42,8 +42,9 @@
   function onServer(m) {
     if (m.type === 'geval') { gpuEval(m); return; }
     if (m.type === 'judged') { onJudged(m); return; }
-    if (m.type === 'gpufail') { GPU.ok = false; gpuDropAll(); try { localStorage.removeItem(GPU_KEY); } catch (e) {} deepSet(false); toast('The GPU stopped; the nets play on the CPU.'); renderSetup(); return; }
+    if (m.type === 'gpufail') { GPU.ok = false; gpuDropAll(); coach.loaded = null; try { localStorage.removeItem(GPU_KEY); } catch (e) {} deepSet(false); toast('The GPU stopped; the nets play on the CPU.'); renderSetup(); return; } // (the coach loads its net again, on the CPU)
     var g = st.game; if (!g || !g.live || g.online || m.id !== g.id) return;
+    if (g.ended || g.scoring) return; // (a message of the bot after the game ended or a count opened here: a resignation, a flag)
     if (m.type === 'thinking') { if (!st.aiReady) { st.aiFrac = m.frac; renderAI(); } }
     else if (m.type === 'error') { g.loadErr = oppName(g) + ' stopped: ' + m.message; render(); }
     else if (m.type === 'ready') { // the bot has chosen its move: its clock stops

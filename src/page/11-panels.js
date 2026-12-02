@@ -88,10 +88,10 @@
       else if (st.animating) msg = 'Turn ' + rec.t + ' revealed';
       else if (g.self) msg = (st.self0 === null ? 'Turn ' + g.view.next : 'Black ' + (st.self0 < 0 ? 'passes' : 'plays ' + coord(st.self0))) + ' · ' +
         (st.sel >= 0 ? coord(st.sel) + ' selected for ' + (st.self0 === null ? 'Black' : 'White') + ' · click it again or press Play' : 'choose ' + (st.self0 === null ? 'Black' : 'White') + '’s move');
-      else if (st.committed !== null) msg = (st.committed < 0 ? 'You pass' : 'You play ' + coord(st.committed)) + (st.aiReady ? (g.online ? ' · revealing' : '') : ' · waiting for ' + oppName(g));
-      else if (g.online && net.bad) msg = net.bad;
+      else if (g.online && net.bad) msg = net.bad; // (before the move: in the layout of a game in progress the status line under New game is not on view)
+      else if (st.committed !== null) msg = (st.committed < 0 ? 'You pass' : 'You play ' + coord(st.committed)) + (st.aiReady ? (g.online ? ' · revealing' : '') : ' · waiting for ' + oppName(g)) + (g.online && !net.oppHere ? ' · the opponent is away; the game waits' : '');
       else if (st.sel >= 0) msg = coord(st.sel) + ' selected · click it again or press Play';
-      else msg = 'Turn ' + g.view.next + (st.prefs.oneclick && !trainOK(g) ? ' · click a point to play it' : ' · choose a point');
+      else msg = 'Turn ' + g.view.next + (st.prefs.oneclick && !trainOK(g) ? ' · click a point to play it' : ' · choose a point') + (g.online && net.g && (net.g.oppPeer || net.g.oppMoves.length) && !net.oppHere ? ' · the opponent is away' : '');
     }
     $('msg').textContent = msg;
     if (rec) $('last').innerHTML = turnLine(rec, g);
@@ -111,7 +111,7 @@
     $('rp-label').textContent = on ? (k === 0 ? 'Start' : 'Turn ' + k) + ' / ' + n : 'Live · ' + n + (n === 1 ? ' turn' : ' turns');
     $('rp-first').disabled = $('rp-prev').disabled = k === 0;
     $('rp-next').disabled = $('rp-last').disabled = !on || k === n;
-    $('rp-play').hidden = !(on && !displayAt(k).ended && !(g.live && k === n)) || !!g.puzzle;
+    $('rp-play').hidden = !(on && !overAt(k) && !(g.live && k === n)) || !!g.puzzle || (!g.self && onlineBusy()); // (not out of an online game in progress)
     $('rp-live').hidden = !(on && g.live);
   }
   var logSig = '';

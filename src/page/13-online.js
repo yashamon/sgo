@@ -86,6 +86,8 @@
   // the server's referee judges it (worker/src/referee.js). Its view arrives with the room's list (ref). The pages
   // play as in a casual game; where the referee ends the game first (an abort, a time-out the page did not see, a
   // broken protocol), the page ends it by the referee's word. The ratings change by the referee's result alone. ----------
+  // an online game of mine in progress, with an opponent (also under a sandbox): what would leave it is refused
+  function onlineBusy() { var g = realGame(); return !!(net.g && g && g.online && !g.watch && !g.ended && (net.g.oppPeer || net.g.oppMoves.length)); }
   function myUid() { var me = HOST && HOST.account.me(); return me ? me.uid : null; }
   function ratedWanted() { var p = st.prefs; return !!(HOST && HOST.account.signedIn() && p.rated && p.clock !== 'none'); }
   function verdict(ref) {
@@ -107,6 +109,7 @@
   }
   // the board for an online game: the turns known on both sides
   function onlineGame(g, history) {
+    sandboxDrop(); // (a sandbox on view goes: the online game is the game now)
     send({ type: 'stop' });
     st.game = makeGame(g.rule, 'online', g.myColor, history, true, g.size, { resumes: g.resumes || [], cm: g.cm || 1 }) || makeGame(g.rule, 'online', g.myColor, [], true, g.size, { cm: g.cm || 1 }); // cm: the host's level of the site's rules (1 from an older page)
     st.game.online = true; st.game.agent = { id: 'online', kind: 'human', name: '' }; st.game.sid = g.sid; st.game.created = g.created;

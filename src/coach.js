@@ -80,13 +80,22 @@ function makeCoach(post) {
   var Z = { wasm: null, net: null, name: null, side: 9, ready: null, gpu: false, seq: 0, wait: {} };
   function tick() { return new Promise(function (r) { setTimeout(r, 0); }); }
   function evaluate(x, k) {
+    // positions of another board side than the net's now: a net for another side was loaded while this search ran
+    // (the coach holds one net): the request fails, and the page asks again
+    if (x.length !== k * F) return Promise.reject(new Error('The coach changed its net: asked again.'));
     if (Z.gpu) return new Promise(function (res, rej) { var id = ++Z.seq; Z.wait[id] = function (m) { if (m.err) rej(new Error(m.err)); else res(m); };
       post({ type: 'geval', seq: id, name: Z.name, side: Z.side, x: x.slice(0, k * F), nb: k }); });
     var L = new Float32Array(k * NA2), V = new Float32Array(k);
     for (var s = 0; s < k; s += 16) { var nb = Math.min(16, k - s), r = Z.net.run(x.subarray(s * F, (s + nb) * F), nb); L.set(r.logits, s * NA2); V.set(r.value, s); }
     return Promise.resolve({ logits: L, value: V });
   }
-  function stateAt(history, upto, place) { var g = S.newGame(); for (var i = 0; i < upto && !g.ended; i++) S.turn(g, history[i][0], history[i][1], place); return g; }
+  // the position after `upto` turns; resumes: the turn counts after which play went on (a count resumed, or a sandbox
+  // where both passed), where the game the engine ended goes on
+  function stateAt(history, upto, place, resumes) {
+    var g = S.newGame(), rs = resumes || [];
+    for (var i = 0; i < upto && !g.ended; i++) { S.turn(g, history[i][0], history[i][1], place); if (rs.indexOf(i + 1) >= 0) { g.ended = false; g.streak = 0; g.passes = 0; } }
+    return g;
+  }
   async function search(g, sims, place, rng, force) {
     var s = new ZS.Search(S, place, rng), t0 = Date.now();
     if (force) { s.forceC = force.c; s.forceA = force.a < 0 ? N : force.a; }
@@ -113,7 +122,7 @@ function makeCoach(post) {
   }
   async function advise(msg) {
     var place = msg.place, c = msg.color === S.B ? 0 : 1, rng = new S.Rng(msg.seed >>> 0);
-    var g = stateAt(msg.history, msg.history.length, place), sims = msg.sims;
+    var g = stateAt(msg.history, msg.history.length, place, msg.resumes), sims = msg.sims;
     var r = await search(g, sims, place, rng), mine = stats(r, c), best = bestOf(mine);
     var qMove = msg.move === best.a ? best.q : await moveValue(g, r, c, msg.move, sims, place, rng);
     // the opponent's likely moves (its visit shares), and each pair played out by the rules
@@ -136,7 +145,7 @@ function makeCoach(post) {
     var place = msg.place, c = msg.color === S.B ? 0 : 1, rng = new S.Rng(msg.seed >>> 0), H = msg.history, out = [];
     for (var t = 0; t < H.length; t++) {
       if (msg.alive && !msg.alive()) return null;
-      var g = stateAt(H, t, place); if (g.ended) break;
+      var g = stateAt(H, t, place, msg.resumes); if (g.ended) break;
       var r = await search(g, msg.sims, place, rng), mine = stats(r, c), best = bestOf(mine), played = H[t][c];
       var q = played === best.a ? best.q : await moveValue(g, r, c, played, msg.sims, place, rng);
       var root = c === 0 ? r.value : -r.value;
@@ -148,7 +157,7 @@ function makeCoach(post) {
   // analysis mode (finished games and records only): both sides' visit spreads at one position, each move with its
   // mover's winning value, and the root value from Black's side
   async function analyse(msg) {
-    var place = msg.place, rng = new S.Rng(msg.seed >>> 0), g = stateAt(msg.history, msg.upto, place);
+    var place = msg.place, rng = new S.Rng(msg.seed >>> 0), g = stateAt(msg.history, msg.upto, place, msg.resumes);
     if (g.ended) return { ended: true };
     var r = await search(g, msg.sims, place, rng), side = function (c) {
       var l = stats(r, c).filter(function (x) { return x.n > 0; }), tot = 0; l.forEach(function (x) { tot += x.n; });

@@ -54,6 +54,7 @@
     save(); render();
   }
   function openRecord(rule, oppId, userColor, history, k, sid, size, label, ex) { // a loaded record, to step through; not played until "Play from here"
+    if (onlineBusy()) { toast('Finish your own game first.'); return false; } // (it would leave the online game in progress)
     var g = makeGame(rule, oppId, userColor, history, false, size, ex); if (!g) return false;
     sandboxDrop();
     g.sid = sid || null; if (label) g.label = label;
@@ -82,6 +83,7 @@
   function playFromHere() { // continue the game on view after the turn on view, against the selected opponent
     var g = st.game, k = st.rv === null ? g.records.length : st.rv;
     if (g.self && g.live) { sandboxBack(k); return; } // in the sandbox: back to that turn, the later ones kept for redo
+    if (onlineBusy()) return; // (an online game in progress is not left for a bot: the button is not offered there)
     var oppId = findAgent(g.rule, st.prefs.rule === g.rule && st.prefs.size === g.size ? st.prefs.opp : g.agent.id, g.size).id;
     setPrefsFor(g.rule, g.size, oppId);
     startGame(g.rule, oppId, g.userColor, g.history.slice(0, k), null, g.size, { resumes: (g.resumes || []).filter(function (r) { return r <= k; }), clock: { key: st.prefs.clock }, cm: g.cm });
@@ -117,6 +119,9 @@
 
   // ---------- replay ----------
   function displayAt(k) { return k === 0 ? st.game.init || EMPTY_VIEW : st.game.records[k - 1].after; }
+  // whether the game is over after k turns: its display says ended, and play did not go on there (a count resumed, a
+  // sandbox where both passed: the record keeps the turn's own display, ended)
+  function overAt(k) { return !!displayAt(k).ended && (st.game.resumes || []).indexOf(k) < 0; }
   function shown() { return st.rv === null ? st.game.view : displayAt(st.rv); }
   function goto(k, step) { // show the display after turn k; step: animate a single step forward
     var g = st.game, n = g.records.length, prev = st.rv === null ? n : st.rv;
