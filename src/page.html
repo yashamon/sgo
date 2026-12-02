@@ -94,24 +94,27 @@ button { font: inherit; color: inherit; }
 body.zen { padding-block: 8px; }
 body.zen .arena { display: block; max-width: none; }
 /* a game in progress, outside zen mode: the board, the turns, the banner and Options; the end of the game brings back
-   the rest. Beside the board (a wide window), as in zen mode: the opponent's clock and name level with the
-   top of the board, the user's with its bottom, the turns and the banner between them, Options at the top right corner;
-   the page's own grid takes the table's parts (display: contents) */
+   the rest. Beside the board (a wide window), as in zen mode: the opponent's clock and name level with the top of the
+   board, under it the title (Rules) above Options, the user's clock and name level with the bottom of the board, the
+   turns and the banner between, a little below the middle; the page's own grid takes the table's parts (display:
+   contents) */
 body.focus .play, body.focus .games, body.focus .foot, body.focus #acct-open { display: none; }
-/* the title and its Rules, smaller, to the left of Options */
-body.focus .brand { flex-wrap: nowrap; align-items: center; justify-content: flex-end; gap: 10px; } body.focus .brand h1 { margin: 0; font-size: 1.35rem; }
+/* the title and its Rules, smaller, above Options */
+body.focus .brand { flex-direction: column; flex-wrap: nowrap; align-items: flex-start; gap: 8px; } body.focus .brand h1 { margin: 0; font-size: 1.35rem; }
 body.focus .brand .mark { width: 22px; height: 22px; } body.focus .titlebtn { gap: 7px; padding: 3px 4px 3px 6px; border-radius: 10px; }
 body.focus .titlebtn .tsub { font-size: 13px; min-height: 24px; padding: 0 8px 0 9px; } body.focus .titlebtn .tsub::after { font-size: 15px; }
 body.focus .alpha { top: -6px; left: 7px; font-size: 8px; } body.focus .brand .optbtn { padding-block: 4px; min-height: 0; }
 .fclk { display: none; align-items: center; gap: 8px; }
 @media (min-width: 920px) {
-  body.focus .arena { grid-template-columns: minmax(0, max(300px, calc(100vh - 220px))) 320px; grid-template-rows: auto auto 1fr auto auto 1fr auto; grid-template-areas: none; align-items: start; row-gap: 12px; }
+  body.focus .table { --bw: max(300px, calc(100vh - 170px)); } /* (no bar above the board: a larger board, the game's buttons still in view) */
+  body.focus .arena { grid-template-columns: minmax(0, max(300px, calc(100vh - 170px))) 320px; grid-template-rows: auto auto 1fr auto auto 1.4fr auto; grid-template-areas: none; align-items: start; row-gap: 12px; }
   body.focus .table { display: contents; }
-  body.focus .head { grid-column: 2; grid-row: 1; align-self: center; }
   body.focus .table > * { grid-column: 1; justify-self: center; }
-  body.focus .table > .bar.top { grid-row: 1; } body.focus .bar.top .players { display: none; } body.focus .bar.top { justify-content: flex-end; }
-  body.focus .board-wrap { grid-row: 2 / 8; }
-  body.focus .fclk { display: flex; grid-column: 2; justify-self: start; } body.focus #fc-op { grid-row: 2; align-self: start; } body.focus #fc-my { grid-row: 7; align-self: end; }
+  body.focus .table > .bar.top { display: none; }
+  body.focus .board-wrap { grid-row: 1 / 8; }
+  body.focus .fclk { display: flex; grid-column: 2; justify-self: start; } body.focus #fc-op { grid-row: 1; align-self: start; } body.focus #fc-my { grid-row: 7; align-self: end; }
+  body.focus #fc-opt { font-size: 30px; padding: 5px 12px; } /* (the opponent's clock as large as the user's) */
+  body.focus .head { grid-column: 2; grid-row: 2; justify-self: start; }
   body.focus .log { grid-column: 2; grid-row: 4; } body.focus .table > #fired { grid-column: 2; grid-row: 5; width: 100%; }
 }
 body.zen .head, body.zen .play, body.zen .log, body.zen .games, body.zen .foot, body.zen .table > .bar, body.zen #ana, body.zen #scorebox { display: none; }
@@ -159,9 +162,6 @@ body.zen #fired, body.zen #coach { position: fixed; top: var(--zx-top, auto); bo
 .pl.you { font-weight: 600; }
 .vs { color: var(--muted); font-size: 13px; }
 .right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.score { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 14px; margin-right: 4px; white-space: nowrap; }
-.score .lbl { color: var(--muted); font-family: var(--font-body); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; margin-right: .4em; }
-.score .lead { margin-left: .5em; font-weight: 600; }
 .tog { appearance: none; border: 1px solid var(--line); background: none; color: var(--muted); border-radius: 999px; padding: 3px 10px; font-size: 13px; cursor: pointer; }
 .tog[aria-pressed="true"] { background: var(--fg); border-color: var(--fg); color: var(--bg); }
 
@@ -517,9 +517,6 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
   <section class="table" aria-label="Game">
     <div class="bar top">
       <div class="players"><span id="pl-b" class="pl"><i class="st b"></i>You</span><span class="vs">vs</span><span id="pl-w" class="pl"><i class="st w"></i>g48</span></div>
-      <div class="right">
-        <span id="score" class="score"><span class="lbl">Area</span>0 : 0<span class="lead">even</span></span>
-      </div>
     </div>
     <div class="fclk op" id="fc-op"><span class="zc" id="fc-opt" hidden></span><span class="zn" id="fn-op"></span></div>
     <div class="fclk my" id="fc-my"><span class="zc you" id="fc-myt" hidden></span><span class="zn" id="fn-my"></span></div>

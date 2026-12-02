@@ -56,9 +56,6 @@
     $('pl-w').innerHTML = stoneIcon(2) + (wn ? esc(wn[1]) : g.userColor === S.W || g.self ? 'You' : opp) + '<span class="clk" id="clk-w" title="Time left" hidden></span>';
     $('pl-b').className = 'pl' + (!wn && g.userColor === S.B ? ' you' : '');
     $('pl-w').className = 'pl' + (!wn && (g.userColor === S.W || g.self) ? ' you' : '');
-    var cur = shown(), dd = deadShown(), mt = mateShown(), ar = mt ? areaOf(mt.k) : dd ? areaWith(cur.k, dd) : areaOf(cur.k);
-    $('score').hidden = !!g.puzzle; // (a puzzle is not counted)
-    $('score').innerHTML = '<span class="lbl">Area</span>' + ar.b + ' : ' + ar.w + '<span class="lead">' + leadText(ar.b - ar.w) + '</span>';
     renderClocks();
   }
   function renderAI() {

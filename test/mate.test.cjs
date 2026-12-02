@@ -12,7 +12,6 @@ module.exports = {
     await alone(p, 'B1');
     await until(async () => /Game over/.test(await msg(p)), 'the game is over');
     has(await msg(p), /Game over · Black wins by 5 \(checkmate\)/, 'Black wins by his count: 15 against White\'s 10');
-    has(await p.locator('#score').innerText(), /15 : 10/, 'the area shown is the count\'s');
     ok(await p.locator('#fired').isVisible(), 'the banner');
     has(await p.locator('#fired-list').innerText(), /6\.4[\s\S]*Checkmate: White could not win even if Black passed from now on\. By Black’s count, Black wins, 15 : 10/, 'its line for rule 6.4');
     const terr = await p.evaluate(() => document.querySelectorAll('#board rect.terr.k2').length);
@@ -28,7 +27,7 @@ module.exports = {
     await p.locator('#loadbtn').click(); await p.locator('#loadtext').fill(rec.replace(', with checkmate, decoherence and two double passes to end', '')); await p.locator('#loadgo').click();
     await until(async () => /Loaded record/.test(await msg(p)), 'the record without the rule loaded');
     ok(!(await p.locator('#fired').isVisible()) || !/Checkmate/.test(await p.locator('#fired-list').innerText()), 'an old record: no checkmate in the banner');
-    ok(!/checkmate/.test(await msg(p)) && !/15 : 10/.test(await p.locator('#score').innerText()), 'nor in the message or the area: ' + (await p.locator('#score').innerText()));
+    ok(!/checkmate/.test(await msg(p)), 'nor in the message');
   },
   'the suicide clause (rule 2.2): both choose White\'s last eye; Black\'s stone is placed and captures': async (t) => {
     const p = await open(t); await sandbox(p, 5);

@@ -115,7 +115,7 @@ module.exports = {
     const w0 = await side(); ok(!(await zen()) && (await p.locator('#new-open').isVisible()), 'the whole page at first');
     await play(p, [12]);
     ok(await zen(), 'zen mode after the click'); ok((await rows(p)) === 1, 'and the click played its move');
-    for (const id of ['#new-open', '#opt-open', '#turns', '.foot', '#msg', '#pass', '#pl-b', '#score', '#replaybar', '#fired', '#zenclock']) ok(!(await p.locator(id).isVisible()), 'gone: ' + id);
+    for (const id of ['#new-open', '#opt-open', '#turns', '.foot', '#msg', '#pass', '#pl-b', '#replaybar', '#fired', '#zenclock']) ok(!(await p.locator(id).isVisible()), 'gone: ' + id);
     ok((await p.locator('#zen-rules').isVisible()) && (await p.locator('#zen-exit').isVisible()), 'the two buttons');
     has(await p.locator('#zen-rules').innerText(), /^What the rules did \(Alt\+W\)$/, 'the first button, with its key'); has(await p.locator('#zen-exit').innerText(), /^Exit zen mode \(Esc\)$/, 'the second button');
     const bx = async (id) => p.locator(id).boundingBox(), box = async () => bx('#board'), w1 = await side(), b1 = await box(), x1 = await bx('#zen-exit'), r1 = await bx('#zen-rules');
