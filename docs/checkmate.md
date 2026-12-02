@@ -31,8 +31,10 @@ set, and it is next to a stone of the set or has two holes, every point of which
 
 The other player, moving alone, can never capture a stone of an alive set.
 
-**Zone.** The points outside the attacker's largest alive set fall into zones: two such points are in the same zone
-when a path of such points joins them. A q-stone of the set lies in a zone.
+**Zone.** The points that are not the attacker's stones in his largest alive set fall into zones: two such points are
+in the same zone when a path of such points joins them. So a q-stone of the set lies in a zone.
+
+**Clean zone.** A zone that holds no q-stone, and no stone whose group has no liberty.
 
 **Inner point** of a zone. A point all of whose neighbors are in the zone.
 
@@ -69,25 +71,24 @@ After every turn the game makes the count twice, once with each player as the at
 
 1. **The attacker's stones that stay.** His largest alive set.
 
-2. **The zones.** The points outside that set, joined by paths, as defined above.
+2. **The zones.** The points other than his stones in that set, joined by paths, as defined above.
 
 3. **Which zones are open.** A zone is open when the defender could fill it with his stones, leaving empty at least
    two inner points, so that a stone of his there is alive.
 
-   In the filling his stones replace everything in the zone, the attacker's stones and the q-stones too. (Moving alone
-   he can turn a q-stone to the attacker's color, by giving up a group of his next to it (5.2), and then capture it.)
-   The defender need not be able to reach the filling by play: the count errs his way.
+   In the filling his stones replace everything in the zone, the attacker's stones too. The defender need not be able
+   to reach the filling by play: the count errs his way.
 
    Two kinds of zone count as open without this test:
 
    - a zone with more than twelve inner points: there not every filling is tried;
-   - a zone that holds a q-stone, or a stone whose group has no liberty. There a stone can be safe without being alive,
-     and the count does not judge it.
+   - a zone that is not clean: it holds a q-stone, or a stone whose group has no liberty. There a stone can be safe
+     without being alive, and the count does not judge it.
 
 4. **Open zones go to the defender**, whole.
 
-5. **Every other zone goes to the attacker.** The defender's stones there come off, and the q-stones next to them
-   take the attacker's color, as in a capture (5.2). Two kinds of his stones stay:
+5. **Every other zone goes to the attacker.** The defender's stones there come off. (Such a zone is clean, so no
+   q-stone is in it or next to it.) Two kinds of his stones stay:
 
    - stones that the attacker could not capture moving alone;
    - stones in seki.

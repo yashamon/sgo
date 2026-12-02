@@ -14,7 +14,9 @@ SGo comes in three forms, built from the same source:
 
 On an iPhone or a desktop, open the website; it can be added to the home screen and then works offline against the bots.
 
-The game is the paper's rules, which the code calls rule D; the page does not name them. The paper's variants A and B
+The game is the paper's rules, which the code calls rule D, with the game's four additions: the suicide clause (2.2),
+the decoherence (5.5), the ending by two double passes in a row (6.3) and checkmate (6.4); the level `cm` 3, the
+engine's flags 32, 64 and 128 with checkmate after every turn. The page does not name rule D. The paper's variants A and B
 (section 8) are not played: the page offers no choice of rule, a record of another rule is refused, saved games of
 those rules are not listed, and the game server takes rule D only. The engine keeps them: the rules sheet replays
 one example without rule 4.4 (rule A) to show a stage at work. A record that names no rule is read under D.
@@ -24,7 +26,7 @@ one example without rule 4.4 (rule A) to show a stage at work. A record that nam
 - `src/`: the page. `page.html` (layout, styles, rules sheet), `page/*.js` (the page code: one function, cut into
   files by section and joined by the build in the order of their names), `engine_wasm.js` and
   `wasm/engine.wasm` (the engine, built from `engine/`), `znet.js`, `zgpu.js` and `wasm/net.wasm` (the nets' forward
-  pass on the CPU and the GPU; `net.wasm` is built from `engine/net`, in Rust), `server.js` (the bots), `coach.js` (assisted and analysis modes), `life.js` and `puzzles.js` (life and death: the alive sets, and the puzzles
+  pass on the CPU and the GPU; `net.wasm` is built from `engine/net`, in Rust), `server.js` (the bots), `coach.js` (assisted and analysis modes), `life.js`, `puzzles.js` and `puzsolve.js` (life and death: the alive sets, the puzzles and White's answers in them
   of Training). For the website:
   `standalone.js` (the link to the game server, identity, offline cache of the nets; the build puts it into the
   site's page, so a page and its script are always of one build), `sw.js` (the service worker), `privacy.html`,
@@ -66,6 +68,8 @@ a net game and the coach, the sandbox and the puzzles. They need Playwright once
 node test/run.cjs               # all; a name selects (node test/run.cjs clock); --slow adds a three-minute test
 node test/server.test.mjs       # the server alone: Glicko-2, passkey checks, the referee (no browser needed)
 node test/life.node.cjs         # life and the puzzles (no browser needed; "Training: life and the puzzles")
+node test/mate.node.cjs         # checkmate: its properties, and the engine's count against the JavaScript reference
+node test/net.node.cjs          # the nets' forward pass (src/wasm/net.wasm): the stored hash of its numbers
 sh engine/test/run.sh src/wasm/engine.wasm      # the engine (needs Rust; see "The Rust engine")
 ```
 
@@ -215,7 +219,7 @@ a casual game are read from `bk` and the server's stamps, as the players' pages 
 An option, off by default (the page of a game in progress is plain already; zen mode is mostly for a phone, the Android app). A click on the board of a game in play (the click still plays its move) leaves the board
 alone: the header, the side panel, the players' line with the clocks and the score, the message and the buttons under
 the board all go. The board takes the window: its height or its width, whichever is less (`fitZen` in
-`src/page/14-input.js`). Two small buttons stay at the right, under the title (its Rules). The title and the buttons are faded until the pointer is on one; What the rules did, while on, is not. Where the window is wide enough for the board and the
+`src/page/14-input.js`). Small buttons stay at the right (Sandbox, What the rules did, Exit zen mode, and in assisted mode Ask coach), under the title (its Rules). The title and the buttons are faded until the pointer is on one; What the rules did, while on, is not. Where the window is wide enough for the board and the
 buttons side by side, they are a column at mid height; the board stays in the middle if they fit at its right, and
 otherwise moves left by what they need. In a narrower window they are a row under the board, at its right end. They
 are not in a corner of a wide window: other programs draw their own overlays there. "What the rules did", or its key, shows the banner of the last turn
@@ -226,11 +230,11 @@ there is no button to pass: the key P passes, as always when the board has the k
 where the buttons are a column (above the buttons, in their column, when there is no room between), and at the left
 end of the row under the board otherwise. Online the opponent's clock stands above the user's, each with a dot of its
 color. On a touch screen the
-buttons do not name the keys. The two keys are options (Options, Zen mode keys): a click on a key's button, then the next key or combination
+buttons do not name the keys. The keys are options (Options, Keys: Alt+B for Sandbox, Alt+W for What the rules did, Alt+A for Ask coach): a click on a key's button, then the next key or combination
 pressed becomes it (`comboOf` names it: `Alt+W`, `Ctrl+Shift+F2`, `R`). They start as Alt+W and Alt+A. A bare letter
 is taken by keyboard extensions of browsers (there r reloads the page), and the overlays of graphics drivers hold
 Alt+R and Alt+Z; a combination another program holds never reaches the page. The board's own keys and Esc are
-refused, and so is the other button's key. The browser tests run with the option off, except the tests of zen mode. Stored prefs carry the version of the defaults (`pv`): prefs stored before zen mode went off by default (pv 3) take the new default.
+refused, and so is a key another action has. The browser tests run with the option off, except the tests of zen mode. Stored prefs carry the version of the defaults (`pv`): prefs stored before zen mode went off by default (pv 3) take the new default.
 
 Training is a button under New game with two sub-buttons, Sandbox and Puzzles ("Training" below).
 
@@ -280,8 +284,10 @@ converse holds: a stone outside every alive set is captured by the other side al
 same there. With q-stones, or groups standing without a liberty, alive still implies safe, but not the reverse.
 
 The puzzles (`src/puzzles.js`, played by `src/page/08p-puzzles.js`) are life and death in this sense. The user is
-Black and moves alone: White only passes, so a move is a whole turn, played in the page. A puzzle starts from stones
-set on the board (`init` on the game; the replay starts there too). Three kinds: capture the marked groups within a
+Black. In the Beginner puzzles White only passes, so a move is a whole turn, played in the page. In the Intermediate
+puzzles (`forced`) White answers every move, attacking or defending, by a search of the puzzle's region
+(`src/puzsolve.js`). A puzzle starts from stones set on the board (`init` on the game; the replay starts there too).
+Three kinds: capture the marked groups within a
 number of moves; make the marked group alive within a number of moves (or, on an empty board, build an alive group);
 judge which groups are safe (a click marks a group, Check compares the marks with the alive sets of both colors). The
 puzzles solved are kept with the options (`prefs.puz`). A puzzle in progress is not kept: a reload leaves it.
@@ -322,7 +328,9 @@ both clocks run from the second turn; the bot's stops when it has chosen its mov
 of each timed turn the page sends the bot's time left (`clock`); the server lets the bot think for a fifteenth of it
 plus 0.8 of the increment, never closer than 1.5 s to the end, and then stops its search early (a net's search ends
 after the round under way, the Monte Carlo agent takes the best candidate so far, `sgo_mc_stop`). A bot can still lose on
-time. A count holds the clocks.
+time. A count holds the clocks. Online, a count a player offered (End game) that ends with play resuming is charged
+to that player's clock, from the offer to the resumption: the referee and both pages charge it alike, by the
+server's stamps of the two (so an offer is no free pause).
 
 On the website the game server keeps the time (`worker/src/room.js`). It notes when each seal, each reveal, the
 pairing, a resumption and the start of a count reached it, and sends these stamps to both players. Both pages compute
@@ -330,8 +338,11 @@ the clocks from them: a turn's clock starts at the later reveal of the turn befo
 stamp of its seal. So the two pages hold the same times to the millisecond, neither measures the other, and a page
 that slept reads the right times when it wakes. A seal that reaches the server more than a second after its
 player's time is up loses the game. A player who sends nothing is claimed by the other page three seconds after the
-time is up. Limits: a player who reconnects is stamped again (each page keeps the first stamp it saw), and the
-server does not judge the game: a page that was changed can still refuse a result, and then the game stops.
+time is up. Limits: a player who reconnects is stamped again (each page keeps the first stamp it saw), and in a
+casual game the server does not judge the game: a page that was changed can still refuse a result, and then the game
+stops. A rated game has the server's referee (`worker/src/referee.js`): there a page reveals its move only once the
+referee holds both seals of the turn (its view: `sealed`), and takes the opponent's presence only from a connection
+signed in as the account the referee holds; a player cannot sign its connection out while the game is on.
 
 On claude.ai the rooms carry no stamps. There each browser measures its own time and its opponent's: a player
 publishes its time left with each sealed move, and the other side accepts it up to 3 seconds beyond its own measure.
@@ -344,7 +355,7 @@ which of the two holds). The claude.ai artifact keeps Google Fonts.
 
 `python3 tools/znet_q8.py` writes every net of `web/nets/` in 8 bits a weight (`<name>.q8.txt`): a range per output
 channel and one byte per weight, 3.2 MB to download instead of 6.3 MB. The website asks for that file first and
-falls back to the 16-bit one. Measured on 676 positions from g48's own play: the same top move in 98.8% of the
+falls back to the 16-bit one. Measured on 676 positions from g48's own play (g48, a net since removed from the site): the same top move in 98.8% of the
 policies, policy divergence 9e-5 on average, value off by 0.004 on average (0.027 at most). Strength in games was
 not measured. Fewer bits were tried: at 4 bits (1.8 MB) the top move changes in 22% of the policies.
 
@@ -371,7 +382,7 @@ seconds a move and play far weaker. A saved 19×19 game against one of them resu
 19×19 by the 9×9 recipe; its training stopped at generation 31 and goes on later. The nets are unrated: there is no
 19×19 ladder yet. On the CPU a 19×19 net takes about six seconds a move on one core (100 simulations), less with
 the helper workers of more cores. The count of a 19×19 game is by random playouts, as on the other sides off 9×9;
-the coach stays 9×9.
+assisted mode and the review stay 9×9; the analysis and AI assist use the 19×19 line's last net.
 
 `python3 tools/znet_pack.py models/g31.pt web/nets/g31-19.txt` makes a net file from the training's `.pt` file;
 it needs numpy only (the `.pt` file is read without torch). Then `tools/znet_q8.py` makes its 8-bit file. The 13×13
@@ -392,9 +403,11 @@ the reference of `test/mate.node.cjs`, which checks that the two agree on every 
 positions and 2,379 checkmates at scale 15, no difference; the engine's count about 2.6 times as fast).
 
 The tests print traces from a fixed random procedure: every state, record and number of 54,840 turns under rules A,
-B and D on sides 3 to 19, of random play, the dead-stone estimate and agent moves, and of 80 searches against a
-stand-in net. `engine/test/golden.txt` holds the hashes of these traces. They were taken when the traces equalled,
-byte for byte, those of the JavaScript engine the app first ran on (a port of `sgo.cpp`, since removed). The Rust
+B and D on sides 3 to 19 ("rules"), of 66,952 lines under the game's rules ("site", taken from the Rust engine
+itself, once checked against the Lean test sheets), of random play, the dead-stone estimate and agent moves ("play"),
+of 80 searches against a stand-in net ("search"), and of the experiments' numbers ("exp"). `engine/test/golden.txt`
+holds the hashes of these traces. The "rules" traces were taken when they equalled, byte for byte, those of the
+JavaScript engine the app first ran on (a port of `sgo.cpp`, since removed). The Rust
 engine and the built module, through the page's binding, must both reproduce them:
 
     sh engine/test/run.sh src/wasm/engine.wasm

@@ -15,15 +15,15 @@
       } else if (e.e === 'cap') {
         var who = CN[e.c] + ' ' + pts(e.cells, n), stg = e.st > 1 ? ' This is stage ' + e.st + ': the conditions read with turn ' + e.t + ' as this turn (5.4).' : '';
         if (e.how === 3) out.push({ r: '4.3', t: who + ' captured: trapped on this turn, and no opposing stone next to it trapped on this turn too.' + stg });
-        else if (e.how === 5) out.push({ r: '4.5b', t: who + ' captured by a suicidal capture: each stone next to it that is trapped on this turn is in a group that holds a stone placed this turn.' + stg });
-        else out.push({ r: '4.4', t: who + ' captured: it has no liberties, and none of the opposing stones next to it is trapped.' + stg });
+        else if (e.how === 5) out.push({ r: '4.5b', t: who + ' captured by a suicidal capture: each stone next to it that is trapped on this turn is in a group that holds a stone placed this turn that is not a q-stone.' + stg });
+        else out.push({ r: '4.4', t: who + ' captured: it has no liberties, and none of the opposing stones or q-stones next to it is trapped.' + stg });
       } else if (e.e === 'q' && e.st === 0) deco[e.k] = (deco[e.k] || []).concat([e.i]);
       else if (e.e === 'q') out.push({ r: '5.2', t: 'The q-stone ' + coordN(e.i, n) + ' turns ' + CL[e.k] + ': it was next to captured ' + CL[3 - e.k] + ' stones.' });
       else if (e.e === 'stand') {
         if (e.why.r === 'c2') out.push({ r: '4.2', t: CN[e.c] + ' ' + pts(e.cells, n) + ' has no liberties but stays: the q-stone ' + coordN(e.why.q, n) + ' next to it is also next to the trapped ' + CN[e.why.o] + ' ' + pts(e.why.oc, n) + '.' });
         else stands.push(e);
       } else if (e.e === 'left') out.push({ r: '4.4', t: CN[e.c] + ' ' + pts(e.cells, n) + ' stays without liberties for good: nothing next to it is trapped any more. Rule 4.4 would capture it.' });
-      else if (e.e === 'end') out.push({ r: '6.1', t: 'Game over: ' + ({ pass: 'both passed', still: 'the board stayed the same for two turns', full: 'the board is full', cap: 'the turn cap' }[e.why] || 'the end') + '.' });
+      else if (e.e === 'end') out.push({ r: e.why === 'cap' ? '6.3' : '6.1', t: 'Game over: ' + ({ pass: 'both passed', still: 'the board stayed the same for two turns', full: 'the board is full', cap: 'the turn cap' }[e.why] || 'the end') + '.' });
     });
     // the site's decoherence (5.5), after the stages: one line per color
     [1, 2].forEach(function (c) { var d = deco[c]; if (!d) return;
@@ -69,10 +69,10 @@
     { k: 'area', f: 'areas?', at: 'r-6.2', d: 'A player’s stones plus the points of the regions that count for him. The larger area wins.' },
     { k: 'alone', f: 'moves alone|moving alone|plays? alone|playing alone', at: 'r-6.4', d: 'Playing every turn while the other player passes.' },
     { k: 'hole', f: 'holes?', at: 'r-6.4', d: 'A set of points outside a set of a player’s stones, holding empty points and the other player’s stones only, at least one point empty, all of whose neighbors lie in the hole or in the set.' },
-    { k: 'alive', f: 'alive', at: 'r-6.4', d: 'A set of a player’s groups is alive when each of its groups has two holes, every point of which is next to that group (q-stones may belong to it, as 6.4c says). The other player, moving alone, can never capture it.' },
+    { k: 'alive', f: 'alive', at: 'r-6.4', d: 'A set of a player’s groups is alive when each of its groups has two holes, every point of which is next to that group (q-stones may belong to it: see checkmate in detail, linked from 6.4). The other player, moving alone, can never capture it.' },
     { k: 'openzone', f: 'open zones?', at: 'r-6.4', d: 'In a checkmate count: a zone the defender could fill with his stones, leaving empty at least two points all of whose neighbors are in the zone, so that a stone of his there is alive. It goes to the defender, whole.' },
     { k: 'zone', f: 'zones?', at: 'r-6.4', d: 'In a checkmate count: the points outside the stones of the attacker’s largest alive set, joined by paths of such points.' },
-    { k: 'seki', f: 'seki', at: 'r-6.4', d: 'In a checkmate count: the defender’s stones in a zone of the attacker, sharing a liberty with stones of the attacker there that are not in his alive set. They stay.' },
+    { k: 'seki', f: 'seki', at: 'r-6.4', d: 'As in Go: groups of both colors that share liberties neither player can fill, so both stay. In a checkmate count: the defender’s stones in a zone of the attacker, sharing a liberty with stones of the attacker there that are not in his alive set. They stay.' },
     { k: 'attacker', f: 'attackers?', at: 'r-6.4', d: 'In a checkmate: the player who would win even by passing on every turn from now on. The checkmate count is made for him.' },
     { k: 'defender', f: 'defenders?', at: 'r-6.4', d: 'In a checkmate: the other player, who is checkmated when the attacker’s count wins.' },
     { k: 'checkmate', f: 'checkmated|checkmates|checkmate', at: 'r-6.4', d: 'A player is checkmated when the other player would win even by passing on every turn from now on. It is tested after every turn by a fixed count; the game ends at once.' }

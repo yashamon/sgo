@@ -1,6 +1,6 @@
 <title>SGo (alpha)</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<meta name="description" content="Play simultaneous Go (SGo) against the self-play nets and Monte Carlo agents of the SGo paper, or against a person online, on boards from 5x5 to 19x19, with an illustrated rules sheet.">
+<meta name="description" content="Play simultaneous Go (SGo) against self-play nets and the Monte Carlo agents of the SGo paper, or against a person online, on boards from 5x5 to 19x19, with an illustrated rules sheet.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <script>/* the fonts: added by script, so the page paints at once in its fallback fonts and never waits for fonts.googleapis.com */
@@ -90,8 +90,8 @@ button { font: inherit; color: inherit; }
   .table { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 16px); }
 }
 
-/* zen mode (an option): a click on the board leaves the board alone, as large as the window allows, with two small buttons
-   at the right: a column at mid height where there is room beside the board (.side), else a row under the board. The
+/* zen mode (an option, off by default): a click on the board leaves the board alone, as large as the window allows, with the
+   faded title and small buttons at the right: a column at mid height where there is room beside the board (.side), else a row under the board. The
    banner of the rules shows next to them. The page sets the sizes and the places (fitZen: --bw, --zen-pad, --zb-*, --zx-*). */
 body.zen { padding-block: 8px; }
 body.zen .arena { display: block; max-width: none; }
@@ -537,7 +537,7 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 
   <section class="table" aria-label="Game">
     <div class="bar top">
-      <div class="players"><span id="pl-b" class="pl"><i class="st b"></i>You</span><span class="vs">vs</span><span id="pl-w" class="pl"><i class="st w"></i>g48</span></div>
+      <div class="players"><span id="pl-b" class="pl"><i class="st b"></i>You</span><span class="vs">vs</span><span id="pl-w" class="pl"><i class="st w"></i>g60</span></div>
     </div>
     <div class="fclk op" id="fc-op"><span class="zc" id="fc-opt" hidden></span><span class="zn" id="fn-op"></span></div>
     <div class="fclk my" id="fc-my"><span class="zc" id="fc-myt" hidden></span><span class="zn" id="fn-my"></span></div>
@@ -586,7 +586,7 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
       <div class="rp-acts"><button type="button" id="rp-sandbox" class="btn" hidden>Sandbox</button><button type="button" id="anabtn" class="btn" aria-pressed="false" hidden>Analysis</button><button type="button" id="rp-play" class="btn" hidden>Play from here</button><button type="button" id="rp-live" class="btn" hidden>Back to game</button></div>
     </div>
     <div class="bar legendbar" id="legend" hidden>
-      <span id="lg-cy" hidden><i class="st cy"></i>a q-stone that blocks a capture (rules 4.2, 4.4)</span>
+      <span id="lg-cy" hidden><i class="st cy"></i>a q-stone that blocks a capture (section 4)</span>
     </div>
     <div class="zenclock" id="zenclock" role="timer" aria-label="Time left" hidden><div class="zrow op"><span class="zc" id="zc-op" hidden></span><span class="zn" id="zn-op"></span></div><div class="zrow my"><span class="zc" id="zc-my" hidden></span><span class="zn" id="zn-my"></span></div></div>
     <div class="zenbar" id="zenbar" hidden><button type="button" id="zen-title" class="titlebtn zentitle" aria-haspopup="dialog" title="Open the rules of SGo"><svg class="mark" viewBox="-20 -20 40 40" aria-hidden="true"><circle r="18.4" fill="url(#gQ)"/></svg><span>SGo</span><span class="tsub">Rules</span></button><span class="zbreak" aria-hidden="true"></span><button type="button" id="zen-ask" class="btn zenbtn coachbtn" title="Ask the coach about the point you selected" hidden disabled>Ask coach</button><button type="button" id="zen-sandbox" class="btn zenbtn" title="Explore the position in a sandbox (the sandbox is not zen mode; Exit sandbox comes back here)" hidden>Sandbox</button><button type="button" id="zen-rules" class="btn zenbtn" aria-pressed="false" title="What the rules did on the last turn">What the rules did</button><button type="button" id="zen-exit" class="btn zenbtn" title="Leave zen mode (Esc)">Exit zen mode<span class="zk"> (Esc)</span></button></div>
@@ -603,8 +603,8 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
   <section class="log" aria-label="Turns">
     <div class="log-head"><span class="label">Turns</span><span class="log-acts"><button type="button" id="reviewbtn" class="ghostbtn" hidden>Review game</button><button type="button" id="loadbtn" class="ghostbtn" aria-expanded="false" aria-controls="loadpanel">Load record</button><button type="button" id="copy" class="ghostbtn">Copy record</button></span></div>
     <div id="loadpanel" class="loadpanel" hidden>
-      <label for="loadtext" class="hint">Paste a record in the Copy record format, or choose a text file. The header line with the board and the players is optional.</label>
-      <textarea id="loadtext" rows="6" spellcheck="false" placeholder="SGo 9x9. Black: you. White: g48.&#10;1 C3 F5&#10;2 C7 H5"></textarea>
+      <label for="loadtext" class="hint">Paste a record in the Copy record format, or choose a text file. The header line names the board, the players and the rules; a record whose header names none of the game’s additions (checkmate and the rest) is played under the paper’s rules.</label>
+      <textarea id="loadtext" rows="6" spellcheck="false" placeholder="SGo 9x9, with checkmate, decoherence and two double passes to end. Black: you. White: g60.&#10;1 C3 F5&#10;2 C7 H5"></textarea>
       <div class="loadrow">
         <button type="button" id="loadgo" class="btn primary">Load</button>
         <input type="file" id="loadfile" class="vh" accept=".txt,text/plain"><label for="loadfile" class="btn filebtn">Choose file</label>
@@ -695,7 +695,7 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
     </div>
     <div class="newgame" id="go-row"><button type="button" id="new" class="btn primary">Start game</button><button type="button" id="on-seek" class="btn primary" hidden disabled>Find opponent</button><button type="button" id="on-create" class="btn primary" hidden disabled>Create game</button></div>
     <p class="hint" id="on-status2" aria-live="polite" hidden></p>
-    <details class="about" id="about-opps"><summary>About the opponents</summary><p class="note">The Elo values come from a depth ladder on 9×9, played under the game’s rules: each agent played its neighbour on the ladder 96 games and the one after 32, the first four turns of a game drawn at random from the search, fit by Bradley–Terry, with mc26 at 0, as in the paper. The random mover won 1 of 96 games against mc26 in the paper’s ladder, too few to place it. g60 is generation 60 of one self-play line: a residual net of 10 blocks and 128 channels with global pooling, trained from scratch on a GPU, under the paper’s rules to generation 56, then under the game’s. Its rating comes through the earlier generations of the line, rungs of the same ladder. A line trained from scratch under the game’s rules is on its way; its generations will fill the ladder between the Monte Carlo agents, the paper’s, and g60. The top of the ladder is far beyond them, so read the large numbers as rough: the gaps are measured between neighbours only, and the browser’s search, which evaluates several positions at a time, may play a little weaker than the ladder’s. The nets run the same 100-simulation search as on the ladder; when this browser has a fast GPU (WebGPU) they run on it, and g60+, the same net with 800 simulations, joins the list unrated; on a board seen earlier in the game they draw their move from the search visits instead of taking the most visited one. On 11×11 g60 of the 11×11 line plays, with the Monte Carlo agents, unrated; on 19×19 the nets of the 19×19 line, every fourth generation and the last, unrated; on the other boards the Monte Carlo agents, unrated.</p></details>
+    <details class="about" id="about-opps"><summary>About the opponents</summary><p class="note">The Elo values come from a depth ladder on 9×9, played under the game’s rules: each agent played its neighbor on the ladder 96 games and the one after 32, the first four turns of a game drawn at random from the search, fit by Bradley–Terry, with mc26 at 0, as in the paper. The random mover won 1 of 96 games against mc26 in the paper’s ladder, too few to place it. g60 is generation 60 of one self-play line: a residual net of 10 blocks and 128 channels with global pooling, trained from scratch on a GPU, under the paper’s rules to generation 56, then under the game’s. Its rating comes through the earlier generations of the line, rungs of the same ladder. A line trained from scratch under the game’s rules is on its way; its generations will fill the ladder between the paper’s Monte Carlo agents and g60. The top of the ladder is far beyond them, so read the large numbers as rough: the gaps are measured between neighbours only, and the browser’s search, which evaluates several positions at a time, may play a little weaker than the ladder’s. The nets run the same 100-simulation search as on the ladder; when this browser has a fast GPU (WebGPU) they run on it, and g60+, the same net with 800 simulations, joins the list unrated; on a board seen earlier in the game they draw their move from the search visits instead of taking the most visited one. On 11×11 g60 of the 11×11 line plays, with the Monte Carlo agents, unrated; on 19×19 the nets of the 19×19 line, every fourth generation and the last, unrated; on the other boards the Monte Carlo agents, unrated.</p></details>
   </div>
 </dialog>
 <dialog id="optdlg" class="sheet newdlg" aria-labelledby="optdlg-title">
@@ -717,7 +717,7 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
       <div class="optrow"><div><span class="optname" id="opt-anim">Animation</span><p class="hint">Show the stones landing, then the captures. <b class="warn">Slower: every turn then takes about half a second longer, a full second with captures.</b> Off: the turn appears at once.</p></div><button type="button" class="tog" data-pref="anim" aria-pressed="false" aria-labelledby="opt-anim">Off</button></div>
       <div class="optrow"><div><span class="optname" id="opt-sound">Sound</span><p class="hint">A knock when the stones land, and a lower one for a capture.</p></div><button type="button" class="tog" data-pref="sound" aria-pressed="false" aria-labelledby="opt-sound">Off</button></div>
       <div class="optrow"><div><span class="optname" id="opt-banner">Rules banner</span><p class="hint">Under the board, say which rules acted on the turn.</p></div><button type="button" class="tog" data-pref="banner" aria-pressed="false" aria-labelledby="opt-banner">Off</button></div>
-      <div class="optrow"><div><span class="optname" id="opt-zen">Zen mode</span><p class="hint">Off by default: the page in a game is plain already. A click on the board leaves the board alone, as large as the window allows, with the title (the rules) faded and two small buttons at the right: What the rules did shows the banner of the last turn, Exit zen mode (or Esc) brings the page back. In assisted mode a third button, Ask coach, asks about the point you selected. The first and the third have keys too, chosen below. With a clock, the time left stays next to the board. A count and the end of the game bring the page back too. This holds in a game you started or resumed. A fresh game the page puts up by itself keeps the whole page.</p></div><button type="button" class="tog" data-pref="zen" aria-pressed="false" aria-labelledby="opt-zen">Off</button></div>
+      <div class="optrow"><div><span class="optname" id="opt-zen">Zen mode</span><p class="hint">Off by default: the page in a game is plain already. A click on the board leaves the board alone, as large as the window allows, with the title (the rules) and small buttons at the right, faded: Sandbox explores the position in a sandbox, What the rules did shows the banner of the last turn, Exit zen mode (or Esc) brings the page back. In assisted mode Ask coach asks about the point you selected. Each has a key too, chosen below. With a clock, the time left stays next to the board. A count and the end of the game bring the page back too. This holds in a game you started or resumed. A fresh game the page puts up by itself keeps the whole page.</p></div><button type="button" class="tog" data-pref="zen" aria-pressed="false" aria-labelledby="opt-zen">Off</button></div>
       <div class="optrow keysrow"><div><span class="optname">Keys</span><p class="hint">In zen mode: What the rules did, and Ask coach. Anywhere: Sandbox, into a sandbox at the position on view, and out of it again. Click a key, then press the new key or combination. Esc gives the choice up. If nothing happens, another program holds that combination: press another. Esc always leaves zen mode.</p><p class="hint" id="keys-msg" aria-live="polite"></p></div>
         <div class="keyset"><span class="keyline">What the rules did<button type="button" class="tog keybtn" data-key="kRules">Alt+W</button></span><span class="keyline">Ask coach<button type="button" class="tog keybtn" data-key="kAsk">Alt+A</button></span><span class="keyline">Sandbox<button type="button" class="tog keybtn" data-key="kSand">Alt+B</button></span><button type="button" class="ghostbtn" id="keys-reset">Defaults</button></div></div>
     </div>
@@ -833,7 +833,7 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
     <h3>2 · Placing the stones</h3>
     <p class="rl" id="r-2.1"><b>2.1</b> If the players do not choose the same point, each chosen stone is placed. A pass places nothing.</p>
     <div class="ex" data-ex="e21"></div>
-    <p class="rl" id="r-2.2"><b>2.2</b> If both choose the same point, this is a conflict. One stone is placed there. The first of 2.2a, 2.2b and 2.2c that applies decides its kind. Groups and liberties are as in Go (3.1). One clause comes before them. If a stone of one color there would be a suicide (4.5a), and a stone of the other color would not, the other color’s stone is placed. Without this clause a player could play the last liberty of his own group, in the hope that both choose it: 2.2a would place a q-stone, and the group could stand.</p>
+    <p class="rl" id="r-2.2"><b>2.2</b> If both choose the same point, this is a conflict. One stone is placed there. The first of 2.2a, 2.2b and 2.2c that applies decides its kind. Groups and liberties are as in Go (3.1). One clause comes before them, the suicide clause. If a stone of one color there would be a suicide (4.5a), and a stone of the other color would not, the other color’s stone is placed. Without this clause a player could play the last liberty of his own group, in the hope that both choose it: 2.2a would place a q-stone, and the group could stand.</p>
     <div class="ex" data-ex="e22s"></div>
     <p class="rl sub" id="r-2.2a"><b>2.2a</b> If a black stone there would take the last liberty of a white group, or a white stone there the last liberty of a black group, a q-stone is placed. This is a trapping conflict.</p>
     <div class="ex" data-ex="e22a"></div>
@@ -876,9 +876,9 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
     <div class="ex" data-ex="e55"></div>
 
     <h3>6 · The end and the score</h3>
-    <p class="rl" id="r-6.1"><b>6.1</b> The game ends when the players agree to end it. This is the main way to end the game. As in Go, they may also agree to remove some black or white stones as dead. The game also ends when the board, stamps included, is unchanged after each of two turns in a row. It also ends when the board is full.</p>
+    <p class="rl" id="r-6.1"><b>6.1</b> The game ends when the players agree to end it. This is the main way to end the game. As in Go, they may also agree to remove some black or white stones as dead. The game also ends when the board, stamps included, is unchanged after each of two turns in a row, unless both turns were double passes: then the count opens (6.3). It also ends when the board is full.</p>
     <p class="rl" id="r-6.2"><b>6.2</b> The winner is decided by area, as under Chinese rules. The empty points fall into regions, as stones fall into groups (3.1). A region counts for Black when it is next to a black stone and to no white stone. It may be next to q-stones. Black’s area is the number of black stones plus the number of points in the regions that count for Black. Likewise for White. A q-stone counts for neither player. The larger area wins. Equal areas are a draw.</p>
-    <p class="rl" id="r-6.3"><b>6.3</b> Either player may offer to end the game (End game). Both players passing on two turns in a row opens the count too; after one double pass play goes on. Play stops, and the site marks the groups it judges dead; either player may change the marks. q-stones cannot be marked. The dead stones come off, and the area is counted as in 6.2. If both players agree to the same marking, the game ends with that count. If not, play resumes from the same turn. A player may also resign: the other player wins. A game may be played with a clock. Each player then has a bank of time, and a few seconds are added after every turn. Both clocks run from the start of a turn until the player’s move is played. A player whose time runs out loses. A game also ends at the turn cap, and is counted as it stands: 60 turns on 5×5, 120 on 7×7, 200 on 9×9, 250 on 11×11, 300 on 13×13 and 500 on 19×19.</p>
+    <p class="rl" id="r-6.3"><b>6.3</b> Either player may offer to end the game (End game). Both players passing on two turns in a row opens the count too; after one double pass play goes on. Play stops, and the game marks the groups it judges dead; either player may change the marks. q-stones cannot be marked. The dead stones come off, and the area is counted as in 6.2. If both players agree to the same marking, the game ends with that count. If not, play resumes from the same turn. A player may also resign: the other player wins. A game may be played with a clock. Each player then has a bank of time, and a few seconds are added after every turn. Both clocks run from the start of a turn until the player’s move is played. A count stops both clocks. If a player offered the count and play resumes, its time is taken from that player’s clock. A player whose time runs out loses. A game also ends at the turn cap, and is counted as it stands: 60 turns on 5×5, 120 on 7×7, 200 on 9×9, 250 on 11×11, 300 on 13×13 and 500 on 19×19.</p>
     <p class="rl" id="r-6.4"><b>6.4</b> Checkmate. A player is checkmated when the other player would win even by passing on every turn from now on. That is: however the checkmated player plays on, alone, he cannot reach the other player’s area. The game then ends at once, and the other player wins. Call the player who would win the attacker, and the other the defender. After every turn each player is tested as the attacker, by a fixed count. The count can miss a checkmate, but it never calls a false one: this is verified in Lean. Both players are never checkmated at once. The count and its proof: <a href="https://github.com/yashamon/sgo/blob/main/docs/checkmate.md" target="_blank" rel="noopener">checkmate in detail</a>.</p>
     <h3 id="r-7">7 · More complex examples</h3>
     <p class="note">From the paper, in its order. A turn’s moves are written Black/White. Stones without a number were on the board before turn 1.</p>
@@ -886,7 +886,7 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
     <p>Turn 1 is C3/C4. Black tries to capture at C3, White at C4. Each move traps stones, but nothing is captured: a standoff (4.3). Turn 2 is B6/C6, a second standoff. The captures are now blocked across turns. Turn 3 is F6/F6. It is not a capture for White: the q-stone F6 blocks the capture of D6 E6. Turn 4 is F2/F2. It is a capture for White, since 4.3 holds. Its resolution cascades through the stages (5.4). Stage 1 removes F3 F4 F5, and F2 and F6 turn white. Stage 2 reads turn 3 as this turn. F6 blocks no more, and D6 E6 are captured. Stage 3 reads turn 2 and removes nothing: C5 and B5 block each other’s capture. So B5, C5, C4 and D4 stay trapped yet uncaptured: each capture is blocked by the others. This is an entangled analogue of seki, impossible in classical Go.</p>
     <div class="ex" data-ex="p_cascade"></div>
     <h4>A Ko</h4>
-    <p>SGo has no Ko rule. Turn 1 is F7/D6. White’s D6 captures D7. Black may recapture at D7. White can meet this on the same turn by playing D7 too. Turn 2 is D7/D7. The conflict is trapping, so it gives a q-stone (2.2a). The q-stone D7 blocks Black’s recapture of D6. Turn 3 is C5/C5. A white stone at C5 would take the last liberty of C6, so this conflict gives a q-stone too. Nothing blocks this capture: C6 is captured (4.3), and C5 turns white (5.2). D6 has a liberty again, so D7 blocks nothing now. It stays on the board. White need not defend this way. Then repetition is possible, as in Go without a Ko rule. The Ko fight remains open.</p>
+    <p>SGo has no Ko rule. Turn 1 is F7/D6. White’s D6 captures D7. Black may recapture at D7. White can meet this on the same turn by playing D7 too. Turn 2 is D7/D7. The conflict is trapping, so it gives a q-stone (2.2a). The q-stone D7 blocks Black’s recapture of D6. Turn 3 is C5/C5. A white stone at C5 would take the last liberty of C6, so this conflict gives a q-stone too. Nothing blocks this capture: C6 is captured (4.3), and C5 turns white (5.2). D6 has a liberty again, so D7 blocks nothing now. By 5.5 it then turns white: it is trapped, every stone next to it is white, and none of them is trapped. White need not defend this way. Then repetition is possible, as in Go without a Ko rule. The Ko fight remains open.</p>
     <div class="ex" data-ex="p_ko"></div>
     <h4>The group clause of 4.5b</h4>
     <p>4.5b tests the whole group next to the captured one, not its single stones. On the 4×4 board the turns A2/A4, A3/B4, C4/A1, C2/C3 have no conflict. Now B3/B2. Black’s B3 takes the last liberty of the old white pair A4 B4. White’s B2 takes the last liberty of the black group A2 A3 B3. That group is trapped by White on this turn, so 4.3 fails for the pair, and 4.5b decides. The pair is next to the group at two stones. A3 is old. B3 has this turn’s stamp. A test stone by stone would fail at A3. But 4.5b tests the group, and the group holds B3. So 4.5b holds, and the pair is captured. Classical Go agrees: in either order of the two moves the pair is captured.</p>
@@ -903,7 +903,7 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 
 
     <h3>About this page</h3>
-    <p class="note">Click a turn in the log, or use the arrows under the board, to step through a game; Play from here continues it from the turn on view. Every game is saved after each turn, to your account when you are signed in to claude.ai, otherwise in this browser; Your games resumes or reviews them. Online games go through claude.ai: each move is sealed with a hash before either player’s move is shown. The games play in your browser. The rules engine is a port of the paper’s C++ engine and matched it on every turn of 600 test games on 9×9 and of 670 on the other boards.</p>
+    <p class="note">Click a turn in the log, or use the arrows under the board, to step through a game; Play from here continues it from the turn on view. Every game is saved after each turn, to your account when you are signed in to claude.ai, otherwise in this browser; Your games resumes or reviews them. Online games go through claude.ai: each move is sealed with a hash before either player’s move is shown. The games play in your browser. The rules engine is written in Rust. It is checked against stored traces of tens of thousands of turns, and against the Lean test sheets of the rules.</p>
 
     <h3>References</h3>
     <ol class="refs"><li id="ref-1">For a theoretical motivation of the game, see Yasha Savelyev, <a href="https://yashamon.github.io/web2/papers/sgo.pdf" target="_blank" rel="noopener"><i>Simultaneous Go via objective quantum reduction</i></a>.</li></ol>
@@ -1751,7 +1751,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { makeCoac
 // one turn of the game g (mutated), with the record the page shows: the display right after placement, the stones
 // removed by kind, the q-stones that took a color, why the game ended, and what the rules did (fired: the engine's log).
 // mate: the level of the site's rules the game is played with (placeOf; true: 1): the suicide clause (2.2) and
-// checkmate (6.4; mate.js): after the turn, a player whose checkmate count wins wins; 2 the decoherence (5.5) too; 3 the
+// checkmate (6.4; the engine's count, engine/src/mate.rs): after the turn, a player whose checkmate count wins wins; 2 the decoherence (5.5) too; 3 the
 // ending by two double passes in a row (6.3) as well.
 // The game then ends ('mate'), and the record says by whom: mate = { by, margin (Black's), dead: the stones the count
 // takes off, k: the board of the count }
@@ -2480,7 +2480,7 @@ function sgoMain() {
     $('sc-head').textContent = 'Counting · ' + (sc.from === 'pass' ? (g.cm >= 3 ? 'both passed twice' : 'both passed') : sc.by === 'you' ? 'you offered to end the game' : opp + ' offered to end the game');
     if (sc.state === 'judging') body = '<p>Estimating which stones are dead…' + (sc.turns ? ' The net ' + COACH_NET + ' plays the position out' + (sc.playout ? ' with search, ' + (sc.playout === 1 ? 'once' : 'a second time') : ', many times by its policy') + ': turn ' + sc.turns + '.' : '') + '</p>';
     else {
-      body = '<p>' + (sc.how === 'net' ? 'The net ' + COACH_NET + ' played the position out ' + (sc.n || 50) + ' times, twice with search, as ' + COACH_NET + '+ plays. A group is marked dead where it died in at least 98% of them. One eye does not save a group there.' : 'The dead stones are marked as random playouts judge them.') + ' Click a group to change its mark. Dead stones come off, and their points count for the side around them. q-stones stay.</p>' +
+      body = '<p>' + (sc.how === 'net' ? 'The net ' + COACH_NET + ' played the position out ' + (sc.n || 50) + ' times, twice with search, as ' + COACH_NET + ' plays. A group is marked dead where it died in at least 98% of them. One eye does not save a group there.' : 'The dead stones are marked as random playouts judge them.') + ' Click a group to change its mark. Dead stones come off, and their points count for the side around them. q-stones stay.</p>' +
         '<p><b>Black ' + a.b + ' : White ' + a.w + '</b> · ' + leadText(a.b - a.w) + '</p>';
       if (!g.online) body += '<p class="sub">' + countText(sc.suggest) + ' judged dead. ' + esc(opp) + ' agrees to any marking that counts no better for you than ' + (sc.how === 'net' ? 'that one with, besides, its own groups that died in more than half of the playouts.' : 'that one.') + '</p>';
       else body += '<p class="sub">' + (sc.ok ? 'You agree. Waiting for ' + esc(opp) + '.' : sc.oppOk ? esc(opp) + ' agrees to this marking.' : 'Both players must agree to the same marking.') + '</p>';
@@ -3408,7 +3408,7 @@ function sgoMain() {
   }
   function loadRecord(text) { // returns an error message, or null when the record is open
     var p = parseRecord(text); if (p.err) return p.err;
-    if (p.rule && p.rule !== 'D') return 'This record is of rule ' + p.rule + ', a variant of the paper that this site does not play.';
+    if (p.rule && p.rule !== 'D') return 'This record is of rule ' + p.rule + ', a variant of the paper that the game does not play.';
     var rule = 'D', size = p.size || st.prefs.size; // the paper's rules (the code's rule D): records name no rule, or rule D
     var userColor = p.white === 'you' ? S.W : p.black === 'you' ? S.B : S.B;
     var name = userColor === S.B ? p.white : p.black, known = agentsFor(rule, size).some(function (a) { return a.id === name; });
@@ -3674,9 +3674,9 @@ function sgoMain() {
     $('opp-detail').textContent = describeAgent(p.rule, findAgent(p.rule, p.opp, p.size), p.size);
     Array.prototype.forEach.call($('clockseg').querySelectorAll('[data-clock]'), function (b) { b.setAttribute('aria-checked', String(b.getAttribute('data-clock') === p.clock)); });
     $('t-train').setAttribute('aria-pressed', String(!!p.train)); $('t-train').textContent = p.train ? 'On' : 'Off';
-    $('train-hint').textContent = p.size !== 9 ? 'The coach plays 9×9 only.'
+    $('train-hint').textContent = p.size !== 9 ? 'Assisted mode is 9×9 only.'
       : p.train ? 'Select a point, then Ask coach: it rates your move and shows ' + 'what the opponent is likely to play. Two questions a turn. It never proposes a move.'
-      : 'A coach (net ' + COACH_NET + ') rates the move you are considering, without proposing one. After any game, Review marks your mistakes.';
+      : 'A coach (net ' + COACH_NET + ') rates the move you are considering, without proposing one. After a 9×9 game against a bot, Review marks your mistakes.';
     var cur = findAgent(p.rule, p.opp, p.size);
     var rpt = g && g.self ? 'Back to this turn' : 'Play from here'; if ($('rp-play').textContent !== rpt) $('rp-play').textContent = rpt; // (in a sandbox Play from here is the sandbox's own button: continue against the bot)
     $('rp-play').title = g && !g.live ? 'Continues the record against ' + (p.rule === g.rule && p.size === g.size ? cur.id : findAgent(g.rule, g.agent.id, g.size).id) : g && g.self ? 'Go back to this turn: the later turns can be played again with Redo' : '';
@@ -3761,15 +3761,15 @@ function sgoMain() {
       } else if (e.e === 'cap') {
         var who = CN[e.c] + ' ' + pts(e.cells, n), stg = e.st > 1 ? ' This is stage ' + e.st + ': the conditions read with turn ' + e.t + ' as this turn (5.4).' : '';
         if (e.how === 3) out.push({ r: '4.3', t: who + ' captured: trapped on this turn, and no opposing stone next to it trapped on this turn too.' + stg });
-        else if (e.how === 5) out.push({ r: '4.5b', t: who + ' captured by a suicidal capture: each stone next to it that is trapped on this turn is in a group that holds a stone placed this turn.' + stg });
-        else out.push({ r: '4.4', t: who + ' captured: it has no liberties, and none of the opposing stones next to it is trapped.' + stg });
+        else if (e.how === 5) out.push({ r: '4.5b', t: who + ' captured by a suicidal capture: each stone next to it that is trapped on this turn is in a group that holds a stone placed this turn that is not a q-stone.' + stg });
+        else out.push({ r: '4.4', t: who + ' captured: it has no liberties, and none of the opposing stones or q-stones next to it is trapped.' + stg });
       } else if (e.e === 'q' && e.st === 0) deco[e.k] = (deco[e.k] || []).concat([e.i]);
       else if (e.e === 'q') out.push({ r: '5.2', t: 'The q-stone ' + coordN(e.i, n) + ' turns ' + CL[e.k] + ': it was next to captured ' + CL[3 - e.k] + ' stones.' });
       else if (e.e === 'stand') {
         if (e.why.r === 'c2') out.push({ r: '4.2', t: CN[e.c] + ' ' + pts(e.cells, n) + ' has no liberties but stays: the q-stone ' + coordN(e.why.q, n) + ' next to it is also next to the trapped ' + CN[e.why.o] + ' ' + pts(e.why.oc, n) + '.' });
         else stands.push(e);
       } else if (e.e === 'left') out.push({ r: '4.4', t: CN[e.c] + ' ' + pts(e.cells, n) + ' stays without liberties for good: nothing next to it is trapped any more. Rule 4.4 would capture it.' });
-      else if (e.e === 'end') out.push({ r: '6.1', t: 'Game over: ' + ({ pass: 'both passed', still: 'the board stayed the same for two turns', full: 'the board is full', cap: 'the turn cap' }[e.why] || 'the end') + '.' });
+      else if (e.e === 'end') out.push({ r: e.why === 'cap' ? '6.3' : '6.1', t: 'Game over: ' + ({ pass: 'both passed', still: 'the board stayed the same for two turns', full: 'the board is full', cap: 'the turn cap' }[e.why] || 'the end') + '.' });
     });
     // the site's decoherence (5.5), after the stages: one line per color
     [1, 2].forEach(function (c) { var d = deco[c]; if (!d) return;
@@ -3815,10 +3815,10 @@ function sgoMain() {
     { k: 'area', f: 'areas?', at: 'r-6.2', d: 'A player’s stones plus the points of the regions that count for him. The larger area wins.' },
     { k: 'alone', f: 'moves alone|moving alone|plays? alone|playing alone', at: 'r-6.4', d: 'Playing every turn while the other player passes.' },
     { k: 'hole', f: 'holes?', at: 'r-6.4', d: 'A set of points outside a set of a player’s stones, holding empty points and the other player’s stones only, at least one point empty, all of whose neighbors lie in the hole or in the set.' },
-    { k: 'alive', f: 'alive', at: 'r-6.4', d: 'A set of a player’s groups is alive when each of its groups has two holes, every point of which is next to that group (q-stones may belong to it, as 6.4c says). The other player, moving alone, can never capture it.' },
+    { k: 'alive', f: 'alive', at: 'r-6.4', d: 'A set of a player’s groups is alive when each of its groups has two holes, every point of which is next to that group (q-stones may belong to it: see checkmate in detail, linked from 6.4). The other player, moving alone, can never capture it.' },
     { k: 'openzone', f: 'open zones?', at: 'r-6.4', d: 'In a checkmate count: a zone the defender could fill with his stones, leaving empty at least two points all of whose neighbors are in the zone, so that a stone of his there is alive. It goes to the defender, whole.' },
     { k: 'zone', f: 'zones?', at: 'r-6.4', d: 'In a checkmate count: the points outside the stones of the attacker’s largest alive set, joined by paths of such points.' },
-    { k: 'seki', f: 'seki', at: 'r-6.4', d: 'In a checkmate count: the defender’s stones in a zone of the attacker, sharing a liberty with stones of the attacker there that are not in his alive set. They stay.' },
+    { k: 'seki', f: 'seki', at: 'r-6.4', d: 'As in Go: groups of both colors that share liberties neither player can fill, so both stay. In a checkmate count: the defender’s stones in a zone of the attacker, sharing a liberty with stones of the attacker there that are not in his alive set. They stay.' },
     { k: 'attacker', f: 'attackers?', at: 'r-6.4', d: 'In a checkmate: the player who would win even by passing on every turn from now on. The checkmate count is made for him.' },
     { k: 'defender', f: 'defenders?', at: 'r-6.4', d: 'In a checkmate: the other player, who is checkmated when the attacker’s count wins.' },
     { k: 'checkmate', f: 'checkmated|checkmates|checkmate', at: 'r-6.4', d: 'A player is checkmated when the other player would win even by passing on every turn from now on. It is tested after every turn by a fixed count; the game ends at once.' }
@@ -4791,10 +4791,11 @@ function sgoMain() {
     if (err) { $('loaderr').textContent = err; return; }
     showLoad(false);
   }
-  // ---------- zen mode (an option, on by default): a click on the board of a game in play leaves the board alone,
-  // as large as the window allows, and two small buttons at the right: "What the rules did" (its key) shows the banner of
-  // the last turn, next to the buttons; "Exit zen mode" (Esc) brings the page back. In assisted mode a third one,
-  // "Ask coach" (its key), asks about the point selected. The two keys are options (Alt+W and Alt+A at first). The clocks of a timed game stay too, large, next to the board. A count and the end of the game
+  // ---------- zen mode (an option, off by default): a click on the board of a game in play leaves the board alone,
+  // as large as the window allows, with the faded title (the rules) and small faded buttons at the right: "Sandbox" (its
+  // key), "What the rules did" (its key) shows the banner of the last turn, next to the buttons; "Exit zen mode" (Esc)
+  // brings the page back. In assisted mode "Ask coach" (its key) asks about the point selected. The keys are options
+  // (Alt+B, Alt+W and Alt+A at first). The clocks of a timed game stay too, large, next to the board. A count and the end of the game
   // bring it back too (renderPanels). It begins only in a game the user started or resumed (New game, a game in
   // progress that came back, Play from here (a record, or a sandbox), a game online): a fresh game the page puts up by itself
   // (g.auto) keeps the whole page. ----------
@@ -5303,7 +5304,7 @@ function sgoMain() {
     st.prefs.color = 'black';
     if (CLOCKS.indexOf(st.prefs.clock) < 0) st.prefs.clock = 'none';
     if (!st.prefs.puz || typeof st.prefs.puz !== 'object' || Array.isArray(st.prefs.puz)) st.prefs.puz = {}; // the puzzles solved, by their names
-    gpuEarly(); // (before the opponent is looked up: g48+ is in the ladder only with a GPU)
+    gpuEarly(); // (before the opponent is looked up: g60+ is in the ladder only with a GPU)
     st.prefs.opp = findAgent(st.prefs.rule, st.prefs.opp, st.prefs.size).id;
     wire(); connect();
     var c = (hot && hot.game) || (saved && saved.game), ok = false;

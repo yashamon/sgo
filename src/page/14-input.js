@@ -16,10 +16,11 @@
     if (err) { $('loaderr').textContent = err; return; }
     showLoad(false);
   }
-  // ---------- zen mode (an option, on by default): a click on the board of a game in play leaves the board alone,
-  // as large as the window allows, and two small buttons at the right: "What the rules did" (its key) shows the banner of
-  // the last turn, next to the buttons; "Exit zen mode" (Esc) brings the page back. In assisted mode a third one,
-  // "Ask coach" (its key), asks about the point selected. The two keys are options (Alt+W and Alt+A at first). The clocks of a timed game stay too, large, next to the board. A count and the end of the game
+  // ---------- zen mode (an option, off by default): a click on the board of a game in play leaves the board alone,
+  // as large as the window allows, with the faded title (the rules) and small faded buttons at the right: "Sandbox" (its
+  // key), "What the rules did" (its key) shows the banner of the last turn, next to the buttons; "Exit zen mode" (Esc)
+  // brings the page back. In assisted mode "Ask coach" (its key) asks about the point selected. The keys are options
+  // (Alt+B, Alt+W and Alt+A at first). The clocks of a timed game stay too, large, next to the board. A count and the end of the game
   // bring it back too (renderPanels). It begins only in a game the user started or resumed (New game, a game in
   // progress that came back, Play from here (a record, or a sandbox), a game online): a fresh game the page puts up by itself
   // (g.auto) keeps the whole page. ----------

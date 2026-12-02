@@ -5,7 +5,7 @@ Simultaneous Go: both players choose a move at the same moment, and the stones l
 **Play: <https://redstonego.org>**
 
 The game is from the paper [*Simultaneous Go via objective quantum reduction*](https://yashamon.github.io/web2/papers/sgo.pdf).[^rules]
-You play against the paper's self-play nets and Monte Carlo agents, or against a person online, casual or rated.
+You play against self-play nets (on 9×9, 11×11 and 19×19) and the paper's Monte Carlo agents, or against a person online, casual or rated.
 
 The game runs in the browser: the rules engine, the nets and their search. The server connects the players, keeps the
 accounts and referees rated games. One source builds three forms: the website, an Android app that wraps it, and a
@@ -35,6 +35,8 @@ node tools/devserver.mjs        # the site and its server, at http://localhost:8
 ```
 node test/server.test.mjs                       # the server; no browser needed
 node test/run.cjs                               # the browser tests; they need Playwright
+node test/mate.node.cjs                         # checkmate; no browser needed
+node test/net.node.cjs                          # the nets' forward pass; no browser needed
 sh engine/test/run.sh src/wasm/engine.wasm      # the engine; needs Rust
 ```
 

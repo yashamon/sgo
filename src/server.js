@@ -6,7 +6,7 @@
 // one turn of the game g (mutated), with the record the page shows: the display right after placement, the stones
 // removed by kind, the q-stones that took a color, why the game ended, and what the rules did (fired: the engine's log).
 // mate: the level of the site's rules the game is played with (placeOf; true: 1): the suicide clause (2.2) and
-// checkmate (6.4; mate.js): after the turn, a player whose checkmate count wins wins; 2 the decoherence (5.5) too; 3 the
+// checkmate (6.4; the engine's count, engine/src/mate.rs): after the turn, a player whose checkmate count wins wins; 2 the decoherence (5.5) too; 3 the
 // ending by two double passes in a row (6.3) as well.
 // The game then ends ('mate'), and the record says by whom: mate = { by, margin (Black's), dead: the stones the count
 // takes off, k: the board of the count }

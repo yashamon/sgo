@@ -158,9 +158,9 @@
     $('opp-detail').textContent = describeAgent(p.rule, findAgent(p.rule, p.opp, p.size), p.size);
     Array.prototype.forEach.call($('clockseg').querySelectorAll('[data-clock]'), function (b) { b.setAttribute('aria-checked', String(b.getAttribute('data-clock') === p.clock)); });
     $('t-train').setAttribute('aria-pressed', String(!!p.train)); $('t-train').textContent = p.train ? 'On' : 'Off';
-    $('train-hint').textContent = p.size !== 9 ? 'The coach plays 9×9 only.'
+    $('train-hint').textContent = p.size !== 9 ? 'Assisted mode is 9×9 only.'
       : p.train ? 'Select a point, then Ask coach: it rates your move and shows ' + 'what the opponent is likely to play. Two questions a turn. It never proposes a move.'
-      : 'A coach (net ' + COACH_NET + ') rates the move you are considering, without proposing one. After any game, Review marks your mistakes.';
+      : 'A coach (net ' + COACH_NET + ') rates the move you are considering, without proposing one. After a 9×9 game against a bot, Review marks your mistakes.';
     var cur = findAgent(p.rule, p.opp, p.size);
     var rpt = g && g.self ? 'Back to this turn' : 'Play from here'; if ($('rp-play').textContent !== rpt) $('rp-play').textContent = rpt; // (in a sandbox Play from here is the sandbox's own button: continue against the bot)
     $('rp-play').title = g && !g.live ? 'Continues the record against ' + (p.rule === g.rule && p.size === g.size ? cur.id : findAgent(g.rule, g.agent.id, g.size).id) : g && g.self ? 'Go back to this turn: the later turns can be played again with Redo' : '';

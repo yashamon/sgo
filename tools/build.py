@@ -19,8 +19,8 @@ def wr(path, text):
     os.makedirs(os.path.dirname(path), exist_ok=True); open(path, 'w', encoding='utf-8', newline='\n').write(text)
 
 NAME, SHORT = 'SGo', 'SGo'
-DESC = 'Simultaneous Go: both players move at once. Play the self-play nets of the SGo paper, or a person online.'
-THEME = '#101513'  # the dark theme's background: the page opens dark (main.js keeps the browser's bar in step with the theme)
+DESC = 'Simultaneous Go: both players move at once. Play self-play nets, the Monte Carlo agents of the SGo paper, or a person online.'
+THEME = '#101513'  # the dark theme's background: the page opens dark (the page code keeps the browser's bar in step with the theme)
 
 def page():
     p = rd('page.html')
@@ -43,9 +43,9 @@ def artifact():
 # the claude.ai wording of the page's notes, and the standalone site's
 WEB_TEXT = [
     ('Every game is saved after each turn, to your account when you are signed in to claude.ai, otherwise in this browser; Your games resumes or reviews them.',
-     'Every game is saved after each turn, in this browser; Your games resumes or reviews them.'),
+     'Every game is saved after each turn, in this browser, and with your account when you are signed in; Your games resumes or reviews them.'),
     ('Online games go through claude.ai: each move is sealed with a hash before either player’s move is shown.',
-     'Online games go through this site’s game server: each move is sealed with a hash before either player’s move is shown.'),
+     'Online games go through the game server: each move is sealed with a hash before either player’s move is shown.'),
 ]
 
 def web():

@@ -200,7 +200,7 @@
   }
   function loadRecord(text) { // returns an error message, or null when the record is open
     var p = parseRecord(text); if (p.err) return p.err;
-    if (p.rule && p.rule !== 'D') return 'This record is of rule ' + p.rule + ', a variant of the paper that this site does not play.';
+    if (p.rule && p.rule !== 'D') return 'This record is of rule ' + p.rule + ', a variant of the paper that the game does not play.';
     var rule = 'D', size = p.size || st.prefs.size; // the paper's rules (the code's rule D): records name no rule, or rule D
     var userColor = p.white === 'you' ? S.W : p.black === 'you' ? S.B : S.B;
     var name = userColor === S.B ? p.white : p.black, known = agentsFor(rule, size).some(function (a) { return a.id === name; });

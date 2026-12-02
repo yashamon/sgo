@@ -1,6 +1,6 @@
 //! Life and checkmate on the fast position, ported from the C++ trainer (sgoz.cpp), itself a port of the app's
 //! life.js, stop.js and mate.js: the largest alive set of a color (SgoLife.Alive), the attack of a color moving
-//! alone, and the count of a checkmate (rule 6.4d; Lean SgoMateZ, SgoDeco, SgoScore).
+//! alone, and the count of a checkmate (rule 6.4, docs/checkmate.md; Lean SgoMateZ, SgoDeco, SgoScore).
 
 use crate::fast::{Fast, SGame, MAXC};
 use crate::rules::{opp, B, EMPTY, R};
@@ -196,7 +196,7 @@ impl Fast {
         }
         0
     }
-    /// The count of a checkmate by c (rule 6.4d): the board after it and c's margin. exact = false: when the margin
+    /// The count of a checkmate by c (rule 6.4, docs/checkmate.md): the board after it and c's margin. exact = false: when the margin
     /// without the defender's kept chains (an upper bound for c) is no win, that bound is returned (no attack run).
     /// `hows` counts the zones: closed, pair, search, budget, unclean.
     pub fn mate_count(&mut self, cap: i32, g: &SGame, c: i8, exact: bool, mut hows: Option<&mut [i32; 5]>) -> Count {

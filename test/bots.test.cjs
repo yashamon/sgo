@@ -238,7 +238,7 @@ module.exports = {
     await p.keyboard.press('Escape'); await sleep(200); await p.locator('#new-open').click();
     ok((await p.locator('#rule-field').count()) === 0 && (await p.locator('#newdlg').innerText()).search(/\brule [ABD]\b/i) < 0, 'quick clicks on the title bring no choice of rule'); await p.locator('#newdlg-close').click();
     await p.locator('#loadbtn').click(); await p.locator('#loadtext').fill('SGo 5x5, rule A. Black: you. White: mc26.\n1 C3 B2'); await p.locator('#loadgo').click();
-    has(await p.locator('#loaderr').innerText(), /rule A, a variant of the paper that this site does not play/, 'rule A refused');
+    has(await p.locator('#loaderr').innerText(), /rule A, a variant of the paper that the game does not play/, 'rule A refused');
     await p.locator('#loadtext').fill('SGo 5x5. Black: you. White: mc26.\n1 C3 B2\n2 B4 D2'); await p.locator('#loadgo').click();
     await until(async () => /Loaded record/.test(await msg(p)), 'a record without a rule loads');
     const rec = await record(p);

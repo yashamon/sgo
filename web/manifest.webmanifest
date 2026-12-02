@@ -1,7 +1,7 @@
 {
  "name": "SGo",
  "short_name": "SGo",
- "description": "Simultaneous Go: both players move at once. Play the self-play nets of the SGo paper, or a person online.",
+ "description": "Simultaneous Go: both players move at once. Play self-play nets, the Monte Carlo agents of the SGo paper, or a person online.",
  "id": "/",
  "start_url": "/",
  "scope": "/",
