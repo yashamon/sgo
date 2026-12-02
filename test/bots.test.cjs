@@ -187,7 +187,7 @@ module.exports = {
     await click(H, 12); await until(async () => H.locator('#zenclock').isVisible(), 'online: zen mode with the clocks');
     await until(async () => /^\d:\d\d$/.test(await H.locator('#zc-op').innerText()) && /^\d:\d\d$/.test(await H.locator('#zc-my').innerText()), 'two clocks');
     const o = await bx(H, '#zc-op'), m = await bx(H, '#zc-my'), b = await bx(H, '#board'), on = await bx(H, '#zn-op');
-    ok(Math.abs(o.y - b.y) < 4 && Math.abs(m.y + m.height - (b.y + b.height)) < 4 && m.height > o.height + 4, 'the opponent\'s level with the top of the board, the user\'s, larger, with its bottom');
+    ok(Math.abs(o.y - b.y) < 4 && Math.abs(m.y + m.height - (b.y + b.height)) < 4 && Math.abs(m.height - o.height) < 1, 'the opponent\'s level with the top of the board, the user\'s, of the same size, with its bottom');
     ok(on.x > o.x + o.width && (await H.locator('#zn-op').innerText()) !== 'You' && (await H.locator('#zn-my').innerText()) === 'You', 'each named at its right');
   },
   'the fresh game the page puts up by itself keeps the whole page: zen mode begins only in a game started from New game or resumed': async (t) => {

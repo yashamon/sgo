@@ -61,12 +61,12 @@
     // its player's name and color at its right
     var zc = $('zenclock'), zm = $('zc-my'), zo = $('zc-op'), nm = $('zn-my'), no = $('zn-op'), kb = g.userColor === S.B, w = g.watch;
     var shape = function () { return zc.hidden + '|' + zc.className + '|' + zm.textContent.length + '|' + zo.textContent.length + '|' + nm.textContent + '|' + no.textContent; }, was = shape(); // (a longer figure is a wider clock)
-    put(zm, a, am, 'zc' + (w ? '' : ' you')); put(zo, b, bm, 'zc');
+    put(zm, a, am, 'zc'); put(zo, b, bm, 'zc'); // (the two of the same size)
     var sn = w && w.short || ['Black', 'White'], my = w ? sn[kb ? 0 : 1] : 'You', op = w ? sn[kb ? 1 : 0] : g.self ? 'You' : oppName(g);
     if (nm.textContent !== my) nm.textContent = my; if (no.textContent !== op) no.textContent = op;
     nm.className = 'zn ' + (kb ? 'kb' : 'kw'); no.className = 'zn ' + (kb ? 'kw' : 'kb');
     // the same beside the board, a game in progress outside zen mode (body.focus, a wide window)
-    put($('fc-myt'), a, am, 'zc you'); put($('fc-opt'), b, bm, 'zc');
+    put($('fc-myt'), a, am, 'zc'); put($('fc-opt'), b, bm, 'zc');
     var fm = $('fn-my'), fo = $('fn-op'); if (fm.textContent !== my) fm.textContent = my; if (fo.textContent !== op) fo.textContent = op;
     fm.className = nm.className; fo.className = no.className;
     zc.hidden = zm.hidden && zo.hidden; zc.className = 'zenclock' + (zc.className.indexOf(' span') >= 0 ? ' span' : '');
