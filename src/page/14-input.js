@@ -67,9 +67,10 @@
     on = !!on; if (st.zen === on) return;
     if (!on && $('zenbar').contains(document.activeElement)) { try { $('board').focus({ preventScroll: true }); } catch (e) {} } // the button in use goes: the keyboard stays on the board
     st.zen = on; st.zenRules = false; document.body.classList.toggle('zen', on); $('zenbar').hidden = !on; $('zen-rules').setAttribute('aria-pressed', 'false');
+    renderFocus(); // (out of zen mode a game in progress keeps its own layout; it goes before fitZen measures the board)
     var t = document.querySelector('.table');
     if (on) { fitZen(); window.scrollTo(0, 0); } else ZEN_VARS.forEach(function (v) { t.style.removeProperty(v); });
-    renderFired(); renderFocus(); // (out of zen mode a game in progress keeps its own layout)
+    renderFired();
   }
   function zenRules(on) { if (!st.zen) return; st.zenRules = on === undefined ? !st.zenRules : !!on; $('zen-rules').setAttribute('aria-pressed', String(st.zenRules)); renderFired(); renderCoach(); }
   // a key or a combination as text, as the options hold it: 'Alt+W', 'Ctrl+Shift+F2', 'R'; '' for a modifier alone.

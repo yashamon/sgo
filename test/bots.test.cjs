@@ -181,6 +181,8 @@ module.exports = {
     await until(async () => { const b = await bx(p, '#board'), c = await bx(p, '#zenclock'), x = await bx(p, '#zen-exit'), r = await bx(p, '#zen-rules'); return c.y >= b.y + b.height && Math.abs(c.x - b.x) < 2 && c.y + c.height <= 800 && r.y >= b.y + b.height && r.x >= 0 && x.x + x.width <= 420 && (r.x >= c.x + c.width || r.y >= c.y + c.height); },
       'a narrow window: under the board at its left end, clear of the buttons');
     await p.keyboard.press('Escape'); ok(!(await zc.isVisible()) && (await p.locator('#clk-b').isVisible()), 'Esc: the page is back, with its own clock');
+    await p.setViewportSize({ width: 1600, height: 900 }); await play(p, [6, 18]); ok(await p.evaluate(() => document.body.classList.contains('zen') && !document.body.classList.contains('focus')), 'a click on the board: zen mode again');
+    ok(await spans(1600, 900), 'back in zen mode from the layout of a game in progress: both clocks in place'); await p.keyboard.press('Escape');
     const { pair, click } = require('./lib.cjs'), H = await open(t, { zen: true }), G = await open(t, { zen: true }); await H.setViewportSize({ width: 1600, height: 900 }); await pair(H, G, { size: 5, clock: '3+5' });
     await click(H, 12); await until(async () => H.locator('#zenclock').isVisible(), 'online: zen mode with the clocks');
     await until(async () => /^\d:\d\d$/.test(await H.locator('#zc-op').innerText()) && /^\d:\d\d$/.test(await H.locator('#zc-my').innerText()), 'two clocks');
