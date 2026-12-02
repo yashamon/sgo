@@ -118,8 +118,10 @@ is plain Go, sealed off by the attacker's alive stones. There safe and alive are
 
 ## In Lean
 
-The proofs are part of sgolean, the Lean 4 formalization of SGo
-([its page](https://yashamon.github.io/web2/papers/sgoleanformalization/)). They use only Lean's standard axioms
+The proofs are part of sgolean, the Lean 4 formalization of SGo, from its release 1.7
+([its page](https://yashamon.github.io/web2/papers/sgoleanformalization/); its section
+[The game's rules: checkmate](https://yashamon.github.io/web2/papers/sgoleanformalization/#the-games-rules-checkmate)
+maps every file). They use only Lean's standard axioms
 (`propext`, `Classical.choice`, `Quot.sound`); `Audit.lean` prints them for every theorem below. In the files, White
 is the attacker and Black the defender.
 
