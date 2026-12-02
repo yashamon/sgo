@@ -121,9 +121,11 @@ body.zen .table { position: static; padding-right: var(--zen-pad, 0px); }
 body.zen #board:focus-visible { outline: none; }
 .zenbar { position: fixed; top: var(--zb-top, 50%); right: calc(env(safe-area-inset-right, 0px) + var(--zb-right, 10px)); z-index: 7; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin: 0; max-width: calc(100vw - 20px); } .zenbar[hidden] { display: none; }
 .zenbar.side { flex-direction: column; flex-wrap: nowrap; align-items: stretch; }
-/* the title, faded, above the buttons (a line of its own in a row under the board): the rules sheet */
-.titlebtn.zentitle { opacity: .45; transition: opacity .15s; justify-content: center; font-family: var(--font-display); font-weight: 800; font-size: 1.2rem; line-height: 1.05; gap: 7px; padding: 3px 4px 3px 6px; border-radius: 10px; }
-.titlebtn.zentitle:hover, .titlebtn.zentitle:focus-visible { opacity: 1; }
+/* the title above the buttons (a line of its own in a row under the board): the rules sheet. It and the buttons are
+   faded until the pointer is on one (or the keyboard), and a button that is on (What the rules did) is not */
+.zenbar .titlebtn, .zenbar .btn { opacity: .45; transition: opacity .15s; }
+.zenbar .titlebtn:hover, .zenbar .titlebtn:focus-visible, .zenbar .btn:hover, .zenbar .btn:focus-visible, .zenbar .btn[aria-pressed="true"] { opacity: 1; }
+.titlebtn.zentitle { justify-content: center; font-family: var(--font-display); font-weight: 800; font-size: 1.2rem; line-height: 1.05; gap: 7px; padding: 3px 4px 3px 6px; border-radius: 10px; }
 .zentitle .mark { width: 20px; height: 20px; } .titlebtn.zentitle .tsub { font-size: 13px; min-height: 24px; padding: 0 8px 0 9px; } .titlebtn.zentitle .tsub::after { font-size: 15px; }
 .zbreak { flex-basis: 100%; height: 0; } .zenbar.side .zbreak { display: none; }
 /* the clocks of a timed game in zen mode: larger than the buttons, right next to the board, each with its player's
@@ -553,7 +555,7 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
     <div class="fired coachbox" id="ana" hidden aria-live="polite"><p class="fired-head" id="ana-head"></p><div id="ana-body"></div></div>
     <div class="bar sandbar" id="sandbar" hidden>
       <span class="sb-label" id="sb-label">Sandbox</span><span class="sb-hint" id="sb-hint">Shift+click: a stone of the color being chosen, the other passing; the color stays. Drag: a line of them.</span>
-      <div class="sb-acts"><button type="button" id="sb-undo" class="btn" title="Take back the last move (Ctrl+Z)">Undo</button><button type="button" id="sb-redo" class="btn" title="Play the turn taken back again (Ctrl+Y)">Redo</button><button type="button" id="sb-resume" class="btn primary" hidden>Resume</button><button type="button" id="sb-back" class="btn primary" hidden>Exit sandbox</button></div>
+      <div class="sb-acts"><button type="button" id="sb-undo" class="btn" title="Take back the last move (Ctrl+Z)">Undo</button><button type="button" id="sb-redo" class="btn" title="Play the turn taken back again (Ctrl+Y)">Redo</button><button type="button" id="sb-resume" class="btn primary" hidden>Play from here</button><button type="button" id="sb-back" class="btn primary" hidden>Exit sandbox</button></div>
     </div>
     <div class="bar replay" id="replaybar" hidden>
       <div class="rp-nav" role="group" aria-label="Replay">

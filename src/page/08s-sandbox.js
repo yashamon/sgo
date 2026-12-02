@@ -2,7 +2,7 @@
   // drops Black's held move, then takes back the last turn; the turns taken back wait on g.redo (the last one taken
   // back last) until a different turn is played. In a sandbox the replay bar's Play from here goes back to the turn on
   // view, the turns after it waiting on g.redo too. A game against a bot enters the sandbox at the position on view
-  // (Sandbox, in the replay bar); g.from keeps what Resume needs: the bot, the saved game to continue (a game in
+  // (Sandbox, in the replay bar); g.from keeps what Play from here (sb-resume) needs: the bot, the saved game to continue (a game in
   // progress continues as itself; an ended game or a record as a new game) and the clock as it stood. A plain sandbox
   // offers the same against the opponent chosen in New game ----------
   function sandboxOK(g) { // a game against a bot, live or a record: Sandbox takes its position on view
@@ -16,7 +16,7 @@
     var from = { opp: g.agent.id, sid: g.live && !g.ended ? g.sid : null, clock: g.clk ? { key: g.clk.key, my: Math.round(g.clk.my), op: g.clk.op === null ? null : Math.round(g.clk.op) } : null, t: k, zen: st.zen,
       back: g.sid && savedById(g.sid) ? { sid: g.sid, live: !!(g.live && !g.ended) } : null }; // Back: the game as it was, from the saved games
     startGame(g.rule, g.agent.id, S.B, g.history.slice(0, k), null, g.size, { self: true, from: from, resumes: (g.resumes || []).filter(function (r) { return r <= k; }), cm: g.cm });
-    toast('Sandbox: you play both sides. Resume continues the game against ' + from.opp + '.');
+    toast('Sandbox: you play both sides. Play from here continues the game against ' + from.opp + '.');
   }
   function resumeOpp(g) { return g.from ? g.from.opp : findAgent(g.rule, st.prefs.size === g.size ? st.prefs.opp : null, g.size).id; }
   function resumeOK(g) { return !!g && g.self && g.live && !g.init && !g.ended && !g.scoring && st.rv === null && !st.animating; }
@@ -78,7 +78,7 @@
     var sb = $('rp-sandbox'), over = overOK(g); sb.hidden = !(sandboxOK(g) || over); $('zen-sandbox').hidden = sb.hidden;
     var kb = ' (' + st.prefs.kSand + ')';
     if (!sb.hidden) sb.title = (over ? 'Explore the position on view: you play both sides, with undo. ' + (g.online && !g.watch && g.live && !g.ended ? 'The game goes on meanwhile: exit the sandbox to make your move.' : 'Exit sandbox then returns to ' + (g.puzzle ? 'the puzzle.' : 'the game.'))
-      : 'Explore the position on view: you play both sides, with undo. Resume then continues the game against ' + g.agent.id + ' from there.') + kb;
+      : 'Explore the position on view: you play both sides, with undo. Play from here then continues the game against ' + g.agent.id + '.') + kb;
     if (!on) return;
     var r = st.real, bk = $('sb-back');
     $('sb-label').textContent = r ? overLabel(r) : g.from ? 'Sandbox · from your game against ' + g.from.opp + (g.from.t ? ', after turn ' + g.from.t : '') : g.init ? 'Sandbox · from a set position' : 'Sandbox';
@@ -86,14 +86,14 @@
     bk.title = (r ? 'Back to ' + (r.kind === 'puzzle' ? 'the puzzle' : 'the game') + ', as it stands now' : 'Back to your game against ' + (g.from ? g.from.opp : '') + ', as it was') + kb;
     $('sb-undo').disabled = !undoOK(g); $('sb-redo').disabled = !redoOK(g);
     var rs = $('sb-resume'); rs.hidden = !!g.init || !!r; rs.disabled = !resumeOK(g);
-    rs.textContent = (g.from ? 'Resume against ' : 'Play against ') + resumeOpp(g);
+    rs.textContent = g.from ? 'Play from here' : 'Play against ' + resumeOpp(g); // (from a game against a bot: that bot, named in the title)
     rs.title = g.from ? 'Continue your game against ' + g.from.opp + ' from this position' + (g.from.sid ? '' : ', as a new game') : 'A game against ' + resumeOpp(g) + ' (the opponent chosen in New game) from this position';
   }
 
   // ---------- a sandbox over a game that goes on: an online game, a game watched, a puzzle, a record. The game stays
   // as it is underneath (st.real: its context, the fields of st that belong to the game on view): its opponent's moves,
   // its clock and its count are handled there (withReal), and Back returns to it as it stands now. Nothing of the
-  // sandbox is kept (Exit sandbox). A game against a bot takes the sandbox above instead, which Resume continues. ----------
+  // sandbox is kept (Exit sandbox). A game against a bot takes the sandbox above instead, which Play from here continues. ----------
   var CTX = ['game', 'committed', 'aiReady', 'aiFrac', 'animating', 'sel', 'hover', 'rv', 'self0', 'coach', 'review', 'askLeft'];
   function ctxSave() { var c = {}; CTX.forEach(function (f) { c[f] = st[f]; }); return c; }
   function ctxLoad(c) { CTX.forEach(function (f) { st[f] = c[f]; }); }

@@ -31,7 +31,7 @@ module.exports = {
     ok(!(await p.locator('#scorebox').isVisible()), 'back before the passes');
     // Play from here in the sandbox: back to that turn, the rest kept for redo
     await turn(p, 'A1', 'E1'); await p.locator('#turns .row').nth(2).click(); has(await msg(p), /after turn 1 of 3/, 'the replay at turn 1');
-    has(await p.locator('#rp-play').getAttribute('title'), /Go back to this turn/, 'Play from here says what it does in the sandbox');
+    has(await p.locator('#rp-play').innerText(), /^Back to this turn$/, 'the replay bar\'s button, in the sandbox'); has(await p.locator('#rp-play').getAttribute('title'), /Go back to this turn/, 'and what it does');
     await p.locator('#rp-play').click(); ok((await rows(p)) === 1 && (await occ(p)) === b1, 'the sandbox goes back to turn 1');
     await p.locator('#sb-redo').click(); await until(async () => (await rows(p)) === 2, 'redo'); await p.locator('#sb-redo').click(); await until(async () => (await rows(p)) === 3, 'redo again');
     has(await p.locator('#turns .row').first().innerText(), /A1[\s\S]*E1/, 'the turns come back in order');
@@ -61,7 +61,7 @@ module.exports = {
     ok(await p.locator('#rp-sandbox').isVisible(), 'the Sandbox button in a bot game'); const before = await occ(p);
     await p.locator('#rp-sandbox').click(); await until(async () => /choose Black’s move/.test(await msg(p)), 'the sandbox');
     has(await p.locator('#sb-label').innerText(), /from your game against mc26, after turn 2/, 'it says where it comes from');
-    ok((await rows(p)) === 2 && (await occ(p)) === before, 'with the game\'s turns'); has(await p.locator('#sb-resume').innerText(), /Resume against mc26/, 'the Resume button');
+    ok((await rows(p)) === 2 && (await occ(p)) === before, 'with the game\'s turns'); has(await p.locator('#sb-resume').innerText(), /^Play from here$/, 'the button to play on'); has(await p.locator('#sb-resume').getAttribute('title'), /against mc26/, 'against mc26');
     ok(!(await p.locator('#rp-sandbox').isVisible()), 'no Sandbox button in the sandbox');
     await p.locator('#sb-undo').click(); ok((await rows(p)) === 1, 'undo reaches into the game\'s own turns');
     await turn(p, 'A1', 'E5'); await turn(p, 'E1', 'A5');

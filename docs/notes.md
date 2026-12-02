@@ -214,7 +214,7 @@ a casual game are read from `bk` and the server's stamps, as the players' pages 
 An option, off by default (the page of a game in progress is plain already; zen mode is mostly for a phone, the Android app). A click on the board of a game in play (the click still plays its move) leaves the board
 alone: the header, the side panel, the players' line with the clocks and the score, the message and the buttons under
 the board all go. The board takes the window: its height or its width, whichever is less (`fitZen` in
-`src/page/14-input.js`). Two small buttons stay at the right, under the title (its Rules), faded until the pointer is on it. Where the window is wide enough for the board and the
+`src/page/14-input.js`). Two small buttons stay at the right, under the title (its Rules). The title and the buttons are faded until the pointer is on one; What the rules did, while on, is not. Where the window is wide enough for the board and the
 buttons side by side, they are a column at mid height; the board stays in the middle if they fit at its right, and
 otherwise moves left by what they need. In a narrower window they are a row under the board, at its right end. They
 are not in a corner of a wide window: other programs draw their own overlays there. "What the rules did", or its key, shows the banner of the last turn
@@ -244,15 +244,15 @@ finished 19×19 game uses it too. Assisted mode and the review stay on 9×9. A s
 The sandbox has Undo and Redo (also Ctrl+Z and Ctrl+Y; `src/page/08s-sandbox.js`). Undo first drops Black's held
 move, then takes back the last turn; a count or an agreed end goes with the turn that opened it. The turns taken back
 wait on `g.redo` until a different turn is played: playing the turn taken back follows it. In the sandbox the replay
-bar's Play from here goes back to the turn on view, the later turns waiting for Redo. A game against a bot, live or a
+bar's Back to this turn (Play from here elsewhere) goes back to the turn on view, the later turns waiting for Redo. A game against a bot, live or a
 record, enters the sandbox at the position on view (Sandbox, in the replay bar). The sandbox keeps what it came from
-(`g.from`, kept over a reload): Resume continues the game against that bot from the sandbox's position. A game in
+(`g.from`, kept over a reload): Play from here continues the game against that bot from the sandbox's position. A game in
 progress continues as itself, the saved game taking the sandbox's line from its next turn; an ended game or a record
 continues as a new game. The clock comes back as it stood when the sandbox was entered. A plain sandbox offers the
 same against the opponent chosen in New game (Play against); a sandbox from a set position does not.
 
 Zen mode begins only in a game the user started or resumed: New game, a game in progress that comes back when the
-page loads, Resume, Play from here, a game online. The page also puts a fresh game up by itself, against the opponent
+page loads, Play from here (a record, or a sandbox), a game online. The page also puts a fresh game up by itself, against the opponent
 last chosen (g48 at first): when it loads with no game to resume, and when an online search, an online game or a game
 watched is left. Such a game (`auto` on the game) keeps the whole page: a click on its board plays and nothing else.
 Once it has a turn and the page is loaded again, it is a game resumed.

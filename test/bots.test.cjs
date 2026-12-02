@@ -123,8 +123,9 @@ module.exports = {
     ok(x1.y >= b1.y + b1.height && x1.y + x1.height <= 900 && x1.x + x1.width <= 1000 && x1.x > 500 && r1.x + r1.width <= x1.x && Math.abs(r1.y - x1.y) < 2, 'no room beside the board: the buttons in a row under it, at the right');
     await p.keyboard.press('r'); ok((await zen()) && !(await p.locator('#fired').isVisible()), 'a bare R does nothing'); await p.keyboard.press('Alt+w'); ok(await p.locator('#fired').isVisible(), 'Alt+W: the banner'); has(await p.locator('#fired').innerText(), /TURN 1 · WHAT THE RULES DID/i, 'of the last turn');
     const tt = await bx('#zen-title'); ok(tt.y + tt.height <= x1.y && tt.x + tt.width <= 1000 && Math.abs(tt.x + tt.width - (x1.x + x1.width)) < 2, 'the title above them, on a line of its own');
-    ok(+(await p.locator('#zen-title').evaluate((e) => getComputedStyle(e).opacity)) < 0.6, 'faded');
+    const op = (id) => p.locator(id).evaluate((e) => +getComputedStyle(e).opacity); await until(async () => (await op('#zen-title')) < 0.6 && (await op('#zen-rules')) < 0.6 && (await op('#zen-exit')) < 0.6, 'the title and the buttons faded', 3000);
     const f = await bx('#fired'); ok(Math.abs(f.x + f.width - (x1.x + x1.width)) < 2 && f.y >= 0 && f.y + f.height <= tt.y + 2, 'on the right, above the buttons');
+    await sleep(300); ok((await op('#zen-rules')) === 1 && (await op('#zen-exit')) < 0.6, 'What the rules did, on: not faded');
     await p.keyboard.press('Alt+w'); ok(!(await p.locator('#fired').isVisible()), 'Alt+W again: gone'); const opt = () => p.evaluate(() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: '\u2211', code: 'KeyW', altKey: true, bubbles: true })); });
     await opt(); ok(await p.locator('#fired').isVisible(), 'Option+W on a Mac, where the letter arrives as another character'); await opt(); ok(!(await p.locator('#fired').isVisible()), 'and again'); await p.locator('#zen-rules').click(); ok(await p.locator('#fired').isVisible(), 'the button does the same');
     await play(p, [6]); ok((await zen()) && !(await p.locator('#fired').isVisible()) && (await rows(p)) === 2, 'the next click plays, and the banner goes');

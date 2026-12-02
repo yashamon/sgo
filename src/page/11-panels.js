@@ -162,6 +162,7 @@
       : p.train ? 'Select a point, then Ask coach: it rates your move and shows ' + 'what the opponent is likely to play. Two questions a turn. It never proposes a move.'
       : 'A coach (net g48) rates the move you are considering, without proposing one. After any game, Review marks your mistakes.';
     var cur = findAgent(p.rule, p.opp, p.size);
+    var rpt = g && g.self ? 'Back to this turn' : 'Play from here'; if ($('rp-play').textContent !== rpt) $('rp-play').textContent = rpt; // (in a sandbox Play from here is the sandbox's own button: continue against the bot)
     $('rp-play').title = g && !g.live ? 'Continues the record against ' + (p.rule === g.rule && p.size === g.size ? cur.id : findAgent(g.rule, g.agent.id, g.size).id) : g && g.self ? 'Go back to this turn: the later turns can be played again with Redo' : '';
     // the opponent: a bot, or a person (invite: a game of these choices is opened; join: a code or an open game)
     var person = st.vs === 'person', join = person && st.pm === 'join', find = person && st.pm === 'find';

@@ -21,7 +21,7 @@
   // the last turn, next to the buttons; "Exit zen mode" (Esc) brings the page back. In assisted mode a third one,
   // "Ask coach" (its key), asks about the point selected. The two keys are options (Alt+W and Alt+A at first). The clocks of a timed game stay too, large, next to the board. A count and the end of the game
   // bring it back too (renderPanels). It begins only in a game the user started or resumed (New game, a game in
-  // progress that came back, Resume, Play from here, a game online): a fresh game the page puts up by itself
+  // progress that came back, Play from here (a record, or a sandbox), a game online): a fresh game the page puts up by itself
   // (g.auto) keeps the whole page. ----------
   var ZEN_VARS = ['--bw', '--zen-pad', '--zb-top', '--zb-right', '--zc-top', '--zc-left', '--zc-h', '--zx-top', '--zx-bottom', '--zx-max', '--zx-w'];
   function fitZen() {

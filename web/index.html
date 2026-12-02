@@ -473,9 +473,11 @@ body.zen .table { position: static; padding-right: var(--zen-pad, 0px); }
 body.zen #board:focus-visible { outline: none; }
 .zenbar { position: fixed; top: var(--zb-top, 50%); right: calc(env(safe-area-inset-right, 0px) + var(--zb-right, 10px)); z-index: 7; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin: 0; max-width: calc(100vw - 20px); } .zenbar[hidden] { display: none; }
 .zenbar.side { flex-direction: column; flex-wrap: nowrap; align-items: stretch; }
-/* the title, faded, above the buttons (a line of its own in a row under the board): the rules sheet */
-.titlebtn.zentitle { opacity: .45; transition: opacity .15s; justify-content: center; font-family: var(--font-display); font-weight: 800; font-size: 1.2rem; line-height: 1.05; gap: 7px; padding: 3px 4px 3px 6px; border-radius: 10px; }
-.titlebtn.zentitle:hover, .titlebtn.zentitle:focus-visible { opacity: 1; }
+/* the title above the buttons (a line of its own in a row under the board): the rules sheet. It and the buttons are
+   faded until the pointer is on one (or the keyboard), and a button that is on (What the rules did) is not */
+.zenbar .titlebtn, .zenbar .btn { opacity: .45; transition: opacity .15s; }
+.zenbar .titlebtn:hover, .zenbar .titlebtn:focus-visible, .zenbar .btn:hover, .zenbar .btn:focus-visible, .zenbar .btn[aria-pressed="true"] { opacity: 1; }
+.titlebtn.zentitle { justify-content: center; font-family: var(--font-display); font-weight: 800; font-size: 1.2rem; line-height: 1.05; gap: 7px; padding: 3px 4px 3px 6px; border-radius: 10px; }
 .zentitle .mark { width: 20px; height: 20px; } .titlebtn.zentitle .tsub { font-size: 13px; min-height: 24px; padding: 0 8px 0 9px; } .titlebtn.zentitle .tsub::after { font-size: 15px; }
 .zbreak { flex-basis: 100%; height: 0; } .zenbar.side .zbreak { display: none; }
 /* the clocks of a timed game in zen mode: larger than the buttons, right next to the board, each with its player's
@@ -905,7 +907,7 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
     <div class="fired coachbox" id="ana" hidden aria-live="polite"><p class="fired-head" id="ana-head"></p><div id="ana-body"></div></div>
     <div class="bar sandbar" id="sandbar" hidden>
       <span class="sb-label" id="sb-label">Sandbox</span><span class="sb-hint" id="sb-hint">Shift+click: a stone of the color being chosen, the other passing; the color stays. Drag: a line of them.</span>
-      <div class="sb-acts"><button type="button" id="sb-undo" class="btn" title="Take back the last move (Ctrl+Z)">Undo</button><button type="button" id="sb-redo" class="btn" title="Play the turn taken back again (Ctrl+Y)">Redo</button><button type="button" id="sb-resume" class="btn primary" hidden>Resume</button><button type="button" id="sb-back" class="btn primary" hidden>Exit sandbox</button></div>
+      <div class="sb-acts"><button type="button" id="sb-undo" class="btn" title="Take back the last move (Ctrl+Z)">Undo</button><button type="button" id="sb-redo" class="btn" title="Play the turn taken back again (Ctrl+Y)">Redo</button><button type="button" id="sb-resume" class="btn primary" hidden>Play from here</button><button type="button" id="sb-back" class="btn primary" hidden>Exit sandbox</button></div>
     </div>
     <div class="bar replay" id="replaybar" hidden>
       <div class="rp-nav" role="group" aria-label="Replay">
@@ -3585,7 +3587,7 @@ function sgoMain() {
   // drops Black's held move, then takes back the last turn; the turns taken back wait on g.redo (the last one taken
   // back last) until a different turn is played. In a sandbox the replay bar's Play from here goes back to the turn on
   // view, the turns after it waiting on g.redo too. A game against a bot enters the sandbox at the position on view
-  // (Sandbox, in the replay bar); g.from keeps what Resume needs: the bot, the saved game to continue (a game in
+  // (Sandbox, in the replay bar); g.from keeps what Play from here (sb-resume) needs: the bot, the saved game to continue (a game in
   // progress continues as itself; an ended game or a record as a new game) and the clock as it stood. A plain sandbox
   // offers the same against the opponent chosen in New game ----------
   function sandboxOK(g) { // a game against a bot, live or a record: Sandbox takes its position on view
@@ -3599,7 +3601,7 @@ function sgoMain() {
     var from = { opp: g.agent.id, sid: g.live && !g.ended ? g.sid : null, clock: g.clk ? { key: g.clk.key, my: Math.round(g.clk.my), op: g.clk.op === null ? null : Math.round(g.clk.op) } : null, t: k, zen: st.zen,
       back: g.sid && savedById(g.sid) ? { sid: g.sid, live: !!(g.live && !g.ended) } : null }; // Back: the game as it was, from the saved games
     startGame(g.rule, g.agent.id, S.B, g.history.slice(0, k), null, g.size, { self: true, from: from, resumes: (g.resumes || []).filter(function (r) { return r <= k; }), cm: g.cm });
-    toast('Sandbox: you play both sides. Resume continues the game against ' + from.opp + '.');
+    toast('Sandbox: you play both sides. Play from here continues the game against ' + from.opp + '.');
   }
   function resumeOpp(g) { return g.from ? g.from.opp : findAgent(g.rule, st.prefs.size === g.size ? st.prefs.opp : null, g.size).id; }
   function resumeOK(g) { return !!g && g.self && g.live && !g.init && !g.ended && !g.scoring && st.rv === null && !st.animating; }
@@ -3661,7 +3663,7 @@ function sgoMain() {
     var sb = $('rp-sandbox'), over = overOK(g); sb.hidden = !(sandboxOK(g) || over); $('zen-sandbox').hidden = sb.hidden;
     var kb = ' (' + st.prefs.kSand + ')';
     if (!sb.hidden) sb.title = (over ? 'Explore the position on view: you play both sides, with undo. ' + (g.online && !g.watch && g.live && !g.ended ? 'The game goes on meanwhile: exit the sandbox to make your move.' : 'Exit sandbox then returns to ' + (g.puzzle ? 'the puzzle.' : 'the game.'))
-      : 'Explore the position on view: you play both sides, with undo. Resume then continues the game against ' + g.agent.id + ' from there.') + kb;
+      : 'Explore the position on view: you play both sides, with undo. Play from here then continues the game against ' + g.agent.id + '.') + kb;
     if (!on) return;
     var r = st.real, bk = $('sb-back');
     $('sb-label').textContent = r ? overLabel(r) : g.from ? 'Sandbox · from your game against ' + g.from.opp + (g.from.t ? ', after turn ' + g.from.t : '') : g.init ? 'Sandbox · from a set position' : 'Sandbox';
@@ -3669,14 +3671,14 @@ function sgoMain() {
     bk.title = (r ? 'Back to ' + (r.kind === 'puzzle' ? 'the puzzle' : 'the game') + ', as it stands now' : 'Back to your game against ' + (g.from ? g.from.opp : '') + ', as it was') + kb;
     $('sb-undo').disabled = !undoOK(g); $('sb-redo').disabled = !redoOK(g);
     var rs = $('sb-resume'); rs.hidden = !!g.init || !!r; rs.disabled = !resumeOK(g);
-    rs.textContent = (g.from ? 'Resume against ' : 'Play against ') + resumeOpp(g);
+    rs.textContent = g.from ? 'Play from here' : 'Play against ' + resumeOpp(g); // (from a game against a bot: that bot, named in the title)
     rs.title = g.from ? 'Continue your game against ' + g.from.opp + ' from this position' + (g.from.sid ? '' : ', as a new game') : 'A game against ' + resumeOpp(g) + ' (the opponent chosen in New game) from this position';
   }
 
   // ---------- a sandbox over a game that goes on: an online game, a game watched, a puzzle, a record. The game stays
   // as it is underneath (st.real: its context, the fields of st that belong to the game on view): its opponent's moves,
   // its clock and its count are handled there (withReal), and Back returns to it as it stands now. Nothing of the
-  // sandbox is kept (Exit sandbox). A game against a bot takes the sandbox above instead, which Resume continues. ----------
+  // sandbox is kept (Exit sandbox). A game against a bot takes the sandbox above instead, which Play from here continues. ----------
   var CTX = ['game', 'committed', 'aiReady', 'aiFrac', 'animating', 'sel', 'hover', 'rv', 'self0', 'coach', 'review', 'askLeft'];
   function ctxSave() { var c = {}; CTX.forEach(function (f) { c[f] = st[f]; }); return c; }
   function ctxLoad(c) { CTX.forEach(function (f) { st[f] = c[f]; }); }
@@ -4227,6 +4229,7 @@ function sgoMain() {
       : p.train ? 'Select a point, then Ask coach: it rates your move and shows ' + 'what the opponent is likely to play. Two questions a turn. It never proposes a move.'
       : 'A coach (net g48) rates the move you are considering, without proposing one. After any game, Review marks your mistakes.';
     var cur = findAgent(p.rule, p.opp, p.size);
+    var rpt = g && g.self ? 'Back to this turn' : 'Play from here'; if ($('rp-play').textContent !== rpt) $('rp-play').textContent = rpt; // (in a sandbox Play from here is the sandbox's own button: continue against the bot)
     $('rp-play').title = g && !g.live ? 'Continues the record against ' + (p.rule === g.rule && p.size === g.size ? cur.id : findAgent(g.rule, g.agent.id, g.size).id) : g && g.self ? 'Go back to this turn: the later turns can be played again with Redo' : '';
     // the opponent: a bot, or a person (invite: a game of these choices is opened; join: a code or an open game)
     var person = st.vs === 'person', join = person && st.pm === 'join', find = person && st.pm === 'find';
@@ -5329,7 +5332,7 @@ function sgoMain() {
   // the last turn, next to the buttons; "Exit zen mode" (Esc) brings the page back. In assisted mode a third one,
   // "Ask coach" (its key), asks about the point selected. The two keys are options (Alt+W and Alt+A at first). The clocks of a timed game stay too, large, next to the board. A count and the end of the game
   // bring it back too (renderPanels). It begins only in a game the user started or resumed (New game, a game in
-  // progress that came back, Resume, Play from here, a game online): a fresh game the page puts up by itself
+  // progress that came back, Play from here (a record, or a sandbox), a game online): a fresh game the page puts up by itself
   // (g.auto) keeps the whole page. ----------
   var ZEN_VARS = ['--bw', '--zen-pad', '--zb-top', '--zb-right', '--zc-top', '--zc-left', '--zc-h', '--zx-top', '--zx-bottom', '--zx-max', '--zx-w'];
   function fitZen() {
