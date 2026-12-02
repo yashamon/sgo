@@ -5,12 +5,15 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { glicko2, makeAccounts, b64u, RATING, LIVE, PER_IP } from '../worker/src/accounts.js';
+import { glicko2, makeAccounts, b64u, RATING, LIVE, PER_IP, netOf } from '../worker/src/accounts.js';
 import { newRef, step, tick, deadline, present, view, LATE, ABORT_MS, AWAY_MS, REVEAL_MS, KEEP_MS } from '../worker/src/referee.js';
 import { newAttachment, admits, opened, handle, closed, alarmed, liveOf, LIMITS, RATE_RETRY_MS } from '../worker/src/room.js';
-import SGOW from '../worker/src/engine_gen.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
+// the build first (tools/build.py): the server's engine module and the service worker are its output, and a test of an
+// older build would pass on code that changed since. --no-build skips it
+if (!process.argv.includes('--no-build')) (await import('node:child_process')).execFileSync(process.env.PYTHON || 'python3', [path.join(HERE, '..', 'tools', 'build.py')], { stdio: ['ignore', 'ignore', 'inherit'] });
+const SGOW = (await import('../worker/src/engine_gen.js')).default;
 const ENG = SGOW.createSync(fs.readFileSync(path.join(HERE, '..', 'worker', 'src', 'engine.wasm'))), E = ENG.SGO;
 let failed = 0, ran = 0;
 const ok = (c, what) => { if (!c) throw new Error('expected: ' + what); };
@@ -140,6 +143,10 @@ await test('accounts: an address is limited in what it may ask for, and in the a
   ok((await from('1.2.3.4', '/api/login/begin', {}, t0 + 100)).status === 429 && (await from('1.2.3.4', '/api/recover/begin', { key: 'x' }, t0 + 100)).status === 429, 'one more is refused, whatever it asks for');
   ok((await from('5.6.7.8', '/api/login/begin', {}, t0 + 100)).status === 200 && (await from('', '/api/login/begin', {}, t0 + 100)).status === 200, 'another address is served; so is a request without an address (the test server)');
   ok((await from('1.2.3.4', '/api/login/begin', {}, t0 + PER_IP.ask[1])).status === 200, 'and the first address again, ' + PER_IP.ask[1] / 60000 + ' minutes later');
+  ok(netOf('2001:db8:1:2:aaaa::1') === '2001:db8:1:2::/64' && netOf('2001:db8:1:2::ff') === '2001:db8:1:2::/64' && netOf('2001:0db8:0001:0002:0:0:0:1') === '2001:db8:1:2::/64' && netOf('1.2.3.4') === '1.2.3.4' && netOf('::1') === '0:0:0:0::/64',
+    'an IPv6 address counts by its /64: ' + netOf('2001:db8:1:2:aaaa::1'));
+  for (let i = 0; i < PER_IP.ask[0]; i++) await from('2001:db8:9:9::' + (i + 1).toString(16), '/api/login/begin', {}, t0 + 2 * PER_IP.ask[1] + i);
+  ok((await from('2001:db8:9:9:ffff::77', '/api/login/begin', {}, t0 + 2 * PER_IP.ask[1] + 50)).status === 429, 'another address of the same /64 is over the limit too');
   const t1 = t0 + 2 * 3600000; let made = 0, last = null;
   for (let i = 0; i <= PER_IP.reg[0]; i++) { const b = await from('9.9.9.9', '/api/register/begin', { name: 'User' + i }, t1 + i); last = await from('9.9.9.9', '/api/register/finish', passkey().create(b.json.challenge), t1 + i); if (last.status === 200) made++; }
   ok(made === PER_IP.reg[0] && last.status === 429, PER_IP.reg[0] + ' accounts from one address in an hour, not one more: ' + made + ', ' + JSON.stringify(last.json));
@@ -463,7 +470,7 @@ await test('a bot with a clock keeps to a share of its time: a Monte Carlo agent
   await wait(() => got.some((m) => m.type === 'ready'), 15000);
   ok(got.some((m) => m.type === 'ready') && Date.now() - t0 < 3000, 'ready within the allowance, not after 1,000,000 playouts: ' + (Date.now() - t0) + ' ms');
   srv.handle({ type: 'move', id: 1, move: 30 }); await wait(() => got.some((m) => m.type === 'turn'), 5000);
-  const turn = got.find((m) => m.type === 'turn'); ok(turn && turn.rec.m1 >= -1, 'and the turn is played with its move: ' + (turn && turn.rec.m1));
+  const turn = got.find((m) => m.type === 'turn'); ok(turn && (turn.rec.m1 === -1 || (turn.rec.m1 >= 0 && turn.rec.m1 < 81 && ![40, 41, 30].includes(turn.rec.m1))), 'and the turn is played with its move, a pass or a point that was free: ' + (turn && turn.rec.m1));
   srv.handle({ type: 'stop' });
 });
 await test('engine: a call that names no point of the board is refused, and the module goes on answering', async () => {
@@ -494,13 +501,13 @@ await test('the service worker: a new build drops the page of the build before, 
   const self = { addEventListener: (k, f) => { on[k] = f; }, skipWaiting: async () => {}, clients: { claim: async () => {} } };
   new Function('self', 'caches', 'location', 'URL', 'fetch', src)(self, caches, { origin: 'https://sgo.example' }, URL, async () => { throw new Error('offline'); });
   const served = JSON.parse(/var SERVED = (\[.*?\]);/.exec(src)[1]), ver = /var VERSION = '([0-9a-f]{12})'/.exec(src)[1];
-  ok(served.includes('/icons/icon-192.png') && served.some((f) => /^\/nets\/g60(\.q8)?\.txt$/.test(f)) && served.every((f) => /^\/(nets|fonts|icons)\//.test(f)), 'the build names the files it serves: ' + served.length);
+  ok(served.includes('/icons/icon-192.png') && served.some((f) => /^\/nets\/g60(\.q8)?\.txt\?v=[0-9a-f]{12}$/.test(f)) && served.every((f) => /^\/(nets|fonts|icons)\//.test(f)), 'the build names the files it serves: ' + served.length);
   await (await caches.open('sgo-page-000000000000')).put('/', 'old'); await (await caches.open('sgo-page-' + ver)).put('/', 'new'); await (await caches.open('another-cache')).put('/', 'x');
-  const files = await caches.open('sgo-files-v1'); await files.put('/nets/g60.q8.txt', 'kept'); await files.put('/icons/icon-192.png', 'kept'); await files.put('/nets/g7-gone.txt', 'old'); await files.put('/fonts/old.woff2', 'old');
+  const files = await caches.open('sgo-files-v1'), g60 = served.find((f) => f.startsWith('/nets/g60.q8.txt?v=')); await files.put(g60, 'kept'); await files.put('/nets/g60.q8.txt?v=000000000000', 'an older g60'); await files.put('/icons/icon-192.png', 'kept'); await files.put('/nets/g7-gone.txt', 'old'); await files.put('/fonts/old.woff2', 'old');
   on.activate({ waitUntil: (p) => waits.push(p) }); await Promise.all(waits);
   ok(!store.has('sgo-page-000000000000') && store.has('sgo-page-' + ver) && store.has('another-cache'), 'the page of the build before is gone; this build\'s stays');
-  const left = (await files.keys()).map((r) => new URL(r.url).pathname).sort().join(' ');
-  ok(left === '/icons/icon-192.png /nets/g60.q8.txt', 'the files no longer served are gone, the others stay: ' + left);
+  const left = (await files.keys()).map((r) => { const u = new URL(r.url); return u.pathname + u.search; }).sort().join(' ');
+  ok(left === '/icons/icon-192.png ' + g60, 'the files no longer served are gone (a net by an older hash too), the others stay: ' + left);
 });
 
 // ---------- the count's playouts (src/coach.js): one eye is no life ----------

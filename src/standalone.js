@@ -201,7 +201,7 @@
       try {
         var url = new URL(typeof u === 'string' ? u : u.url, location.href);
         if (url.origin === location.origin && /^\/nets\//.test(url.pathname) && !(navigator.serviceWorker && navigator.serviceWorker.controller))
-          p.then(function (r) { if (r.ok) { var copy = r.clone(); caches.open('sgo-files-v1').then(function (c) { return c.put(url.pathname, copy); }).then(null, function () {}); } }, function () {});
+          p.then(function (r) { if (r.ok) { var copy = r.clone(); caches.open('sgo-files-v1').then(function (c) { return c.put(url.pathname + url.search, copy); }).then(null, function () {}); } }, function () {});
       } catch (e) {}
       return p;
     };

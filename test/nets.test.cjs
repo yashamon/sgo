@@ -12,7 +12,7 @@ module.exports = {
     const r0 = await rows(p); await click(p, i); await until(async () => (await rows(p)) > r0, 'the turn against the net', 180000);
     for (const j of [22, 58]) { const r = await rows(p), k = await free(p, [j]); await click(p, k); await click(p, k); await until(async () => (await rows(p)) > r, 'a turn', 180000); }
     await p.locator('#endbtn').click(); await until(async () => /Click a group/.test(await p.locator('#sc-body').innerText()), 'the count', 120000);
-    has(await p.locator('#sc-body').innerText(), /The net g60 played the position out \d+ times|marked as random playouts judge them/, 'the count says who judged (the net, or the playouts alone when the net took over twenty seconds)');
+    has(await p.locator('#sc-body').innerText(), /The net g60 played the position out \d+ times|marked as random playouts judge them/, 'the count says who judged (the net, or the playouts alone when the net took over forty seconds)');
     await p.locator('#sc-agree').click(); await until(async () => /Game over/.test(await msg(p)), 'the count as the site marked it is agreed: the game is over');
     await p.locator('#reviewbtn').click(); await sleep(1000);
     await p.locator('#rp-prev').click(); await sleep(300);
@@ -25,6 +25,18 @@ module.exports = {
       await until(async () => { const f = await p.locator('#eb-fill').boundingBox(); return Math.abs(f.y + f.height - (e.y + e.height)) < 2 && Math.abs(f.height / e.height - v / 100) < 0.03; }, 'in black from the bottom', 3000); }
     await p.locator('#rp-last').click(); await until(async () => !(await eb.getAttribute('class')).includes('wait') && (await eb.getAttribute('title') || '').startsWith('Game over'), 'the end of the game: the result', 8000);
     await p.locator('#anabtn').click(); ok(!(await eb.isVisible()), 'Analysis off: no bar');
+  },
+  'the evaluation bar for a player who is White: Black\'s share from the top; analysis on 11×11 with its own net': async (t) => {
+    const p = await open(t), load = async (rec) => { await p.locator('#loadbtn').click(); await p.locator('#loadtext').fill(rec); await p.locator('#loadgo').click(); };
+    await load('SGo 9x9, with checkmate, decoherence and two double passes to end. Black: g60. White: you.\n1 E5 C3\n2 D5 C4');
+    await p.locator('#anabtn').click(); const eb = p.locator('#evalbar');
+    await until(async () => (await eb.isVisible()) && !(await eb.getAttribute('class')).includes('wait'), 'the bar\'s value', 240000);
+    ok((await eb.getAttribute('class')).includes('top'), 'the user is White: White\'s side at the bottom, Black\'s at the top');
+    await until(async () => { const e = await eb.boundingBox(), f = await p.locator('#eb-fill').boundingBox(); return Math.abs(f.y - e.y) < 2; }, 'Black\'s share drawn from the top', 3000);
+    await p.locator('#anabtn').click();
+    await load('SGo 11x11, with checkmate, decoherence and two double passes to end. Black: you. White: g60.\n1 F6 D4\n2 E6 D5');
+    await p.locator('#anabtn').click(); await until(async () => /winning chance \d+%/.test(await p.locator('#ana').innerText()), 'the analysis of an 11×11 game', 240000);
+    ok(await p.evaluate(() => performance.getEntriesByType('resource').some((r) => /g60-11/.test(r.name))), 'by the 11×11 net');
   },
   'training on 9×9: AI assist shows the coach\'s moves for the side being chosen, turn after turn': async (t) => {
     const p = await open(t); await sandbox(p, 9);
@@ -79,8 +91,8 @@ module.exports = {
   },
   'a net whose 8-bit file is missing is read from the full file': async (t) => {
     const p = await open(t); let asked = 0, full = 0;
-    await p.route('**/nets/g60-11.q8.txt', (r) => { asked++; return r.fulfill({ status: 404, body: 'not found' }); }); // (11×11: a net the page has not loaded yet)
-    p.on('request', (r) => { if (/\/nets\/g60-11\.txt$/.test(r.url())) full++; });
+    await p.route('**/nets/g60-11.q8.txt*', (r) => { asked++; return r.fulfill({ status: 404, body: 'not found' }); }); // (11×11: a net the page has not loaded yet; ?v=: the file's hash)
+    p.on('request', (r) => { if (/\/nets\/g60-11\.txt(\?v=[0-9a-f]{12})?$/.test(r.url())) full++; });
     await p.locator('#new-open').click(); await p.locator('#size-11').click(); await p.locator('#ladder button[data-id="g60"]').click(); await p.locator('#new').click();
     const i = await free(p, [40]); await click(p, i);
     await until(async () => (await rows(p)) === 1, 'the turn against the net', 120000);

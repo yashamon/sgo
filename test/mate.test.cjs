@@ -1,5 +1,5 @@
 // Checkmate (rule 6.4): after every turn the site makes each player's count; one that wins ends the game.
-const { ok, has, until, open, msg, rows, board, click, sandbox, record } = require('./lib.cjs');
+const { ok, has, until, sleep, open, msg, rows, board, click, sandbox, record } = require('./lib.cjs');
 const COLS = 'ABCDEFGHJKLMNOPQRST', pt = (n, c) => (+c.slice(1) - 1) * n + COLS.indexOf(c[0]);
 // Black's move, White passing
 async function alone(p, b) { const r = await rows(p); await click(p, pt(5, b)); await p.locator('#pass').click(); await until(async () => (await rows(p)) === r + 1, 'the turn ' + b + ' / pass'); }
@@ -16,7 +16,8 @@ module.exports = {
     has(await p.locator('#fired-list').innerText(), /6\.4[\s\S]*Checkmate: White could not win even if Black passed from now on\. By Black’s count, Black wins, 15 : 10/, 'its line for rule 6.4');
     const terr = await p.evaluate(() => document.querySelectorAll('#board rect.terr.k2').length);
     ok(terr === 10, 'the two rows above are marked White\'s: ' + terr);
-    ok(!(await p.locator('#pass').isEnabled()) || /Game over/.test(await msg(p)), 'no more moves');
+    ok(!(await p.locator('#pass').isEnabled()) && /Game over/.test(await msg(p)), 'no more moves: Pass is off');
+    { const r0 = await rows(p); await click(p, 24); await sleep(300); ok((await rows(p)) === r0, 'and a click on the board plays nothing'); }
     const rec = await record(p);
     has(rec, /^SGo 5x5, with checkmate, decoherence and two double passes to end\./, 'the record names the rules'); has(rec, /\nResult: B\+5, checkmate by Black\.$/, 'and the result');
     // the record comes back, ended the same way; without the rule's name the same turns are a game that goes on

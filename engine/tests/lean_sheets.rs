@@ -28,8 +28,7 @@ fn display_vectors() {
         e.resolve_turn(&mut k, &mut s, *t, *m0, *m1, PLACE);
         for i in 0..9 { if k[i] == 0 { s[i] = 0; } }
         assert_eq!((&k, &s), (ek, es), "vector {} (the display rules)", j + 1);
-        #[cfg(feature = "trainer")]
-        {
+                {
             use sgo_engine::fast::{Fast, Pos};
             let mut f = Fast::new(3, PLACE, true);
             let mut p = Pos::from_display(&f.g, k0, s0);
@@ -48,15 +47,13 @@ fn replay(sheet: &str, place: i32, check_fin: bool) -> usize {
         let disps: Vec<&str> = f[2].split('|').collect();
         let n: usize = f[0].parse().unwrap(); let nn = n * n;
         let mut e = Engine::new(n); let mut g: Game = e.new_game();
-        #[cfg(feature = "trainer")]
-        let (mut fa, mut h) = (sgo_engine::fast::Fast::new(n, place, true), sgo_engine::fast::SGame::new(nn));
+                let (mut fa, mut h) = (sgo_engine::fast::Fast::new(n, place, true), sgo_engine::fast::SGame::new(nn));
         for (u, &(m0, m1)) in moves.iter().enumerate() {
             e.turn(&mut g, m0, m1, place, false);
             let enc: Vec<String> = (0..nn).map(|i| if g.k[i] == 0 { ".".to_string() } else { format!("{}{}", ['.', 'b', 'w', 'r'][g.k[i] as usize], g.s[i]) }).collect();
             assert_eq!(enc.join(","), disps[u], "{} turn {}", f[1], u + 1);
             if check_fin { assert_eq!(f[3].as_bytes()[u] == b'1', m0 < 0 && m1 < 0, "the formal finality: a double pass"); }
-            #[cfg(feature = "trainer")]
-            { fa.sgo_turn(1000, &mut h, m0, m1); assert_eq!((&h.p.k[..nn], &h.p.s[..nn]), (&g.k[..], &g.s[..]), "the fast position, {} turn {}", f[1], u + 1); }
+                        { fa.sgo_turn(1000, &mut h, m0, m1); assert_eq!((&h.p.k[..nn], &h.p.s[..nn]), (&g.k[..], &g.s[..]), "the fast position, {} turn {}", f[1], u + 1); }
             turns += 1;
         }
     }
@@ -69,7 +66,6 @@ fn site_games() { assert_eq!(replay(include_str!("data/site_games.txt"), PLACE |
 #[test]
 fn games() { assert_eq!(replay(include_str!("data/lean_serial.txt"), PLACE, true), 1917); }
 
-#[cfg(feature = "trainer")]
 #[test]
 fn alive_sets() {
     let mut k = 0;

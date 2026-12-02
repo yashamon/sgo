@@ -7,16 +7,9 @@ description = "The SGo engine of the app: rules, scoring, playouts, the Monte Ca
 
 # no dependencies: the crate builds offline, and to WebAssembly with `cargo build --release --target wasm32-unknown-unknown`
 [features]
-# the trainer's engine (the fast position, its random numbers, life and checkmate): off in the app's WebAssembly build
+# (kept for engine/trainer's Cargo.toml: the fast position, its random numbers, life and checkmate are now always built,
+# since the app's checkmate runs on them, and so are all the tests)
 trainer = []
-
-[[test]]
-name = "fast"
-required-features = ["trainer"]
-
-[[test]]
-name = "cpp_ref"
-required-features = ["trainer"]
 
 [lib]
 crate-type = ["cdylib", "rlib"]

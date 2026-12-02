@@ -1,10 +1,11 @@
 // The offline cache of the standalone site. The page (one file: its scripts are in it): the network's copy when it
 // answers within PAGE_WAIT ms, else the cached copy (offline, or a slow connection: the page still opens at once, and
-// the fresh copy is kept for the next load). The nets, icons and fonts: cache first (a file there is not rewritten: a
-// new net gets a new name); those the site no longer serves leave the cache when a new build takes over. Online play
+// the fresh copy is kept for the next load). The nets, icons and fonts: cache first (a net is asked for by the hash of
+// its content, nets/<file>?v=<hash>, so a net packed again is a new file); those the site no longer serves (a net by
+// an older hash too) leave the cache when a new build takes over. Online play
 // (/ws) and the accounts (/api) are never cached. VERSION and SERVED are stamped by tools/build.py.
 var VERSION = '/*VERSION*/', PAGE = 'sgo-page-' + VERSION, FILES = 'sgo-files-v1', PAGE_WAIT = 2000;
-var SERVED = /*FILES*/; // the files of nets/, fonts/ and icons/ in this build
+var SERVED = /*FILES*/; // the files of nets/ (with ?v=<hash>), fonts/ and icons/ in this build
 var SHELL = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(PAGE).then(function (c) { return c.addAll(SHELL); }).then(function () { return self.skipWaiting(); }));
@@ -14,7 +15,7 @@ self.addEventListener('activate', function (e) {
     return Promise.all(ks.filter(function (k) { return k.indexOf('sgo-page-') === 0 && k !== PAGE; }).map(function (k) { return caches.delete(k); }));
   }).then(function () { // the files of an earlier build that this one does not serve (megabytes each, for a net)
     return caches.open(FILES).then(function (c) { return c.keys().then(function (reqs) {
-      return Promise.all(reqs.filter(function (r) { return SERVED.indexOf(new URL(r.url).pathname) < 0; }).map(function (r) { return c.delete(r); })); }); });
+      return Promise.all(reqs.filter(function (r) { var u = new URL(r.url); return SERVED.indexOf(u.pathname + u.search) < 0; }).map(function (r) { return c.delete(r); })); }); });
   }).then(null, function () {}).then(function () { return self.clients.claim(); }));
 });
 self.addEventListener('fetch', function (e) {

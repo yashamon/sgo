@@ -65,8 +65,8 @@ server's stamps, time-outs), accounts with passkeys and rated games (a virtual a
 a net game and the coach, the sandbox and the puzzles. They need Playwright once (`npm i -D playwright`, `npx playwright install chromium`).
 
 ```
-node test/run.cjs               # all; a name selects (node test/run.cjs clock); --slow adds a three-minute test
-node test/server.test.mjs       # the server alone: Glicko-2, passkey checks, the referee (no browser needed)
+node test/run.cjs               # all; a name selects (node test/run.cjs clock); --slow adds a three-minute test; it builds first (--no-build: not)
+node test/server.test.mjs       # the server alone: Glicko-2, passkey checks, the referee (no browser needed; it builds first)
 node test/life.node.cjs         # life and the puzzles (no browser needed; "Training: life and the puzzles")
 node test/mate.node.cjs         # checkmate: its properties, and the engine's count against the JavaScript reference
 node test/net.node.cjs          # the nets' forward pass (src/wasm/net.wasm): the stored hash of its numbers
@@ -358,6 +358,14 @@ channel and one byte per weight, 3.2 MB to download instead of 6.3 MB. The websi
 falls back to the 16-bit one. Measured on 676 positions from g48's own play (g48, a net since removed from the site): the same top move in 98.8% of the
 policies, policy divergence 9e-5 on average, value off by 0.004 on average (0.027 at most). Strength in games was
 not measured. Fewer bits were tried: at 4 bits (1.8 MB) the top move changes in 22% of the policies.
+
+The website asks for a net by the hash of its content (`nets/<file>?v=<hash>`; `tools/build.py` writes the hashes into
+the page as `SGO_NET_V` and into the service worker's list of files). A net packed again under its name is then a new
+file to every cache: the service worker's, the browser's and Cloudflare's (`_headers` keeps `/nets/*` for a year). The
+service worker drops the files of a build before, a net by an older hash too. The build refuses to make the website
+when a net the page offers (`src/page/02-agents.js`) is missing from `web/nets`, both files of it (`--no-nets` makes it
+anyway): a site without them would serve no bots, and its service worker would drop the nets visitors keep. `_headers`
+also sets `nosniff`, a referrer policy, and forbids framing the site (`X-Frame-Options`, `frame-ancestors`).
 
 ## Nets of other board sides
 

@@ -56,14 +56,19 @@ pub extern "C" fn weights_ptr(floats: i32) -> *mut f32 {
 }
 
 /// Header: cin ch blocks gpool_every gch hc vh; then the arrays in the order below. Returns the floats used (the
-/// page checks it); 0 for a net this code has no room for (32 blocks, a value head of 256): nothing is read.
+/// page checks it); 0 for a net this code has no room for (32 blocks, a value head of 256; ch, gch and hc multiples of
+/// 8 for gemm, gch and hc no larger than the wider of ch and cin for the pooling's buffers) or a side off 3 to 19:
+/// nothing is read.
 #[no_mangle]
 pub unsafe extern "C" fn init(w: *mut f32, maxbatch: i32, side: i32) -> i32 {
     let s = st();
-    s.side = if (3..=MAXSIDE as i32).contains(&side) { side as usize } else { 9 }; s.nn = s.side * s.side;
+    if !(3..=MAXSIDE as i32).contains(&side) { return 0; }
+    s.side = side as usize; s.nn = s.side * s.side;
     let hd = w as *const i32;
     let (cin, ch, nblk, gpe, gch, hc, vh) = (*hd, *hd.add(1), *hd.add(2), *hd.add(3), *hd.add(4), *hd.add(5), *hd.add(6));
     if cin <= 0 || ch <= 0 || nblk < 0 || nblk > 32 || gpe < 0 || gch < 0 || hc <= 0 || vh <= 0 || vh > 256 || maxbatch <= 0 { return 0; }
+    let cm = ch.max(cin);
+    if ch % 8 != 0 || gch % 8 != 0 || hc % 8 != 0 || (gpe > 0 && (gch == 0 || gch > ch)) || hc > cm { return 0; }
     s.cin = cin as usize; s.ch = ch as usize; s.nblk = nblk as usize; s.gpe = gpe as usize; s.gch = gch as usize; s.hc = hc as usize; s.vh = vh as usize; s.maxb = maxbatch as usize;
     let (cin, ch, gch, hc, vh) = (s.cin, s.ch, s.gch, s.hc, s.vh);
     let mut o = w.add(8);
@@ -77,7 +82,7 @@ pub unsafe extern "C" fn init(w: *mut f32, maxbatch: i32, side: i32) -> i32 {
     s.wp1 = take(ch * hc); s.bp1 = take(hc); s.wpg = take(3 * hc * hc); s.bpg = take(hc); s.wp2 = take(hc * 2); s.bp2 = take(2); s.wpp = take(3 * hc * 2); s.bpp = take(2);
     s.wv1 = take(ch * hc); s.bv1 = take(hc); s.wvf1 = take(3 * hc * vh); s.bvf1 = take(vh); s.wvf2 = take(vh); s.bvf2 = take(1);
     let used = o.offset_from(w) as i32;
-    s.heap = o as usize;
+    s.heap = (o as usize + 15) & !15; // (the buffers 16-byte aligned)
     let m = s.maxb * s.nn + 4; let cm = if ch > cin { ch } else { cin };
     s.x = alloc(s, m * cin); s.a = alloc(s, m * 9 * cm); s.h0 = alloc(s, m * ch); s.h1 = alloc(s, m * ch); s.t = alloc(s, m * ch); s.g = alloc(s, m * ch);
     s.pl = alloc(s, m * hc); s.vl = alloc(s, m * hc); s.gv = alloc(s, 3 * cm); s.gv2 = alloc(s, cm); s.outl = alloc(s, s.maxb * 2 * (s.nn + 1)); s.outv = alloc(s, s.maxb);

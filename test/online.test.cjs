@@ -36,8 +36,8 @@ module.exports = {
     await turn(A, B, 12, 7);
     ok(/Looking/.test(await st(C)), 'C still looks');
     await C.locator('#on-status .on-cancel').click(); await sleep(400); ok(!/Looking|is open/.test(await st(C)), 'C cancelled');
-    const D = await open(t); await D.locator('#new-open').click(); await D.locator('#vsseg [data-vs="person"]').click(); await D.locator('#pmseg [data-pm="join"]').click(); await sleep(1500);
-    ok((await D.locator('#on-list button[data-join]').count()) === 0, 'no game is left open');
+    const D = await open(t); await D.locator('#new-open').click(); await D.locator('#vsseg [data-vs="person"]').click(); await D.locator('#pmseg [data-pm="join"]').click();
+    await until(async () => /No open games right now/.test(await D.locator('#on-list').innerText()), 'the list, loaded: no game is left open');
   },
   'find opponent: two who start at the same moment meet; a third waits for a fourth': async (t) => {
     const P = []; for (let i = 0; i < 4; i++) P.push(await open(t));
@@ -164,7 +164,7 @@ module.exports = {
     let h = await banks(H), g = await banks(G); ok(h.server && g.server, 'the server\'s stamps are in use');
     ok(h.my === g.op && h.op === g.my, 'the same times on both pages after turn 1 (' + JSON.stringify(h) + ' ' + JSON.stringify(g) + ')');
     ok(g.my > 180000 - 12000 + 5000, 'the guest paid the real seconds, not its own clock\'s thirty');
-    await H.locator('#endbtn').click(); await until(async () => /Click a group/.test(await G.locator('#sc-body').innerText()) && /Click a group/.test(await H.locator('#sc-body').innerText()), 'the count', 60000); await sleep(1000);
+    await H.locator('#endbtn').click(); await until(async () => /Click a group/.test(await G.locator('#sc-body').innerText()) && /Click a group/.test(await H.locator('#sc-body').innerText()), 'the count', 120000); await sleep(1000); // (on 9×9 without a GPU the net's estimate can take its forty seconds)
     h = await banks(H); g = await banks(G); ok(h.my === g.op && h.op === g.my, 'the same times on both pages during the count (' + JSON.stringify(h) + ' ' + JSON.stringify(g) + ')');
     const hc = h, gc = g; await G.locator('#sc-resume').click(); await until(async () => /click a point/.test(await msg(H)), 'play resumed'); await sleep(500);
     await turn(H, G, 24, 56); await sleep(700);

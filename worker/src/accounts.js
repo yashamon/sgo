@@ -36,7 +36,7 @@ export const BOARD = { minGames: 5, days: 30, top: 20 }; // the leaderboard: set
 export const LIVE = { ms: 3 * 3600000, top: 60, max: 500, cache: 3000 }; // the games in progress: an entry no room renewed for this long is dropped; how many are listed; how many are kept; how long a list made is served
 // what one address may ask for (q.ip: the platform gives it; none, as on the test server: no limit): [how many, in how long]
 // ask: the requests that make the server keep something or try a secret (a sign-up, a sign-in, a link code, a recovery key); reg: the accounts made
-export const PER_IP = { ask: [40, 10 * 60000], reg: [10, 3600000] };
+export const PER_IP = { ask: [40, 10 * 60000], reg: [10, 3600000] }, PER_IP_MAX_MS = 3600000; // (PER_IP_MAX_MS: the longest window)
 
 // ---------- Glicko-2 (Glickman, "Example of the Glicko-2 system"). results: [{ r, rd, s }] (the opponents before the
 // period, s = 1 win, 0.5 draw, 0 loss); periods: how many rating periods passed since the player's last one ----------
@@ -138,6 +138,14 @@ function cleanGame(g, now) {
   return o;
 }
 
+// the address a limit counts by: an IPv4 address itself; an IPv6 address by its /64 (one subscriber gets a whole /64,
+// so counting each address of it would set no limit)
+export function netOf(ip) {
+  if (ip.indexOf(':') < 0) return ip;
+  let parts = ip.split('::'), head = parts[0] ? parts[0].split(':') : [], tail = parts.length > 1 && parts[1] ? parts[1].split(':') : [];
+  if (parts.length > 1) head = head.concat(new Array(Math.max(0, 8 - head.length - tail.length)).fill('0'), tail);
+  return head.slice(0, 4).map((x) => (x || '0').toLowerCase().replace(/^0+(?=.)/, '')).join(':') + '::/64';
+}
 // ---------- the accounts over a store ----------
 export function makeAccounts(store) {
   const err = (status, message) => ({ status, json: { error: message } }), ok = (json) => ({ status: 200, json });
@@ -146,8 +154,11 @@ export function makeAccounts(store) {
   const hits = new Map(); // the limits per address: 'kind|address' -> [count, the start of its window] (in memory: a restart forgets them)
   function limited(kind, ip, now) { // counts one request; true when the address is over its limit
     if (!ip) return false;
-    const [max, ms] = PER_IP[kind], key = kind + '|' + ip; let h = hits.get(key);
-    if (!h || now - h[1] >= ms) { if (hits.size > 20000) hits.clear(); h = [0, now]; hits.set(key, h); }
+    const [max, ms] = PER_IP[kind], key = kind + '|' + netOf(ip); let h = hits.get(key);
+    if (!h || now - h[1] >= ms) {
+      if (!h && hits.size >= 20000) { for (const [k, v] of hits) { if (now - v[1] >= PER_IP_MAX_MS) hits.delete(k); } if (hits.size >= 20000) hits.delete(hits.keys().next().value); } // (the old windows go, one by one: never everyone's counts at once)
+      h = [0, now]; hits.set(key, h);
+    }
     return ++h[0] > max;
   }
   async function challenge(rec, now) {

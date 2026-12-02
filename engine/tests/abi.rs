@@ -148,3 +148,33 @@ fn decoherence() {
     for (b, w) in [(pt(1, 2), pt(3, 2)), (pt(2, 1), pt(2, 3))] { e.turn(&mut g, b, w, 116, false); }
     assert_eq!(g.k[pt(2, 2) as usize], R);
 }
+
+/// Checkmate through the interface (sgo_mate_check: the winner, its margin in INT[0], the board in K2) is the trainer's
+/// count on the same display (Fast::mate_check), and the game in the buffers is left as it was.
+#[test]
+fn checkmate_as_the_trainer_counts() {
+    use sgo_engine::fast::{Fast, Pos, SGame};
+    let (mut checks, mut mates) = (0, 0);
+    for (n, place) in [(5usize, 244), (7, 244), (9, 244), (9, 116), (5, 52)] {
+        let mut e = Engine::new(n); let mut f = Fast::new(n, place, false); let cap = sgo_cap(n as i32);
+        for game in 0..30u32 {
+            let mut rng = Rng::new(9100 + game + n as u32);
+            let mut g = e.new_game();
+            while !g.ended {
+                let emp: Vec<i32> = (0..n * n).filter(|&i| g.k[i] == 0).map(|i| i as i32).collect();
+                let m0 = if emp.is_empty() || rng.below(12) == 0 { -1 } else { emp[rng.below(emp.len() as u32) as usize] };
+                let m1 = if rng.below(10) == 0 { m0 } else if emp.is_empty() { -1 } else { emp[rng.below(emp.len() as u32) as usize] };
+                let _ = e.turn(&mut g, m0, m1, place, false);
+                if g.ended { break; }
+                put(&g); let by = sgo_mate_check(n as i32, place); checks += 1;
+                assert_eq!(get(n * n), g, "the game in the buffers is not changed");
+                let sg = SGame { p: Pos::from_display(&f.g, &g.k, &g.s), next: g.next, prev_hash: !0u64, ended: false, ko_b: -1, ko_w: -1, passes: g.passes };
+                match f.mate_check(cap, &sg) {
+                    None => assert_eq!(by, 0),
+                    Some((c, r)) => { mates += 1; assert_eq!(by, c as i32); assert_eq!(unsafe { buf::<i32>(3, 1)[0] }, r.margin); assert_eq!(unsafe { buf::<i8>(9, n * n) }, &r.k[..n * n]); break; }
+                }
+            }
+        }
+    }
+    assert!(checks > 1000 && mates > 20, "{} positions, {} checkmates", checks, mates);
+}

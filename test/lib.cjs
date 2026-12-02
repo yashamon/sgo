@@ -11,7 +11,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // of the browser context: its time zone, its language), sw (the site's service worker is let in; the tests run without it)
 async function open(t, opt = {}) {
   const c = await t.browser.newContext({ viewport: { width: 1300, height: 1000 }, serviceWorkers: opt.sw ? 'allow' : 'block', permissions: opt.clipboard ? ['clipboard-read', 'clipboard-write'] : [], ...(opt.ctx || {}) });
-  const p = await c.newPage(); p.errs = []; p.on('pageerror', (e) => p.errs.push(String(e)));
+  const p = await c.newPage(); p.errs = []; p.on('pageerror', (e) => p.errs.push(String(e))); t.pages.push(p); // (closed after the test even when opening it fails)
   if (opt.clock) await p.clock.install();
   if (opt.init) await p.addInitScript(opt.init);
   if (opt.zen) await p.addInitScript(() => { try { if (!localStorage.getItem('sgo-arena-v1')) localStorage.setItem('sgo-arena-v1', JSON.stringify({ prefs: { zen: true, pv: 3 } })); } catch (e) {} }); // the tests use the whole page: zen mode (off by default) is on only when asked for
@@ -22,7 +22,7 @@ async function open(t, opt = {}) {
     await p.newDevice(); }
   await p.goto(t.url + (opt.path || ''));
   await p.waitForFunction(() => /Turn \d|Game over|Loaded|Replay/.test(document.getElementById('msg').textContent), null, { timeout: 30000 });
-  t.pages.push(p); return p;
+  return p;
 }
 const msg = (p) => p.locator('#msg').innerText();
 const rows = (p) => p.locator('#turns .row').count();
@@ -68,8 +68,9 @@ async function pair(H, G, o = {}) {
   await H.locator('#size-' + (o.size || 9)).click(); await H.locator('#clockseg [data-clock="' + (o.clock || 'none') + '"]').click(); await H.locator('#on-create').click();
   await until(async () => /is open/.test(await H.locator('#on-status').innerText()), 'the host\'s game to open');
   await G.locator('#new-open').click(); await G.locator('#vsseg [data-vs="person"]').click(); await G.locator('#pmseg [data-pm="join"]').click();
-  await until(async () => (await G.locator('#on-list button[data-join]').count()) > 0, 'the open game in the guest\'s list');
-  await G.locator('#on-list button[data-join]').first().click();
+  const code = (await H.locator('#on-status .gcode').innerText()).trim().toLowerCase(), join = G.locator('#on-list button[data-join="' + code + '"]'); // (the host's own game, not another open one)
+  await until(async () => (await join.count()) > 0, 'the open game in the guest\'s list');
+  await join.click();
   await until(async () => /playing/.test(await H.locator('#on-status').innerText()) && /playing/.test(await G.locator('#on-status').innerText()), 'both players in the game');
 }
 // one online turn: both click, then both lists show it

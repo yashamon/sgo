@@ -14,7 +14,8 @@
   // those are asked for first there
   var q8Missing = {};
   function netText(name) {
-    function get(file) { return fetch('nets/' + file).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); }); }
+    function get(file) { var v = typeof SGO_NET_V === 'object' && SGO_NET_V && SGO_NET_V[file]; // (the website: the file by the hash of its content, tools/build.py)
+      return fetch('nets/' + file + (v ? '?v=' + v : '')).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); }); }
     if (!HOST || q8Missing[name]) return get(name + '.txt');
     return get(name + '.q8.txt').then(null, function () { q8Missing[name] = true; return get(name + '.txt'); });
   }

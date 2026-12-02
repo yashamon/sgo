@@ -77,8 +77,15 @@ module.exports = {
     await p.clock.fastForward(4 * 60000); await until(async () => /wins on time/.test(await msg(p)), 'the flag');
     has(await record(p), /Result: W\+time\.$/, 'the record');
   },
+  'the options stored by an earlier version take the defaults that changed since (pv); a later version\'s are kept': async (t) => {
+    for (const [prefs, want] of [[{ zen: true }, false], [{ zen: true, pv: 2 }, false], [{ zen: true, pv: 3 }, true], [{ zen: true, pv: 4 }, true]]) {
+      const p = await open(t, { init: `try { localStorage.setItem('sgo-arena-v1', JSON.stringify({ prefs: ${JSON.stringify(prefs)} })); } catch (e) {}` });
+      await p.locator('#opt-open').click(); ok((await p.locator('.tog[data-pref="zen"]').getAttribute('aria-pressed')) === String(want), 'zen mode for ' + JSON.stringify(prefs) + ': ' + want);
+      await p.context().close(); t.pages.splice(t.pages.indexOf(p), 1);
+    }
+  },
   'without a worker the bots run on the page': async (t) => {
-    const p = await open(t, { init: () => { const W = window.Worker; let made = 0; window.Worker = function (u) { if (++made === 1) throw new Error('no worker'); return new W(u); }; } });
+    const p = await open(t, { init: () => { const W = window.Worker; let made = 0; window.Worker = function () { made++; throw new Error('no worker'); }; window.__noWorker = () => made; } }); // (no worker at all: the bot server, the coach and the rest)
     await newBot(p, { size: 5, bot: 'mc205' }); await play(p, [12]); await play(p, [7]);
     ok((await rows(p)) >= 2, 'two turns');
   },

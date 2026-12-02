@@ -60,7 +60,16 @@ def web():
         head = head[:a] + '<style>/* the fonts: files of this site (tools/get_fonts.mjs) */\n' + open(fonts, encoding='utf-8').read() + '</style>\n' + head[b:]
         assert 'googleapis' not in head
     head = head.replace('<meta name="claude:viewport-fit-sides" content="cover">\n', '')
-    site = rd('qr.js') + rd('standalone.js'); assert '</script' not in site.lower()
+    # the nets the page offers (src/page/02-agents.js: the 9×9 list, the lines of other sides) must all be in web/nets:
+    # a site built without them would serve no bots, and its service worker would drop the nets visitors keep
+    agents = rd(os.path.join('page', '02-agents.js')); need = set(re.findall(r"net: '([^']+)'\s*[,}]", agents))
+    for side, gens in re.findall(r"line\((\d+), \[([\d, ]+)\]\)", agents): need |= {'g%s-%s' % (k.strip(), side) for k in gens.split(',')}
+    lacking = sorted(f for n in need for f in (n + '.txt', n + '.q8.txt') if not os.path.exists(os.path.join(WEB, 'nets', f)))
+    if lacking and '--no-nets' not in sys.argv: sys.exit('web/nets lacks ' + ', '.join(lacking) + ' (tools/znet_pack.py, tools/znet_q8.py; or build with --no-nets)')
+    # each net by the hash of its content: the page asks for nets/<file>?v=<hash>, so a net packed again under its name
+    # is a new file to every cache (the service worker's, the browser's, Cloudflare's)
+    nd = os.path.join(WEB, 'nets'); netv = {f: hashlib.sha256(open(os.path.join(nd, f), 'rb').read()).hexdigest()[:12] for f in sorted(os.listdir(nd)) if f.endswith('.txt')} if os.path.isdir(nd) else {}
+    site = 'var SGO_NET_V = ' + json.dumps(netv, sort_keys=True) + ';\n' + rd('qr.js') + rd('standalone.js'); assert '</script' not in site.lower()
     skel = ('<!doctype html>\n<html lang="en"><head><meta charset="utf-8">\n'
             '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">\n' + head +
             '<link rel="manifest" href="/manifest.webmanifest">\n'
@@ -77,7 +86,7 @@ def web():
     wr(os.path.join(WEB, 'index.html'), skel)
     old = os.path.join(WEB, 'standalone.js') # (the script as a file of its own, from before)
     if os.path.exists(old): os.remove(old)
-    files = sorted(os.path.join(d, f).replace(os.sep, '/') for d in ('nets', 'fonts', 'icons') for f in (os.listdir(os.path.join(WEB, d)) if os.path.isdir(os.path.join(WEB, d)) else []))
+    files = sorted(os.path.join(d, f).replace(os.sep, '/') + ('?v=' + netv[f] if d == 'nets' and f in netv else '') for d in ('nets', 'fonts', 'icons') for f in (os.listdir(os.path.join(WEB, d)) if os.path.isdir(os.path.join(WEB, d)) else []) if not f.startswith('.'))
     sw = rd('sw.js'); assert sw.count('/*VERSION*/') == 1 and sw.count('/*FILES*/') == 1
     # the files the site serves from nets/, fonts/ and icons/: the service worker drops the others from its cache
     sw = sw.replace('/*FILES*/', json.dumps(['/' + f for f in files]))
