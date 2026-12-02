@@ -131,7 +131,6 @@
       e.preventDefault(); sandboxKey();
     });
     $('zen-exit').addEventListener('click', function () { setZen(false); });
-    $('focus-exit').addEventListener('click', function () { st.unfocus = st.game.sid || st.game.id; render(); });
     $('zen-sandbox').addEventListener('click', sandboxFrom); // (the sandbox leaves zen mode; Exit sandbox returns to it)
     $('zen-rules').addEventListener('click', function () { zenRules(); });
     $('zen-ask').addEventListener('click', function () { zenRules(false); askCoach(); }); // (the answer takes the banner's place)

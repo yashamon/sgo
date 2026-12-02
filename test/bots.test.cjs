@@ -38,22 +38,21 @@ module.exports = {
     await p.reload(); await until(async () => /choose Black’s move/.test(await msg(p)), 'the training game after a reload');
     ok((await rows(p)) === 4, 'with its turns'); await click(p, 6); has(await msg(p), /Black plays B2/, 'and it is still self play');
   },
-  'a game in progress keeps the board, the turns, the banner and Options; Show all, or the end of the game, brings back the rest': async (t) => {
+  'a game in progress keeps the board, the turns, the banner and Options; the end of the game brings back the rest': async (t) => {
     const p = await open(t); await newBot(p, { size: 5 });
     const vis = (id) => p.locator(id).isVisible();
-    ok((await vis('#new-open')) && (await vis('#glist')) && !(await vis('#focus-exit')), 'before the first turn: the whole page');
+    ok((await vis('#new-open')) && (await vis('#glist')), 'before the first turn: the whole page');
     await play(p, [12]);
     ok(!(await vis('#new-open')) && !(await vis('#train-open')) && !(await vis('#glist')) && !(await vis('.foot')), 'a turn played: no New game, Training, games or footer');
-    ok((await vis('#turns')) && (await vis('#opt-open')) && (await vis('#focus-exit')) && (await vis('#board')), 'the board, the turns, Options, Show all');
+    ok((await vis('#turns')) && (await vis('#opt-open')) && (await vis('#board')) && (await vis('#resign')), 'the board, the turns, Options, the game\'s buttons');
     const bx = (id) => p.locator(id).boundingBox(), b = await bx('#board'), fo = await bx('#fn-op'), fm = await bx('#fn-my'), tu = await bx('#turns');
     ok(fo.x > b.x + b.width && Math.abs(fo.y + fo.height / 2 - b.y) < 30 && Math.abs(fm.y + fm.height / 2 - (b.y + b.height)) < 30, 'the players beside the board, the opponent at its top, the user at its bottom');
     ok(tu.x > b.x + b.width && tu.y > fo.y + fo.height && tu.y + tu.height < fm.y, 'the turns between them');
     has(await p.locator('#fn-op').innerText(), /^mc26$/, 'named'); has(await p.locator('#fn-my').innerText(), /^You$/, 'both');
-    await p.locator('#focus-exit').click(); ok((await vis('#new-open')) && (await vis('#glist')) && !(await vis('#focus-exit')), 'Show all: the rest is back');
-    await play(p, [7]); ok(await vis('#new-open'), 'and stays for this game');
-    await newBot(p, { size: 5 }); await play(p, [12]); ok(!(await vis('#new-open')), 'the next game in progress: the board and the turns again');
+    await play(p, [7]); ok(!(await vis('#new-open')), 'while the game goes on');
     await p.locator('#resign').click(); await p.locator('#resign').click(); await until(async () => /you resigned/.test(await msg(p)), 'resigned');
-    ok((await vis('#new-open')) && !(await vis('#focus-exit')), 'the game over: the whole page');
+    ok((await vis('#new-open')) && (await vis('#glist')), 'the game over: the whole page');
+    await newBot(p, { size: 5 }); await play(p, [12]); ok(!(await vis('#new-open')), 'the next game in progress: the board and the turns again');
   },
   'resign takes two clicks': async (t) => {
     const p = await open(t); await newBot(p, { size: 5 }); await play(p, [12]);
@@ -136,7 +135,7 @@ module.exports = {
       'less room: the board at full height moves left, and the buttons stay at mid height on the right');
     await p.setViewportSize({ width: 500, height: 800 });
     await until(async () => { const b = await box(), x = await bx('#zen-exit'), r = await bx('#zen-rules'); return b.width <= 500 && b.y >= 0 && x.y >= b.y + b.height && x.y + x.height <= 800 && r.x >= 0 && x.x + x.width <= 500; }, 'a narrow window: the buttons under the board, within the window');
-    await p.keyboard.press('Escape'); ok(!(await zen()) && (await p.locator('#turns').isVisible()) && (await p.locator('#pass').isVisible()) && (await p.locator('#focus-exit').isVisible()), 'Esc: the page is back, as for a game in progress');
+    await p.keyboard.press('Escape'); ok(!(await zen()) && (await p.locator('#turns').isVisible()) && (await p.locator('#pass').isVisible()) && !(await p.locator('#new-open').isVisible()), 'Esc: the page is back, as for a game in progress');
     await p.setViewportSize({ width: 1000, height: 900 }); await sleep(200); const wf = await side(); await play(p, [7]); ok(await zen(), 'zen mode again'); await p.locator('#zen-exit').click(); ok(!(await zen()) && (await side()) === wf, 'the Exit button; the board as it was (a game in progress)');
     await play(p, [8]); ok(await zen(), 'zen mode'); await p.keyboard.press('Escape'); await p.locator('#endbtn').click();
     await until(async () => /Click a group/.test(await p.locator('#sc-body').innerText()), 'the count'); await click(p, 12); await sleep(200);

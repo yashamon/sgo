@@ -187,9 +187,9 @@
     $('train-sandbox').title = 'Self play on the ' + p.size + '×' + p.size + ' board (the board last chosen in New game): you choose both moves of every turn. AI assist shows what the coach would play for each side.';
   }
   // a game in progress (against a bot or a person, started or resumed by the user, a turn played, not ended): the page
-  // keeps the board, the turns, the banner and Options (body.focus); Show all brings back the rest for this game
-  function focusOn() { var g = st.game; return !!g && !st.zen && g.live && !g.ended && !g.auto && !g.self && !g.puzzle && !g.watch && g.records.length > 0 && st.unfocus !== (g.sid || g.id); }
-  function renderFocus() { var on = focusOn(); document.body.classList.toggle('focus', on); $('focus-exit').hidden = !on; }
+  // keeps the board, the turns, the banner and Options (body.focus) until the game ends
+  function focusOn() { var g = st.game; return !!g && !st.zen && g.live && !g.ended && !g.auto && !g.self && !g.puzzle && !g.watch && g.records.length > 0; }
+  function renderFocus() { document.body.classList.toggle('focus', focusOn()); }
   function renderPanels() { if (st.zen && (!st.prefs.zen || !st.game.live || st.game.auto || st.game.ended || st.game.scoring)) setZen(false); /* zen mode lasts while a game is in play; a count needs the page */ renderFocus(); renderTop(); renderAI(); renderMsg(); renderReplay(); renderLog(); renderSetup(); renderGames(); renderFired(); renderOnline(); renderCoach(); renderAna(); renderScore(); renderPuzzle(); renderSandbox(); }
   function render() { if (!st.game) return; drawCurrent(); drawHover(); renderPanels(); }
 

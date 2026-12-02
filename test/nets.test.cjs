@@ -1,5 +1,5 @@
 // The nets (needs web/nets/): a game against g48, the coach of assisted mode, the review and the analysis; a 19×19 net.
-const { ok, has, until, sleep, open, msg, rows, click, free, play, newBot, sandbox, showAll } = require('./lib.cjs');
+const { ok, has, until, sleep, open, msg, rows, click, free, play, newBot, sandbox, endGame } = require('./lib.cjs');
 module.exports = {
   'a turn against g48; the coach rates a move; review and analysis after the game': async (t) => {
     const p = await open(t);
@@ -64,10 +64,10 @@ module.exports = {
     let g = await gpu(); ok(g.made === 3 && g.gone === 0, 'two nets are on the GPU (after the probe\'s), and neither was taken from under the other: ' + JSON.stringify(g));
     ok(!/GPU stopped/.test(await toast()), 'the GPU did not "stop"');
     // a third net takes the place of the one used longest ago, once its rounds are back
-    await showAll(p); await p.locator('#new-open').click(); await p.locator('#ladder button[data-id="g8"]').click(); await p.locator('#new').click(); await sleep(300);
+    await endGame(p); await p.locator('#new-open').click(); await p.locator('#ladder button[data-id="g8"]').click(); await p.locator('#new').click(); await sleep(300);
     const r1 = await rows(p), k1 = await free(p, [40]); await click(p, k1); await click(p, k1); await until(async () => (await rows(p)) > r1, 'a turn against g8', 60000);
     g = await gpu(); ok(g.made === 4 && g.gone === 1, 'a third net: one of the two before is given back: ' + JSON.stringify(g));
-    await showAll(p); await p.locator('#new-open').click(); ok((await p.locator('#ladder button[data-id="g48+"]').count()) === 1 && !/GPU stopped/.test(await toast()), 'and the GPU is still in use');
+    await endGame(p); await p.locator('#new-open').click(); ok((await p.locator('#ladder button[data-id="g48+"]').count()) === 1 && !/GPU stopped/.test(await toast()), 'and the GPU is still in use');
   },
   'a net whose 8-bit file is missing is read from the full file': async (t) => {
     const p = await open(t); let asked = 0, full = 0;

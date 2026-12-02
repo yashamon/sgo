@@ -93,14 +93,20 @@ button { font: inherit; color: inherit; }
    banner of the rules shows next to them. The page sets the sizes and the places (fitZen: --bw, --zen-pad, --zb-*, --zx-*). */
 body.zen { padding-block: 8px; }
 body.zen .arena { display: block; max-width: none; }
-/* a game in progress, outside zen mode: the board, the turns, the banner and Options; Show all, or the end of the game,
-   brings back the rest. Beside the board (a wide window), as in zen mode: the opponent's clock and name level with the
+/* a game in progress, outside zen mode: the board, the turns, the banner and Options; the end of the game brings back
+   the rest. Beside the board (a wide window), as in zen mode: the opponent's clock and name level with the
    top of the board, the user's with its bottom, the turns and the banner between them, Options at the top right corner;
    the page's own grid takes the table's parts (display: contents) */
-body.focus .play, body.focus .games, body.focus .foot, body.focus #acct-open, body.focus .brand h1 { display: none; }
+body.focus .play, body.focus .games, body.focus .foot, body.focus #acct-open { display: none; }
+/* the title and its Rules, smaller, above Options */
+body.focus .brand { flex-direction: column; align-items: flex-end; gap: 8px; } body.focus .brand h1 { margin: 0; font-size: 1.35rem; }
+body.focus .brand .mark { width: 22px; height: 22px; } body.focus .titlebtn { gap: 7px; padding: 3px 4px 3px 6px; border-radius: 10px; }
+body.focus .titlebtn .tsub { font-size: 13px; min-height: 24px; padding: 0 8px 0 9px; } body.focus .titlebtn .tsub::after { font-size: 15px; }
+body.focus .alpha { top: -6px; left: 7px; font-size: 8px; } body.focus .brand .optbtn { padding-block: 4px; min-height: 0; }
 .fclk { display: none; align-items: center; gap: 8px; }
 @media (min-width: 920px) {
-  body.focus .arena { grid-template-columns: minmax(0, max(300px, calc(100vh - 220px))) 320px; grid-template-rows: auto auto 1fr auto auto 1fr auto; grid-template-areas: none; align-items: start; row-gap: 12px; }
+  body.focus .table { --bw: max(300px, calc(100vh - 250px)); }
+  body.focus .arena { grid-template-columns: minmax(0, max(300px, calc(100vh - 250px))) 320px; grid-template-rows: auto auto 1fr auto auto 1fr auto; grid-template-areas: none; align-items: start; row-gap: 12px; }
   body.focus .table { display: contents; }
   body.focus .head { grid-column: 2; grid-row: 1; align-self: center; }
   body.focus .table > * { grid-column: 1; justify-self: center; }
@@ -504,7 +510,6 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
   <header class="head">
     <div class="brand">
       <h1 id="arena-title"><button type="button" id="rules-open" class="titlebtn" aria-haspopup="dialog" title="Open the rules of SGo"><svg class="mark" viewBox="-20 -20 40 40" aria-hidden="true"><circle r="18.4" fill="url(#gQ)"/></svg><span>SGo</span><span class="tsub">Rules</span></button><span class="alpha" title="An early version: the rules, the bots and the site may still change">alpha</span></h1>
-      <button type="button" id="focus-exit" class="btn optbtn" title="New game, Training, your games and the rest come back. The game goes on." hidden>Show all</button>
       <button type="button" id="opt-open" class="btn optbtn" aria-haspopup="dialog">Options</button>
       <button type="button" id="acct-open" class="btn acctbtn" aria-haspopup="dialog" hidden>Sign in</button>
     </div>
@@ -3896,9 +3901,9 @@ function sgoMain() {
     $('train-sandbox').title = 'Self play on the ' + p.size + '×' + p.size + ' board (the board last chosen in New game): you choose both moves of every turn. AI assist shows what the coach would play for each side.';
   }
   // a game in progress (against a bot or a person, started or resumed by the user, a turn played, not ended): the page
-  // keeps the board, the turns, the banner and Options (body.focus); Show all brings back the rest for this game
-  function focusOn() { var g = st.game; return !!g && !st.zen && g.live && !g.ended && !g.auto && !g.self && !g.puzzle && !g.watch && g.records.length > 0 && st.unfocus !== (g.sid || g.id); }
-  function renderFocus() { var on = focusOn(); document.body.classList.toggle('focus', on); $('focus-exit').hidden = !on; }
+  // keeps the board, the turns, the banner and Options (body.focus) until the game ends
+  function focusOn() { var g = st.game; return !!g && !st.zen && g.live && !g.ended && !g.auto && !g.self && !g.puzzle && !g.watch && g.records.length > 0; }
+  function renderFocus() { document.body.classList.toggle('focus', focusOn()); }
   function renderPanels() { if (st.zen && (!st.prefs.zen || !st.game.live || st.game.auto || st.game.ended || st.game.scoring)) setZen(false); /* zen mode lasts while a game is in play; a count needs the page */ renderFocus(); renderTop(); renderAI(); renderMsg(); renderReplay(); renderLog(); renderSetup(); renderGames(); renderFired(); renderOnline(); renderCoach(); renderAna(); renderScore(); renderPuzzle(); renderSandbox(); }
   function render() { if (!st.game) return; drawCurrent(); drawHover(); renderPanels(); }
 
@@ -5086,7 +5091,6 @@ function sgoMain() {
       e.preventDefault(); sandboxKey();
     });
     $('zen-exit').addEventListener('click', function () { setZen(false); });
-    $('focus-exit').addEventListener('click', function () { st.unfocus = st.game.sid || st.game.id; render(); });
     $('zen-sandbox').addEventListener('click', sandboxFrom); // (the sandbox leaves zen mode; Exit sandbox returns to it)
     $('zen-rules').addEventListener('click', function () { zenRules(); });
     $('zen-ask').addEventListener('click', function () { zenRules(false); askCoach(); }); // (the answer takes the banner's place)
