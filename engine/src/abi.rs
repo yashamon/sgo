@@ -4,7 +4,7 @@
 //! Buffers (`sgo_buf(which)` gives the address; they never move):
 //!   0 K     i8  [361]   the kinds of the game in and out
 //!   1 S     i16 [361]   its stamps
-//!   2 HDR   i32 [4]     next, streak, ended
+//!   2 HDR   i32 [4]     next, streak, ended, passes
 //!   3 INT   i32 [8192]  lists and the record of a turn, out
 //!   4 X     f32 [16 * 22 * 361]  features, out
 //!   5 LOGIT f32 [16 * 2 * 362]   the net's logits, in
@@ -47,8 +47,8 @@ impl Ctx {
             k2: vec![0; MAXP], rng: vec![0; 4], mcs: Vec::new(), searches: Vec::new() }
     }
     fn engine(&mut self, n: usize) -> Engine { let n = n.clamp(1, 19); self.engines[n].take().unwrap_or_else(|| Engine::new(n)) }
-    fn game(&self, nn: usize) -> Game { Game { k: self.k[..nn].to_vec(), s: self.s[..nn].to_vec(), next: self.hdr[0], streak: self.hdr[1], ended: self.hdr[2] != 0 } }
-    fn put_game(&mut self, g: &Game) { let nn = g.k.len(); self.k[..nn].copy_from_slice(&g.k); self.s[..nn].copy_from_slice(&g.s); self.hdr[0] = g.next; self.hdr[1] = g.streak; self.hdr[2] = g.ended as i32; }
+    fn game(&self, nn: usize) -> Game { Game { k: self.k[..nn].to_vec(), s: self.s[..nn].to_vec(), next: self.hdr[0], streak: self.hdr[1], ended: self.hdr[2] != 0, passes: self.hdr[3] } }
+    fn put_game(&mut self, g: &Game) { let nn = g.k.len(); self.k[..nn].copy_from_slice(&g.k); self.s[..nn].copy_from_slice(&g.s); self.hdr[0] = g.next; self.hdr[1] = g.streak; self.hdr[2] = g.ended as i32; self.hdr[3] = g.passes; }
     fn rng(&self) -> Rng { Rng::from_state([self.rng[0], self.rng[1], self.rng[2], self.rng[3]]) }
     fn put_rng(&mut self, r: &Rng) { self.rng.copy_from_slice(&r.state()); }
 }

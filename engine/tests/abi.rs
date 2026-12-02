@@ -6,14 +6,14 @@ use sgo_engine::rules::{Engine, Game, B, W};
 use sgo_engine::search::{Search, NF};
 
 unsafe fn buf<T>(which: i32, len: usize) -> &'static mut [T] { std::slice::from_raw_parts_mut(sgo_buf(which) as *mut T, len) }
-fn put(g: &Game) { unsafe { let n = g.k.len(); buf::<i8>(0, n).copy_from_slice(&g.k); buf::<i16>(1, n).copy_from_slice(&g.s); let h = buf::<i32>(2, 4); h[0] = g.next; h[1] = g.streak; h[2] = g.ended as i32; } }
-fn get(n: usize) -> Game { unsafe { let h = buf::<i32>(2, 4); Game { k: buf::<i8>(0, n).to_vec(), s: buf::<i16>(1, n).to_vec(), next: h[0], streak: h[1], ended: h[2] != 0 } } }
+fn put(g: &Game) { unsafe { let n = g.k.len(); buf::<i8>(0, n).copy_from_slice(&g.k); buf::<i16>(1, n).copy_from_slice(&g.s); let h = buf::<i32>(2, 4); h[0] = g.next; h[1] = g.streak; h[2] = g.ended as i32; h[3] = g.passes; } }
+fn get(n: usize) -> Game { unsafe { let h = buf::<i32>(2, 4); Game { k: buf::<i8>(0, n).to_vec(), s: buf::<i16>(1, n).to_vec(), next: h[0], streak: h[1], ended: h[2] != 0, passes: h[3] } } }
 fn put_rng(r: &Rng) { unsafe { buf::<u32>(10, 4).copy_from_slice(&r.state()); } }
 fn get_rng() -> Rng { unsafe { let s = buf::<u32>(10, 4); Rng::from_state([s[0], s[1], s[2], s[3]]) } }
 
 #[test]
 fn turns_and_records() {
-    for (n, place) in [(5usize, 20), (9, 20), (9, 1), (7, 4), (13, 20), (9, 52), (5, 52), (9, 116), (5, 116)] { // (52: with the site's suicide clause; 116: and its decoherence)
+    for (n, place) in [(5usize, 20), (9, 20), (9, 1), (7, 4), (13, 20), (9, 52), (5, 52), (9, 116), (5, 116), (5, 244), (9, 244)] { // (52: with the site's suicide clause; 116: and its decoherence; 244: and the ending by two double passes)
         let mut e = Engine::new(n);
         for game in 0..25u32 {
             let mut rng = Rng::new(5000 + game + n as u32);

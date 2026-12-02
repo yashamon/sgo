@@ -34,8 +34,9 @@ fn f32bits(v: &[f32]) -> String { v.iter().map(|x| format!("{:08x}", x.to_bits()
 fn f64bits(x: f64) -> String { format!("{:016x}", x.to_bits()) }
 
 const RULES: [(usize, i32, u32); 12] = [(3, 20, 30), (4, 3, 20), (5, 20, 40), (5, 4, 30), (5, 1, 30), (7, 20, 20), (7, 1, 10), (9, 20, 20), (9, 4, 10), (9, 1, 10), (13, 20, 4), (19, 20, 1)];
-/// The site's rules (116: the suicide clause and the decoherence too; not the paper's), traced by this engine alone.
-const SITE: [(usize, i32, u32); 4] = [(5, 116, 60), (7, 116, 30), (9, 116, 30), (13, 116, 6)];
+/// The site's rules (116: the suicide clause and the decoherence too; not the paper's; 244: and the ending by two double
+/// passes, with passes more often), traced by this engine alone.
+const SITE: [(usize, i32, u32); 6] = [(5, 116, 60), (7, 116, 30), (9, 116, 30), (13, 116, 6), (5, 244, 40), (9, 244, 12)];
 
 fn rules(out: &mut impl std::io::Write, scale: u32, configs: &[(usize, i32, u32)]) {
     for &(n, place, games) in configs {
@@ -46,7 +47,8 @@ fn rules(out: &mut impl std::io::Write, scale: u32, configs: &[(usize, i32, u32)
             let mut g = e.new_game();
             while !g.ended {
                 let emp: Vec<i32> = (0..n * n).filter(|&i| g.k[i] == 0).map(|i| i as i32).collect();
-                let pickmove = |rng: &mut Rng| -> i32 { if emp.is_empty() || rng.below(30) == 0 { -1 } else { emp[rng.below(emp.len() as u32) as usize] } };
+                let pr = if place & 128 != 0 { 6 } else { 30 };
+                let pickmove = |rng: &mut Rng| -> i32 { if emp.is_empty() || rng.below(pr) == 0 { -1 } else { emp[rng.below(emp.len() as u32) as usize] } };
                 let m0 = pickmove(&mut rng);
                 let same = rng.below(5) == 0;
                 let m1 = if same { m0 } else { pickmove(&mut rng) };

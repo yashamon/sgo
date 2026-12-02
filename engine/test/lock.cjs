@@ -31,8 +31,9 @@ function logText(log) {
   return o;
 }
 const RULES = [[3, 20, 30], [4, 3, 20], [5, 20, 40], [5, 4, 30], [5, 1, 30], [7, 20, 20], [7, 1, 10], [9, 20, 20], [9, 4, 10], [9, 1, 10], [13, 20, 4], [19, 20, 1]];
-// the site's rules (116: the suicide clause and the decoherence too; not the paper's), traced by the Rust engine alone
-const SITE = [[5, 116, 60], [7, 116, 30], [9, 116, 30], [13, 116, 6]];
+// the site's rules (116: the suicide clause and the decoherence too; not the paper's; 244: and the ending by two double
+// passes, with passes more often), traced by the Rust engine alone
+const SITE = [[5, 116, 60], [7, 116, 30], [9, 116, 30], [13, 116, 6], [5, 244, 40], [9, 244, 12]];
 function rules(scale, configs) {
   for (const [n, place, games] of configs) {
     const E = SGO.make(n);
@@ -40,7 +41,8 @@ function rules(scale, configs) {
       const rng = new E.Rng(1000 * n + place * 7 + game + 1), g = E.newGame();
       while (!g.ended) {
         const emp = []; for (let i = 0; i < n * n; i++) if (g.k[i] === 0) emp.push(i);
-        const pickmove = () => (emp.length === 0 || rng.below(30) === 0) ? -1 : emp[rng.below(emp.length)];
+        const pr = place & 128 ? 6 : 30;
+        const pickmove = () => (emp.length === 0 || rng.below(pr) === 0) ? -1 : emp[rng.below(emp.length)];
         const m0 = pickmove(); const same = rng.below(5) === 0; const m1 = same ? m0 : pickmove();
         const t = g.next, log = [];
         E.turn(g, m0, m1, place, log);

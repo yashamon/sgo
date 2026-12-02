@@ -21,7 +21,7 @@
 
 use sgo_engine::fast::{mix64, Fast, Geo, GoGame, GoOpts, Pos, SGame, MAXC};
 use sgo_engine::mt::{Gamma, Mt64};
-use sgo_engine::rules::{B, CLAUSE, DECO, EMPTY, ORPHAN, R, W};
+use sgo_engine::rules::{B, CLAUSE, DECO, EMPTY, ORPHAN, PASS2, R, W};
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, AtomicI32, AtomicUsize, Ordering};
 use std::sync::{Condvar, Mutex, OnceLock};
@@ -30,10 +30,10 @@ use std::sync::{Condvar, Mutex, OnceLock};
 #[derive(Clone)]
 struct Cfg {
     n: usize, nn: usize, na: usize, place: i32, orphan: bool, eyedef: bool, cap: i32,
-    game: i32, komi: f64, ko: bool, clause: bool, deco: bool, mate: bool, mate_every: i32, mate_tree: bool, open_sample: i32,
+    game: i32, komi: f64, ko: bool, clause: bool, deco: bool, pass2: bool, mate: bool, mate_every: i32, mate_tree: bool, open_sample: i32,
 }
 impl Cfg {
-    fn flags(&self) -> i32 { self.place | if self.orphan { ORPHAN } else { 0 } | if self.clause { CLAUSE } else { 0 } | if self.deco { DECO } else { 0 } }
+    fn flags(&self) -> i32 { self.place | if self.orphan { ORPHAN } else { 0 } | if self.clause { CLAUSE } else { 0 } | if self.deco { DECO } else { 0 } | if self.pass2 { PASS2 } else { 0 } }
     fn fast(&self) -> Fast { Fast::new(self.n, self.flags(), self.eyedef) }
     fn go(&self) -> GoOpts { GoOpts { ko: self.ko, komi: self.komi, cap: self.cap } }
 }
@@ -576,8 +576,8 @@ fn new_pool(mode: i32, games: i32, slots: i32, seed: u64) -> Pool {
 pub extern "C" fn sz_config(n: i32, place: i32, orphan: i32, eyedef: i32, cap: i32) {
     let n = n as usize; let mut g = CFG.lock().unwrap();
     // as the C++: the game, the app's rules and the opening samples stay; the komi and the ko go back to SGo's
-    let (game, clause, deco, mate, me, mt, os) = match g.as_ref() { Some(c) => (c.game, c.clause, c.deco, c.mate, c.mate_every, c.mate_tree, c.open_sample), None => (0, false, false, false, 1, false, 0) };
-    *g = Some(Cfg { n, nn: n * n, na: n * n + 1, place, orphan: orphan != 0, eyedef: eyedef != 0, cap, game, komi: 0.0, ko: false, clause, deco, mate, mate_every: me, mate_tree: mt, open_sample: os });
+    let (game, clause, deco, pass2, mate, me, mt, os) = match g.as_ref() { Some(c) => (c.game, c.clause, c.deco, c.pass2, c.mate, c.mate_every, c.mate_tree, c.open_sample), None => (0, false, false, false, false, 1, false, 0) };
+    *g = Some(Cfg { n, nn: n * n, na: n * n + 1, place, orphan: orphan != 0, eyedef: eyedef != 0, cap, game, komi: 0.0, ko: false, clause, deco, pass2, mate, mate_every: me, mate_tree: mt, open_sample: os });
 }
 #[no_mangle]
 pub extern "C" fn sz_nplanes(fs: i32) -> i32 { nplanes(fs) as i32 }
@@ -701,11 +701,14 @@ pub extern "C" fn sz_gst_width() -> i32 { GST as i32 }
 pub extern "C" fn sz_stat_branches(on: i32) { ENT.store(on != 0, Ordering::SeqCst); }
 #[no_mangle]
 pub extern "C" fn sz_open_sample(k: i32) { with_cfg(|c| c.open_sample = k.max(0)); }
-/// The app's rules, off unless set: the suicide clause; the decoherence; checkmate (SGo only).
+/// The app's rules, off unless set: the suicide clause; the decoherence; the ending by two double passes in a row;
+/// checkmate (SGo only).
 #[no_mangle]
 pub extern "C" fn sz_set_clause(on: i32) { with_cfg(|c| c.clause = on != 0); }
 #[no_mangle]
 pub extern "C" fn sz_set_deco(on: i32) { with_cfg(|c| c.deco = on != 0); }
+#[no_mangle]
+pub extern "C" fn sz_set_pass2(on: i32) { with_cfg(|c| c.pass2 = on != 0); }
 #[no_mangle]
 pub extern "C" fn sz_set_mate(on: i32) { with_cfg(|c| c.mate = on != 0 && c.game != 1); }
 #[no_mangle]

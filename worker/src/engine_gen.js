@@ -4,7 +4,7 @@
 // the 9x9 board (SGO.make(n) of another side), ZS the features and the search of the nets.
 //   SGOW.create(wasm) -> a Promise of { SGO, ZS }   (wasm: the module's bytes, or a compiled WebAssembly.Module)
 //   SGOW.createSync(wasm) -> { SGO, ZS }            (in a worker: browsers compile at once only off the page's thread)
-// A game is a plain object { k: Int8Array, s: Int16Array, next, streak, ended }; it is copied into the module's
+// A game is a plain object { k: Int8Array, s: Int16Array, next, streak, ended, passes }; it is copied into the module's
 // memory for a call and back after it. A random stream (new SGO.Rng(seed)) keeps its state here and lends it to
 // every call that draws numbers, so the page's streams run exactly as they did.
 var SGOW = (function () {
@@ -55,12 +55,12 @@ var SGOW = (function () {
       var N = n * n, NA = N + 1, NBR = [];
       for (var i = 0; i < N; i++) { var x = (i / n) | 0, y = i % n, a = []; if (x > 0) a.push(i - n); if (x + 1 < n) a.push(i + n); if (y > 0) a.push(i - 1); if (y + 1 < n) a.push(i + 1); NBR.push(a); }
       function putK(K) { i8(P[0], N).set(K); }
-      function putG(g) { i8(P[0], N).set(g.k); i16(P[1], N).set(g.s); var h = i32(P[2], 4); h[0] = g.next; h[1] = g.streak; h[2] = g.ended ? 1 : 0; }
-      function getG(g) { g.k.set(i8(P[0], N)); g.s.set(i16(P[1], N)); var h = i32(P[2], 4); g.next = h[0]; g.streak = h[1]; g.ended = !!h[2]; }
-      function newGame() { return { k: new Int8Array(N), s: new Int16Array(N), next: 1, streak: 0, ended: false }; }
+      function putG(g) { i8(P[0], N).set(g.k); i16(P[1], N).set(g.s); var h = i32(P[2], 4); h[0] = g.next; h[1] = g.streak; h[2] = g.ended ? 1 : 0; h[3] = g.passes | 0; }
+      function getG(g) { g.k.set(i8(P[0], N)); g.s.set(i16(P[1], N)); var h = i32(P[2], 4); g.next = h[0]; g.streak = h[1]; g.ended = !!h[2]; g.passes = h[3]; }
+      function newGame() { return { k: new Int8Array(N), s: new Int16Array(N), next: 1, streak: 0, ended: false, passes: 0 }; }
       function mv(m) { if (!(m === -1 || (Number.isInteger(m) && m >= 0 && m < N))) throw new RangeError('engine: ' + m + ' is no move on this board (a point, or -1 to pass)'); }
       function pt(i) { if (!(Number.isInteger(i) && i >= 0 && i < N)) throw new RangeError('engine: ' + i + ' is no point of this board'); }
-      function copyGame(g) { return { k: g.k.slice(), s: g.s.slice(), next: g.next, streak: g.streak, ended: g.ended }; }
+      function copyGame(g) { return { k: g.k.slice(), s: g.s.slice(), next: g.next, streak: g.streak, ended: g.ended, passes: g.passes | 0 }; }
       var E = {
         size: n, make: make, EMPTY: 0, B: 1, W: 2, R: 3, N: N, NA: NA, PASS: N, CAP: X.sgo_cap(n), NBR: NBR, ORPHAN: 16, Rng: Rng,
         opp: function (k) { return k === 1 ? 2 : (k === 2 ? 1 : 3); },

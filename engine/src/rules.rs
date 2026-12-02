@@ -25,6 +25,9 @@ pub const ORPHAN: i32 = 16;
 pub const CLAUSE: i32 = 32;
 /// The flag of the site's decoherence (rule 5.5 of the site's rules sheet; not the paper's).
 pub const DECO: i32 = 64;
+/// The flag of the site's ending by passes (rule 6.3 of the site's rules sheet; not the paper's): a double pass ends the
+/// game only when the turn before was a double pass too.
+pub const PASS2: i32 = 128;
 /// A pass, as a move of a turn. (The page's `PASS` is another thing: the pass's index, n * n, in a policy array.)
 pub const PASS: i32 = -1;
 
@@ -37,14 +40,14 @@ pub fn cap_of(n: usize) -> i32 {
     match n { 5 => 60, 7 => 120, 9 => 200, 11 => 250, 13 => 300, 19 => 500, _ => (2 * n * n) as i32 }
 }
 
-/// The display: the kind and the time stamp of every point, the number of the next turn, the count of turns that left
-/// the display unchanged, and whether the game has ended.
+/// The display: the kind and the time stamp of every point, the number of the next turn, the count of turns in a row that
+/// left the display unchanged, whether the game has ended, and the count of double passes in a row.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Game { pub k: Vec<i8>, pub s: Vec<i16>, pub next: i32, pub streak: i32, pub ended: bool }
+pub struct Game { pub k: Vec<i8>, pub s: Vec<i16>, pub next: i32, pub streak: i32, pub ended: bool, pub passes: i32 }
 
 impl Game {
-    pub fn new(points: usize) -> Game { Game { k: vec![0; points], s: vec![0; points], next: 1, streak: 0, ended: false } }
-    pub fn set(&mut self, o: &Game) { self.k.copy_from_slice(&o.k); self.s.copy_from_slice(&o.s); self.next = o.next; self.streak = o.streak; self.ended = o.ended; }
+    pub fn new(points: usize) -> Game { Game { k: vec![0; points], s: vec![0; points], next: 1, streak: 0, ended: false, passes: 0 } }
+    pub fn set(&mut self, o: &Game) { self.k.copy_from_slice(&o.k); self.s.copy_from_slice(&o.s); self.next = o.next; self.streak = o.streak; self.ended = o.ended; self.passes = o.passes; }
 }
 
 /// Why a conflict gave the stone it gave.
@@ -455,8 +458,8 @@ impl Engine {
         }
         self.bk = kb;
     }
-    /// One turn with the printed end rules: a double pass; the display unchanged after two consecutive turns; a full
-    /// board; the cap. With `want_log` the record of what the rules did is returned.
+    /// One turn with the printed end rules: a double pass (with PASS2, the second in a row); the display unchanged after
+    /// two consecutive turns; a full board; the cap. With `want_log` the record of what the rules did is returned.
     pub fn turn(&mut self, g: &mut Game, m0: i32, m1: i32, place: i32, want_log: bool) -> Option<Vec<Ev>> {
         self.bk.copy_from_slice(&g.k); self.bs.copy_from_slice(&g.s);
         self.log = if want_log { Some(Vec::new()) } else { None };
@@ -471,8 +474,10 @@ impl Engine {
         }
         g.streak = if same { g.streak + 1 } else { 0 };
         let both_pass = m0 < 0 && m1 < 0;
-        if both_pass || g.streak >= 2 || full || g.next > self.cap { g.ended = true; }
-        if g.ended { if let Some(l) = self.log.as_mut() { l.push(Ev::End { why: if both_pass { 0 } else if g.streak >= 2 { 1 } else if full { 2 } else { 3 } }); } }
+        g.passes = if both_pass { g.passes + 1 } else { 0 };
+        let pass_end = both_pass && ((place & PASS2) == 0 || g.passes >= 2);
+        if pass_end || g.streak >= 2 || full || g.next > self.cap { g.ended = true; }
+        if g.ended { if let Some(l) = self.log.as_mut() { l.push(Ev::End { why: if pass_end { 0 } else if g.streak >= 2 { 1 } else if full { 2 } else { 3 } }); } }
         self.log.take()
     }
     /// Area scoring, Black minus White: stones plus empty regions reached by one color only; q-stones count for nobody.

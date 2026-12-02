@@ -81,7 +81,7 @@ impl Engine {
         let mut terr = vec![0i8; self.nn];
         for _ in 0..count {
             let mut h = self.scratch(g);
-            h.ended = h.next > self.cap; h.streak = 0;
+            h.ended = h.next > self.cap; h.streak = 0; h.passes = 0;
             while !h.ended {
                 let m0 = self.random_move(&h.k, B, rng);
                 let m1 = self.random_move(&h.k, W, rng);

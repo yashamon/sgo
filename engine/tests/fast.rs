@@ -3,7 +3,7 @@
 use sgo_engine::fast::{Fast, SGame};
 use sgo_engine::mt::Mt64;
 use sgo_engine::rng::Rng;
-use sgo_engine::rules::{Engine, B, W};
+use sgo_engine::rules::{Engine, Ev, B, PASS2, W};
 
 fn lockstep(n: usize, place: i32, games: usize, seed: u32) -> (usize, usize) {
     let mut e = Engine::new(n);
@@ -43,10 +43,37 @@ fn lockstep(n: usize, place: i32, games: usize, seed: u32) -> (usize, usize) {
 
 #[test]
 fn fast_equals_display() {
-    for &place in &[4, 4 | 16, 4 | 16 | 32, 4 | 16 | 32 | 64, 1] {
+    for &place in &[4, 4 | 16, 4 | 16 | 32, 4 | 16 | 32 | 64, 4 | 16 | 32 | 64 | PASS2, 1] {
         for &n in &[5usize, 7, 9] {
             let (t, q) = lockstep(n, place, if n == 9 { 150 } else { 300 }, 7 + n as u32 + place as u32);
             eprintln!("place {} n {}: {} turns, {} q-stone sightings", place, n, t, q);
         }
+    }
+}
+
+/// The ending by passes: one double pass ends the game; with PASS2 it takes two in a row, a turn played between them
+/// starting the count again. The same in the display rules and the fast position.
+#[test]
+fn two_double_passes() {
+    let n = 5usize;
+    for place in [4 | 16 | 32 | 64, 4 | 16 | 32 | 64 | PASS2] {
+        let mut e = Engine::new(n);
+        let mut f = Fast::new(n, place, true);
+        let (mut g, mut h) = (e.new_game(), SGame::new(n * n));
+        let cap = e.cap;
+        let mut step = |g: &mut sgo_engine::rules::Game, h: &mut SGame, m0: i32, m1: i32| -> bool {
+            let log = e.turn(g, m0, m1, place, true).unwrap();
+            f.sgo_turn(cap, h, m0, m1);
+            assert_eq!(g.ended, h.ended); assert_eq!(g.passes, h.passes);
+            let end = log.iter().any(|ev| matches!(ev, Ev::End { why: 0 }));
+            assert_eq!(end, g.ended);
+            g.ended
+        };
+        assert!(!step(&mut g, &mut h, 6, 18));
+        if place & PASS2 == 0 { assert!(step(&mut g, &mut h, -1, -1)); continue; }
+        assert!(!step(&mut g, &mut h, -1, -1)); assert_eq!(g.passes, 1);
+        assert!(!step(&mut g, &mut h, 7, -1)); assert_eq!(g.passes, 0); // a stone between: the count starts again
+        assert!(!step(&mut g, &mut h, -1, -1));
+        assert!(step(&mut g, &mut h, -1, -1)); assert_eq!(g.passes, 2);
     }
 }

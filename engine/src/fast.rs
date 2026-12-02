@@ -7,7 +7,7 @@
 //! turn against the plain display rules (`rules`) by `tests/fast.rs`.
 
 use crate::mt::Mt64;
-use crate::rules::{opp, Engine, B, DECO, EMPTY, ORPHAN, R, W};
+use crate::rules::{opp, Engine, B, DECO, EMPTY, ORPHAN, PASS2, R, W};
 use std::collections::HashSet;
 
 pub const MAXC: usize = 361;
@@ -443,15 +443,15 @@ impl Fast {
 // ---------- SGo games ----------
 /// An SGo game on the fast position.
 #[derive(Clone)]
-pub struct SGame { pub p: Pos, pub next: i32, pub prev_hash: u64, pub ended: bool, pub ko_b: i32, pub ko_w: i32 }
+pub struct SGame { pub p: Pos, pub next: i32, pub prev_hash: u64, pub ended: bool, pub ko_b: i32, pub ko_w: i32, pub passes: i32 }
 
 impl SGame {
-    pub fn new(nn: usize) -> SGame { SGame { p: Pos::new(nn), next: 1, prev_hash: !0u64, ended: false, ko_b: -1, ko_w: -1 } }
+    pub fn new(nn: usize) -> SGame { SGame { p: Pos::new(nn), next: 1, prev_hash: !0u64, ended: false, ko_b: -1, ko_w: -1, passes: 0 } }
 }
 
 impl Fast {
-    /// One SGo turn with the printed end rules: a double pass, the display unchanged after each of two turns in a row,
-    /// a full board, the cap.
+    /// One SGo turn with the printed end rules: a double pass (with PASS2, the second in a row), the display unchanged
+    /// after each of two turns in a row, a full board, the cap.
     pub fn sgo_turn(&mut self, cap: i32, g: &mut SGame, m0: i32, m1: i32) {
         let h0 = g.p.hash; let turn = g.next;
         self.resolve_turn(&mut g.p, turn, m0, m1);
@@ -461,7 +461,9 @@ impl Fast {
         g.prev_hash = h0;
         let full = g.p.nemp == 0;
         let double_pass = m0 < 0 && m1 < 0;
-        if double_pass || unchanged2 || full || g.next > cap { g.ended = true; }
+        g.passes = if double_pass { g.passes + 1 } else { 0 };
+        let pass_end = double_pass && ((self.place & PASS2) == 0 || g.passes >= 2);
+        if pass_end || unchanged2 || full || g.next > cap { g.ended = true; }
     }
     /// A random continuation; Black's area margin.
     pub fn sgo_playout(&mut self, cap: i32, g0: &SGame, rng: &mut Mt64) -> i32 {
