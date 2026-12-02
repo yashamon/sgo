@@ -1,4 +1,4 @@
-// The sgoz nets on the GPU (WebGPU): the forward pass of wasm/net.c as compute shaders, f32, activations [b][c][N].
+// The sgoz nets on the GPU (WebGPU): the forward pass of wasm/net.wasm (engine/net) as compute shaders, f32, activations [b][c][N].
 // ZGpu.create(znBytes, maxBatch, side) -> a Promise of { run(x, nb) -> Promise of { logits, value }, info } or null when
 // this browser has no usable WebGPU adapter (none, a software fallback, or an error).  Same input and output as ZNet:
 // side the board's (9 when not given), N = side * side; the shaders are written for that side.

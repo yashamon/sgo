@@ -1,0 +1,23 @@
+[package]
+name = "sgo-net"
+version = "0.1.0"
+edition = "2021"
+license = "AGPL-3.0-only"
+description = "The forward pass of the sgoz nets for the browser (src/wasm/net.wasm): WebAssembly with 128-bit SIMD"
+
+# no dependencies, no standard library, no allocator: the module manages its own memory above __heap_base, as the
+# page expects (src/znet.js). Build, in this folder:
+#   cargo build --release --target wasm32-unknown-unknown
+#   cp target/wasm32-unknown-unknown/release/sgo_net.wasm ../../src/wasm/net.wasm
+[lib]
+crate-type = ["cdylib"]
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
+
+[profile.dev]
+panic = "abort"

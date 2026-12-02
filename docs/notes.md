@@ -24,7 +24,7 @@ one example without rule 4.4 (rule A) to show a stage at work. A record that nam
 - `src/`: the page. `page.html` (layout, styles, rules sheet), `page/*.js` (the page code: one function, cut into
   files by section and joined by the build in the order of their names), `engine_wasm.js` and
   `wasm/engine.wasm` (the engine, built from `engine/`), `znet.js`, `zgpu.js` and `wasm/net.wasm` (the nets' forward
-  pass on the CPU and the GPU), `server.js` (the bots), `coach.js` (assisted and analysis modes), `life.js` and `puzzles.js` (life and death: the alive sets, and the puzzles
+  pass on the CPU and the GPU; `net.wasm` is built from `engine/net`, in Rust), `server.js` (the bots), `coach.js` (assisted and analysis modes), `life.js` and `puzzles.js` (life and death: the alive sets, and the puzzles
   of Training). For the website:
   `standalone.js` (the link to the game server, identity, offline cache of the nets; the build puts it into the
   site's page, so a page and its script are always of one build), `sw.js` (the service worker), `privacy.html`,
@@ -352,7 +352,7 @@ not measured. Fewer bits were tried: at 4 bits (1.8 MB) the top move changes in 
 
 The net is fully convolutional: one file serves every board side, and the page gives the side when it loads a net
 (`ZNet.create(wasm, bytes, maxBatch, side)`, `ZGpu.create(bytes, maxBatch, side)`, `init(w, maxBatch, side)` in
-`src/wasm/net.c`, sides 3 to 19). Only the global pooling depends on the side (KataGo's `mean * (side - 14) / 10`).
+`engine/net`, sides 3 to 19). Only the global pooling depends on the side (KataGo's `mean * (side - 14) / 10`).
 The engine's features and search already took any side.
 
 On 9×9 (12-02) the opponents are g60 and the Monte Carlo agents. g60 is the GPU line (sgoz) trained from scratch under
@@ -406,6 +406,17 @@ To build the module: `rustup target add wasm32-unknown-unknown`, then in `engine
 
     cargo build --profile wasm --target wasm32-unknown-unknown
     cp target/wasm32-unknown-unknown/wasm/sgo_engine.wasm ../src/wasm/engine.wasm
+
+The nets' forward pass is a module of its own (`src/wasm/net.wasm`, loaded by `src/znet.js` in every helper worker),
+built from `engine/net` (Rust, no standard library, 128-bit SIMD; its flags are in `engine/net/.cargo/config.toml`):
+
+    cd engine/net && cargo build --release --target wasm32-unknown-unknown
+    cp target/wasm32-unknown-unknown/release/sgo_net.wasm ../../src/wasm/net.wasm
+
+It replaced the C version (`net.c`) on 12-02, line by line with every sum in the same order: the same numbers bit for
+bit (45 runs of g60 on sides 5 to 19, batches 1 to 8), and as fast (9×9, batch 8: 106 ms for C, 109 for Rust; 19×19,
+batch 4: 260 and 253). `node test/net.node.cjs` checks the hash of its numbers on a made-up net against the one the C
+version gave.
 
 The module is built on one's own computer, as above, and kept in the repository. A rebuild from the same sources
 with the same Rust gives the same bytes. GitHub Actions could do it instead, on every push that touches the engine:

@@ -1,4 +1,4 @@
-// The sgoz nets in the browser: the forward pass in WebAssembly (wasm/net.c, 128-bit SIMD), weights from a .zn file.
+// The sgoz nets in the browser: the forward pass in WebAssembly (wasm/net.wasm, built from engine/net in Rust; 128-bit SIMD), weights from a .zn file.
 // A .zn file: 8 int32 (cin ch blocks gpool_every gch hc vh format), then the weights. Format 0: 16-bit floats. Format 1
 // (tools/znet_q8.py, half the size): every weight array has, per output channel, a lowest value and a step (two
 // float32), then one byte per weight; the bias arrays stay 16-bit floats. ZNet.weights(zn) gives float32 either way.
@@ -44,7 +44,7 @@ var ZNet = (function () {
   function build(inst, zn, maxBatch, side) {
     var ex = inst.exports, mem = ex.memory, N = side * side, NA2 = 2 * (N + 1);
     var hdr = new Int32Array(zn.buffer.slice(zn.byteOffset, zn.byteOffset + 32)), cin = hdr[0], ch = hdr[1], hc = hdr[5];
-    // what net.c has room for: 32 blocks, a value head of 256, and sizes its arithmetic holds
+    // what the module has room for: 32 blocks, a value head of 256, and sizes its arithmetic holds
     if (!(cin > 0 && cin <= 64 && ch > 0 && ch <= 512 && hdr[2] >= 0 && hdr[2] <= 32 && hdr[3] >= 0 && hdr[4] >= 0 && hdr[4] <= 512 && hc > 0 && hc <= 512 && hdr[6] > 0 && hdr[6] <= 256)) throw new Error('net file: not a net this page can run');
     var Wt = weights(zn), nf = Wt.length, need = (nf + 8) * 4 + (maxBatch * N + 4) * (cin + 9 * Math.max(ch, cin) + 4 * ch + 2 * hc) * 4 + (4 << 20);
     var wp = ex.weights_ptr(nf + 8);

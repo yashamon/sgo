@@ -6,7 +6,7 @@
   then  python3 tools/znet_q8.py out.txt out.q8.txt   for the 8-bit file the site asks for first
 
 A .zn file: 8 int32 (cin ch blocks gpool_every gch hc vh 0), then float16 arrays with BatchNorm folded into the
-convolutions, in the order of src/wasm/net.c's init().  The net is fully convolutional: the file is the same for every
+convolutions, in the order of the forward pass's init() (engine/net/src/lib.rs).  The net is fully convolutional: the file is the same for every
 board side, and the page gives the side when it loads it.  Needs numpy only: the .pt file (a zip with a pickle) is read
 without torch.  --legacy rounds the weights to float16 before folding, as the first nets were made (pt -> npz -> pack);
 it reproduces those files exactly."""

@@ -1,0 +1,3 @@
+[target.wasm32-unknown-unknown]
+# 128-bit SIMD and bulk memory, as the C build had (-msimd128 -mbulk-memory); a stack of 64 KiB
+rustflags = ["-C", "target-feature=+simd128,+bulk-memory", "-C", "link-arg=-zstack-size=65536"]

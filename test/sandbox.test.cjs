@@ -44,7 +44,7 @@ module.exports = {
     await p.keyboard.press('Alt+b'); await until(async () => (await bar()) && /choose Black’s move/.test(await msg(p)), 'Alt+B: the sandbox');
     ok((await rows(p)) === 2 && (await occ(p)) === before, 'at the position on view');
     has(await p.locator('#sb-back').getAttribute('title'), /\(Alt\+B\)$/, 'Exit sandbox names the key');
-    await turn(p, 'A1', 'E5');
+    { const o = (await board(p)).occ, fr = [...Array(25).keys()].filter((i) => !(i in o)), nm = (i) => COLS[i % 5] + (Math.floor(i / 5) + 1); await turn(p, nm(fr[0]), nm(fr[fr.length - 1])); } // (A1 and E5, unless a stone is there)
     await p.keyboard.press('Alt+b'); await until(async () => !(await bar()), 'Alt+B again: back to the game');
     ok((await rows(p)) === 2 && (await occ(p)) === before, 'the game as it was');
     await p.locator('#opt-open').click(); const kb = p.locator('#optdlg .keybtn[data-key="kSand"]'); has(await kb.innerText(), /^Alt\+B$/, 'the option');
@@ -64,12 +64,13 @@ module.exports = {
     ok((await rows(p)) === 2 && (await occ(p)) === before, 'with the game\'s turns'); has(await p.locator('#sb-resume').innerText(), /^Play from here$/, 'the button to play on'); has(await p.locator('#sb-resume').getAttribute('title'), /against mc26/, 'against mc26');
     ok(!(await p.locator('#rp-sandbox').isVisible()), 'no Sandbox button in the sandbox');
     await p.locator('#sb-undo').click(); ok((await rows(p)) === 1, 'undo reaches into the game\'s own turns');
-    await turn(p, 'A1', 'E5'); await turn(p, 'E1', 'A5');
+    const o = (await board(p)).occ, corners = [0, 24, 4, 20], fr = corners.filter((i) => !(i in o)).concat([...Array(25).keys()].filter((i) => !(i in o) && !corners.includes(i))), nm = (i) => COLS[i % 5] + (Math.floor(i / 5) + 1); // (A1 E5 E1 A5, unless a stone is there)
+    const t2 = [nm(fr[2]), nm(fr[3])]; await turn(p, nm(fr[0]), nm(fr[1])); await turn(p, t2[0], t2[1]);
     await p.reload(); await until(async () => /choose Black’s move/.test(await msg(p)), 'the sandbox after a reload');
     has(await p.locator('#sb-label').innerText(), /from your game against mc26/, 'it still knows the game');
     await p.locator('#sb-resume').click(); await until(async () => /Turn 4 /.test(await msg(p)), 'the game against mc26, resumed');
     ok(!(await p.locator('#sandbar').isVisible()), 'no sandbox bar'); has(await p.locator('#pl-w').innerText(), /mc26/, 'against mc26');
-    has(await p.locator('#turns .row').first().innerText(), /E1[\s\S]*A5/, 'from the sandbox\'s line');
+    has(await p.locator('#turns .row').first().innerText(), new RegExp(t2[0] + '[\\s\\S]*' + t2[1]), 'from the sandbox\'s line');
     await play(p, [pt(5, 'C5')]);
     const g = await p.evaluate(() => JSON.parse(localStorage.getItem('sgo-arena-v1')).game); ok(g.sid === sid && g.history.length === 4 && !g.self, 'it is the same game, now with the sandbox\'s line');
     has((await p.locator('#glist').innerText()).split('\n')[0], /In progress · turn 5/, 'the saved game follows');
