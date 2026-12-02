@@ -122,7 +122,9 @@ module.exports = {
     ok(w1 > w0 + 200, 'the board grew: ' + w0 + ' -> ' + w1); ok(b1.y >= 0 && b1.y + b1.height <= 900 && b1.x >= 0 && b1.x + b1.width <= 1000, 'and fits the window');
     ok(x1.y >= b1.y + b1.height && x1.y + x1.height <= 900 && x1.x + x1.width <= 1000 && x1.x > 500 && r1.x + r1.width <= x1.x && Math.abs(r1.y - x1.y) < 2, 'no room beside the board: the buttons in a row under it, at the right');
     await p.keyboard.press('r'); ok((await zen()) && !(await p.locator('#fired').isVisible()), 'a bare R does nothing'); await p.keyboard.press('Alt+w'); ok(await p.locator('#fired').isVisible(), 'Alt+W: the banner'); has(await p.locator('#fired').innerText(), /TURN 1 · WHAT THE RULES DID/i, 'of the last turn');
-    const f = await bx('#fired'); ok(f.x + f.width > 900 && f.y >= 0 && f.y + f.height <= r1.y + 2, 'on the right, above the buttons');
+    const tt = await bx('#zen-title'); ok(tt.y + tt.height <= x1.y && tt.x + tt.width <= 1000 && Math.abs(tt.x + tt.width - (x1.x + x1.width)) < 2, 'the title above them, on a line of its own');
+    ok(+(await p.locator('#zen-title').evaluate((e) => getComputedStyle(e).opacity)) < 0.6, 'faded');
+    const f = await bx('#fired'); ok(Math.abs(f.x + f.width - (x1.x + x1.width)) < 2 && f.y >= 0 && f.y + f.height <= tt.y + 2, 'on the right, above the buttons');
     await p.keyboard.press('Alt+w'); ok(!(await p.locator('#fired').isVisible()), 'Alt+W again: gone'); const opt = () => p.evaluate(() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: '\u2211', code: 'KeyW', altKey: true, bubbles: true })); });
     await opt(); ok(await p.locator('#fired').isVisible(), 'Option+W on a Mac, where the letter arrives as another character'); await opt(); ok(!(await p.locator('#fired').isVisible()), 'and again'); await p.locator('#zen-rules').click(); ok(await p.locator('#fired').isVisible(), 'the button does the same');
     await play(p, [6]); ok((await zen()) && !(await p.locator('#fired').isVisible()) && (await rows(p)) === 2, 'the next click plays, and the banner goes');
@@ -130,6 +132,7 @@ module.exports = {
     await until(async () => { const b = await box(), x = await bx('#zen-exit'), r = await bx('#zen-rules'); const z = await bx('#zenbar'); return b.y >= 0 && b.y + b.height <= 800 && r.x >= b.x + b.width && x.x + x.width <= 1500 && Math.abs(r.x - x.x) < 2 && Math.abs(r.width - x.width) < 2 && r.y + r.height <= x.y && Math.abs(z.y + z.height / 2 - 400) < 12; },
       'a wide window: the buttons in a column beside the board, at mid height');
     await p.keyboard.press('Alt+w'); { const f2 = await bx('#fired'), x = await bx('#zen-exit'); ok(f2.y >= x.y + x.height && f2.y + f2.height <= 800 && f2.x + f2.width > 1400, 'the banner under them'); } await p.keyboard.press('Alt+w');
+    await p.locator('#zen-title').click(); ok(await p.locator('#sheet').evaluate((d) => d.open), 'the title: the rules sheet'); await p.locator('#sheet-close').click(); ok((await zen()) && !(await p.locator('#sheet').evaluate((d) => d.open)), 'closed: zen mode still');
     await p.setViewportSize({ width: 1300, height: 1000 });
     await until(async () => { const b = await box(), x = await bx('#zen-exit'), r = await bx('#zen-rules'); const z = await bx('#zenbar'); return b.height > 960 && b.x >= 0 && b.x < (1300 - b.width) / 2 - 5 && r.x >= b.x + b.width && x.x + x.width <= 1300 && r.y + r.height <= x.y && Math.abs(z.y + z.height / 2 - 500) < 12; },
       'less room: the board at full height moves left, and the buttons stay at mid height on the right');
@@ -191,7 +194,7 @@ module.exports = {
     ok(on.x > o.x + o.width && (await H.locator('#zn-op').innerText()) !== 'You' && (await H.locator('#zn-my').innerText()) === 'You', 'each named at its right');
   },
   'the fresh game the page puts up by itself keeps the whole page: zen mode begins only in a game started from New game or resumed': async (t) => {
-    const p = await open(t, { zen: true, init: () => { try { if (!localStorage.getItem('sgo-arena-v1')) localStorage.setItem('sgo-arena-v1', JSON.stringify({ prefs: { opp: 'mc26', size: 5 } })); } catch (e) {} } });
+    const p = await open(t, { zen: true, init: () => { try { if (!localStorage.getItem('sgo-arena-v1')) localStorage.setItem('sgo-arena-v1', JSON.stringify({ prefs: { opp: 'mc26', size: 5, zen: true, pv: 3 } })); } catch (e) {} } });
     const zen = () => p.evaluate(() => document.body.classList.contains('zen')), back = async () => { await p.reload(); await until(async () => /Turn \d/.test(await msg(p)), 'the page back'); };
     ok(await p.evaluate(() => JSON.parse(localStorage.getItem('sgo-arena-v1')).prefs.zen === true), 'the option is on');
     ok((await rows(p)) === 0, 'a fresh game on arrival');

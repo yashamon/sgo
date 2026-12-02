@@ -104,7 +104,8 @@ module.exports = {
     for (const i of [12, 7]) await play(p, [i]);
     const before = await occ(p);
     await p.locator('#rp-sandbox').click(); await until(async () => /choose Black’s move/.test(await msg(p)), 'the sandbox');
-    ok(await p.locator('#sb-back').isVisible(), 'Back'); await turn(p, 'A1', 'E5');
+    const o = (await board(p)).occ, fr = [...Array(25).keys()].filter((i) => !(i in o)), nm = (i) => COLS[i % 5] + (Math.floor(i / 5) + 1), fb = fr[0], fw = fr[fr.length - 1]; // (A1 and E5, unless a stone is there)
+    ok(await p.locator('#sb-back').isVisible(), 'Back'); await turn(p, nm(fb), nm(fw));
     await p.locator('#sb-back').click(); await until(async () => !(await p.locator('#sandbar').isVisible()), 'back');
     ok((await rows(p)) === 2 && (await occ(p)) === before, 'the game as it was'); has(await p.locator('#pl-w').innerText(), /mc26/, 'against mc26');
     await play(p, [pt(5, 'C5')]); ok((await rows(p)) === 3, 'and it goes on');

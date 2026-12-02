@@ -196,7 +196,7 @@
     $('newdlg-close').addEventListener('click', closeNew);
     SIZES.forEach(function (n) { $('size-' + n).addEventListener('click', function () { choose({ size: n }); }); });
     // the rules sheet: the header button, the link in the summary, and the rule numbers of the banner
-    $('rules-open').addEventListener('click', function () { openSheet(); });
+    $('rules-open').addEventListener('click', function () { openSheet(); }); $('zen-title').addEventListener('click', function () { openSheet(); });
     // the theme: dark by default; the choice is kept in this browser
     function setTheme(t) {
       document.documentElement.setAttribute('data-theme', t);

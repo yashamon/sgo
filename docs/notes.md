@@ -211,10 +211,10 @@ a casual game are read from `bk` and the server's stamps, as the players' pages 
 
 ## Zen mode
 
-An option, on by default. A click on the board of a game in play (the click still plays its move) leaves the board
+An option, off by default (the page of a game in progress is plain already; zen mode is mostly for a phone, the Android app). A click on the board of a game in play (the click still plays its move) leaves the board
 alone: the header, the side panel, the players' line with the clocks and the score, the message and the buttons under
 the board all go. The board takes the window: its height or its width, whichever is less (`fitZen` in
-`src/page/14-input.js`). Two small buttons stay at the right. Where the window is wide enough for the board and the
+`src/page/14-input.js`). Two small buttons stay at the right, under the title (its Rules), faded until the pointer is on it. Where the window is wide enough for the board and the
 buttons side by side, they are a column at mid height; the board stays in the middle if they fit at its right, and
 otherwise moves left by what they need. In a narrower window they are a row under the board, at its right end. They
 are not in a corner of a wide window: other programs draw their own overlays there. "What the rules did", or its key, shows the banner of the last turn
@@ -229,7 +229,7 @@ buttons do not name the keys. The two keys are options (Options, Zen mode keys):
 pressed becomes it (`comboOf` names it: `Alt+W`, `Ctrl+Shift+F2`, `R`). They start as Alt+W and Alt+A. A bare letter
 is taken by keyboard extensions of browsers (there r reloads the page), and the overlays of graphics drivers hold
 Alt+R and Alt+Z; a combination another program holds never reaches the page. The board's own keys and Esc are
-refused, and so is the other button's key. The browser tests run with the option off, except the tests of zen mode.
+refused, and so is the other button's key. The browser tests run with the option off, except the tests of zen mode. Stored prefs carry the version of the defaults (`pv`): prefs stored before zen mode went off by default (pv 3) take the new default.
 
 Training is a button under New game with two sub-buttons, Sandbox and Puzzles ("Training" below).
 

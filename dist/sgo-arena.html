@@ -121,6 +121,11 @@ body.zen .table { position: static; padding-right: var(--zen-pad, 0px); }
 body.zen #board:focus-visible { outline: none; }
 .zenbar { position: fixed; top: var(--zb-top, 50%); right: calc(env(safe-area-inset-right, 0px) + var(--zb-right, 10px)); z-index: 7; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin: 0; max-width: calc(100vw - 20px); } .zenbar[hidden] { display: none; }
 .zenbar.side { flex-direction: column; flex-wrap: nowrap; align-items: stretch; }
+/* the title, faded, above the buttons (a line of its own in a row under the board): the rules sheet */
+.titlebtn.zentitle { opacity: .45; transition: opacity .15s; justify-content: center; font-family: var(--font-display); font-weight: 800; font-size: 1.2rem; line-height: 1.05; gap: 7px; padding: 3px 4px 3px 6px; border-radius: 10px; }
+.titlebtn.zentitle:hover, .titlebtn.zentitle:focus-visible { opacity: 1; }
+.zentitle .mark { width: 20px; height: 20px; } .titlebtn.zentitle .tsub { font-size: 13px; min-height: 24px; padding: 0 8px 0 9px; } .titlebtn.zentitle .tsub::after { font-size: 15px; }
+.zbreak { flex-basis: 100%; height: 0; } .zenbar.side .zbreak { display: none; }
 /* the clocks of a timed game in zen mode: larger than the buttons, right next to the board, each with its player's
    name at its right: the opponent's level with the top of the board, the user's with its bottom (.span); where there
    is no room for that, the opponent's above the user's */
@@ -565,7 +570,7 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
       <span id="lg-cy" hidden><i class="st cy"></i>a q-stone that blocks a capture (rules 4.2, 4.4)</span>
     </div>
     <div class="zenclock" id="zenclock" role="timer" aria-label="Time left" hidden><div class="zrow op"><span class="zc" id="zc-op" hidden></span><span class="zn" id="zn-op"></span></div><div class="zrow my"><span class="zc" id="zc-my" hidden></span><span class="zn" id="zn-my"></span></div></div>
-    <div class="zenbar" id="zenbar" hidden><button type="button" id="zen-ask" class="btn zenbtn coachbtn" title="Ask the coach about the point you selected" hidden disabled>Ask coach</button><button type="button" id="zen-sandbox" class="btn zenbtn" title="Explore the position in a sandbox (the sandbox is not zen mode; Exit sandbox comes back here)" hidden>Sandbox</button><button type="button" id="zen-rules" class="btn zenbtn" aria-pressed="false" title="What the rules did on the last turn">What the rules did</button><button type="button" id="zen-exit" class="btn zenbtn" title="Leave zen mode (Esc)">Exit zen mode<span class="zk"> (Esc)</span></button></div>
+    <div class="zenbar" id="zenbar" hidden><button type="button" id="zen-title" class="titlebtn zentitle" aria-haspopup="dialog" title="Open the rules of SGo"><svg class="mark" viewBox="-20 -20 40 40" aria-hidden="true"><circle r="18.4" fill="url(#gQ)"/></svg><span>SGo</span><span class="tsub">Rules</span></button><span class="zbreak" aria-hidden="true"></span><button type="button" id="zen-ask" class="btn zenbtn coachbtn" title="Ask the coach about the point you selected" hidden disabled>Ask coach</button><button type="button" id="zen-sandbox" class="btn zenbtn" title="Explore the position in a sandbox (the sandbox is not zen mode; Exit sandbox comes back here)" hidden>Sandbox</button><button type="button" id="zen-rules" class="btn zenbtn" aria-pressed="false" title="What the rules did on the last turn">What the rules did</button><button type="button" id="zen-exit" class="btn zenbtn" title="Leave zen mode (Esc)">Exit zen mode<span class="zk"> (Esc)</span></button></div>
   </section>
 
   <section class="play" aria-label="Play">
@@ -693,7 +698,7 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
       <div class="optrow"><div><span class="optname" id="opt-anim">Animation</span><p class="hint">Show the stones landing, then the captures. <b class="warn">Slower: every turn then takes about half a second longer, a full second with captures.</b> Off: the turn appears at once.</p></div><button type="button" class="tog" data-pref="anim" aria-pressed="false" aria-labelledby="opt-anim">Off</button></div>
       <div class="optrow"><div><span class="optname" id="opt-sound">Sound</span><p class="hint">A knock when the stones land, and a lower one for a capture.</p></div><button type="button" class="tog" data-pref="sound" aria-pressed="false" aria-labelledby="opt-sound">Off</button></div>
       <div class="optrow"><div><span class="optname" id="opt-banner">Rules banner</span><p class="hint">Under the board, say which rules acted on the turn.</p></div><button type="button" class="tog" data-pref="banner" aria-pressed="false" aria-labelledby="opt-banner">Off</button></div>
-      <div class="optrow"><div><span class="optname" id="opt-zen">Zen mode</span><p class="hint">A click on the board leaves the board alone, as large as the window allows, with two small buttons at the right: What the rules did shows the banner of the last turn, Exit zen mode (or Esc) brings the page back. In assisted mode a third button, Ask coach, asks about the point you selected. The first and the third have keys too, chosen below. With a clock, the time left stays next to the board. A count and the end of the game bring the page back too. This holds in a game you started or resumed. A fresh game the page puts up by itself keeps the whole page.</p></div><button type="button" class="tog" data-pref="zen" aria-pressed="false" aria-labelledby="opt-zen">Off</button></div>
+      <div class="optrow"><div><span class="optname" id="opt-zen">Zen mode</span><p class="hint">Off by default: the page in a game is plain already. A click on the board leaves the board alone, as large as the window allows, with the title (the rules) faded and two small buttons at the right: What the rules did shows the banner of the last turn, Exit zen mode (or Esc) brings the page back. In assisted mode a third button, Ask coach, asks about the point you selected. The first and the third have keys too, chosen below. With a clock, the time left stays next to the board. A count and the end of the game bring the page back too. This holds in a game you started or resumed. A fresh game the page puts up by itself keeps the whole page.</p></div><button type="button" class="tog" data-pref="zen" aria-pressed="false" aria-labelledby="opt-zen">Off</button></div>
       <div class="optrow keysrow"><div><span class="optname">Keys</span><p class="hint">In zen mode: What the rules did, and Ask coach. Anywhere: Sandbox, into a sandbox at the position on view, and out of it again. Click a key, then press the new key or combination. Esc gives the choice up. If nothing happens, another program holds that combination: press another. Esc always leaves zen mode.</p><p class="hint" id="keys-msg" aria-live="polite"></p></div>
         <div class="keyset"><span class="keyline">What the rules did<button type="button" class="tog keybtn" data-key="kRules">Alt+W</button></span><span class="keyline">Ask coach<button type="button" class="tog keybtn" data-key="kAsk">Alt+A</button></span><span class="keyline">Sandbox<button type="button" class="tog keybtn" data-key="kSand">Alt+B</button></span><button type="button" class="ghostbtn" id="keys-reset">Defaults</button></div></div>
     </div>
@@ -2752,7 +2757,7 @@ function sgoMain() {
   // rv: null = the live view; k = the replay view, the display after turn k (0 = the empty board).
   // the keys of zen mode's buttons, as the options hold them (comboOf): what the page starts with, and their names
   var KEYS = { kRules: 'Alt+W', kAsk: 'Alt+A', kSand: 'Alt+B' }, KEY_NAMES = { kRules: 'What the rules did', kAsk: 'Ask coach', kSand: 'Sandbox' };
-  var st = { prefs: { rule: 'D', opp: 'g48', color: 'black', size: 9, stamps: false, area: false, train: false, rated: false, cyan: false, oneclick: true, anim: false, sound: false, banner: true, zen: true, kRules: 'Alt+W', kAsk: 'Alt+A', kSand: 'Alt+B', clock: 'none', pv: 2, puz: {} }, game: null, zen: false, zenRules: false, vs: 'bot', pm: 'find', seq: 0, askLeft: 2, coach: null, review: null,
+  var st = { prefs: { rule: 'D', opp: 'g48', color: 'black', size: 9, stamps: false, area: false, train: false, rated: false, cyan: false, oneclick: true, anim: false, sound: false, banner: true, zen: false, kRules: 'Alt+W', kAsk: 'Alt+A', kSand: 'Alt+B', clock: 'none', pv: 3, puz: {} }, game: null, zen: false, zenRules: false, vs: 'bot', pm: 'find', seq: 0, askLeft: 2, coach: null, review: null,
     sel: -1, committed: null, aiReady: false, aiFrac: 0, animating: false, cursor: 40, kbd: false, hover: -1, rv: null, anim: 0 };
   var EMPTY_VIEW = { k: new Array(N).fill(0), s: new Array(N).fill(0), next: 1, ended: false };
   function loadSaved() { try { var raw = localStorage.getItem(KEY); return raw ? JSON.parse(raw) : null; } catch (e) { return null; } }
@@ -5147,7 +5152,7 @@ function sgoMain() {
     $('newdlg-close').addEventListener('click', closeNew);
     SIZES.forEach(function (n) { $('size-' + n).addEventListener('click', function () { choose({ size: n }); }); });
     // the rules sheet: the header button, the link in the summary, and the rule numbers of the banner
-    $('rules-open').addEventListener('click', function () { openSheet(); });
+    $('rules-open').addEventListener('click', function () { openSheet(); }); $('zen-title').addEventListener('click', function () { openSheet(); });
     // the theme: dark by default; the choice is kept in this browser
     function setTheme(t) {
       document.documentElement.setAttribute('data-theme', t);
@@ -5468,7 +5473,8 @@ function sgoMain() {
   function boot(hot) {
     var saved = loadSaved();
     if (saved && saved.prefs) Object.keys(st.prefs).forEach(function (k) {
-      if (saved.prefs.pv !== 2 && (k === 'oneclick' || k === 'anim' || k === 'pv')) return; // stored before these two changed their defaults: the new defaults apply
+      var pv = saved.prefs.pv; if (k === 'pv') return; // (the version of the defaults the prefs were stored under: stored before a default changed, the new default applies)
+      if (pv !== 2 && pv !== 3 && (k === 'oneclick' || k === 'anim')) return; if (pv !== 3 && k === 'zen') return; // (2: one-click moves on, animation off; 3: zen mode off)
       if (saved.prefs[k] !== undefined) st.prefs[k] = saved.prefs[k]; });
     st.prefs.rule = 'D'; // the paper's rules: the only rules played (A and B are gone)
     try { localStorage.removeItem('sgo-arena-allrules'); } catch (e) {} // the old flag of rules A and B

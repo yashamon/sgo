@@ -3,7 +3,8 @@
   function boot(hot) {
     var saved = loadSaved();
     if (saved && saved.prefs) Object.keys(st.prefs).forEach(function (k) {
-      if (saved.prefs.pv !== 2 && (k === 'oneclick' || k === 'anim' || k === 'pv')) return; // stored before these two changed their defaults: the new defaults apply
+      var pv = saved.prefs.pv; if (k === 'pv') return; // (the version of the defaults the prefs were stored under: stored before a default changed, the new default applies)
+      if (pv !== 2 && pv !== 3 && (k === 'oneclick' || k === 'anim')) return; if (pv !== 3 && k === 'zen') return; // (2: one-click moves on, animation off; 3: zen mode off)
       if (saved.prefs[k] !== undefined) st.prefs[k] = saved.prefs[k]; });
     st.prefs.rule = 'D'; // the paper's rules: the only rules played (A and B are gone)
     try { localStorage.removeItem('sgo-arena-allrules'); } catch (e) {} // the old flag of rules A and B
