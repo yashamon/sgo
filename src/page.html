@@ -93,6 +93,22 @@ button { font: inherit; color: inherit; }
    banner of the rules shows next to them. The page sets the sizes and the places (fitZen: --bw, --zen-pad, --zb-*, --zx-*). */
 body.zen { padding-block: 8px; }
 body.zen .arena { display: block; max-width: none; }
+/* a game in progress, outside zen mode: the board, the turns, the banner and Options; Show all, or the end of the game,
+   brings back the rest. Beside the board (a wide window), as in zen mode: the opponent's clock and name level with the
+   top of the board, the user's with its bottom, the turns and the banner between them, Options at the top right corner;
+   the page's own grid takes the table's parts (display: contents) */
+body.focus .play, body.focus .games, body.focus .foot, body.focus #acct-open, body.focus .brand h1 { display: none; }
+.fclk { display: none; align-items: center; gap: 8px; }
+@media (min-width: 920px) {
+  body.focus .arena { grid-template-columns: minmax(0, max(300px, calc(100vh - 220px))) 320px; grid-template-rows: auto auto 1fr auto auto 1fr auto; grid-template-areas: none; align-items: start; row-gap: 12px; }
+  body.focus .table { display: contents; }
+  body.focus .head { grid-column: 2; grid-row: 1; align-self: center; }
+  body.focus .table > * { grid-column: 1; justify-self: center; }
+  body.focus .table > .bar.top { grid-row: 1; } body.focus .bar.top .players { display: none; } body.focus .bar.top { justify-content: flex-end; }
+  body.focus .board-wrap { grid-row: 2 / 8; }
+  body.focus .fclk { display: flex; grid-column: 2; justify-self: start; } body.focus #fc-op { grid-row: 2; align-self: start; } body.focus #fc-my { grid-row: 7; align-self: end; }
+  body.focus .log { grid-column: 2; grid-row: 4; } body.focus .table > #fired { grid-column: 2; grid-row: 5; width: 100%; }
+}
 body.zen .head, body.zen .play, body.zen .log, body.zen .games, body.zen .foot, body.zen .table > .bar, body.zen #ana, body.zen #scorebox { display: none; }
 body.zen .table { position: static; padding-right: var(--zen-pad, 0px); }
 body.zen #board:focus-visible { outline: none; }
@@ -488,6 +504,7 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
   <header class="head">
     <div class="brand">
       <h1 id="arena-title"><button type="button" id="rules-open" class="titlebtn" aria-haspopup="dialog" title="Open the rules of SGo"><svg class="mark" viewBox="-20 -20 40 40" aria-hidden="true"><circle r="18.4" fill="url(#gQ)"/></svg><span>SGo</span><span class="tsub">Rules</span></button><span class="alpha" title="An early version: the rules, the bots and the site may still change">alpha</span></h1>
+      <button type="button" id="focus-exit" class="btn optbtn" title="New game, Training, your games and the rest come back. The game goes on." hidden>Show all</button>
       <button type="button" id="opt-open" class="btn optbtn" aria-haspopup="dialog">Options</button>
       <button type="button" id="acct-open" class="btn acctbtn" aria-haspopup="dialog" hidden>Sign in</button>
     </div>
@@ -500,6 +517,8 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
         <span id="score" class="score"><span class="lbl">Area</span>0 : 0<span class="lead">even</span></span>
       </div>
     </div>
+    <div class="fclk op" id="fc-op"><span class="zc" id="fc-opt" hidden></span><span class="zn" id="fn-op"></span></div>
+    <div class="fclk my" id="fc-my"><span class="zc you" id="fc-myt" hidden></span><span class="zn" id="fn-my"></span></div>
     <div class="board-wrap">
       <svg id="board" viewBox="0 0 420 420" tabindex="0" role="img" aria-label="The 9 by 9 board. Arrow keys move the cursor, Enter plays the point (or selects it first, by the option), P passes.">
         <defs>
@@ -853,7 +872,7 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
     <p>The standoff of 4.3 again, after pass/C3, C2/C1 and B3/B2. C3 and C2 are trapped yet uncaptured, with no q-stone anywhere. Call the two orders of the moves B3 and B2 the branches. In one branch Black’s B3 has captured C3. In the other White’s B2 has captured C2. Now B1/A3. The resolution captures both B3 and C1 (4.3). In the first branch only C1 would be captured, in the second only B3. So the resolution makes a joint capture that no order of the moves makes.</p>
     <div class="ex" data-ex="p_quantum"></div>
     <h4>Life and death</h4>
-    <p>White cannot kill the black group. It has two eyes, A4 and A6, beside the q-stones A3 and A5. A white stone placed in either eye is captured at once. A conflict in either eye gives a q-stone (2.2c): the other eye is still a liberty, and the point is next to a q-stone. The group is alive outright. It lives even if Black fills one eye himself while White takes the other. Here that is A4/A6. Now the black group and White’s A6 are both trapped. The q-stone A5 is next to both, so 4.2 blocks both captures. With the two moves swapped, A3 and A5 both block.</p>
+    <p>White cannot kill the black group. It has two eyes, A4 and A6, beside the q-stones A3 and A5. A white stone placed in either eye is captured at once. Even Black cannot kill this group.</p>
     <div class="ex" data-ex="p_life"></div>
     <h4>The count at the end</h4>
     <p>The players have agreed to end the game, with the white stone E6 dead. It comes off before the count. White has 7 stones and 3 empty points: 10. The five q-stones count for neither player. No empty point is neutral, so Black has the rest: 7 × 7 − 10 − 5 = 34.</p>

@@ -9,21 +9,23 @@
   var EMPTY_VIEW = { k: new Array(N).fill(0), s: new Array(N).fill(0), next: 1, ended: false };
   function loadSaved() { try { var raw = localStorage.getItem(KEY); return raw ? JSON.parse(raw) : null; } catch (e) { return null; } }
   function snapGame() { var g = st.game; return g && !g.online && !g.puzzle && !g.over ? { rule: g.rule, opp: g.agent.id, userColor: g.userColor, history: g.history.slice(), ended: g.ended, live: g.live, rv: st.rv, sid: g.sid || null, size: g.size, auto: g.auto ? 1 : 0, self: g.self ? 1 : 0, from: g.from || null,
-    resumes: (g.resumes || []).slice(), agreed: g.agreed || null, clock: g.clk ? { key: g.clk.key, my: Math.round(g.clk.my) } : null, time: g.reason === 'time' ? g.tloser : 0, resign: g.reason === 'resign' ? g.tloser : 0, cm: +g.cm || 0 } : null; }
+    resumes: (g.resumes || []).slice(), agreed: g.agreed || null, clock: g.clk ? { key: g.clk.key, my: Math.round(g.clk.my), op: g.clk.op === null ? null : Math.round(g.clk.op) } : null, time: g.reason === 'time' ? g.tloser : 0, resign: g.reason === 'resign' ? g.tloser : 0, cm: +g.cm || 0 } : null; }
   function save() { clearTimeout(saveT); try { localStorage.setItem(KEY, JSON.stringify({ prefs: st.prefs, game: snapGame() })); } catch (e) {} }
   var saveT = 0; function saveSoon() { clearTimeout(saveT); saveT = setTimeout(save, 250); } // while the replay slider is dragged: once, when it rests
 
   // ---------- the clock (a choice of a new game): each player has a bank of time and gains an increment with every
   // turn, as in online chess. Both clocks run from the start of a turn until that player's move is played (sealed,
-  // online); a player out of time loses. Against a bot only the user's clock runs. Online each browser measures its own
-  // time and its opponent's (the online section). A clock: { key: 'minutes+seconds', base, inc (ms), my, op: the time
-  // left at the start of the turn (op null against a bot), ts: when the turn started (0: not running yet), mine, theirs:
+  // online); a player out of time loses. Against a bot the bot's clock stops when it has chosen its move (the server's
+  // 'ready'), and the bot keeps to a share of its time (the server's clock message). Online each browser measures its
+  // own time and its opponent's (the online section). A clock: { key: 'minutes+seconds', base, inc (ms), my, op: the time
+  // left at the start of the turn (op null: no opponent's clock, a game from before the bots had one), ts: when the turn
+  // started (0: not running yet), mine, theirs:
   // the time left after this turn's move (null: not played yet), held: 0 while a count or the end of the game holds both clocks (null: running),
   // blind: this page slept or was off the network during the turn, so its measure of the opponent's time is not used }
   var CLOCKS = ['none', '3+5', '5+5', '10+10', '20+15'], GRACE = 3000; // GRACE: what the network may add to an opponent's time
-  function newClock(key, online) {
+  function newClock(key, two) { // two: the opponent's clock too
     var m = /^(\d{1,3})\+(\d{1,3})$/.exec(key || ''); if (!m || !(+m[1] > 0)) return null;
-    var base = +m[1] * 60000; return { key: key, base: base, inc: +m[2] * 1000, my: base, op: online ? base : null, ts: 0, mine: null, theirs: null, held: null };
+    var base = +m[1] * 60000; return { key: key, base: base, inc: +m[2] * 1000, my: base, op: two ? base : null, ts: 0, mine: null, theirs: null, held: null };
   }
   function clockStart(c) { c.ts = Date.now(); c.mine = null; c.theirs = null; c.held = null; c.blind = false; }
   function clockUsed(c) { return !c.ts ? 0 : c.held !== null ? c.held : Date.now() - c.ts; }
@@ -56,13 +58,17 @@
     var a = c ? clockMine(c) : null, am = c && c.mine !== null, b = c ? clockTheirs(c) : null, bm = c && c.theirs !== null;
     put(mine, a, am, 'clk'); put(theirs, b, bm, 'clk');
     // zen mode's own clocks, large, beside the board (fitZen places them): the opponent's above the user's, each with
-    // its player's name and color at its right. A bot has no clock: its name stands alone
+    // its player's name and color at its right
     var zc = $('zenclock'), zm = $('zc-my'), zo = $('zc-op'), nm = $('zn-my'), no = $('zn-op'), kb = g.userColor === S.B, w = g.watch;
     var shape = function () { return zc.hidden + '|' + zc.className + '|' + zm.textContent.length + '|' + zo.textContent.length + '|' + nm.textContent + '|' + no.textContent; }, was = shape(); // (a longer figure is a wider clock)
     put(zm, a, am, 'zc' + (w ? '' : ' you')); put(zo, b, bm, 'zc');
     var sn = w && w.short || ['Black', 'White'], my = w ? sn[kb ? 0 : 1] : 'You', op = w ? sn[kb ? 1 : 0] : g.self ? 'You' : oppName(g);
     if (nm.textContent !== my) nm.textContent = my; if (no.textContent !== op) no.textContent = op;
     nm.className = 'zn ' + (kb ? 'kb' : 'kw'); no.className = 'zn ' + (kb ? 'kw' : 'kb');
+    // the same beside the board, a game in progress outside zen mode (body.focus, a wide window)
+    put($('fc-myt'), a, am, 'zc you'); put($('fc-opt'), b, bm, 'zc');
+    var fm = $('fn-my'), fo = $('fn-op'); if (fm.textContent !== my) fm.textContent = my; if (fo.textContent !== op) fo.textContent = op;
+    fm.className = nm.className; fo.className = no.className;
     zc.hidden = zm.hidden && zo.hidden; zc.className = 'zenclock' + (zc.className.indexOf(' span') >= 0 ? ' span' : '');
     if (st.zen && was !== shape()) fitZen();
   }
@@ -100,5 +106,6 @@
     // the opponent's browser did not flag itself: the win is claimed here. Not while off the network, and not on a
     // blind turn against an absent opponent (its move may have been sealed in time, unseen)
     else if (g.online && net.g && net.here && !off && c.theirs === null && c.op - used < -GRACE && now - Math.max(wokeAt, offAt) > GRACE && (!c.blind || net.oppHere)) { net.g.tw = { k: g.records.length }; timeOver(g.aiColor); }
+    else if (!g.online && !g.self && c.op !== null && c.theirs === null && c.op - used <= 0) timeOver(g.aiColor); // a bot out of time loses too
   }
 

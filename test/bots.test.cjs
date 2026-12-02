@@ -1,5 +1,5 @@
 // Games against the bots: turns, the count, records, resignation, the clock, the page-thread fallback.
-const { ok, has, until, sleep, open, msg, rows, click, play, newBot, sandbox, record, clockOf } = require('./lib.cjs');
+const L = require('./lib.cjs'), { ok, has, until, sleep, open, msg, rows, click, play, newBot, sandbox, record, clockOf } = L;
 module.exports = {
   'a game, the count, the record and its reload': async (t) => {
     const p = await open(t); await newBot(p, { size: 5 });
@@ -38,6 +38,23 @@ module.exports = {
     await p.reload(); await until(async () => /choose Black’s move/.test(await msg(p)), 'the training game after a reload');
     ok((await rows(p)) === 4, 'with its turns'); await click(p, 6); has(await msg(p), /Black plays B2/, 'and it is still self play');
   },
+  'a game in progress keeps the board, the turns, the banner and Options; Show all, or the end of the game, brings back the rest': async (t) => {
+    const p = await open(t); await newBot(p, { size: 5 });
+    const vis = (id) => p.locator(id).isVisible();
+    ok((await vis('#new-open')) && (await vis('#glist')) && !(await vis('#focus-exit')), 'before the first turn: the whole page');
+    await play(p, [12]);
+    ok(!(await vis('#new-open')) && !(await vis('#train-open')) && !(await vis('#glist')) && !(await vis('.foot')), 'a turn played: no New game, Training, games or footer');
+    ok((await vis('#turns')) && (await vis('#opt-open')) && (await vis('#focus-exit')) && (await vis('#board')), 'the board, the turns, Options, Show all');
+    const bx = (id) => p.locator(id).boundingBox(), b = await bx('#board'), fo = await bx('#fn-op'), fm = await bx('#fn-my'), tu = await bx('#turns');
+    ok(fo.x > b.x + b.width && Math.abs(fo.y + fo.height / 2 - b.y) < 30 && Math.abs(fm.y + fm.height / 2 - (b.y + b.height)) < 30, 'the players beside the board, the opponent at its top, the user at its bottom');
+    ok(tu.x > b.x + b.width && tu.y > fo.y + fo.height && tu.y + tu.height < fm.y, 'the turns between them');
+    has(await p.locator('#fn-op').innerText(), /^mc26$/, 'named'); has(await p.locator('#fn-my').innerText(), /^You$/, 'both');
+    await p.locator('#focus-exit').click(); ok((await vis('#new-open')) && (await vis('#glist')) && !(await vis('#focus-exit')), 'Show all: the rest is back');
+    await play(p, [7]); ok(await vis('#new-open'), 'and stays for this game');
+    await newBot(p, { size: 5 }); await play(p, [12]); ok(!(await vis('#new-open')), 'the next game in progress: the board and the turns again');
+    await p.locator('#resign').click(); await p.locator('#resign').click(); await until(async () => /you resigned/.test(await msg(p)), 'resigned');
+    ok((await vis('#new-open')) && !(await vis('#focus-exit')), 'the game over: the whole page');
+  },
   'resign takes two clicks': async (t) => {
     const p = await open(t); await newBot(p, { size: 5 }); await play(p, [12]);
     await p.locator('#resign').click(); has(await p.locator('#resign').innerText(), /sure/i, 'the armed button');
@@ -45,10 +62,14 @@ module.exports = {
     await p.locator('#resign').click(); await until(async () => /you resigned/.test(await msg(p)), 'the resignation');
     has(await record(p), /Result: W\+resign\.$/, 'the record'); has((await p.locator('#glist').innerText()).split('\n')[0], /^Resigned/, 'the saved game');
   },
-  'the clock: starts after the first turn, adds the increment, holds in a count, and flags': async (t) => {
+  'the clock: starts after the first turn, adds the increment, holds in a count, and flags; the bot has one too, which stops when it has chosen': async (t) => {
     const p = await open(t, { clock: true }); await newBot(p, { size: 5, clock: '3+5' });
+    // the clocks are in the players' row until a turn is played, then beside the board (a game in progress)
+    const clockOf = async (p, id) => { const f = { '#clk-b': '#fc-myt', '#clk-w': '#fc-opt' }[id]; return (await L.clockOf(p, f)) || L.clockOf(p, id); };
     let c = await clockOf(p, '#clk-b'); ok(c && c.text === '3:00' && !c.run, 'a full clock, not running, before the first turn');
+    c = await clockOf(p, '#clk-w'); ok(c && c.text === '3:00' && !c.run, 'and the bot\'s');
     await play(p, [12]); c = await clockOf(p, '#clk-b'); ok(c.run, 'the clock runs after the first turn');
+    await until(async () => { const w = await clockOf(p, '#clk-w'); return w && !w.run && /^(3:0\d|2:5\d)$/.test(w.text); }, 'the bot\'s clock stops once it has chosen, having used little');
     await sleep(2200); has((await clockOf(p, '#clk-b')).text, /^2:5[5-8]$/, 'two seconds gone');
     await play(p, [7]); has((await clockOf(p, '#clk-b')).text, /^3:0[0-3]$/, 'the increment');
     await p.locator('#endbtn').click(); await until(async () => /Click a group/.test(await p.locator('#sc-body').innerText()), 'the count', 60000);
@@ -115,8 +136,8 @@ module.exports = {
       'less room: the board at full height moves left, and the buttons stay at mid height on the right');
     await p.setViewportSize({ width: 500, height: 800 });
     await until(async () => { const b = await box(), x = await bx('#zen-exit'), r = await bx('#zen-rules'); return b.width <= 500 && b.y >= 0 && x.y >= b.y + b.height && x.y + x.height <= 800 && r.x >= 0 && x.x + x.width <= 500; }, 'a narrow window: the buttons under the board, within the window');
-    await p.keyboard.press('Escape'); ok(!(await zen()) && (await p.locator('#new-open').isVisible()) && (await p.locator('#pass').isVisible()), 'Esc: the page is back');
-    await p.setViewportSize({ width: 1000, height: 900 }); await play(p, [7]); ok(await zen(), 'zen mode again'); await p.locator('#zen-exit').click(); ok(!(await zen()) && (await side()) === w0, 'the Exit button; the board as it was');
+    await p.keyboard.press('Escape'); ok(!(await zen()) && (await p.locator('#turns').isVisible()) && (await p.locator('#pass').isVisible()) && (await p.locator('#focus-exit').isVisible()), 'Esc: the page is back, as for a game in progress');
+    await p.setViewportSize({ width: 1000, height: 900 }); await sleep(200); const wf = await side(); await play(p, [7]); ok(await zen(), 'zen mode again'); await p.locator('#zen-exit').click(); ok(!(await zen()) && (await side()) === wf, 'the Exit button; the board as it was (a game in progress)');
     await play(p, [8]); ok(await zen(), 'zen mode'); await p.keyboard.press('Escape'); await p.locator('#endbtn').click();
     await until(async () => /Click a group/.test(await p.locator('#sc-body').innerText()), 'the count'); await click(p, 12); await sleep(200);
     ok(!(await zen()) && (await p.locator('#scorebox').isVisible()), 'no zen mode during a count: its clicks mark stones');
@@ -148,9 +169,9 @@ module.exports = {
     ok(!(await zc.isVisible()), 'not on the whole page');
     await play(p, [12]); ok(await p.evaluate(() => document.body.classList.contains('zen')), 'zen mode');
     ok(await zc.isVisible(), 'the clock'); has(await p.locator('#zc-my').innerText(), /^[23]:\d\d$/, 'the time left');
-    has(await p.locator('#zn-my').innerText(), /^You$/, 'named'); has(await p.locator('#zn-op').innerText(), /^mc26$/, 'and the bot named above it, without a clock');
-    ok(!(await p.locator('#zc-op').isVisible()), '(a bot has no clock)');
-    const spans = async (W, H) => { const b = await bx(p, '#board'), o = await bx(p, '#zn-op'), m = await bx(p, '#zc-my'), r = await bx(p, '#zen-rules'), x = await bx(p, '#zen-exit');
+    has(await p.locator('#zn-my').innerText(), /^You$/, 'named'); has(await p.locator('#zn-op').innerText(), /^mc26$/, 'and the bot named above it');
+    has(await p.locator('#zc-op').innerText(), /^[23]:\d\d$/, 'with its clock');
+    const spans = async (W, H) => { const b = await bx(p, '#board'), o = await bx(p, '#zc-op'), m = await bx(p, '#zc-my'), r = await bx(p, '#zen-rules'), x = await bx(p, '#zen-exit');
       return o.x >= b.x + b.width && o.x - (b.x + b.width) < 30 && Math.abs(o.y - b.y) < 12 && Math.abs(m.y + m.height - (b.y + b.height)) < 4 && m.x - (b.x + b.width) < 30 &&
         o.y + o.height <= r.y && m.y >= x.y + x.height && m.x + m.width <= W; };
     ok(await spans(1600, 900), 'right next to the board: the bot level with its top, the user level with its bottom, the buttons between');

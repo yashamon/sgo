@@ -22,7 +22,7 @@
       ended: !!g.ended, reason: g.reason || '', margin: marginOf(g), created: g.created || Date.now(), updated: Date.now() };
     if (g.resumes && g.resumes.length) r.resumes = g.resumes.slice();
     if (g.agreed) r.dead = g.agreed.dead.slice();
-    if (g.clk) { r.tc = g.clk.key; r.cl = Math.round(g.clk.my); }
+    if (g.clk) { r.tc = g.clk.key; r.cl = Math.round(g.clk.my); if (g.clk.op !== null && !g.online) r.co = Math.round(g.clk.op); }
     if (g.reason === 'time' || g.reason === 'resign') r.tl = g.tloser;
     if (g.online) { r.opp = 'online'; r.oppName = (g.agent.name || 'Opponent').slice(0, 60); }
     if (g.cm) r.cm = +g.cm; // the level of the site's rules: 1 checkmate (6.4) and the clause of 2.2, 2 the decoherence (5.5) too, 3 the ending by two double passes (6.3) as well; a record without it is from before
@@ -127,7 +127,7 @@
     var h = historyOf(rec), size = SIZES.indexOf(rec.size) >= 0 ? rec.size : 9, me = rec.userColor === S.W ? S.W : S.B, tl = rec.tl === 1 || rec.tl === 2 ? rec.tl : 0;
     var isPt = function (x) { return Number.isInteger(x) && x >= 0 && x < size * size; };
     var ex = { resumes: Array.isArray(rec.resumes) ? rec.resumes.filter(Number.isInteger) : [], agreed: rec.reason === 'agreed' && Array.isArray(rec.dead) && rec.dead.every(isPt) ? { dead: rec.dead } : null,
-      clock: typeof rec.tc === 'string' ? { key: rec.tc, my: rec.cl } : null, time: rec.reason === 'time' ? tl : 0, resign: rec.reason === 'resign' ? tl : 0, cm: rec.cm === 1 || rec.cm === 2 || rec.cm === 3 ? rec.cm : 0 };
+      clock: typeof rec.tc === 'string' ? { key: rec.tc, my: rec.cl, op: typeof rec.co === 'number' ? rec.co : undefined } : null, time: rec.reason === 'time' ? tl : 0, resign: rec.reason === 'resign' ? tl : 0, cm: rec.cm === 1 || rec.cm === 2 || rec.cm === 3 ? rec.cm : 0 };
     if (mode === 'resume' && !rec.ended && rec.opp !== 'online') { setPrefsFor(rec.rule, size, rec.opp); startGame(rec.rule, rec.opp, me, h, rec.id, size, ex); }
     else openRecord(rec.rule, rec.opp, me, h, h.length, rec.id, size, rec.opp === 'online' ? (rec.oppName || 'Opponent') : null, ex);
     renderGames();

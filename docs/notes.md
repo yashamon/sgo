@@ -312,7 +312,11 @@ either. A donation buys nothing in the game: under the same policy a badge or a 
 
 A new game can have a clock: minutes for the game, plus seconds added after every turn (3+5, 5+5, 10+10, 20+15). Both
 clocks run from the start of a turn until that player's move is played. A player out of time loses. Against a bot
-only the user's clock runs, and it starts after the first turn. A count holds the clocks.
+both clocks run from the second turn; the bot's stops when it has chosen its move (the server's `ready`). At the start
+of each timed turn the page sends the bot's time left (`clock`); the server lets the bot think for a fifteenth of it
+plus 0.8 of the increment, never closer than 1.5 s to the end, and then stops its search early (a net's search ends
+after the round under way, the Monte Carlo agent takes the best candidate so far, `sgo_mc_stop`). A bot can still lose on
+time. A count holds the clocks.
 
 On the website the game server keeps the time (`worker/src/room.js`). It notes when each seal, each reveal, the
 pairing, a resumption and the start of a count reached it, and sends these stamps to both players. Both pages compute

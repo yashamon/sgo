@@ -13,7 +13,7 @@
     if (!sandboxOK(g)) return;
     var k = st.rv === null ? g.records.length : st.rv;
     if (g.clk) clockHold(g.clk);
-    var from = { opp: g.agent.id, sid: g.live && !g.ended ? g.sid : null, clock: g.clk ? { key: g.clk.key, my: Math.round(g.clk.my) } : null, t: k, zen: st.zen,
+    var from = { opp: g.agent.id, sid: g.live && !g.ended ? g.sid : null, clock: g.clk ? { key: g.clk.key, my: Math.round(g.clk.my), op: g.clk.op === null ? null : Math.round(g.clk.op) } : null, t: k, zen: st.zen,
       back: g.sid && savedById(g.sid) ? { sid: g.sid, live: !!(g.live && !g.ended) } : null }; // Back: the game as it was, from the saved games
     startGame(g.rule, g.agent.id, S.B, g.history.slice(0, k), null, g.size, { self: true, from: from, resumes: (g.resumes || []).filter(function (r) { return r <= k; }), cm: g.cm });
     toast('Sandbox: you play both sides. Resume continues the game against ' + from.opp + '.');

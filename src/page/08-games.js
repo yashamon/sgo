@@ -47,8 +47,8 @@
     if (ex && ex.puzzle) { st.game.puzzle = ex.puzzle; st.game.agent = { id: 'White', kind: 'self', elo: null }; } // a puzzle: the user moves alone (08p-puzzles.js)
     if (ex && ex.self) { st.game.self = true; st.game.agent = { id: 'self', kind: 'self', elo: null }; ana.side = 0; if (ex.from) st.game.from = ex.from; } // training: the user plays both colors (from: a game against a bot taken into the sandbox, 08s-sandbox.js)
     resetTurn(); st.rv = null; $('record').hidden = true;
-    var ck = ex && ex.clock, c0 = ck ? newClock(ck.key, false) : null; // the user's clock: it starts when the first turn here is played
-    if (c0 && !st.game.ended) { if (typeof ck.my === 'number' && ck.my > 0) c0.my = ck.my; st.game.clk = c0; }
+    var ck = ex && ex.clock, c0 = ck ? newClock(ck.key, !(ex && ex.self)) : null; // the clocks: they start when the first turn here is played
+    if (c0 && !st.game.ended) { if (typeof ck.my === 'number' && ck.my > 0) c0.my = ck.my; if (ck.op === null) c0.op = null; else if (typeof ck.op === 'number' && ck.op > 0) c0.op = ck.op; st.game.clk = c0; }
     sendNew();
     var g0 = st.game; if (g0.ended && g0.reason === 'pass' && !g0.agreed) { if (g0.self) sandboxPassOn(g0); else { g0.ended = false; enterScoring('pass'); } } // saved during a count (a sandbox: play goes on)
     save(); render();

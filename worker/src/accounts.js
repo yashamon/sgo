@@ -131,7 +131,7 @@ function cleanGame(g, now) {
     margin: int(g.margin, -400, 400) ? g.margin : 0, created: int(g.created, 0, now) ? g.created : now, updated: int(g.updated, 0, now + 60000) ? g.updated : now };
   if (ints(g.resumes, 0, 1000, 100) && g.resumes.length) o.resumes = g.resumes;
   if (ints(g.dead, 0, 360, 361)) o.dead = g.dead;
-  if (typeof g.tc === 'string' && /^\d{1,3}\+\d{1,3}$/.test(g.tc)) { o.tc = g.tc; if (int(g.cl, 0, 1e9)) o.cl = g.cl; }
+  if (typeof g.tc === 'string' && /^\d{1,3}\+\d{1,3}$/.test(g.tc)) { o.tc = g.tc; if (int(g.cl, 0, 1e9)) o.cl = g.cl; if (int(g.co, 0, 1e9)) o.co = g.co; } // (co: a bot's clock)
   if (g.tl === 1 || g.tl === 2) o.tl = g.tl;
   if (typeof g.oppName === 'string') o.oppName = text(g.oppName, 60);
   if (g.cm === 1 || g.cm === 2 || g.cm === 3) o.cm = g.cm; // the level of the site's rules: 1 checkmate (rule 6.4) and the clause of 2.2, 2 the decoherence (5.5) too, 3 the ending by two double passes (6.3) as well

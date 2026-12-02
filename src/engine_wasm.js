@@ -84,11 +84,12 @@ var SGOW = (function () {
         randomMove: function (K, c, rng) { putK(K); putR(rng); var m = X.sgo_random_move(n, c); getR(rng); return m; },
         playout: function (g, place, rng) { putG(g); putR(rng); var m = X.sgo_playout(n, place); getR(rng); return m; },
         ownership: function (g, place, rng, count) { putG(g); putR(rng); X.sgo_ownership(n, place, count); getR(rng); return new Float32Array(f32(P[7], N)); },
-        // the Monte Carlo agent in steps: { total, step(max) -> playouts done, result() (-2: not yet), free() }
+        // the Monte Carlo agent in steps: { total, step(max) -> playouts done, result() (-2: not yet), stop() (the best so
+        // far becomes the result), free() }
         mcRun: function (g, c, budget, place, rng) {
           putG(g); putR(rng); var h = X.sgo_mc_begin(n, c, budget, place); getR(rng);
           return { total: X.sgo_mc_total(h), step: function (max) { putR(rng); var d = X.sgo_mc_step(h, max); getR(rng); return d; },
-            result: function () { return X.sgo_mc_result(h); }, free: function () { X.sgo_mc_free(h); } };
+            result: function () { return X.sgo_mc_result(h); }, stop: function () { X.sgo_mc_stop(h); }, free: function () { X.sgo_mc_free(h); } };
         },
         mcMove: function (g, c, budget, place, rng, progress) {
           var mc = E.mcRun(g, c, budget, place, rng);
@@ -105,9 +106,10 @@ var SGOW = (function () {
     function features(E, g, x, off) { E._putG(g); X.sgo_features(E.size, 0); x.set(f32(P[4], NF * E.N), off); }
     function Search(E, place, rng) { this.E = E; this.place = place; this.rng = rng; }
     // sims simulations from g; evaluate(x, k) -> Promise of { logits, value } for k positions; batch = leaves a round;
-    // alive() false stops (returns null); progress(frac). Returns the visit shares over the moves, the root's mean
-    // value for Black, and the root's statistics (root.legal[i]: a point, or E.N for the pass)
-    Search.prototype.run = async function (g, sims, evaluate, batch, alive, progress) {
+    // alive() false stops (returns null); progress(frac); enough() true ends the search early, with what it has (a
+    // clock). Returns the visit shares over the moves, the root's mean value for Black, and the root's statistics
+    // (root.legal[i]: a point, or E.N for the pass)
+    Search.prototype.run = async function (g, sims, evaluate, batch, alive, progress, enough) {
       var E = this.E, N = E.N, NA = N + 1, F = NF * N, rng = this.rng;
       E._putG(g);
       var h = X.sgo_search_begin(E.size, this.place, sims, batch, this.forceC === undefined ? -1 : this.forceC, this.forceA === undefined ? -1 : this.forceA);
@@ -122,6 +124,7 @@ var SGOW = (function () {
             X.sgo_search_apply(h, k);
           }
           if (progress) progress(X.sgo_search_done(h) / sims);
+          if (enough && X.sgo_search_done(h) > 0 && enough()) break;
         }
         var L = X.sgo_search_result(h), fl = f32(P[7], 2 * NA), d = f64(P[8], 1 + 2 * L), it = i32(P[3], 3 * L);
         return { polB: new Float32Array(fl.subarray(0, NA)), polW: new Float32Array(fl.subarray(NA, 2 * NA)), value: d[0],

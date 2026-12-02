@@ -44,7 +44,10 @@ async function play(p, prefer = [], ms = 60000) {
   catch (e) { throw new Error(e.message + ' (point ' + i + '; the page says: ' + (await msg(p)) + ' / ' + (await p.locator('#ai-text').innerText().catch(() => '')) + ')'); }
   return i;
 }
+// a game in progress keeps the board and the turns: Show all brings back the rest
+async function showAll(p) { if (await p.locator('#focus-exit').isVisible()) await p.locator('#focus-exit').click(); }
 async function newBot(p, o = {}) {
+  await showAll(p);
   await p.locator('#new-open').click(); await p.locator('#vsseg [data-vs="bot"]').click();
   await p.locator('#size-' + (o.size || 9)).click(); await p.locator('#ladder button[data-id="' + (o.bot || 'mc26') + '"]').click();
   await p.locator('#clockseg [data-clock="' + (o.clock || 'none') + '"]').click(); await p.locator('#new').click(); await sleep(300);
@@ -73,4 +76,4 @@ async function record(p) { // the game record as text (through the clipboard, or
 // what the page keeps of an online game's clock: my time and the opponent's, in milliseconds
 const banks = (p) => p.evaluate(() => { try { const r = JSON.parse(localStorage.getItem('sgo-arena-online-v1')); return r && r.clk ? { my: Math.round(r.clk.my), op: Math.round(r.clk.op), server: !!(r.sv && r.sv.t0) } : null; } catch (e) { return null; } });
 const clockOf = async (p, id) => (await p.locator(id).isVisible()) ? { text: await p.locator(id).innerText(), run: /run/.test(await p.locator(id).getAttribute('class')) } : null;
-module.exports = { chromium, ok, has, until, sleep, open, msg, rows, board, click, free, play, newBot, sandbox, pair, turn, record, banks, clockOf };
+module.exports = { chromium, ok, has, until, sleep, open, msg, rows, board, click, free, play, newBot, sandbox, pair, turn, record, banks, clockOf, showAll };

@@ -69,7 +69,7 @@
     st.zen = on; st.zenRules = false; document.body.classList.toggle('zen', on); $('zenbar').hidden = !on; $('zen-rules').setAttribute('aria-pressed', 'false');
     var t = document.querySelector('.table');
     if (on) { fitZen(); window.scrollTo(0, 0); } else ZEN_VARS.forEach(function (v) { t.style.removeProperty(v); });
-    renderFired();
+    renderFired(); renderFocus(); // (out of zen mode a game in progress keeps its own layout)
   }
   function zenRules(on) { if (!st.zen) return; st.zenRules = on === undefined ? !st.zenRules : !!on; $('zen-rules').setAttribute('aria-pressed', String(st.zenRules)); renderFired(); renderCoach(); }
   // a key or a combination as text, as the options hold it: 'Alt+W', 'Ctrl+Shift+F2', 'R'; '' for a modifier alone.
@@ -131,6 +131,7 @@
       e.preventDefault(); sandboxKey();
     });
     $('zen-exit').addEventListener('click', function () { setZen(false); });
+    $('focus-exit').addEventListener('click', function () { st.unfocus = st.game.sid || st.game.id; render(); });
     $('zen-sandbox').addEventListener('click', sandboxFrom); // (the sandbox leaves zen mode; Exit sandbox returns to it)
     $('zen-rules').addEventListener('click', function () { zenRules(); });
     $('zen-ask').addEventListener('click', function () { zenRules(false); askCoach(); }); // (the answer takes the banner's place)

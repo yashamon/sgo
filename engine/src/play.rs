@@ -143,6 +143,13 @@ impl Mc {
         }
         self.done
     }
+    /// Stops early (a clock): the best of the candidates tried so far, the one under way by its playouts so far; with
+    /// none tried, the first of the menu.
+    pub fn stop(&mut self) {
+        if self.finished { return; }
+        if self.r > 0 { let mean = self.tot / self.r as f64; if mean > self.best + 1e-9 { self.best = mean; self.best_mv = self.mv[self.m]; } }
+        self.finished = true; self.result = self.best_mv;
+    }
 }
 
 /// The move from a visit distribution over the points and the pass (the last entry): the most visited (random

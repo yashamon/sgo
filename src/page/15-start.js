@@ -24,7 +24,7 @@
       var cex = { resumes: Array.isArray(c.resumes) ? c.resumes.filter(Number.isInteger) : [], agreed: c.agreed && Array.isArray(c.agreed.dead) && c.agreed.dead.every(isPt) ? { dead: c.agreed.dead } : null,
         clock: c.clock && typeof c.clock.key === 'string' ? c.clock : null, time: c.time === 1 || c.time === 2 ? c.time : 0, resign: c.resign === 1 || c.resign === 2 ? c.resign : 0, self: c.self === 1, cm: c.cm === 1 || c.cm === 2 || c.cm === 3 ? c.cm : 0, // (a game from before checkmate came keeps the old rules)
         from: c.from && typeof c.from.opp === 'string' ? { opp: c.from.opp, sid: typeof c.from.sid === 'string' ? c.from.sid : null, t: Number.isInteger(c.from.t) ? c.from.t : 0,
-          clock: c.from.clock && typeof c.from.clock.key === 'string' ? { key: c.from.clock.key, my: +c.from.clock.my || 0 } : null } : null };
+          clock: c.from.clock && typeof c.from.clock.key === 'string' ? { key: c.from.clock.key, my: +c.from.clock.my || 0, op: typeof c.from.clock.op === 'number' ? c.from.clock.op : undefined } : null } : null };
       if (c.live === false) ok = openRecord(c.rule, c.opp, c.userColor, c.history, c.rv, csid, cs, null, cex);
       else if (!c.ended) { startGame(c.rule, c.opp, c.userColor, c.history, csid, cs, cex); ok = true; if (typeof c.rv === 'number') goto(c.rv); }
     } } catch (e) { ok = false; }

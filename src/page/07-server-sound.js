@@ -22,7 +22,7 @@
   function sendNew() {
     var g = st.game, a = g.agent;
     if (g.self || g.puzzle) { g.loading = null; g.loadErr = null; send({ type: 'stop' }); return; } // a training game or a puzzle: no opponent to ask
-    function go(opp) { send({ type: 'new', id: g.id, rule: g.rule, size: g.size, aiColor: g.aiColor, seed: seed32(), history: g.history, resumes: g.resumes || [], opp: opp, mate: +g.cm || 0 }); }
+    function go(opp) { send({ type: 'new', id: g.id, rule: g.rule, size: g.size, aiColor: g.aiColor, seed: seed32(), history: g.history, resumes: g.resumes || [], opp: opp, mate: +g.cm || 0 }); botClock(g); }
     g.loadErr = null;
     if (a.kind !== 'net') { g.loading = null; go({ kind: 'mc', budget: a.budget }); return; }
     send({ type: 'stop' }); g.loading = 'Loading ' + a.id + '…';
@@ -46,7 +46,9 @@
     var g = st.game; if (!g || !g.live || g.online || m.id !== g.id) return;
     if (m.type === 'thinking') { if (!st.aiReady) { st.aiFrac = m.frac; renderAI(); } }
     else if (m.type === 'error') { g.loadErr = oppName(g) + ' stopped: ' + m.message; render(); }
-    else if (m.type === 'ready') { st.aiReady = true; st.aiFrac = 1; renderAI(); renderMsg(); }
+    else if (m.type === 'ready') { // the bot has chosen its move: its clock stops
+      st.aiReady = true; st.aiFrac = 1; var c = g.clk; if (c && c.op !== null && c.ts && c.held === null && c.theirs === null) c.theirs = Math.max(0, clockTheirs(c));
+      renderAI(); renderMsg(); renderClocks(); }
     else if (m.type === 'turn') {
       var rec = m.rec; rec.after = m.state;
       applyTurn(g, rec);
@@ -83,9 +85,12 @@
     if (rec.captured[1] + rec.captured[2] > 0) knock(noMotion() ? 0.16 : 0.56, 420, 0.22);
   }
   // a turn played (by the game server, or by both players online): log, view, save, show
+  // the bot's time for the turn under way, to the server: it keeps to a share of it (the first turn is not timed)
+  function botClock(g) { var c = g.clk; if (c && !g.online && !g.self && g.live && !g.ended && c.op !== null && c.ts && c.held === null) send({ type: 'clock', id: g.id, left: Math.max(0, clockTheirs(c)), inc: c.inc }); }
   function applyTurn(g, rec) {
     g.history.push([rec.m0, rec.m1]); g.records.push(rec); g.view = rec.after; g.ended = rec.after.ended; g.reason = rec.reason; if (rec.mate) g.mate = rec.mate;
     if (g.clk) { if (g.clk.ts) clockTurn(g.clk); else clockStart(g.clk); if (g.ended && rec.reason !== 'pass') clockHold(g.clk); } // against a bot the first turn is not timed
+    botClock(g);
     if (g.ended && g.live && rec.reason === 'pass') { if (g.self) sandboxPassOn(g); else { g.ended = false; enterScoring('pass'); } } // both passed: the count, not the end (in a sandbox, play goes on)
     else if (!g.ended && g.live && !g.self && !g.watch && rec.m0 < 0 && rec.m1 < 0 && g.cm >= 3) toast('Both passed. If both pass again on the next turn, the count opens.'); // (6.3)
     st.committed = null; st.aiReady = false; st.aiFrac = 0; st.sel = -1; st.askLeft = ASK_MAX; st.coach = null;

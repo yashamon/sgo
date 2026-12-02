@@ -112,6 +112,10 @@ function makeServer(ROOT, post) {
   }
   // me: the game this move is for. A later 'new' makes another game object, even with the same id (the page sends the
   // game again after a count, or when its worker failed): the thinking for the old one stops, and never plays in the new
+  // the clock: a bot's time for a move is a share of what it has left (the page's clock message, at the start of each
+  // timed turn): a fifteenth of it and most of the increment, never closer than 1.5 s to the end
+  function allowance(left, inc) { return Math.max(300, Math.min(left - 1500, left / 15 + 0.8 * inc)); }
+  function overTime(me) { return me.allow != null && Date.now() - me.t0 > me.allow; }
   async function netMove(c, me) {
     var gpu = me.gpu, batch, id = me.id;
     if (gpu) batch = me.sims > 200 ? 16 : 8;
@@ -126,7 +130,7 @@ function makeServer(ROOT, post) {
       var p = gpu ? gpuEval(x, k) : evaluate(x, k);
       if (Date.now() - t0 > 40) { t0 = Date.now(); return p.then(function (v) { return tick().then(function () { return v; }); }); } // let messages in
       return p;
-    }, batch, function () { return cur === me; }, function (f) { post({ type: 'thinking', id: id, frac: f }); }); }
+    }, batch, function () { return cur === me; }, function (f) { post({ type: 'thinking', id: id, frac: f }); }, function () { return overTime(me); }); }
     catch (e) { // the GPU failed: this game goes on with the CPU
       if (!gpu || cur !== me) return null;
       me.gpu = false; post({ type: 'gpufail', id: id, message: String(e && e.message || e) }); return netMove(c, me);
@@ -154,13 +158,14 @@ function makeServer(ROOT, post) {
     try {
       while (mc.result() === -2) {
         var done = mc.step(chunk);
-        if (Date.now() - t0 > 40) { post({ type: 'thinking', id: id, frac: done / mc.total }); await tick(); if (cur !== me) return null; t0 = Date.now(); }
+        if (Date.now() - t0 > 40) { post({ type: 'thinking', id: id, frac: done / mc.total }); await tick(); if (cur !== me) return null; t0 = Date.now(); if (overTime(me)) mc.stop(); }
       }
       return mc.result();
     } finally { mc.free(); }
   }
   async function think() {
     var me = cur, id = me.id, c = me.aiColor;
+    me.t0 = Date.now(); me.allow = null; // (the page's clock message for this turn sets the allowance)
     post({ type: 'thinking', id: id, frac: 0 });
     var m = me.opp.kind === 'net' ? await netMove(c, me) : await mcMove(c, me.opp.budget, me);
     if (cur !== me || m === null) return;
@@ -199,6 +204,8 @@ function makeServer(ROOT, post) {
         var m = msg.move;
         if (m !== -1 && !(m >= 0 && m < SGO.N && cur.g.k[m] === SGO.EMPTY)) return;
         cur.userMove = m; maybeResolve();
+      } else if (msg.type === 'clock') { // the bot's time left at the start of this turn
+        if (cur && msg.id === cur.id && typeof msg.left === 'number' && typeof msg.inc === 'number') cur.allow = allowance(msg.left, msg.inc);
       } else if (msg.type === 'judge') { // the end-game judgment of a position: the ownership of each point
         var E = ROOT.make(msg.size || 9), pl = placeOf(msg.rule, msg.cm), h = E.newGame(), rs2 = msg.resumes || [];
         (msg.history || []).forEach(function (t, u) { E.turn(h, t[0], t[1], pl); if (rs2.indexOf(u + 1) >= 0) { h.ended = false; h.streak = 0; h.passes = 0; } });

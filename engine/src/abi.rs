@@ -202,6 +202,9 @@ pub extern "C" fn sgo_mc_step(h: i32, max: i32) -> i32 {
 #[no_mangle]
 pub extern "C" fn sgo_mc_result(h: i32) -> i32 { CTX.with(|c| match c.borrow().mcs.get(h as usize).and_then(|m| m.as_ref()) { Some((_, m)) if m.finished => m.result, _ => -2 }) }
 
+/// Stops the agent early: its move is then the best so far (`Mc::stop`).
+#[no_mangle]
+pub extern "C" fn sgo_mc_stop(h: i32) { CTX.with(|c| { if let Some(Some((_, m))) = c.borrow_mut().mcs.get_mut(h as usize) { m.stop(); } }) }
 #[no_mangle]
 pub extern "C" fn sgo_mc_free(h: i32) { CTX.with(|c| { if let Some(m) = c.borrow_mut().mcs.get_mut(h as usize) { *m = None; } }) }
 

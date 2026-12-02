@@ -1,5 +1,5 @@
 // Accounts with passkeys and rated games, on the local game server (its accounts live in memory for the run).
-const { ok, has, until, sleep, open, msg, rows, click, turn, play, newBot } = require('./lib.cjs');
+const { ok, has, until, sleep, open, msg, rows, click, turn, play, newBot, showAll } = require('./lib.cjs');
 const acct = (p) => p.locator('#acct-msg').innerText(), who = (p) => p.locator('#acct-who').innerText(), st = (p) => p.locator('#on-status').innerText();
 async function signUp(p, name) {
   await p.locator('#acct-open').click(); await p.locator('#acct-name').fill(name); await p.locator('#acct-create').click();
@@ -49,12 +49,12 @@ module.exports = {
   },
   'saved games: kept with the account on the server, gone from the browser after signing out, back after signing in': async (t) => {
     const p = await open(t, { passkey: true }), list = p.locator('#glist li:not(.empty)'), sub = () => p.locator('#games-sub').innerText();
-    await newBot(p, { size: 5 }); await play(p, [12]); await play(p, [7]);
+    await newBot(p, { size: 5 }); await play(p, [12]); await play(p, [7]); await showAll(p); // (a game in progress: Show all brings back the games and Sign in)
     await until(async () => (await list.count()) === 1, 'the game in the list'); has(await sub(), /this browser only · sign in to keep them/, 'kept here, with the hint');
     ok((await p.locator('#acct-open').innerText()) === 'Sign in', 'the button at the top');
     await signUp(p, 'Oto'); ok((await p.locator('#acct-open').innerText()) === 'Oto', 'the button shows the account');
     await until(async () => /saved to your account/.test(await sub()) && (await list.count()) === 1, 'the game moved to the account (' + (await sub()) + ')');
-    await play(p, [17]); await newBot(p, { size: 5 }); await play(p, [6]);
+    await play(p, [17]); await newBot(p, { size: 5 }); await play(p, [6]); await showAll(p);
     await until(async () => (await list.count()) === 2, 'a second game, saved to the account');
     const kept = await p.evaluate(async () => (await (await fetch('/api/games', { headers: { Authorization: 'Bearer ' + localStorage.getItem('sgo-session') } })).json()).games.map((g) => g.turns).sort().join());
     ok(kept === '1,3', 'the server holds both games, with their turns (' + kept + ')');

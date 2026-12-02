@@ -417,6 +417,18 @@ await test('the pages\' turn (server.js playTurn) plays the site\'s rules of the
     ok(r2.reason === '' && r3.reason === 'pass' && g.ended, 'level 3: two double passes in a row end it: ' + r3.reason);
   }
 });
+await test('a bot with a clock keeps to a share of its time: a Monte Carlo agent far too slow for it stops early, with the best so far', async () => {
+  const SRV = new Function('SGOM', 'ZS', fs.readFileSync(path.join(HERE, '..', 'src', 'server.js'), 'utf8') + '\nreturn { makeServer: makeServer };')(SGOM, ENG.ZS);
+  const got = [], srv = SRV.makeServer(E, (m) => got.push(m)), wait = async (f, ms) => { const t = Date.now(); while (!f() && Date.now() - t < ms) await new Promise((r) => setTimeout(r, 10)); return Date.now() - t; };
+  const t0 = Date.now();
+  srv.handle({ type: 'new', id: 1, rule: 'D', size: 9, aiColor: 2, seed: 7, history: [[40, 41]], resumes: [], opp: { kind: 'mc', budget: 200000 }, mate: 3 });
+  srv.handle({ type: 'clock', id: 1, left: 2000, inc: 0 }); // 2 s left: an allowance of 0.3 s
+  await wait(() => got.some((m) => m.type === 'ready'), 15000);
+  ok(got.some((m) => m.type === 'ready') && Date.now() - t0 < 3000, 'ready within the allowance, not after 1,000,000 playouts: ' + (Date.now() - t0) + ' ms');
+  srv.handle({ type: 'move', id: 1, move: 30 }); await wait(() => got.some((m) => m.type === 'turn'), 5000);
+  const turn = got.find((m) => m.type === 'turn'); ok(turn && turn.rec.m1 >= -1, 'and the turn is played with its move: ' + (turn && turn.rec.m1));
+  srv.handle({ type: 'stop' });
+});
 await test('engine: a call that names no point of the board is refused, and the module goes on answering', async () => {
   const bytes = fs.readFileSync(path.join(HERE, '..', 'worker', 'src', 'engine.wasm'));
   const X = new WebAssembly.Instance(new WebAssembly.Module(bytes), {}).exports, P = [0, 1, 2].map((i) => X.sgo_buf(i));

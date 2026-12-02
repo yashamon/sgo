@@ -65,6 +65,15 @@ fn random_play_and_agents() {
         assert_eq!(sgo_mc_result(hm), mc.result);
         sgo_mc_free(hm);
         assert_eq!(get_rng().state(), r.state());
+        // stopped early (a clock): the best so far, as the Rust agent stopped at the same point gives it
+        put(&g); put_rng(&r);
+        let hm = sgo_mc_begin(n as i32, B as i32, 6, place);
+        let mut mc = Mc::begin(&mut e, &g, B, 6, place, &mut r);
+        sgo_mc_step(hm, 8); mc.step(&mut e, &mut r, 8);
+        sgo_mc_stop(hm); mc.stop();
+        assert!(mc.finished && sgo_mc_result(hm) == mc.result && mc.result >= -1);
+        sgo_mc_free(hm);
+        assert_eq!(get_rng().state(), r.state());
         // a search against a fixed answer of the "net"
         let (sims, batch, na) = (60, 8usize, n * n + 1);
         put(&g); put_rng(&r);
