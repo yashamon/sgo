@@ -29,7 +29,8 @@ one example without rule 4.4 (rule A) to show a stage at work. A record that nam
   `standalone.js` (the link to the game server, identity, offline cache of the nets; the build puts it into the
   site's page, so a page and its script are always of one build), `sw.js` (the service worker), `privacy.html`,
   `_headers`.
-- `engine/`: the engine, in Rust: rules, scoring, random play, the Monte Carlo agents and the search of the nets. See
+- `engine/`: the engine, in Rust: rules, scoring, random play, the Monte Carlo agents, the search of the nets, and
+  checkmate (the count of rule 6.4, the same code the trainer plays by). See
   "The Rust engine".
 - `web/`: the built website, with `web/nets/` (the nets' weights, base64) and `web/icons/`.
 - `worker/src/`: the game server. `room.js` is the room logic; `index.js` runs it in a Cloudflare Durable Object, one
@@ -383,8 +384,12 @@ it is, for the experiments. Its parts: `rules.rs` (the display calculus, one tur
 area scoring), `play.rs` (the playout policy, playouts, the dead-stone estimate, the Monte Carlo agents, run in
 steps), `search.rs` (the 22 feature planes, the symmetries, the search of the nets in rounds: collect leaves, the
 page evaluates them with the net, apply; its own exponential, so that results are the same on every platform),
-`abi.rs` (the functions the page calls) and `rng.rs`. The page's side is `src/engine_wasm.js`: a game is copied into
-the module's memory for a call and back after it.
+`fast.rs` and `mate.rs` (the trainer's fast position, and on it life and the checkmate count: `sgo_mate_check`,
+`E.mateCheck` in the page, run by the page's bots and by the game server's referee), `abi.rs` (the functions the page
+calls) and `rng.rs`. The page's side is `src/engine_wasm.js`: a game is copied into the module's memory for a call and
+back after it. `src/mate.js` (with `life.js` and `stop.js`), the JavaScript count the app ran before, is now only
+the reference of `test/mate.node.cjs`, which checks that the two agree on every position of random games (169,162
+positions and 2,379 checkmates at scale 15, no difference; the engine's count about 2.6 times as fast).
 
 The tests print traces from a fixed random procedure: every state, record and number of 54,840 turns under rules A,
 B and D on sides 3 to 19, of random play, the dead-stone estimate and agent moves, and of 80 searches against a

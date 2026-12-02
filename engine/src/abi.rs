@@ -14,6 +14,8 @@
 //!   9 K2    i8  [361]   territory, out
 //!  10 RNG   u32 [4]     the state of the caller's random stream, in and out
 //!
+//! Checkmate (`sgo_mate_check`): the winner's margin in INT[0], the board after the count in K2.
+//!
 //! The record of a turn in INT: a sequence of events, each starting with its tag:
 //!   1 conflict: i, kind, why (0 rule B, 1 trap, 2 one, 3 q, 4 both, 5 none)
 //!   2 capture: stage, turn, color, condition, count, cells
@@ -24,6 +26,7 @@
 
 use crate::play::{pick, Mc};
 use crate::rng::Rng;
+use crate::fast::{Fast, Pos, SGame};
 use crate::rules::{ConflictWhy, Engine, Ev, Game, WhyNot};
 use crate::search::{features, Search, NF};
 use std::cell::RefCell;
@@ -38,13 +41,15 @@ struct Ctx {
     // the Monte Carlo agents and the searches under way, by handle, each with its board side
     mcs: Vec<Option<(usize, Mc)>>,
     searches: Vec<Option<(usize, Search)>>,
+    // the fast position's scratch of each board side, for checkmate (made at its first use)
+    fasts: Vec<Option<Fast>>,
 }
 
 impl Ctx {
     fn new() -> Ctx {
         Ctx { engines: (0..=19).map(|_| None).collect(), k: vec![0; MAXP], s: vec![0; MAXP], hdr: vec![0; 4], int: vec![0; NINT],
             x: vec![0.0; MAXB * NF * MAXP], logit: vec![0.0; MAXB * 2 * (MAXP + 1)], val: vec![0.0; MAXB], f32s: vec![0.0; 1024], f64s: vec![0.0; 1024],
-            k2: vec![0; MAXP], rng: vec![0; 4], mcs: Vec::new(), searches: Vec::new() }
+            k2: vec![0; MAXP], rng: vec![0; 4], mcs: Vec::new(), searches: Vec::new(), fasts: (0..=19).map(|_| None).collect() }
     }
     fn engine(&mut self, n: usize) -> Engine { let n = n.clamp(1, 19); self.engines[n].take().unwrap_or_else(|| Engine::new(n)) }
     fn game(&self, nn: usize) -> Game { Game { k: self.k[..nn].to_vec(), s: self.s[..nn].to_vec(), next: self.hdr[0], streak: self.hdr[1], ended: self.hdr[2] != 0, passes: self.hdr[3] } }
@@ -99,6 +104,24 @@ pub extern "C" fn sgo_buf(which: i32) -> *mut u8 {
 
 #[no_mangle]
 pub extern "C" fn sgo_cap(n: i32) -> i32 { crate::rules::cap_of(n.clamp(1, 19) as usize) }
+
+/// Checkmate (rule 6.4; `mate.rs`, the count the trainer plays by): is the game in the buffers, under the rules' flags
+/// `place`, a checkmate? 0: no; else the color whose count wins (1 Black, checked first; 2 White), with its margin in
+/// INT[0] and the board after its count in K2. The game is not changed.
+#[no_mangle]
+pub extern "C" fn sgo_mate_check(n: i32, place: i32) -> i32 {
+    with(n, |c, e| {
+        let (nn, side) = (e.nn, e.n);
+        let mut f = c.fasts[side].take().unwrap_or_else(|| Fast::new(side, place, false)); f.place = place;
+        let g = SGame { p: Pos::from_display(&f.g, &c.k[..nn], &c.s[..nn]), next: c.hdr[0], prev_hash: !0u64, ended: c.hdr[2] != 0, ko_b: -1, ko_w: -1, passes: c.hdr[3] };
+        let by = match f.mate_check(crate::rules::cap_of(side), &g) {
+            Some((by, r)) => { c.int[0] = r.margin; c.k2[..nn].copy_from_slice(&r.k[..nn]); by as i32 }
+            None => 0,
+        };
+        c.fasts[side] = Some(f);
+        by
+    })
+}
 
 /// One turn of the game in the buffers (-1: a pass). Returns the length of the record in INT (0 without `want_log`),
 /// or -2, with nothing played, if a move is no point of the board. A record too long for INT (only a board full of

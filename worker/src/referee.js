@@ -20,7 +20,6 @@
 //     other move), and once both moves are sealed each player has REVEAL_MS to reveal its own (a page does so at
 //     once): the one who holds its move back, or left, loses on time.
 // The referee's board has the host as Black. A side is 0 (the host) or 1 (the guest).
-import SGOM from './mate_gen.js'; // the checkmate count (src/mate.js), made by tools/build.py
 export const LATE = 1000, ABORT_MS = 20000, AWAY_MS = 120000, REVEAL_MS = 120000, KEEP_MS = 3600000, PLACE = 20; // KEEP_MS: how long the room keeps a finished game; PLACE: the engine's number of the paper's rules
 const HEX32 = /^[0-9a-f]{32}$/, MV = /^([0-9a-z]{2}|--)$/, SALT = /^[0-9a-f]{16}$/, TC = /^(\d{1,3})\+(\d{1,3})$/;
 const dec = (s) => (s === '--' ? -1 : parseInt(s, 36));
@@ -123,7 +122,7 @@ export async function step(ref, i, p, now, E) {
         if (ev.some((e) => e.e === 'end' && e.why === 'pass')) { ref.passed = true; ref.count = { t: now, sc: [null, null] }; } // both passed (twice in a row, at level 3): the count opens
         else { const mg = E.margin(g.k); return finish(ref, mg > 0 ? 0 : mg < 0 ? 1 : -1, 'rules', mg, now); }
       } else if (ref.cm) {
-        const r = SGOM.check(E, g, placeOf(ref)); // checkmate: the board of the host is Black's
+        const r = E.mateCheck(g, placeOf(ref)); // checkmate (the engine's count, engine/src/mate.rs): the board of the host is Black's
         if (r) { const mg = r.by === 1 ? r.m : -r.m; return finish(ref, r.by === 1 ? 0 : 1, 'mate', mg, now); }
       }
     }

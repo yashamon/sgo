@@ -24,7 +24,7 @@ function playTurn(SGO, g, m0, m1, place, mate) {
   var end = fired.filter(function (e) { return e.e === 'end'; })[0]; // why the engine ended the game: pass, still, full, cap
   var reason = !g.ended ? '' : end ? end.why : (m0 < 0 && m1 < 0 ? 'pass' : (g.streak >= 2 ? 'still' : (full ? 'full' : 'cap'))), cm = null;
   if (mate && !g.ended) {
-    var r = SGOM.check(SGO, g, place);
+    var r = SGO.mateCheck(g, place); // (the engine's count: engine/src/mate.rs)
     if (r) {
       var dead = []; for (var p = 0; p < SGO.N; p++) if ((g.k[p] === SGO.B || g.k[p] === SGO.W) && r.k[p] !== g.k[p]) dead.push(p);
       cm = { by: r.by, margin: r.by === SGO.B ? r.m : -r.m, dead: dead, k: Array.from(r.k) }; g.ended = true; reason = 'mate';

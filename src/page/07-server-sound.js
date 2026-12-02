@@ -6,7 +6,7 @@
   }
   function connect() {
     try {
-      var w = scriptWorker(['sgo-engine', 'sgo-znet', 'sgo-life', 'sgo-server'], ENGINE_TAIL + 'var server = null;\nonmessage = function (e) { var m = e.data; if (m.type === "engine") { engine(m.bytes); server = makeServer(SGO, function (x) { postMessage(x); }); } else server.handle(m); };\n');
+      var w = scriptWorker(['sgo-engine', 'sgo-znet', 'sgo-server'], ENGINE_TAIL + 'var server = null;\nonmessage = function (e) { var m = e.data; if (m.type === "engine") { engine(m.bytes); server = makeServer(SGO, function (x) { postMessage(x); }); } else server.handle(m); };\n');
       w.onmessage = function (e) { onServer(e.data); };
       w.onerror = function (e) {
         if (e && e.preventDefault) e.preventDefault();

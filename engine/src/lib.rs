@@ -1,16 +1,14 @@
 //! The SGo engine of the app: the rules (`rules`), random play and the Monte Carlo agents (`play`), the search of the
-//! self-play nets (`search`), and the interface the page calls through WebAssembly (`abi`). No dependencies.
+//! self-play nets (`search`), life and checkmate (`mate`, on the fast position `fast`), and the interface the page
+//! calls through WebAssembly (`abi`). No dependencies.
 
 // the code keeps the shape of the engine it was ported from, line by line, so that the two can be compared
 #![allow(clippy::needless_range_loop, clippy::suspicious_else_formatting, clippy::should_implement_trait, clippy::unnecessary_unwrap, clippy::manual_rotate, clippy::excessive_precision, clippy::neg_cmp_op_on_partial_ord, clippy::possible_missing_else)]
 
 pub mod abi;
-#[cfg(feature = "trainer")]
 pub mod fast;
 pub mod play;
-#[cfg(feature = "trainer")]
 pub mod mate;
-#[cfg(feature = "trainer")]
 pub mod mt;
 pub mod rng;
 pub mod rules;

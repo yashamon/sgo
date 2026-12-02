@@ -9,7 +9,6 @@ import { glicko2, makeAccounts, b64u, RATING, LIVE, PER_IP } from '../worker/src
 import { newRef, step, tick, deadline, present, LATE, ABORT_MS, AWAY_MS, REVEAL_MS, KEEP_MS } from '../worker/src/referee.js';
 import { newAttachment, admits, opened, handle, closed, alarmed, liveOf, LIMITS } from '../worker/src/room.js';
 import SGOW from '../worker/src/engine_gen.js';
-import SGOM from '../worker/src/mate_gen.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ENG = SGOW.createSync(fs.readFileSync(path.join(HERE, '..', 'worker', 'src', 'engine.wasm'))), E = ENG.SGO;
@@ -398,7 +397,7 @@ await test('accounts: the list of games in progress holds no more than LIVE.max;
 
 // ---------- the engine's module, called as a page with a mistake in it would call it ----------
 await test('the pages\' turn (server.js playTurn) plays the site\'s rules of the game\'s level: the decoherence (5.5) from level 2, the ending by two double passes (6.3) at level 3', async () => {
-  const SRV = new Function('SGOM', fs.readFileSync(path.join(HERE, '..', 'src', 'server.js'), 'utf8') + '\nreturn { playTurn: playTurn, placeOf: placeOf };')(SGOM); // (the page has mate.js beside it)
+  const SRV = new Function(fs.readFileSync(path.join(HERE, '..', 'src', 'server.js'), 'utf8') + '\nreturn { playTurn: playTurn, placeOf: placeOf };')();
   const S5 = E.make(5), at = (s) => (s === 'pass' ? -1 : (+s.slice(1) - 1) * 5 + 'ABCDE'.indexOf(s[0])), C3 = at('C3');
   const turns = [['C3', 'C3'], ['B3', 'E5'], ['D3', 'A5'], ['C2', 'E1'], ['C4', 'pass']]; // (the example of 5.5)
   for (const cm of [1, 2, 3]) {
@@ -418,7 +417,7 @@ await test('the pages\' turn (server.js playTurn) plays the site\'s rules of the
   }
 });
 await test('a bot with a clock keeps to a share of its time: a Monte Carlo agent far too slow for it stops early, with the best so far', async () => {
-  const SRV = new Function('SGOM', 'ZS', fs.readFileSync(path.join(HERE, '..', 'src', 'server.js'), 'utf8') + '\nreturn { makeServer: makeServer };')(SGOM, ENG.ZS);
+  const SRV = new Function('ZS', fs.readFileSync(path.join(HERE, '..', 'src', 'server.js'), 'utf8') + '\nreturn { makeServer: makeServer };')(ENG.ZS);
   const got = [], srv = SRV.makeServer(E, (m) => got.push(m)), wait = async (f, ms) => { const t = Date.now(); while (!f() && Date.now() - t < ms) await new Promise((r) => setTimeout(r, 10)); return Date.now() - t; };
   const t0 = Date.now();
   srv.handle({ type: 'new', id: 1, rule: 'D', size: 9, aiColor: 2, seed: 7, history: [[40, 41]], resumes: [], opp: { kind: 'mc', budget: 200000 }, mate: 3 });

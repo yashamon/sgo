@@ -78,6 +78,9 @@ var SGOW = (function () {
         conflictWhy: function (K, i, place) { pt(i); putK(K); var r = X.sgo_conflict_why(n, i, place); return { k: r & 255, w: WHY[r >> 8] }; },
         stoneTrappedAny: function (K, z, attacker) { pt(z); putK(K); return !!X.sgo_stone_trapped_any(n, z, attacker); },
         margin: function (K) { putK(K); return X.sgo_margin(n); },
+        // checkmate (rule 6.4; engine/src/mate.rs): null, or { by: the color whose count wins (Black checked first), m: its
+        // margin, k: the board after its count }
+        mateCheck: function (g, place) { putG(g); var by = X.sgo_mate_check(n, place); return by ? { by: by, m: i32(P[3], 1)[0], k: new Int8Array(i8(P[9], N)) } : null; },
         territory: function (K) { putK(K); X.sgo_territory(n); return new Int8Array(i8(P[9], N)); },
         legalPolicy: function (K, c, i) { pt(i); putK(K); return !!X.sgo_legal_policy(n, c, i); },
         policyMoves: function (K, c) { putK(K); var cnt = X.sgo_policy_moves(n, c); return Array.from(i32(P[3], cnt)); },

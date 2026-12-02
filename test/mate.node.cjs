@@ -1,4 +1,7 @@
-// Checkmate (src/mate.js):   node test/mate.node.cjs [scale]
+// Checkmate:   node test/mate.node.cjs [scale]
+// The app's count is the engine's (engine/src/mate.rs, E.mateCheck: the page's bots, the game server's referee and the
+// trainer all run it). src/mate.js (with life.js and stop.js), the JavaScript count it replaced, stays as the reference
+// of these tests: 4. checks that the two agree on every position of random games.
 // 1. Hand positions: the stop examples, a seki on the edge, a seki inside the attacker's area, a room the defender
 //    lives in, a room too small for him.
 // 2. Random positions (with and without q-stones): both players never checkmate at once; the attacker keeps every
@@ -112,5 +115,26 @@ function small(n, games, pb, pw) {
   console.log('small ' + n + 'x' + n + ': ' + closed + ' closed regions, in none of which White lives moving alone (by search); ' + open + ' open ones, ' + liveOpen + ' of which he lives in moving alone' + (big ? ' (' + big + ' searches too large)' : ''));
 }
 small(5, 600 * Q, 0.55, 0.12); small(6, 300 * Q, 0.6, 0.1);
+// 4. The engine's count (Rust) against this reference, after every turn of random games (with passes, and same-point
+//    clashes for q-stones), under the rules' flags of the game's levels 1 to 3: the same winner, margin and board.
+{
+  let checks = 0, mates = 0, diffs = 0;
+  for (const n of [5, 7, 9, 11, 13]) for (const place of [4 | 16 | 32, 4 | 16 | 32 | 64, 4 | 16 | 32 | 64 | 128]) {
+    const E = ENG.SGO.make(n), rng = new E.Rng(n * 1000 + place);
+    for (let gi = 0; gi < 20 * Q; gi++) {
+      const g = { k: new Int8Array(E.N), s: new Int16Array(E.N), next: 1, streak: 0, ended: false, passes: 0 }, pr = (gi % 3) * 0.15;
+      while (!g.ended) {
+        const m0 = rng.unit() < pr ? -1 : E.randomMove(g.k, 1, rng), m1 = rng.unit() < pr ? -1 : (rng.unit() < 0.08 && m0 >= 0 ? m0 : E.randomMove(g.k, 2, rng));
+        E.turn(g, m0, m1, place); if (g.ended) break;
+        const a = SGOM.check(E, g, place), b = E.mateCheck(g, place); checks++;
+        const same = (!a && !b) || (a && b && a.by === b.by && a.m === b.m && Array.from(a.k).join() === Array.from(b.k).join());
+        if (!same && ++diffs <= 5) ok(false, n + 'x' + n + ' place ' + place + ' turn ' + g.next + ': the engine ' + JSON.stringify(b && [b.by, b.m]) + ', the reference ' + JSON.stringify(a && [a.by, a.m]) + ' on ' + Array.from(g.k).join(''));
+        if (a) { mates++; break; }
+      }
+    }
+  }
+  ok(diffs === 0, diffs + ' positions where the engine and the reference differ');
+  console.log('the engine\'s count against the reference: ' + checks + ' positions, ' + mates + ' checkmates, ' + diffs + ' differences');
+}
 console.log(failed ? failed + ' FAILED' : 'all passed');
 process.exit(failed ? 1 : 0);
