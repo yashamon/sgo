@@ -15,9 +15,11 @@ pub const NF: usize = 22;
 /// The features of a position, into x (NF planes of n*n values): 0 B, 1 W, 2 q, 3 empty, 4-6 B/W/q placed on turn
 /// t-1, 7-9 t-2, 10-12 t-3 (t = g.next), 13/14 B/W chains with no liberty, 15/16 with one, 17/18 with two, 19 q chains
 /// with at most one, 20 ones, 21 t / cap.
-pub fn features(e: &Engine, g: &Game, x: &mut [f32]) {
-    let n = e.nn;
-    let (k, s, t) = (&g.k, &g.s, g.next);
+pub fn features(e: &Engine, g: &Game, x: &mut [f32]) { features_of(e.nn, |p| e.nbrs(p), &g.k, &g.s, g.next, e.cap, x) }
+
+/// The same on a bare display: n points whose neighbours `nbrs` gives, kinds k, stamps s, the next turn t, the turn cap.
+/// The one definition of the planes: the search of the app and the self-play trainer (engine/trainer) both call it.
+pub fn features_of<'a>(n: usize, nbrs: impl Fn(usize) -> &'a [i16], k: &[i8], s: &[i16], t: i32, cap: i32, x: &mut [f32]) {
     let mut cid = vec![-1i32; n];
     let mut lib = vec![0i32; n];
     let mut st: Vec<usize> = Vec::with_capacity(n);
@@ -25,14 +27,14 @@ pub fn features(e: &Engine, g: &Game, x: &mut [f32]) {
         if k[p] == 0 || cid[p] >= 0 { continue; }
         st.clear(); st.push(p); cid[p] = p as i32;
         while let Some(u) = st.pop() {
-            for &q in e.nbrs(u) { let q = q as usize; if k[q] == k[p] && cid[q] < 0 { cid[q] = p as i32; st.push(q); } }
+            for &q in nbrs(u) { let q = q as usize; if k[q] == k[p] && cid[q] < 0 { cid[q] = p as i32; st.push(q); } }
         }
     }
     for pt in 0..n {
         if k[pt] != 0 { continue; }
         let mut seen = [-1i32; 4];
         let mut ns = 0;
-        for &q in e.nbrs(pt) {
+        for &q in nbrs(pt) {
             let q = q as usize;
             if k[q] == 0 { continue; }
             let r = cid[q];
@@ -40,7 +42,7 @@ pub fn features(e: &Engine, g: &Game, x: &mut [f32]) {
         }
     }
     for v in x[..NF * n].iter_mut() { *v = 0.0; }
-    let tf = (t as f64 / e.cap as f64) as f32;
+    let tf = (t as f64 / cap as f64) as f32;
     for p in 0..n {
         let kind = k[p];
         if kind == 0 { x[3 * n + p] = 1.0; }

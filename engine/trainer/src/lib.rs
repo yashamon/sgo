@@ -62,7 +62,7 @@ fn lib_counts(geo: &Geo, p: &Pos, lib: &mut Vec<i32>) {
 }
 /// 0 black, 1 white, 2 q, 3 empty, 4-6 b/w/q placed last turn, 7-9 two turns ago, 10-12 three turns ago, 13/14 b/w
 /// chains with no liberty, 15/16 with one, 17/18 with two, 19 q chains with at most one, 20 ones, 21 turn / cap.
-/// Feature set 0: the 8 planes of the first nets (g1..g35).
+/// Feature set 0: the 8 planes of the first nets (g1..g35). Set 1 is the app's (sgo_engine::search::features_of).
 fn features(c: &Cfg, geo: &Geo, g: &SGame, fs: i32, x: &mut [f32]) {
     let n = geo.nn; let t = g.next; let (k, s) = (&g.p.k, &g.p.s);
     x[..nplanes(fs) * n].fill(0.0);
@@ -75,21 +75,8 @@ fn features(c: &Cfg, geo: &Geo, g: &SGame, fs: i32, x: &mut [f32]) {
         }
         return;
     }
-    let mut lib = Vec::new(); lib_counts(geo, &g.p, &mut lib);
-    let tf = t as f32 / c.cap as f32;
-    for p in 0..n {
-        let (kp, st) = (k[p], s[p] as i32);
-        if kp == EMPTY { x[3 * n + p] = 1.0; }
-        else {
-            let ki = if kp == B { 0 } else if kp == W { 1 } else { 2 };
-            x[ki * n + p] = 1.0;
-            for ago in 1..=3i32 { if st == t - ago { x[(4 + 3 * (ago as usize - 1) + ki) * n + p] = 1.0; } }
-            let l = lib[g.p.cid[p] as usize];
-            if ki < 2 { if l == 0 { x[(13 + ki) * n + p] = 1.0; } else if l == 1 { x[(15 + ki) * n + p] = 1.0; } else if l == 2 { x[(17 + ki) * n + p] = 1.0; } }
-            else if l <= 1 { x[19 * n + p] = 1.0; }
-        }
-        x[20 * n + p] = 1.0; x[21 * n + p] = tf;
-    }
+    // the planes of the app's search, the one definition (sgo_engine::search::features_of)
+    sgo_engine::search::features_of(n, |p| geo.nbrs(p), &k[..n], &s[..n], t, c.cap, &mut x[..FS1_C * n]);
 }
 /// The final owner: +1 a black stone or an empty region touching black only, -1 likewise white, 0 otherwise.
 fn ownership(geo: &Geo, k: &[i8], own: &mut [f32]) {
@@ -762,3 +749,4 @@ pub unsafe extern "C" fn sz_test_game(moves: *const i32, nturns: i32, out: *mut 
     }
     0
 }
+
