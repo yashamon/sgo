@@ -23,12 +23,13 @@
   // bring it back too (renderPanels). It begins only in a game the user started or resumed (New game, a game in
   // progress that came back, Resume, Play from here, a game online): a fresh game the page puts up by itself
   // (g.auto) keeps the whole page. ----------
-  var ZEN_VARS = ['--bw', '--zen-pad', '--zb-top', '--zb-right', '--zc-top', '--zc-left', '--zx-top', '--zx-bottom', '--zx-max', '--zx-w'];
+  var ZEN_VARS = ['--bw', '--zen-pad', '--zb-top', '--zb-right', '--zc-top', '--zc-left', '--zc-h', '--zx-top', '--zx-bottom', '--zx-max', '--zx-w'];
   function fitZen() {
     if (!st.zen) return;
     var t = document.querySelector('.table'), bar = $('zenbar'), zc = $('zenclock'), cs = getComputedStyle(document.body), iw = window.innerWidth, ih = window.innerHeight;
     var W = iw - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), H = ih - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 2;
-    var cw = zc.hidden ? 0 : zc.offsetWidth, ch = zc.hidden ? 0 : zc.offsetHeight; // the clocks of a timed game (0: no clock)
+    zc.classList.remove('span'); t.style.removeProperty('--zc-h'); // (measured stacked: the opponent's above the user's)
+    var cw = zc.hidden ? 0 : zc.offsetWidth, ch = zc.hidden ? 0 : zc.offsetHeight, span = false; // the clocks of a timed game (0: no clock)
     // the buttons: a column at mid height beside the board where the window is wide enough for both, else a row
     // under the board (the corners of a window are where other programs draw their own overlays). Beside it the
     // board stays in the middle when the buttons fit at its right, else it moves left by what they need (--zen-pad).
@@ -42,15 +43,21 @@
     t.style.setProperty('--bw', bw + 'px'); t.style.setProperty('--zen-pad', (side ? Math.max(0, Math.ceil(W - 2 * (iw - bs - bw / 2 - pl))) : 0) + 'px');
     var br = $('board').getBoundingClientRect(), top, ctop, cleft;
     if (!side) { ctop = br.bottom + 6; cleft = br.left; top = one ? ctop + Math.max(0, (ch - bh) / 2) : ctop + ch + 6; }
-    // beside the board the clocks stand right next to it, at mid height, where there is room between the board and
-    // the buttons; else above the buttons, in their column
-    else if (!cw || br.right + 12 + cw + 12 <= iw - 10 - bv) { top = (ih - bh) / 2; ctop = (ih - ch) / 2; cleft = br.right + 12; }
+    // beside the board the clocks stand right next to it: the opponent's level with the top of the board, the user's
+    // with its bottom, the buttons between them at mid height. Where the board is too short for that, both at mid
+    // height between the board and the buttons; where there is no room there either, above the buttons, in their column
+    else if (!cw || (br.right + 12 + cw + 10 <= iw && br.top + zc.querySelector('.zrow.op').offsetHeight + 8 <= (ih - bh) / 2 &&
+        br.bottom - zc.querySelector('.zrow.my').offsetHeight - 8 >= (ih + bh) / 2)) { top = (ih - bh) / 2; ctop = br.top; cleft = br.right + 12; span = !!cw; }
+    else if (br.right + 12 + cw + 12 <= iw - 10 - bv) { top = (ih - bh) / 2; ctop = (ih - ch) / 2; cleft = br.right + 12; }
     else { ctop = (ih - ch - 10 - bh) / 2; top = ctop + ch + 10; cleft = iw - 10 - Math.max(bv, cw); }
     top = Math.round(top);
     t.style.setProperty('--zb-top', top + 'px'); t.style.setProperty('--zb-right', (side ? 10 : Math.max(10, Math.round(iw - br.right))) + 'px');
     t.style.setProperty('--zc-top', Math.round(ctop) + 'px'); t.style.setProperty('--zc-left', Math.round(cleft) + 'px');
-    // the banner and the coach's answer: under the buttons where there is room, else above them
-    var below = ih - top - bh - 18, above = top - 18, under = below >= 160 || below >= above;
+    if (span) { t.style.setProperty('--zc-h', Math.round(br.height) + 'px'); zc.classList.add('span'); }
+    // the banner and the coach's answer: under the buttons where there is room, else above them; clear of the clocks
+    // that stand level with the top and the bottom of the board
+    var lo = span ? br.bottom - zc.querySelector('.zrow.my').offsetHeight - 8 : ih, hi = span ? br.top + zc.querySelector('.zrow.op').offsetHeight + 8 : 0;
+    var below = lo - top - bh - 18, above = top - 18 - hi, under = below >= 160 || below >= above;
     t.style.setProperty('--zx-top', under ? (top + bh + 8) + 'px' : 'auto'); t.style.setProperty('--zx-bottom', under ? 'auto' : (ih - top + 8) + 'px');
     t.style.setProperty('--zx-max', Math.max(80, under ? below : above) + 'px');
     // beside the board they keep off it where the room at its right is enough to read in (else they lie over its edge)

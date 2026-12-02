@@ -56,11 +56,14 @@
     var a = c ? clockMine(c) : null, am = c && c.mine !== null, b = c ? clockTheirs(c) : null, bm = c && c.theirs !== null;
     put(mine, a, am, 'clk'); put(theirs, b, bm, 'clk');
     // zen mode's own clocks, large, beside the board (fitZen places them): the opponent's above the user's, each with
-    // a dot of its color when there are two
-    var zc = $('zenclock'), zm = $('zc-my'), zo = $('zc-op'), kb = g.userColor === S.B;
-    var shape = function () { return zc.hidden + '|' + zc.className + '|' + zm.textContent.length + '|' + zo.textContent.length; }, was = shape(); // (a longer figure is a wider clock)
-    put(zm, a, am, 'zc' + (g.watch ? '' : ' you') + (kb ? ' kb' : ' kw')); put(zo, b, bm, 'zc' + (kb ? ' kw' : ' kb'));
-    zc.hidden = zm.hidden && zo.hidden; zc.className = 'zenclock' + (!zm.hidden && !zo.hidden ? ' two' : '');
+    // its player's name and color at its right. A bot has no clock: its name stands alone
+    var zc = $('zenclock'), zm = $('zc-my'), zo = $('zc-op'), nm = $('zn-my'), no = $('zn-op'), kb = g.userColor === S.B, w = g.watch;
+    var shape = function () { return zc.hidden + '|' + zc.className + '|' + zm.textContent.length + '|' + zo.textContent.length + '|' + nm.textContent + '|' + no.textContent; }, was = shape(); // (a longer figure is a wider clock)
+    put(zm, a, am, 'zc' + (w ? '' : ' you')); put(zo, b, bm, 'zc');
+    var sn = w && w.short || ['Black', 'White'], my = w ? sn[kb ? 0 : 1] : 'You', op = w ? sn[kb ? 1 : 0] : g.self ? 'You' : oppName(g);
+    if (nm.textContent !== my) nm.textContent = my; if (no.textContent !== op) no.textContent = op;
+    nm.className = 'zn ' + (kb ? 'kb' : 'kw'); no.className = 'zn ' + (kb ? 'kw' : 'kb');
+    zc.hidden = zm.hidden && zo.hidden; zc.className = 'zenclock' + (zc.className.indexOf(' span') >= 0 ? ' span' : '');
     if (st.zen && was !== shape()) fitZen();
   }
   // a game lost on time ('time') or given up ('resign'): g.tloser is the losing color. Online the loss or the claim
