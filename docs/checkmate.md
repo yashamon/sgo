@@ -102,17 +102,43 @@ Both players are never checkmated at once.
 The test is deterministic: a fixed computation on the board, with no playouts, no chance and no judgement. The same
 board always gives the same answer.
 
-It is stricter than the idea. It can miss a checkmate, but it is built never to call a false one. This is proved for
-a board of any size, q-stones included, and the proof is checked by computer, in Lean.
+It is stricter than the idea. It can miss a checkmate, but it is built never to call a false one. This is verified in
+Lean, for a board of any size, q-stones included. The theorems are listed below.
 
 **The theorem.** Let the defender play alone for as long as he likes. Every stone of his that the attacker, playing
 alone, could then never capture lies in a zone that the count gives him. So the count takes from the defender nothing
 that he could keep.
 
-**The areas.** Lean checks these too. When the defender stops, his stones that the attacker could capture come off.
-Then his area is at most the count's, and the attacker's at least the count's. So a checkmate takes no win that he
-could still secure.
+**The areas.** When the defender stops, his stones that the attacker could capture come off. Then his area is at most
+the count's, and the attacker's at least the count's. So a checkmate takes no win that he could still secure.
 
 **Safe and alive.** A stone can be safe without being alive only where a q-stone, or a group without a liberty,
 blocks a capture. The count gives every zone holding one of these to the defender (step 3). In the other zones play
-is plain Go, sealed off by the attacker's alive stones. There safe and alive are the same; Lean checks this too.
+is plain Go, sealed off by the attacker's alive stones. There safe and alive are the same.
+
+## In Lean
+
+The proofs are part of sgolean, the Lean 4 formalization of SGo
+([its page](https://yashamon.github.io/web2/papers/sgoleanformalization/)). They use only Lean's standard axioms
+(`propext`, `Classical.choice`, `Quot.sound`); `Audit.lean` prints them for every theorem below. In the files, White
+is the attacker and Black the defender.
+
+| What | Theorem | File |
+|---|---|---|
+| An alive set survives the other player moving alone | `SgoLife.alive_white_run` | `SgoLife.lean` |
+| The same, with decoherence (rule 5.5) | `SgoDeco.alive_white_run_app` | `SgoDeco.lean` |
+| Safe is alive, in a legal position without q-stones | `SgoSolo.safe_iff_alive` | `SgoSolo.lean` |
+| Safe is alive, in a clean zone sealed by the attacker's alive stones | `SgoSafeZ.zsafe_alive`, `SgoDeco.zsafe_alive_app` | `SgoSafeZ.lean`, `SgoDeco.lean` |
+| **The theorem**: a stone the defender could keep lies in an open zone | `SgoDeco.noRobZ_app`, on `SgoMateZ.noRobZ` and `SgoMate.noRobQ_run` | `SgoDeco.lean`, `SgoMateZ.lean`, `SgoMateQ.lean` |
+| **The areas**: the count bounds both areas; a checkmate takes no win the defender could secure | `SgoScore.score_app`, `SgoScore.mate_safe` | `SgoScore.lean` |
+| The game's turn, runnable: the suicide clause and decoherence | `SgoSite.resolveTurnSite`, `SgoSite.siteBlackRun_eq`, `SgoSite.siteWhiteRun_eq` | `SgoSite.lean` |
+| The largest alive set, computed as the engine computes it | `SgoAliveG.aliveG_max`, `SgoAliveG.aliveG_alive` | `SgoAliveG.lean` |
+
+What Lean does not cover:
+
+- **The engine's code.** It is tested against Lean, not proved equal to it. `TestSite.lean` replays 748 games of the
+  engine with `SgoSite.resolveTurnSite`. `TestAlive.lean` checks the engine's alive sets against `SgoAliveG.aliveG` on
+  222 positions. Both are checked by `native_decide`.
+- **The search for open zones** (step 3). It is tested, not proved.
+- **An attacker with no alive stone.** `SgoScore.mate_safe` assumes one. Without it the one zone is the whole board,
+  which has more than twelve inner points on the game's boards (5×5 and up), so the count calls it open.
