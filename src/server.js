@@ -148,8 +148,9 @@ function makeServer(ROOT, post) {
       if (tot === 0) return -1;
       for (var a3 = 0; a3 < SGO.NA; a3++) pol[a3] /= tot;
     }
-    // on a display seen before in this game the move is sampled from the visits instead of the most visited one
-    var key = keyOf(cur.g), rep = cur.seen.has(key); cur.seen.add(key);
+    // on a display seen before in this game the move is sampled from the visits instead of the most visited one (two
+    // bots: each its own record, the color in the key)
+    var key = (cur.bots ? c + '|' : '') + keyOf(cur.g), rep = cur.seen.has(key); cur.seen.add(key);
     var m = SGO.pick(pol, rep, cur.rng);
     return m === SGO.PASS ? -1 : m;
   }
@@ -165,10 +166,30 @@ function makeServer(ROOT, post) {
       return mc.result();
     } finally { mc.free(); }
   }
+  // two bots playing each other (the sandbox's Bots play, cur.bots: Black's and White's): a turn at a time, the next
+  // when the page asks for it ('next'), once it has shown this one. Each bot is a net or the Monte Carlo agent
+  async function botMove(me, c, opp) {
+    if (opp.kind !== 'net') return mcMove(c, opp.budget, me);
+    me.netName = opp.name; me.netBytes = opp.bytes; me.gpu = !!opp.gpu; me.sims = opp.sims || SIMS0;
+    var m = await netMove(c, me);
+    opp.gpu = me.gpu; opp.sims = me.sims; // (the GPU failed: this bot goes on with the CPU)
+    return m;
+  }
+  async function botsTurn(me) {
+    me.busy = true;
+    try {
+      var mb = await botMove(me, SGO.B, me.bots[0]); if (cur !== me || mb === null) return;
+      var mw = await botMove(me, SGO.W, me.bots[1]); if (cur !== me || mw === null) return;
+      var rec = playTurn(SGO, me.g, mb, mw, me.place, me.mate); me.history.push([mb, mw]);
+      post({ type: 'turn', id: me.id, rec: rec, state: view(me.g) });
+      if (me.g.ended) netsIdle();
+    } finally { me.busy = false; }
+  }
   async function think() {
     var me = cur, id = me.id, c = me.aiColor;
     me.t0 = Date.now(); me.allow = null; // (the page's clock message for this turn sets the allowance)
     post({ type: 'thinking', id: id, frac: 0 });
+    if (me.bots) { await botsTurn(me); return; }
     var m = me.opp.kind === 'net' ? await netMove(c, me) : await mcMove(c, me.opp.budget, me);
     if (cur !== me || m === null) return;
     cur.aiMove = m; post({ type: 'ready', id: id });
@@ -191,21 +212,25 @@ function makeServer(ROOT, post) {
         SGO = ROOT.make(msg.size || 9);
         var place = placeOf(msg.rule, msg.mate);
         cur = { id: msg.id, place: place, mate: !!msg.mate, g: SGO.newGame(), opp: msg.opp, aiColor: msg.aiColor, rng: new SGO.Rng(msg.seed),
-          seen: new Set(), sims: msg.opp.sims || SIMS0, aiMove: null, userMove: null, history: [], netName: msg.opp.name, netBytes: msg.opp.bytes, gpu: !!msg.opp.gpu };
+          seen: new Set(), sims: msg.opp.sims || SIMS0, aiMove: null, userMove: null, history: [], netName: msg.opp.name, netBytes: msg.opp.bytes, gpu: !!msg.opp.gpu,
+          bots: msg.bots && msg.bots.length === 2 ? msg.bots : null, busy: false };
         if (msg.opp.kind === 'net' && !cur.gpu) { try { loadNet(msg.opp.name, msg.opp.bytes); } catch (e) { post({ type: 'error', id: cur.id, message: String(e && e.message || e) }); cur = null; return; } }
         else netsIdle();
         // a restored game: replay its turns
         // (resumes: the turn counts after which the players resumed play instead of ending: the game goes on there)
         var rs = msg.resumes || [];
-        (msg.history || []).forEach(function (t, u) { if (cur.g.ended) return; cur.seen.add(keyOf(cur.g)); playTurn(SGO, cur.g, t[0], t[1], place, cur.mate); cur.history.push(t);
+        (msg.history || []).forEach(function (t, u) { if (cur.g.ended) return; var k0 = keyOf(cur.g); if (cur.bots) { cur.seen.add(SGO.B + '|' + k0); cur.seen.add(SGO.W + '|' + k0); } else cur.seen.add(k0);
+          playTurn(SGO, cur.g, t[0], t[1], place, cur.mate); cur.history.push(t);
           if (rs.indexOf(u + 1) >= 0) { cur.g.ended = false; cur.g.streak = 0; cur.g.passes = 0; } });
         post({ type: 'state', id: cur.id, state: view(cur.g) });
         if (!cur.g.ended) think();
       } else if (msg.type === 'move') {
-        if (!cur || msg.id !== cur.id || cur.userMove !== null || cur.g.ended) return;
+        if (!cur || cur.bots || msg.id !== cur.id || cur.userMove !== null || cur.g.ended) return;
         var m = msg.move;
         if (m !== -1 && !(m >= 0 && m < SGO.N && cur.g.k[m] === SGO.EMPTY)) return;
         cur.userMove = m; maybeResolve();
+      } else if (msg.type === 'next') { // two bots: the page has shown their turn, the next one
+        if (cur && cur.bots && msg.id === cur.id && !cur.g.ended && !cur.busy) think();
       } else if (msg.type === 'clock') { // the bot's time left at the start of this turn
         if (cur && msg.id === cur.id && typeof msg.left === 'number' && typeof msg.inc === 'number') cur.allow = allowance(msg.left, msg.inc);
       } else if (msg.type === 'judge') { // the end-game judgment of a position: the ownership of each point

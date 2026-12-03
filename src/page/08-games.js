@@ -98,7 +98,7 @@
     if (!g || g.ended || (g.history.length === 0 && st.committed === null)) startFromPrefs();
     else { save(); renderSetup(); if (g.loadErr && !g.loading) { sendNew(); render(); } } // the game's net did not come: a choice asks for it again
   }
-  function canAct() { var g = st.game; return !!g && g.live && !g.watch && !g.ended && !g.scoring && st.committed === null && !st.animating && st.rv === null; }
+  function canAct() { var g = st.game; return !!g && g.live && !g.watch && !g.ended && !g.scoring && st.committed === null && !st.animating && st.rv === null && !botsOn(g); }
   function clickPoint(i) {
     var g = st.game;
     if (g && g.scoring && st.rv === null) { toggleDead(i); return; }

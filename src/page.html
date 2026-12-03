@@ -253,6 +253,10 @@ body.zen #fired, body.zen #coach { position: fixed; top: var(--zx-top, auto); bo
 @media (hover: none) and (pointer: coarse) { .sb-hint { display: none; } }
 body.drawing #board { touch-action: none; }
 .sb-acts { display: flex; flex-wrap: wrap; gap: 6px; }
+.sb-bots { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; flex-basis: 100%; order: 2; }
+.sb-pick { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+.sel { border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 8px; padding: 6px 8px; min-height: 36px; font: inherit; font-size: 13px; }
+.sel:disabled { opacity: .6; }
 .trainsub { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .trainsub[hidden] { display: none; }
 #train-open[aria-expanded="true"] { border-color: var(--good); }
@@ -573,6 +577,7 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
     <div class="bar sandbar" id="sandbar" hidden>
       <span class="sb-label" id="sb-label">Sandbox</span><span class="sb-hint" id="sb-hint">Shift+click: a stone of the color being chosen, the other passing; the color stays. Drag: a line of them.</span>
       <div class="sb-acts"><button type="button" id="sb-undo" class="btn" title="Take back the last move (Ctrl+Z)">Undo</button><button type="button" id="sb-redo" class="btn" title="Play the turn taken back again (Ctrl+Y)">Redo</button><button type="button" id="sb-resume" class="btn primary" hidden>Play from here</button><button type="button" id="sb-back" class="btn primary" hidden>Exit sandbox</button></div>
+      <div class="sb-bots"><label class="sb-pick">Black <select id="sb-bot-b" class="sel"></select></label><label class="sb-pick">White <select id="sb-bot-w" class="sel"></select></label><button type="button" id="sb-bots" class="btn">Bots play from here</button></div>
     </div>
     <div class="bar replay" id="replaybar" hidden>
       <div class="rp-nav" role="group" aria-label="Replay">

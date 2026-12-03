@@ -253,6 +253,10 @@ body.zen #fired, body.zen #coach { position: fixed; top: var(--zx-top, auto); bo
 @media (hover: none) and (pointer: coarse) { .sb-hint { display: none; } }
 body.drawing #board { touch-action: none; }
 .sb-acts { display: flex; flex-wrap: wrap; gap: 6px; }
+.sb-bots { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; flex-basis: 100%; order: 2; }
+.sb-pick { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+.sel { border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 8px; padding: 6px 8px; min-height: 36px; font: inherit; font-size: 13px; }
+.sel:disabled { opacity: .6; }
 .trainsub { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .trainsub[hidden] { display: none; }
 #train-open[aria-expanded="true"] { border-color: var(--good); }
@@ -573,6 +577,7 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
     <div class="bar sandbar" id="sandbar" hidden>
       <span class="sb-label" id="sb-label">Sandbox</span><span class="sb-hint" id="sb-hint">Shift+click: a stone of the color being chosen, the other passing; the color stays. Drag: a line of them.</span>
       <div class="sb-acts"><button type="button" id="sb-undo" class="btn" title="Take back the last move (Ctrl+Z)">Undo</button><button type="button" id="sb-redo" class="btn" title="Play the turn taken back again (Ctrl+Y)">Redo</button><button type="button" id="sb-resume" class="btn primary" hidden>Play from here</button><button type="button" id="sb-back" class="btn primary" hidden>Exit sandbox</button></div>
+      <div class="sb-bots"><label class="sb-pick">Black <select id="sb-bot-b" class="sel"></select></label><label class="sb-pick">White <select id="sb-bot-w" class="sel"></select></label><button type="button" id="sb-bots" class="btn">Bots play from here</button></div>
     </div>
     <div class="bar replay" id="replaybar" hidden>
       <div class="rp-nav" role="group" aria-label="Replay">
@@ -1893,8 +1898,9 @@ function makeServer(ROOT, post) {
       if (tot === 0) return -1;
       for (var a3 = 0; a3 < SGO.NA; a3++) pol[a3] /= tot;
     }
-    // on a display seen before in this game the move is sampled from the visits instead of the most visited one
-    var key = keyOf(cur.g), rep = cur.seen.has(key); cur.seen.add(key);
+    // on a display seen before in this game the move is sampled from the visits instead of the most visited one (two
+    // bots: each its own record, the color in the key)
+    var key = (cur.bots ? c + '|' : '') + keyOf(cur.g), rep = cur.seen.has(key); cur.seen.add(key);
     var m = SGO.pick(pol, rep, cur.rng);
     return m === SGO.PASS ? -1 : m;
   }
@@ -1910,10 +1916,30 @@ function makeServer(ROOT, post) {
       return mc.result();
     } finally { mc.free(); }
   }
+  // two bots playing each other (the sandbox's Bots play, cur.bots: Black's and White's): a turn at a time, the next
+  // when the page asks for it ('next'), once it has shown this one. Each bot is a net or the Monte Carlo agent
+  async function botMove(me, c, opp) {
+    if (opp.kind !== 'net') return mcMove(c, opp.budget, me);
+    me.netName = opp.name; me.netBytes = opp.bytes; me.gpu = !!opp.gpu; me.sims = opp.sims || SIMS0;
+    var m = await netMove(c, me);
+    opp.gpu = me.gpu; opp.sims = me.sims; // (the GPU failed: this bot goes on with the CPU)
+    return m;
+  }
+  async function botsTurn(me) {
+    me.busy = true;
+    try {
+      var mb = await botMove(me, SGO.B, me.bots[0]); if (cur !== me || mb === null) return;
+      var mw = await botMove(me, SGO.W, me.bots[1]); if (cur !== me || mw === null) return;
+      var rec = playTurn(SGO, me.g, mb, mw, me.place, me.mate); me.history.push([mb, mw]);
+      post({ type: 'turn', id: me.id, rec: rec, state: view(me.g) });
+      if (me.g.ended) netsIdle();
+    } finally { me.busy = false; }
+  }
   async function think() {
     var me = cur, id = me.id, c = me.aiColor;
     me.t0 = Date.now(); me.allow = null; // (the page's clock message for this turn sets the allowance)
     post({ type: 'thinking', id: id, frac: 0 });
+    if (me.bots) { await botsTurn(me); return; }
     var m = me.opp.kind === 'net' ? await netMove(c, me) : await mcMove(c, me.opp.budget, me);
     if (cur !== me || m === null) return;
     cur.aiMove = m; post({ type: 'ready', id: id });
@@ -1936,21 +1962,25 @@ function makeServer(ROOT, post) {
         SGO = ROOT.make(msg.size || 9);
         var place = placeOf(msg.rule, msg.mate);
         cur = { id: msg.id, place: place, mate: !!msg.mate, g: SGO.newGame(), opp: msg.opp, aiColor: msg.aiColor, rng: new SGO.Rng(msg.seed),
-          seen: new Set(), sims: msg.opp.sims || SIMS0, aiMove: null, userMove: null, history: [], netName: msg.opp.name, netBytes: msg.opp.bytes, gpu: !!msg.opp.gpu };
+          seen: new Set(), sims: msg.opp.sims || SIMS0, aiMove: null, userMove: null, history: [], netName: msg.opp.name, netBytes: msg.opp.bytes, gpu: !!msg.opp.gpu,
+          bots: msg.bots && msg.bots.length === 2 ? msg.bots : null, busy: false };
         if (msg.opp.kind === 'net' && !cur.gpu) { try { loadNet(msg.opp.name, msg.opp.bytes); } catch (e) { post({ type: 'error', id: cur.id, message: String(e && e.message || e) }); cur = null; return; } }
         else netsIdle();
         // a restored game: replay its turns
         // (resumes: the turn counts after which the players resumed play instead of ending: the game goes on there)
         var rs = msg.resumes || [];
-        (msg.history || []).forEach(function (t, u) { if (cur.g.ended) return; cur.seen.add(keyOf(cur.g)); playTurn(SGO, cur.g, t[0], t[1], place, cur.mate); cur.history.push(t);
+        (msg.history || []).forEach(function (t, u) { if (cur.g.ended) return; var k0 = keyOf(cur.g); if (cur.bots) { cur.seen.add(SGO.B + '|' + k0); cur.seen.add(SGO.W + '|' + k0); } else cur.seen.add(k0);
+          playTurn(SGO, cur.g, t[0], t[1], place, cur.mate); cur.history.push(t);
           if (rs.indexOf(u + 1) >= 0) { cur.g.ended = false; cur.g.streak = 0; cur.g.passes = 0; } });
         post({ type: 'state', id: cur.id, state: view(cur.g) });
         if (!cur.g.ended) think();
       } else if (msg.type === 'move') {
-        if (!cur || msg.id !== cur.id || cur.userMove !== null || cur.g.ended) return;
+        if (!cur || cur.bots || msg.id !== cur.id || cur.userMove !== null || cur.g.ended) return;
         var m = msg.move;
         if (m !== -1 && !(m >= 0 && m < SGO.N && cur.g.k[m] === SGO.EMPTY)) return;
         cur.userMove = m; maybeResolve();
+      } else if (msg.type === 'next') { // two bots: the page has shown their turn, the next one
+        if (cur && cur.bots && msg.id === cur.id && !cur.g.ended && !cur.busy) think();
       } else if (msg.type === 'clock') { // the bot's time left at the start of this turn
         if (cur && msg.id === cur.id && typeof msg.left === 'number' && typeof msg.inc === 'number') cur.allow = allowance(msg.left, msg.inc);
       } else if (msg.type === 'judge') { // the end-game judgment of a position: the ownership of each point
@@ -2704,6 +2734,7 @@ function sgoMain() {
     if (m.type === 'judged') { onJudged(m); return; }
     if (m.type === 'gpufail') { GPU.ok = false; gpuDropAll(); coach.loaded = null; try { localStorage.removeItem(GPU_KEY); } catch (e) {} deepSet(false); toast('The GPU stopped; the nets play on the CPU.'); renderSetup(); return; } // (the coach loads its net again, on the CPU)
     var g = st.game; if (!g || !g.live || g.online || m.id !== g.id) return;
+    if (g.bots) { botsMsg(g, m); return; } // (the bots of a sandbox: 08s-sandbox.js)
     if (g.ended || g.scoring) return; // (a message of the bot after the game ended or a count opened here: a resignation, a flag)
     if (m.type === 'thinking') { if (!st.aiReady) { st.aiFrac = m.frac; renderAI(); } }
     else if (m.type === 'error') { g.loadErr = oppName(g) + ' stopped: ' + m.message; render(); }
@@ -2755,7 +2786,7 @@ function sgoMain() {
     if (g.ended && g.live && rec.reason === 'pass') { if (g.self) sandboxPassOn(g); else { g.ended = false; enterScoring('pass'); } } // both passed: the count, not the end (in a sandbox, play goes on)
     else if (!g.ended && g.live && !g.self && !g.watch && g.cm >= 3 && pseudoPass(g.records.length)) toast((rec.m0 < 0 && rec.m1 < 0 ? 'Both passed' : 'This turn changed nothing') + '. If the next turn is a pseudo pass too (it changes nothing, or both pass), the count opens.'); // (6.3)
     st.committed = null; st.aiReady = false; st.aiFrac = 0; st.sel = -1; st.askLeft = ASK_MAX; st.coach = null;
-    if (g.live) attention(g.ended ? 'Game over' : 'Your turn');
+    if (g.live && !g.bots) attention(g.ended ? 'Game over' : 'Your turn'); // (not while the bots of a sandbox play)
     save(); persist(g);
     if (st.rv === null) { turnSound(rec); animate(rec); } else render(); // in the replay view the board stays where it is
   }
@@ -2860,7 +2891,7 @@ function sgoMain() {
     if (!g || g.ended || (g.history.length === 0 && st.committed === null)) startFromPrefs();
     else { save(); renderSetup(); if (g.loadErr && !g.loading) { sendNew(); render(); } } // the game's net did not come: a choice asks for it again
   }
-  function canAct() { var g = st.game; return !!g && g.live && !g.watch && !g.ended && !g.scoring && st.committed === null && !st.animating && st.rv === null; }
+  function canAct() { var g = st.game; return !!g && g.live && !g.watch && !g.ended && !g.scoring && st.committed === null && !st.animating && st.rv === null && !botsOn(g); }
   function clickPoint(i) {
     var g = st.game;
     if (g && g.scoring && st.rv === null) { toggleDead(i); return; }
@@ -3059,7 +3090,7 @@ function sgoMain() {
     toast('Sandbox: you play both sides. Play from here continues the game against ' + from.opp + '.');
   }
   function resumeOpp(g) { return g.from ? g.from.opp : findAgent(g.rule, st.prefs.size === g.size ? st.prefs.opp : null, g.size).id; }
-  function resumeOK(g) { return !!g && g.self && g.live && !g.init && !g.ended && !g.scoring && st.rv === null && !st.animating; }
+  function resumeOK(g) { return !!g && g.self && g.live && !g.init && !g.ended && !g.scoring && st.rv === null && !st.animating && !botsOn(g); }
   function sandboxResume() {
     var g = st.game; if (!resumeOK(g)) return;
     var f = g.from || { opp: resumeOpp(g), sid: null, clock: null };
@@ -3072,6 +3103,7 @@ function sgoMain() {
   function redoOK(g) { return !!g && g.self && g.live && st.rv === null && !st.animating && st.self0 === null && !g.ended && !g.scoring && !!(g.redo && g.redo.length); }
   // the sandbox game cut back to its first k turns (a count, an agreed end, the analysis beyond k go with them)
   function sandboxTo(g, k) {
+    botsOff(g, null, true); // (the bots stop: their turns after k wait on redo, as any)
     var res = (g.resumes || []).filter(function (r) { return r <= k; }), r = replay(g.rule, g.history.slice(0, k), res, g.init, g.cm);
     if (r.bad >= 0) return;
     g.history = g.history.slice(0, k); g.records = r.recs; g.h = r.h; g.resumes = res;
@@ -3092,6 +3124,7 @@ function sgoMain() {
   }
   function sandboxRedo() {
     var g = st.game; if (!redoOK(g)) return;
+    botsOff(g, null, true);
     var t = g.redo.pop(), rec = playTurn(S, g.h, t[0], t[1], placeOf(g.rule), g.cm);
     rec.after = { k: Array.from(g.h.k), s: Array.from(g.h.s), next: g.h.next, ended: g.h.ended };
     st.sel = -1; ana.side = 0;
@@ -3125,6 +3158,7 @@ function sgoMain() {
     bk.hidden = !(r || (g.from && g.from.back));
     bk.title = (r ? 'Back to ' + (r.kind === 'puzzle' ? 'the puzzle' : 'the game') + ', as it stands now' : 'Back to your game against ' + (g.from ? g.from.opp : '') + ', as it was') + kb;
     $('sb-undo').disabled = !undoOK(g); $('sb-redo').disabled = !redoOK(g);
+    renderBots(g);
     var rs = $('sb-resume'); rs.hidden = !!g.init || !!r; rs.disabled = !resumeOK(g);
     rs.textContent = g.from ? 'Play from here' : 'Play against ' + resumeOpp(g); // (from a game against a bot: that bot, named in the title)
     rs.title = g.from ? 'Continue your game against ' + g.from.opp + ' from this position' + (g.from.sid ? '' : ', as a new game') : 'A game against ' + resumeOpp(g) + ' (the opponent chosen in New game) from this position';
@@ -3177,6 +3211,7 @@ function sgoMain() {
   }
   function sandboxDrop() { // the sandbox goes, the game underneath is on view again (not drawn: the caller goes on)
     var r = st.real; if (!r) return;
+    botsOff(r.sb, null, true);
     if (st.game === r.sb) ctxLoad(r.ctx); // (inside withReal the game underneath is on view already)
     st.real = null; st.anim++; st.animating = false;
   }
@@ -3196,7 +3231,7 @@ function sgoMain() {
   // being chosen (Black; White once Black's move or pass is held), and that color stays for the next click: after a
   // white stone Black's pass is held. A drag with the button down lays such a stone on every point the pointer crosses
   // (the points between two readings filled in along the grid). Each stone is a turn of the sandbox: undo takes it back ----------
-  function drawOK() { var g = st.game; return !!g && g.self && g.live && !g.ended && !g.scoring && st.rv === null; }
+  function drawOK() { var g = st.game; return !!g && g.self && g.live && !g.ended && !g.scoring && st.rv === null && !botsOn(g); }
   function penColor() { return st.self0 === null ? S.B : S.W; }
   function drawStone(i, c) {
     var g = st.game; if (!drawOK() || i < 0 || g.view.k[i]) return false;
@@ -3214,6 +3249,82 @@ function sgoMain() {
     while (x !== x1 || y !== y1) { var e2 = 2 * err; if (e2 > -dy) { err -= dy; x += sx; } if (e2 < dx) { err += dx; y += sy; } out.push(y * n + x); }
     return out;
   }
+
+  // ---------- bots play from here: in a sandbox two bots, one for each color, play on from the position, a turn at a
+  // time (the game server plays both: 'new' with bots, then 'next' for each turn once the last one is shown). By
+  // default the top bot of the board side plays both colors (the first of its list: g60+ when the GPU allows it).
+  // Their turns are turns of the sandbox (undo takes them back). They stop at the end of the game by its rules
+  // (checkmate, two pseudo passes in a row, a full board), or with Stop bots, Undo, Redo, Back to this turn ----------
+  var BOT_PAUSE = 400, botPick = {}; // BOT_PAUSE: ms between a turn shown and the next asked for; botPick: the bots chosen, by board side (this visit)
+  function botsOn(g) { return !!(g && g.bots); }
+  function botIds(g) { // the bots chosen for this board side, else the top one for both
+    var list = agentsFor(g.rule, g.size), p = botPick[g.size] || {};
+    function ok(id) { for (var i = 0; i < list.length; i++) if (list[i].id === id) return id; return list[0].id; }
+    return [ok(p.b), ok(p.w)];
+  }
+  function botsStartOK(g) { return !!g && g.self && g.live && !g.ended && !g.scoring && st.rv === null && !st.animating && !botsOn(g); }
+  function botSpec(a) { // what the game server needs to play agent a
+    if (a.kind !== 'net') return Promise.resolve({ kind: 'mc', budget: a.budget });
+    return netBytes(a.net).then(function (bytes) { return { kind: 'net', name: a.net, bytes: bytes, sims: a.deep && !GPU.ok ? 100 : a.sims || 100, gpu: GPU.ok }; });
+  }
+  function botsStart() {
+    var g = st.game; if (!botsStartOK(g)) return;
+    var ids = botIds(g), a = ids.map(function (id) { return findAgent(g.rule, id, g.size); }), run = g.bots = { ids: [a[0].id, a[1].id], loading: true };
+    st.self0 = null; st.penHold = false; st.sel = -1; ana.side = 0;
+    render();
+    var nets = a.some(function (x) { return x.kind === 'net'; });
+    var probe = nets ? Promise.race([gpuProbe(), new Promise(function (r) { setTimeout(function () { r(false); }, 6000); })]) : Promise.resolve(false);
+    probe.then(function () { return Promise.all(a.map(botSpec)); }).then(function (opps) {
+      if (st.game !== g || g.bots !== run) return;
+      run.loading = false;
+      send({ type: 'new', id: g.id, rule: g.rule, size: g.size, aiColor: S.W, seed: seed32(), history: g.history, resumes: g.resumes || [], opp: opps[1], bots: opps, mate: +g.cm || 0 });
+      render();
+    }, function (e) { if (g.bots === run) botsOff(g, 'A bot could not be downloaded (' + (e && e.message || 'network') + ').'); });
+  }
+  function botsOff(g, why, quiet) { // the bots stop (why: said in a toast); their turns stay
+    if (!g || !g.bots) return;
+    g.bots = null; send({ type: 'stop' });
+    if (why) toast(why);
+    if (!quiet && st.game === g) render();
+  }
+  var BOTS_END = { mate: 'checkmate', pass: 'two pseudo passes in a row', still: 'two pseudo passes in a row', full: 'the board is full', cap: 'the turn limit' };
+  function botsMsg(g, m) { // a message of the game server while the bots play
+    var run = g.bots;
+    if (m.type === 'error') { botsOff(g, 'A bot stopped: ' + m.message); return; }
+    if (m.type !== 'turn') return;
+    var t = [m.rec.m0, m.rec.m1], rec = playTurn(S, g.h, t[0], t[1], placeOf(g.rule), g.cm); // (the same turn on the page's game: its engine is the server's)
+    rec.after = { k: Array.from(g.h.k), s: Array.from(g.h.s), next: g.h.next, ended: g.h.ended };
+    sandboxPlayed(g, t);
+    var end = rec.after.ended ? BOTS_END[rec.reason] || 'the end of the game' : null;
+    if (end) g.bots = null; // (the server's game has ended: nothing to stop)
+    applyTurn(g, rec);
+    if (end) { toast('The bots stopped: ' + end + '.'); return; }
+    (function next() { // the next turn, once this one is shown
+      if (st.game !== g || g.bots !== run) return;
+      if (st.animating) { setTimeout(next, 100); return; }
+      setTimeout(function () { if (st.game === g && g.bots === run) send({ type: 'next', id: g.id }); }, BOT_PAUSE);
+    })();
+  }
+  function botsLine(g) {
+    var b = g.bots;
+    return 'Turn ' + g.view.next + ' · ' + (b.loading ? 'loading the bots…' : b.ids[0] + ' (Black) and ' + b.ids[1] + ' (White) are choosing');
+  }
+  function renderBots(g) {
+    var on = botsOn(g), list = agentsFor(g.rule, g.size), ids = on ? g.bots.ids : botIds(g), opts = list.map(function (a) { return a.id; }).join(',');
+    ['sb-bot-b', 'sb-bot-w'].forEach(function (id, i) {
+      var sel = $(id);
+      if (sel.getAttribute('data-opts') !== opts) {
+        sel.innerHTML = list.map(function (a) { return '<option value="' + esc(a.id) + '">' + esc(a.id) + (a.elo ? ' · ' + a.elo : '') + '</option>'; }).join('');
+        sel.setAttribute('data-opts', opts);
+      }
+      sel.value = ids[i]; sel.disabled = on;
+    });
+    var bb = $('sb-bots');
+    bb.textContent = on ? 'Stop bots' : 'Bots play from here'; bb.disabled = !on && !botsStartOK(g);
+    bb.title = on ? 'Stop the bots: the turns they played stay, and Undo takes them back' : 'The two bots chosen play on from this position, a turn at a time, until the game ends or you stop them';
+  }
+  function botsPick() { var g = st.game; if (!g || botsOn(g)) return; botPick[g.size] = { b: $('sb-bot-b').value, w: $('sb-bot-w').value }; }
+  function botsToggle() { var g = st.game; if (botsOn(g)) botsOff(g); else botsStart(); }
   // ---------- saved games: every turn of a live game is written to the viewer's account (the artifact's db, under
   // games/<user id>/g/<game id>); without an account (signed out, a view-only share, a copy outside claude.ai) to this
   // browser's storage, and those games move to the account when it becomes available ----------
@@ -3573,7 +3684,7 @@ function sgoMain() {
     return 'Game over · ' + (m === 0 ? 'a draw' : (you ? 'you win by ' : oppName(g) + ' wins by ') + Math.abs(m)) + (why ? ' (' + why + ')' : '');
   }
   function renderTop() {
-    var g = st.game, a = g.agent, wn = g.watch && g.watch.names;
+    var g = st.game, a = g.agent, wn = (g.watch && g.watch.names) || (botsOn(g) ? g.bots.ids : null); // (a sandbox where bots play: their names)
     var opp = g.online || g.label ? esc(oppName(g)) + '<span class="elo">' + (g.online || g.label ? 'online' : '') + '</span>'
       : g.puzzle ? 'White<span class="elo">' + (g.puzzle.P.forced ? (g.puzzle.P.kind === 'live' ? 'attacks' : 'defends') : 'passes') + '</span>' : a.id + '<span class="elo">' + (a.elo ? '+' + a.elo : a.elo === 0 ? '0' : '—') + '</span>';
     $('pl-b').innerHTML = stoneIcon(1) + (wn ? esc(wn[0]) : g.userColor === S.B ? 'You' : opp) + '<span class="clk" id="clk-b" title="Time left" hidden></span>';
@@ -3610,6 +3721,7 @@ function sgoMain() {
       else if (g.scoring) msg = g.scoring.state === 'judging' ? 'Counting · estimating the dead stones…' : 'Counting · mark the dead stones, then Agree or Resume play';
       else if (g.puzzle) msg = puzzleLine(g);
       else if (st.animating) msg = 'Turn ' + rec.t + ' revealed';
+      else if (botsOn(g)) msg = botsLine(g);
       else if (g.self) msg = (st.self0 === null ? 'Turn ' + g.view.next : 'Black ' + (st.self0 < 0 ? 'passes' : 'plays ' + coord(st.self0))) + ' · ' +
         (st.sel >= 0 ? coord(st.sel) + ' selected for ' + (st.self0 === null ? 'Black' : 'White') + ' · click it again or press Play' : 'choose ' + (st.self0 === null ? 'Black' : 'White') + '’s move');
       else if (g.online && net.bad) msg = net.bad; // (before the move: in the layout of a game in progress the status line under New game is not on view)
@@ -5247,6 +5359,7 @@ function sgoMain() {
     $('rp-slider').addEventListener('input', function () { goto(+this.value); });
     $('rp-play').addEventListener('click', playFromHere);
     $('rp-sandbox').addEventListener('click', sandboxFrom);
+    $('sb-bots').addEventListener('click', botsToggle); $('sb-bot-b').addEventListener('change', botsPick); $('sb-bot-w').addEventListener('change', botsPick);
     $('sb-undo').addEventListener('click', sandboxUndo); $('sb-redo').addEventListener('click', sandboxRedo); $('sb-resume').addEventListener('click', sandboxResume); $('sb-back').addEventListener('click', sandboxLeave);
     document.addEventListener('keydown', function (e) { // the sandbox: Ctrl+Z takes back, Ctrl+Y (or Ctrl+Shift+Z) plays again; not while typing or in a dialog
       var g = st.game; if (!g || !g.self || !(e.ctrlKey || e.metaKey) || e.altKey || document.querySelector('dialog[open]')) return;

@@ -47,6 +47,27 @@ module.exports = {
     await p.locator('#sb-redo').click(); await until(async () => (await rows(p)) === 2, 'redo'); await p.locator('#sb-redo').click(); await until(async () => (await rows(p)) === 3, 'redo again');
     has(await p.locator('#turns .row').first().innerText(), /A1[\s\S]*E1/, 'the turns come back in order');
   },
+  'bots play from here: the top bot of the side for both by default; the turns come one at a time, Stop bots stops them, Undo takes them back; they stop at the end of the game': async (t) => {
+    const p = await open(t); await sandbox(p, 5);
+    const sel = (c) => p.locator('#sb-bot-' + c), opts = await sel('b').locator('option').allInnerTexts();
+    ok(opts.length > 2, 'the bots of the side are offered'); ok((await sel('b').inputValue()) === (await sel('b').locator('option').first().getAttribute('value')) && (await sel('w').inputValue()) === (await sel('b').inputValue()), 'the top one for both by default');
+    await turn(p, 'C3', 'C2');
+    await sel('b').selectOption('mc26'); await sel('w').selectOption('mc26');
+    await p.locator('#sb-bots').click();
+    await until(async () => /mc26 \(Black\) and mc26 \(White\) are choosing|revealed/.test(await msg(p)), 'the bots play');
+    ok(await sel('b').isDisabled(), 'the choice is fixed while they play'); has(await p.locator('#sb-bots').innerText(), /^Stop bots$/, 'the button stops them');
+    ok(await p.locator('#pass').isDisabled(), 'no move of the user meanwhile');
+    has(await p.locator('#pl-b').innerText(), /mc26/, 'the players are the bots');
+    await until(async () => (await rows(p)) >= 3, 'two turns of the bots', 30000);
+    await p.locator('#sb-bots').click(); await sleep(150); const r = await rows(p); await sleep(1500);
+    ok((await rows(p)) === r, 'stopped: no turn after Stop bots'); has(await p.locator('#sb-bots').innerText(), /^Bots play from here$/, 'and they may play again');
+    has(await msg(p), /choose Black’s move/, 'the user plays again');
+    await until(async () => !(await p.locator('#sb-undo').isDisabled()), 'undo offered'); await p.locator('#sb-undo').click(); ok((await rows(p)) === r - 1, 'undo takes back the bots\' last turn');
+    // to the end: the weakest searchers, quick; they stop by the game's rules, and the sandbox goes on
+    await sel('b').selectOption('mc3'); await sel('w').selectOption('mc3'); await p.locator('#sb-bots').click();
+    await until(async () => /^Bots play from here$/.test(await p.locator('#sb-bots').innerText()), 'the bots stop at the end of the game', 120000);
+    has(await p.locator('#toast').innerText(), /The bots stopped: (checkmate|two pseudo passes in a row|the board is full|the turn limit)\./, 'and say why');
+  },
   'the sandbox key, Alt+B at first and an option: into a sandbox at the position on view, and out of it again': async (t) => {
     const p = await open(t); await newBot(p, { size: 5 });
     for (const i of [12, 7]) await play(p, [i]);

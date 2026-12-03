@@ -51,6 +51,14 @@ module.exports = {
     await until(async () => /AI assist · turn 2/i.test(await p.locator('#ana-head').innerText()) && /winning chance/i.test(await p.locator('#ana').innerText()), 'the assist at the second turn', 240000);
     await a.click(); ok(!(await p.locator('#ana').isVisible()), 'off again');
   },
+  'bots play from here on 9×9: g60 against itself by default (the top net without the GPU), a net turn after turn': async (t) => {
+    const p = await open(t); await sandbox(p, 9);
+    ok((await p.locator('#sb-bot-b').inputValue()) === 'g60' && (await p.locator('#sb-bot-w').inputValue()) === 'g60', 'g60 for both');
+    await p.locator('#sb-bots').click();
+    await until(async () => (await rows(p)) >= 2, 'two turns of g60 against itself', 240000);
+    has(await p.locator('#turns .row').first().innerText(), /[A-T]\d+|pass/, 'its turns in the list');
+    await p.locator('#sb-bots').click(); has(await p.locator('#sb-bots').innerText(), /^Bots play from here$/, 'stopped');
+  },
   'training on 19×19: AI assist asks the last net of the 19×19 line; back on 9×9 the coach\'s own net answers': async (t) => {
     const p = await open(t); await sandbox(p, 19);
     const a = p.locator('#assist'); ok((await a.isVisible()) && !(await a.isDisabled()), 'the AI assist button on 19×19');
