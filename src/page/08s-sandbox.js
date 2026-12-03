@@ -27,6 +27,11 @@
     startGame(g.rule, f.opp, S.B, g.history.slice(), f.sid, g.size, { resumes: (g.resumes || []).slice(), clock: f.clock, cm: g.cm });
     if (f.zen) zenEnter(); // (entered from zen mode)
   }
+  function sandboxSize() { // a plain sandbox on another board: an empty one (the board becomes the one chosen in New game too)
+    var g = st.game, n = +$('sb-size').value; if (!g || !g.self || g.from || st.real || g.init || n === g.size || botsOn(g)) return;
+    var p = st.prefs; p.size = n; p.opp = findAgent(p.rule, p.opp, n).id;
+    startGame(p.rule, p.opp, S.B, [], null, n, { self: true });
+  }
   // (st.penHold: Black's pass held by the drawing of white stones)
   function undoOK(g) { return !!g && g.self && g.live && st.rv === null && !st.animating && (st.self0 !== null || g.records.length > 0); }
   function redoOK(g) { return !!g && g.self && g.live && st.rv === null && !st.animating && st.self0 === null && !g.ended && !g.scoring && !!(g.redo && g.redo.length); }
@@ -88,6 +93,9 @@
     bk.title = (r ? 'Back to ' + (r.kind === 'puzzle' ? 'the puzzle' : 'the game') + ', as it stands now' : 'Back to your game against ' + (g.from ? g.from.opp : '') + ', as it was') + kb;
     $('sb-undo').disabled = !undoOK(g); $('sb-redo').disabled = !redoOK(g);
     renderBots(g);
+    var szl = $('sb-size-l'), sz = $('sb-size'); szl.hidden = !!(g.from || r || g.init); // (a plain sandbox: a sandbox from a game keeps its board)
+    if (!sz.options.length) sz.innerHTML = SIZES.map(function (n) { return '<option value="' + n + '">' + n + '×' + n + '</option>'; }).join('');
+    if (!szl.hidden) { sz.value = String(g.size); sz.disabled = botsOn(g); }
     var rs = $('sb-resume'); rs.hidden = !!g.init || !!r; rs.disabled = !resumeOK(g);
     rs.textContent = g.from ? 'Play from here' : 'Play against ' + resumeOpp(g); // (from a game against a bot: that bot, named in the title)
     rs.title = g.from ? 'Continue your game against ' + g.from.opp + ' from this position' + (g.from.sid ? '' : ', as a new game') : 'A game against ' + resumeOpp(g) + ' (the opponent chosen in New game) from this position';

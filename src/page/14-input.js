@@ -461,7 +461,7 @@
     $('rp-slider').addEventListener('input', function () { goto(+this.value); });
     $('rp-play').addEventListener('click', playFromHere);
     $('rp-sandbox').addEventListener('click', sandboxFrom);
-    $('sb-bots').addEventListener('click', botsToggle); $('sb-bot-b').addEventListener('change', botsPick); $('sb-bot-w').addEventListener('change', botsPick);
+    $('sb-size').addEventListener('change', sandboxSize); $('sb-bots').addEventListener('click', botsToggle); $('sb-bot-b').addEventListener('change', botsPick); $('sb-bot-w').addEventListener('change', botsPick);
     $('sb-undo').addEventListener('click', sandboxUndo); $('sb-redo').addEventListener('click', sandboxRedo); $('sb-resume').addEventListener('click', sandboxResume); $('sb-back').addEventListener('click', sandboxLeave);
     document.addEventListener('keydown', function (e) { // the sandbox: Ctrl+Z takes back, Ctrl+Y (or Ctrl+Shift+Z) plays again; not while typing or in a dialog
       var g = st.game; if (!g || !g.self || !(e.ctrlKey || e.metaKey) || e.altKey || document.querySelector('dialog[open]')) return;

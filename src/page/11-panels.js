@@ -183,7 +183,7 @@
     $('clock-hint').textContent = 'Minutes for the game, plus seconds added after every turn. Both clocks run from the start of a turn until the move is played. A player out of time loses. ' +
       (person ? 'The clocks start when the opponent joins.' : 'The bot has a clock too, and keeps to a share of its time. The clocks start after the first turn.');
     $('new-open').classList.toggle('nudge', !!g && ((g.ended && !g.puzzle) || isStaged()));
-    $('train-sandbox').title = 'Self play on the ' + p.size + '×' + p.size + ' board (the board last chosen in New game): you choose both moves of every turn. AI assist shows what the coach would play for each side.';
+    $('train-sandbox').title = 'Self play on the ' + p.size + '×' + p.size + ' board (the board last chosen, in New game or in the sandbox): you choose both moves of every turn. AI assist shows what the coach would play for each side.';
   }
   // a game in progress (against a bot or a person, started or resumed by the user, a turn played, not ended): the page
   // keeps the board, the turns, the banner and Options (body.focus) until the game ends

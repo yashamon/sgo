@@ -576,7 +576,7 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
     <div class="fired coachbox" id="ana" hidden aria-live="polite"><p class="fired-head" id="ana-head"></p><div id="ana-body"></div></div>
     <div class="bar sandbar" id="sandbar" hidden>
       <span class="sb-label" id="sb-label">Sandbox</span><span class="sb-hint" id="sb-hint">Shift+click: a stone of the color being chosen, the other passing; the color stays. Drag: a line of them.</span>
-      <div class="sb-acts"><button type="button" id="sb-undo" class="btn" title="Take back the last move (Ctrl+Z)">Undo</button><button type="button" id="sb-redo" class="btn" title="Play the turn taken back again (Ctrl+Y)">Redo</button><button type="button" id="sb-resume" class="btn primary" hidden>Play from here</button><button type="button" id="sb-back" class="btn primary" hidden>Exit sandbox</button></div>
+      <div class="sb-acts"><label class="sb-pick" id="sb-size-l" title="The board of the sandbox: another size starts an empty sandbox on it">Board <select id="sb-size" class="sel"></select></label><button type="button" id="sb-undo" class="btn" title="Take back the last move (Ctrl+Z)">Undo</button><button type="button" id="sb-redo" class="btn" title="Play the turn taken back again (Ctrl+Y)">Redo</button><button type="button" id="sb-resume" class="btn primary" hidden>Play from here</button><button type="button" id="sb-back" class="btn primary" hidden>Exit sandbox</button></div>
       <div class="sb-bots"><label class="sb-pick">Black <select id="sb-bot-b" class="sel"></select></label><label class="sb-pick">White <select id="sb-bot-w" class="sel"></select></label><button type="button" id="sb-bots" class="btn">Bots play from here</button></div>
     </div>
     <div class="bar replay" id="replaybar" hidden>
@@ -3098,6 +3098,11 @@ function sgoMain() {
     startGame(g.rule, f.opp, S.B, g.history.slice(), f.sid, g.size, { resumes: (g.resumes || []).slice(), clock: f.clock, cm: g.cm });
     if (f.zen) zenEnter(); // (entered from zen mode)
   }
+  function sandboxSize() { // a plain sandbox on another board: an empty one (the board becomes the one chosen in New game too)
+    var g = st.game, n = +$('sb-size').value; if (!g || !g.self || g.from || st.real || g.init || n === g.size || botsOn(g)) return;
+    var p = st.prefs; p.size = n; p.opp = findAgent(p.rule, p.opp, n).id;
+    startGame(p.rule, p.opp, S.B, [], null, n, { self: true });
+  }
   // (st.penHold: Black's pass held by the drawing of white stones)
   function undoOK(g) { return !!g && g.self && g.live && st.rv === null && !st.animating && (st.self0 !== null || g.records.length > 0); }
   function redoOK(g) { return !!g && g.self && g.live && st.rv === null && !st.animating && st.self0 === null && !g.ended && !g.scoring && !!(g.redo && g.redo.length); }
@@ -3159,6 +3164,9 @@ function sgoMain() {
     bk.title = (r ? 'Back to ' + (r.kind === 'puzzle' ? 'the puzzle' : 'the game') + ', as it stands now' : 'Back to your game against ' + (g.from ? g.from.opp : '') + ', as it was') + kb;
     $('sb-undo').disabled = !undoOK(g); $('sb-redo').disabled = !redoOK(g);
     renderBots(g);
+    var szl = $('sb-size-l'), sz = $('sb-size'); szl.hidden = !!(g.from || r || g.init); // (a plain sandbox: a sandbox from a game keeps its board)
+    if (!sz.options.length) sz.innerHTML = SIZES.map(function (n) { return '<option value="' + n + '">' + n + '×' + n + '</option>'; }).join('');
+    if (!szl.hidden) { sz.value = String(g.size); sz.disabled = botsOn(g); }
     var rs = $('sb-resume'); rs.hidden = !!g.init || !!r; rs.disabled = !resumeOK(g);
     rs.textContent = g.from ? 'Play from here' : 'Play against ' + resumeOpp(g); // (from a game against a bot: that bot, named in the title)
     rs.title = g.from ? 'Continue your game against ' + g.from.opp + ' from this position' + (g.from.sid ? '' : ', as a new game') : 'A game against ' + resumeOpp(g) + ' (the opponent chosen in New game) from this position';
@@ -3818,7 +3826,7 @@ function sgoMain() {
     $('clock-hint').textContent = 'Minutes for the game, plus seconds added after every turn. Both clocks run from the start of a turn until the move is played. A player out of time loses. ' +
       (person ? 'The clocks start when the opponent joins.' : 'The bot has a clock too, and keeps to a share of its time. The clocks start after the first turn.');
     $('new-open').classList.toggle('nudge', !!g && ((g.ended && !g.puzzle) || isStaged()));
-    $('train-sandbox').title = 'Self play on the ' + p.size + '×' + p.size + ' board (the board last chosen in New game): you choose both moves of every turn. AI assist shows what the coach would play for each side.';
+    $('train-sandbox').title = 'Self play on the ' + p.size + '×' + p.size + ' board (the board last chosen, in New game or in the sandbox): you choose both moves of every turn. AI assist shows what the coach would play for each side.';
   }
   // a game in progress (against a bot or a person, started or resumed by the user, a turn played, not ended): the page
   // keeps the board, the turns, the banner and Options (body.focus) until the game ends
@@ -5359,7 +5367,7 @@ function sgoMain() {
     $('rp-slider').addEventListener('input', function () { goto(+this.value); });
     $('rp-play').addEventListener('click', playFromHere);
     $('rp-sandbox').addEventListener('click', sandboxFrom);
-    $('sb-bots').addEventListener('click', botsToggle); $('sb-bot-b').addEventListener('change', botsPick); $('sb-bot-w').addEventListener('change', botsPick);
+    $('sb-size').addEventListener('change', sandboxSize); $('sb-bots').addEventListener('click', botsToggle); $('sb-bot-b').addEventListener('change', botsPick); $('sb-bot-w').addEventListener('change', botsPick);
     $('sb-undo').addEventListener('click', sandboxUndo); $('sb-redo').addEventListener('click', sandboxRedo); $('sb-resume').addEventListener('click', sandboxResume); $('sb-back').addEventListener('click', sandboxLeave);
     document.addEventListener('keydown', function (e) { // the sandbox: Ctrl+Z takes back, Ctrl+Y (or Ctrl+Shift+Z) plays again; not while typing or in a dialog
       var g = st.game; if (!g || !g.self || !(e.ctrlKey || e.metaKey) || e.altKey || document.querySelector('dialog[open]')) return;

@@ -68,6 +68,17 @@ module.exports = {
     await until(async () => /^Bots play from here$/.test(await p.locator('#sb-bots').innerText()), 'the bots stop at the end of the game', 120000);
     has(await p.locator('#toast').innerText(), /The bots stopped: (checkmate|two pseudo passes in a row|the board is full|the turn limit)\./, 'and say why');
   },
+  'a plain sandbox chooses its board: another size starts an empty sandbox on it; a sandbox from a game keeps its board': async (t) => {
+    const p = await open(t); await sandbox(p, 5);
+    ok(await p.locator('#sb-size').isVisible(), 'the board choice'); ok((await p.locator('#sb-size').inputValue()) === '5', 'the board of the sandbox');
+    await turn(p, 'C3', 'C2');
+    await p.locator('#sb-size').selectOption('7'); await until(async () => (await board(p)).n === 7, 'a 7×7 board');
+    ok((await rows(p)) === 0, 'an empty sandbox'); has(await msg(p), /Turn 1 · choose Black’s move/, 'play goes on there');
+    ok(await p.locator('#sandbar').isVisible(), 'still the sandbox');
+    await p.locator('#new-open').click(); ok((await p.locator('#size-7').getAttribute('aria-checked')) === 'true', 'New game\'s board follows'); await p.locator('#newdlg-close').click();
+    await newBot(p, { size: 5 }); await play(p, [12]); await p.keyboard.press('Alt+b'); await until(async () => await p.locator('#sandbar').isVisible(), 'a sandbox from the game');
+    ok(!(await p.locator('#sb-size').isVisible()), 'it keeps its board: no choice');
+  },
   'the sandbox key, Alt+B at first and an option: into a sandbox at the position on view, and out of it again': async (t) => {
     const p = await open(t); await newBot(p, { size: 5 });
     for (const i of [12, 7]) await play(p, [i]);
