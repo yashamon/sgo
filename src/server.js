@@ -11,7 +11,7 @@
 // The game then ends ('mate'), and the record says by whom: mate = { by, margin (Black's), dead: the stones the count
 // takes off, k: the board of the count }
 function playTurn(SGO, g, m0, m1, place, mate) {
-  if (mate) place |= 32 | (mate >= 2 ? 64 : 0) | (mate >= 3 ? 128 : 0); // the site's rules come together, by their level (placeOf): checkmate and the suicide clause; the decoherence; the ending by two pseudo passes
+  if (mate) place |= 32 | (mate >= 2 ? 64 : 0) | (mate >= 3 ? 128 | 256 : 0); // the site's rules come together, by their level (placeOf): checkmate and the suicide clause; the decoherence; the ending by two pseudo passes and the count's frozen zones
   var t = g.next, placed = SGO.copyGame(g), fired = [];
   SGO.placeJoint(placed.k, placed.s, t, m0, m1, place);
   SGO.turn(g, m0, m1, place, fired);
@@ -42,7 +42,7 @@ function playTurn(SGO, g, m0, m1, place, mate) {
 // decoherence as well (the flag 64; rule 5.5), 3 and the ending by two pseudo passes in a row (the flag 128; rule 6.3: turns that are double passes or change nothing).
 // 0 (false): the paper's rules (a game from before checkmate, a puzzle).
 var SITE_RULES = 3;
-function placeOf(rule, cm) { return (rule === 'B' ? 1 : rule === 'D' ? (4 | 16) : 4) | (cm ? 32 : 0) | (cm >= 2 ? 64 : 0) | (cm >= 3 ? 128 : 0); }
+function placeOf(rule, cm) { return (rule === 'B' ? 1 : rule === 'D' ? (4 | 16) : 4) | (cm ? 32 : 0) | (cm >= 2 ? 64 : 0) | (cm >= 3 ? 128 | 256 : 0); }
 
 function makeServer(ROOT, post) {
   var SGO = ROOT; // the engine of the board side in play (ROOT.make(size))

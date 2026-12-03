@@ -30,6 +30,12 @@ pub const DECO: i32 = 64;
 /// in the app) only when the turn before was such a turn too. Without it a double pass ends the game at once, and so
 /// does the display unchanged after each of two turns in a row.
 pub const PASS2: i32 = 128;
+/// The flag of the checkmate count's frozen zones (rule 6.4 of the game's rules sheet, docs/checkmate.md; part of the
+/// game's rules with PASS2, and of the trainer's with checkmate and the decoherence): a zone of the attacker's alive set
+/// that holds no empty point, in which no chain is captured at any reading of the turn and no q-group decoheres, counts
+/// as it stands, each stone for its owner and q-stones for neither (mate.rs; Lean SgoFrozen.frozen_run, mate_safe_frz).
+/// Read by the count only.
+pub const FROZEN: i32 = 256;
 /// A pass, as a move of a turn. (The page's `PASS` is another thing: the pass's index, n * n, in a policy array.)
 pub const PASS: i32 = -1;
 

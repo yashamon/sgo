@@ -21,7 +21,7 @@
 
 use sgo_engine::fast::{mix64, Fast, Geo, GoGame, GoOpts, Pos, SGame, MAXC};
 use sgo_engine::mt::{Gamma, Mt64};
-use sgo_engine::rules::{B, CLAUSE, DECO, EMPTY, ORPHAN, PASS2, R, W};
+use sgo_engine::rules::{B, CLAUSE, DECO, EMPTY, FROZEN, ORPHAN, PASS2, R, W};
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, AtomicI32, AtomicUsize, Ordering};
 use std::sync::{Condvar, Mutex, OnceLock};
@@ -33,7 +33,8 @@ struct Cfg {
     game: i32, komi: f64, ko: bool, clause: bool, deco: bool, pass2: bool, mate: bool, mate_every: i32, mate_tree: bool, open_sample: i32,
 }
 impl Cfg {
-    fn flags(&self) -> i32 { self.place | if self.orphan { ORPHAN } else { 0 } | if self.clause { CLAUSE } else { 0 } | if self.deco { DECO } else { 0 } | if self.pass2 { PASS2 } else { 0 } }
+    // (FROZEN: the checkmate count's frozen zones, with checkmate and the decoherence, as the game's rules)
+    fn flags(&self) -> i32 { self.place | if self.orphan { ORPHAN } else { 0 } | if self.clause { CLAUSE } else { 0 } | if self.deco { DECO } else { 0 } | if self.pass2 { PASS2 } else { 0 } | if self.mate && self.deco { FROZEN } else { 0 } }
     fn fast(&self) -> Fast { Fast::new(self.n, self.flags(), self.eyedef) }
     fn go(&self) -> GoOpts { GoOpts { ko: self.ko, komi: self.komi, cap: self.cap } }
 }

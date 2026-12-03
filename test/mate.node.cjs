@@ -136,5 +136,19 @@ small(5, 600 * Q, 0.55, 0.12); small(6, 300 * Q, 0.6, 0.1);
   ok(diffs === 0, diffs + ' positions where the engine and the reference differ');
   console.log('the engine\'s count against the reference: ' + checks + ' positions, ' + mates + ' checkmates, ' + diffs + ' differences');
 }
+// ---------- 5. a frozen zone (the game's rules: 244, and 256 the count's frozen zones) ----------
+// White has filled his whole area: his stones have no liberty and stand by the q-stones among them. As it stands Black
+// has 41 points to 37. Without frozen zones the count gives the filled zone to White whole (not clean) and finds nothing;
+// with them it counts the zone as it stands: Black by 4 (engine/src/mate.rs; Lean SgoFrozen).
+{
+  const E = ENG.SGO.make(9), g = E.newGame(), K = 'qXX.XXXX.OXXXX.X.XOXXX.XXXXOOqOXX.X.OOOOXXXXXOOOOOOOOOOOOOOOOXqOOOOOOXXOOOOOOXXXX';
+  const S = '26 25 30 0 28 36 38 39 0 22 22 6 27 12 0 33 0 34 21 8 3 4 0 37 2 32 35 23 17 5 3 15 51 0 40 0 16 49 18 6 13 11 10 9 14 15 2 46 8 14 25 10 9 13 53 45 1 43 52 7 12 23 24 40 11 47 44 29 28 19 18 38 48 54 42 41 31 20 31 21 29'.split(' ').map(Number);
+  for (let i = 0; i < 81; i++) { g.k[i] = { '.': 0, X: 1, O: 2, q: 3 }[K[i]]; g.s[i] = S[i]; }
+  g.next = 57;
+  ok(E.mateCheck(g, 244) === null, 'frozen zone: no checkmate without frozen zones');
+  const r = E.mateCheck(g, 244 | 256);
+  ok(r && r.by === 1 && r.m === 4, 'frozen zone: Black checkmates by 4 with frozen zones (got ' + (r ? r.by + ' ' + r.m : 'none') + ')');
+}
+
 console.log(failed ? failed + ' FAILED' : 'all passed');
 process.exit(failed ? 1 : 0);

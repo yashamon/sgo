@@ -3,7 +3,7 @@
 //! alone, and the count of a checkmate (rule 6.4, docs/checkmate.md; Lean SgoMateZ, SgoDeco, SgoScore).
 
 use crate::fast::{Fast, SGame, MAXC};
-use crate::rules::{opp, B, EMPTY, R};
+use crate::rules::{opp, B, EMPTY, FROZEN, R};
 
 /// The kinds of a display after a count (`k`) and the attacker's margin.
 pub struct Count { pub k: [i8; MAXC], pub margin: i32 }
@@ -196,9 +196,23 @@ impl Fast {
         }
         0
     }
+    /// The zone `rg` is frozen: it holds no empty point (so no move reaches it: its neighbours outside it are stones of
+    /// the attacker's alive set, which keep a liberty), no chain in it is captured at any reading of the turn, and no
+    /// q-group in it decoheres. While the attacker passes, nothing in it changes: the rules read only the zone and its
+    /// neighbours, and these stay as they are.
+    fn zone_frozen(&mut self, g: &SGame, rg: &[usize]) -> bool {
+        let p = &g.p;
+        if rg.iter().any(|&x| p.k[x] == EMPTY) { return false; }
+        for &x in rg {
+            let r = p.cid[x] as usize; if r != x { continue; } // each chain once
+            if p.k[x] == R { if self.q_would_decohere(p, r) { return false; } }
+            else if !self.chain_stands(p, r) { return false; }
+        }
+        true
+    }
     /// The count of a checkmate by c (rule 6.4, docs/checkmate.md): the board after it and c's margin. exact = false: when the margin
     /// without the defender's kept chains (an upper bound for c) is no win, that bound is returned (no attack run).
-    /// `hows` counts the zones: closed, pair, search, budget, unclean.
+    /// `hows` counts the zones: closed, pair, search, budget, unclean (a frozen zone is not counted).
     pub fn mate_count(&mut self, cap: i32, g: &SGame, c: i8, exact: bool, mut hows: Option<&mut [i32; 5]>) -> Count {
         let nn = self.g.nn; let d = opp(c); let k = g.p.k;
         let mut out = Count { k: g.p.k, margin: 0 };
@@ -212,6 +226,9 @@ impl Fast {
             while u < rg.len() { let p = rg[u]; for &q in self.g.nbrs(p) { let q = q as usize; if !sx[q] && lab[q] < 0 { lab[q] = id; rg.push(q); } } u += 1; }
             regs.push(rg);
         }
+        // frozen zones (the flag FROZEN), when the attacker has an alive stone (Lean SgoFrozen assumes one; without it the
+        // one zone is the whole board)
+        let frozen = (self.place & FROZEN) != 0 && sx.iter().any(|&b| b);
         let mut in_r = vec![false; nn]; let mut mask = vec![0u8; nn]; let mut any_closed = false;
         let (mut ch, mut lb) = (Vec::new(), Vec::new());
         for rg in &regs {
@@ -221,9 +238,10 @@ impl Fast {
                 if k[p] == R { clean = false; break; }
                 if k[p] != EMPTY { self.chain_of(&k, p, &mut ch); self.libs_of(&k, &ch, &mut lb); if lb.is_empty() { clean = false; break; } }
             }
-            let how = if clean { self.region_open(&k, rg, &in_r, d) } else { 4 };
-            if let Some(hs) = hows.as_mut() { hs[how as usize] += 1; }
-            if how != 0 { for &p in rg { out.k[p] = d; } }
+            let how = if clean { self.region_open(&k, rg, &in_r, d) } else if frozen && self.zone_frozen(g, rg) { 5 } else { 4 };
+            if let Some(hs) = hows.as_mut() { if how < 5 { hs[how as usize] += 1; } }
+            if how == 5 { } // frozen: counted as it stands
+            else if how != 0 { for &p in rg { out.k[p] = d; } }
             else if rg.iter().any(|&p| k[p] == d) { any_closed = true; for &p in rg { mask[p] = 1; } }
             for &p in rg { in_r[p] = false; }
         }
@@ -265,5 +283,81 @@ impl Fast {
     pub fn mate_check(&mut self, cap: i32, g: &SGame) -> Option<(i8, Count)> {
         for c in [B, crate::rules::W] { let r = self.mate_count(cap, g, c, false, None); if r.margin > 0 { return Some((c, r)); } }
         None
+    }
+}
+
+#[cfg(test)]
+mod frozen_tests {
+    use crate::fast::{Fast, Pos, SGame};
+    use crate::mt::Mt64;
+    use crate::rules::{cap_of, opp, B, CLAUSE, DECO, EMPTY, FROZEN, ORPHAN, PASS2, W};
+    const SITE: i32 = 4 | ORPHAN | CLAUSE | DECO | PASS2;
+
+    fn game(f: &Fast, kinds: &str, stamps: &str, next: i32) -> SGame {
+        let k: Vec<i8> = kinds.chars().map(|c| match c { 'X' => 1, 'O' => 2, 'q' => 3, _ => 0 }).collect();
+        let s: Vec<i16> = stamps.split(' ').map(|x| x.parse().unwrap()).collect();
+        SGame { p: Pos::from_display(&f.g, &k, &s), next, prev_hash: !0u64, ended: false, ko_b: -1, ko_w: -1, passes: 0 }
+    }
+
+    /// White has filled his whole area: his stones have no liberty and stand by the q-stones among them. White cannot
+    /// play there; the board as it stands gives Black 41 points to 37. Without the frozen zones the count gives the filled
+    /// zone to White whole, and finds nothing.
+    #[test]
+    fn a_filled_area_counts_as_it_stands() {
+        let mut f = Fast::new(9, SITE, false);
+        let g = game(&f, "qXX.XXXX.OXXXX.X.XOXXX.XXXXOOqOXX.X.OOOOXXXXXOOOOOOOOOOOOOOOOXqOOOOOOXXOOOOOOXXXX",
+            "26 25 30 0 28 36 38 39 0 22 22 6 27 12 0 33 0 34 21 8 3 4 0 37 2 32 35 23 17 5 3 15 51 0 40 0 16 49 18 6 13 11 10 9 14 15 2 46 8 14 25 10 9 13 53 45 1 43 52 7 12 23 24 40 11 47 44 29 28 19 18 38 48 54 42 41 31 20 31 21 29", 57);
+        assert!(f.mate_check(cap_of(9), &g).is_none());
+        f.place = SITE | FROZEN;
+        let (by, r) = f.mate_check(cap_of(9), &g).expect("a checkmate with frozen zones");
+        assert_eq!((by, r.margin), (B, 4));
+    }
+
+    /// Random games, the defender filling his own points too. At every position, every zone the count reads as frozen
+    /// stays as it is, point by point, stamps included, through random runs of the defender alone.
+    #[test]
+    fn frozen_zones_hold_while_the_defender_plays_alone() {
+        let n = 7; let nn = n * n;
+        let mut f = Fast::new(n, SITE | FROZEN, false);
+        let mut rng = Mt64::new(20261203);
+        let (mut seen, mut runs) = (0, 0);
+        for _ in 0..400 {
+            let mut p = Pos::from_display(&f.g, &vec![0i8; nn], &vec![0i16; nn]);
+            for t in 1..90 {
+                let pick = |p: &Pos, rng: &mut Mt64| -> i32 {
+                    let e: Vec<usize> = (0..nn).filter(|&i| p.k[i] == EMPTY).collect();
+                    if e.is_empty() || rng.below(10) == 0 { -1 } else { e[rng.below(e.len())] as i32 }
+                };
+                let (m0, m1) = (pick(&p, &mut rng), pick(&p, &mut rng));
+                f.resolve_turn(&mut p, t, m0, m1);
+                if t < 30 { continue; }
+                let k = p.k;
+                for c in [B, W] {
+                    let mut fs = Vec::new(); f.alive_set(&k, c, &mut fs);
+                    let sx: Vec<bool> = (0..nn).map(|i| fs[i] != 0 && k[i] == c).collect();
+                    if !sx.iter().any(|&b| b) { continue; }
+                    let mut lab = vec![-1i32; nn];
+                    for i in 0..nn {
+                        if sx[i] || lab[i] >= 0 { continue; }
+                        let mut rg = vec![i]; lab[i] = 1; let mut u = 0;
+                        while u < rg.len() { let q = rg[u]; for &r in f.g.nbrs(q) { let r = r as usize; if !sx[r] && lab[r] < 0 { lab[r] = 1; rg.push(r); } } u += 1; }
+                        let g = SGame { p: p.clone(), next: t + 1, prev_hash: !0u64, ended: false, ko_b: -1, ko_w: -1, passes: 0 };
+                        if !f.zone_frozen(&g, &rg) { continue; }
+                        seen += 1;
+                        let d = opp(c);
+                        for _ in 0..4 {
+                            let mut q = p.clone(); runs += 1;
+                            for t2 in (t + 1)..(t + 80) {
+                                let e: Vec<usize> = (0..nn).filter(|&i| q.k[i] == EMPTY).collect();
+                                let m = if e.is_empty() || rng.below(8) == 0 { -1 } else { e[rng.below(e.len())] as i32 };
+                                if d == B { f.resolve_turn(&mut q, t2, m, -1) } else { f.resolve_turn(&mut q, t2, -1, m) }
+                                for &x in &rg { assert!(q.k[x] == p.k[x] && q.s[x] == p.s[x], "a frozen zone changed"); }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        assert!(seen > 20 && runs > 80, "too few frozen zones met: {seen}");
     }
 }
