@@ -480,7 +480,8 @@ g60 with mixed play against g60 as it played (the most visited move), 100 simula
 At 100 simulations a pair of moves gets a few visits in modes 0 and 1: their values are noise, and the search loses
 depth. Mode 2 keeps the search, and lost nothing (10.5 of 16 is no proof of a gain).
 
-The site's net bots play mode 2: the move is drawn from the mix (`src/server.js`, `MIX`; in a decided game, with
-|value| > 0.9, from the visits as before). The trainer has the same modes (`engine/trainer`, `sz_set_rm`; sgoz's
+The site's net bots still play their most visited move. A bot plays mode 2 only when its agent asks for it
+(`opp.rm` in `src/server.js`; in a decided game, with |value| > 0.9, it takes the visits as before): this is for the
+nets trained with mixed play, which will be marked Nash. The trainer has the same modes (`engine/trainer`, `sz_set_rm`; sgoz's
 config keys `rm` and `rm_mode`). In mode 2 its policy targets stay the visit shares; self-play draws the moves from
 the mix once the visits' temperature is down to 0.5, so the openings vary as before.

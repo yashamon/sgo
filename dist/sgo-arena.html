@@ -1801,11 +1801,11 @@ function placeOf(rule, cm) { return (rule === 'B' ? 1 : rule === 'D' ? (4 | 16) 
 function makeServer(ROOT, post) {
   var SGO = ROOT; // the engine of the board side in play (ROOT.make(size))
   var SIMS0 = 100; // the nets' simulations per move, as in the ladder, unless the agent names its own (opp.sims)
-  // mixed play for a net: its move drawn from a mix, the solution of the matrix game of its root's joint moves (each
-  // player's 6 most visited moves, the mean value of each pair: engine/src/rm.rs root_mix), not the most visited move.
-  // The search is the same. opp.rm: another { k, gamma, mode } (Search::rm_mode), or false: the most visited move
-  var MIX = { k: 6, gamma: 0, mode: 2 };
-  function mixedOf(opp) { return !opp || opp.rm === false ? null : opp.rm && opp.rm.k > 0 ? opp.rm : MIX; }
+  // mixed play for a net whose agent asks for it (opp.rm = { k, gamma, mode }, Search::rm_mode; mode 2: the search as
+  // without it, the move drawn from the solution of the matrix game of its root's pairs of moves, engine/src/rm.rs
+  // root_mix). For the nets trained with mixed play (marked Nash, once there are some); the others play their most
+  // visited move
+  function mixedOf(opp) { return opp && opp.rm && opp.rm.k > 0 ? opp.rm : null; }
   var cur = null;
   function tick() { return new Promise(function (r) { setTimeout(r, 0); }); }
   function keyOf(g) { return g.k.join(''); }
