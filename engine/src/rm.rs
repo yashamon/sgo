@@ -1,0 +1,220 @@
+//! Regret matching at a node of a simultaneous-move search: each player's turn is a matrix game over the two players'
+//! moves, so a player's best play is a mix of moves, not one move. Each player keeps a regret for each of his candidate
+//! moves (the k with the highest prior, and the pass); his strategy at a visit is his positive regrets, normalized (the
+//! prior while he has none); his move is drawn from it, mixed with the prior for exploration. After a simulation through
+//! a joint move, each player's regrets grow by what each of his moves would have scored against the other's current
+//! strategy, read off the mean values of the joint moves (regret matching+: a regret never falls below 0). The average of the
+//! strategies played (later visits weigh more) is the node's mix: it converges to an equilibrium of the node's game
+//! (Lisý, Kovařík, Lanctot, Bošanský, "Convergence of Monte Carlo Tree Search in Simultaneous Move Games", 2013; the
+//! node game of "Simultaneous AlphaZero", 2025). Values are Black's: Black maximizes, White minimizes.
+
+/// The regrets a player starts with: his prior times this. They keep his strategy near the prior until the values say
+/// otherwise (without them the first simulation's noise would set it).
+pub const INERTIA: f64 = 1.0;
+
+/// The statistics of one node.
+#[derive(Clone)]
+pub struct RmNode {
+    /// Per player: the candidate moves (indices into the node's legal moves) and their priors, renormalized.
+    pub cand: [Vec<u16>; 2],
+    pub prior: [Vec<f64>; 2],
+    reg: [Vec<f64>; 2],
+    sum: [Vec<f64>; 2],
+    /// The joint moves, k0 x k1: visits and the sum of Black's values.
+    jn: Vec<u32>,
+    jw: Vec<f64>,
+    /// Per player and candidate: visits and the sum of Black's values (a move's mean against the other's play so far).
+    mn: [Vec<u32>; 2],
+    mw: [Vec<f64>; 2],
+    /// Visits of the node so far, and the sum of their values with the node's own value as a first one (the default of
+    /// a joint move not yet tried).
+    t: u64,
+    vsum: f64,
+    vn: u32,
+    sig: [Vec<f64>; 2],
+}
+
+impl RmNode {
+    /// The node's candidates: per player the k moves of highest prior (`p[c][i]`, over the legal moves), the pass (the
+    /// legal move `pass`), and `must[c]` when it is a legal index (a move the search is made to look at). `v0`: the node's
+    /// own value (Black's).
+    pub fn new(p: [&[f32]; 2], k: usize, pass: usize, must: [Option<usize>; 2], v0: f64) -> RmNode {
+        let mut cand: [Vec<u16>; 2] = [Vec::new(), Vec::new()];
+        let mut prior: [Vec<f64>; 2] = [Vec::new(), Vec::new()];
+        for c in 0..2 {
+            let l = p[c].len();
+            let mut idx: Vec<usize> = (0..l).collect();
+            idx.sort_by(|&a, &b| p[c][b].partial_cmp(&p[c][a]).unwrap_or(std::cmp::Ordering::Equal).then(a.cmp(&b)));
+            let mut ch: Vec<usize> = idx.into_iter().take(k.max(1)).collect();
+            if pass < l && !ch.contains(&pass) { ch.push(pass); }
+            if let Some(m) = must[c] { if m < l && !ch.contains(&m) { ch.push(m); } }
+            let tot: f64 = ch.iter().map(|&i| p[c][i] as f64).sum();
+            for &i in &ch { cand[c].push(i as u16); prior[c].push(if tot > 0.0 { p[c][i] as f64 / tot } else { 1.0 / ch.len() as f64 }); }
+        }
+        let (k0, k1) = (cand[0].len(), cand[1].len());
+        let r0 = |c: usize| prior[c].iter().map(|p| INERTIA * p).collect::<Vec<f64>>();
+        RmNode { reg: [r0(0), r0(1)], sum: [vec![0.0; k0], vec![0.0; k1]], sig: [vec![0.0; k0], vec![0.0; k1]],
+            jn: vec![0; k0 * k1], jw: vec![0.0; k0 * k1], mn: [vec![0; k0], vec![0; k1]], mw: [vec![0.0; k0], vec![0.0; k1]],
+            t: 0, vsum: v0, vn: 1, cand, prior }
+    }
+    pub fn k(&self, c: usize) -> usize { self.cand[c].len() }
+    /// Player c's strategy now: his positive regrets, normalized (they start at INERTIA times the prior); the prior
+    /// while he has none.
+    fn strategy(&mut self, c: usize) {
+        let s: f64 = self.reg[c].iter().sum();
+        for i in 0..self.reg[c].len() { self.sig[c][i] = if s > 0.0 { self.reg[c][i] / s } else { self.prior[c][i] }; }
+    }
+    /// A visit: both strategies are added to the average (weighted by the visit's number), and the joint move to try is
+    /// drawn from them, each mixed with its prior at the share `gamma`; `u` holds two numbers uniform in [0, 1).
+    /// `force[c]`: the candidate index player c must play. Returns candidate indices (i, j).
+    pub fn choose(&mut self, gamma: f64, u: [f64; 2], force: [Option<usize>; 2]) -> (usize, usize) {
+        self.t += 1;
+        let w = self.t as f64;
+        let mut out = [0usize; 2];
+        for c in 0..2 {
+            self.strategy(c);
+            for i in 0..self.sig[c].len() { self.sum[c][i] += w * self.sig[c][i]; }
+            if let Some(f) = force[c] { out[c] = f; continue; }
+            let mut acc = 0.0; let k = self.sig[c].len(); out[c] = k - 1;
+            for i in 0..k {
+                acc += (1.0 - gamma) * self.sig[c][i] + gamma * self.prior[c][i];
+                if u[c] < acc { out[c] = i; break; }
+            }
+        }
+        (out[0], out[1])
+    }
+    /// The mean value of the joint move (i, j). While it is untried: the node's mean, shifted by how much better each
+    /// of the two moves did than the node's mean against the other's play so far (an additive guess; few simulations
+    /// leave most joint moves untried).
+    pub fn q(&self, i: usize, j: usize) -> f64 {
+        let x = i * self.cand[1].len() + j;
+        if self.jn[x] > 0 { return self.jw[x] / self.jn[x] as f64; }
+        let d = self.vsum / self.vn as f64;
+        let m = |c: usize, a: usize| if self.mn[c][a] > 0 { self.mw[c][a] / self.mn[c][a] as f64 - d } else { 0.0 };
+        (d + m(0, i) + m(1, j)).clamp(-1.0, 1.0)
+    }
+    /// A simulation through the joint move (i, j) came back with Black's value v. The regrets then grow against the
+    /// whole matrix of mean values and the other's current strategy (not the sampled move only: the prior mixed in for
+    /// exploration would bias them).
+    pub fn update(&mut self, i: usize, j: usize, v: f64) {
+        let (k0, k1) = (self.cand[0].len(), self.cand[1].len());
+        self.jn[i * k1 + j] += 1; self.jw[i * k1 + j] += v; self.vsum += v; self.vn += 1;
+        self.mn[0][i] += 1; self.mw[0][i] += v; self.mn[1][j] += 1; self.mw[1][j] += v;
+        self.strategy(0); self.strategy(1);
+        let mut ub = vec![0.0; k0]; let mut uw = vec![0.0; k1]; let mut val = 0.0;
+        for a in 0..k0 { for b in 0..k1 { let q = self.q(a, b); ub[a] += self.sig[1][b] * q; uw[b] += self.sig[0][a] * q; } val += self.sig[0][a] * ub[a]; }
+        for a in 0..k0 { let r = self.reg[0][a] + ub[a] - val; self.reg[0][a] = if r > 0.0 { r } else { 0.0 }; }
+        for b in 0..k1 { let r = self.reg[1][b] + val - uw[b]; self.reg[1][b] = if r > 0.0 { r } else { 0.0 }; }
+    }
+    /// The index among player c's candidates of the legal move `li`.
+    pub fn index_of(&self, c: usize, li: usize) -> Option<usize> { self.cand[c].iter().position(|&x| x as usize == li) }
+    /// Player c's mix: (legal index, share) for each candidate, the average of the strategies played.
+    pub fn mix(&self, c: usize) -> Vec<(usize, f64)> {
+        let s: f64 = self.sum[c].iter().sum();
+        self.cand[c].iter().enumerate().map(|(i, &li)| (li as usize, if s > 0.0 { self.sum[c][i] / s } else { self.prior[c][i] })).collect()
+    }
+}
+
+/// The equilibrium of a matrix game: `a[i * k1 + j]` is Black's value when Black plays i and White j; Black maximizes.
+/// Regret matching+, the strategies averaged with linear weights, for `iters` rounds. Returns the two mixes.
+pub fn solve(a: &[f64], k0: usize, k1: usize, iters: usize) -> (Vec<f64>, Vec<f64>) {
+    let (mut x, mut y) = (vec![1.0 / k0 as f64; k0], vec![1.0 / k1 as f64; k1]);
+    let (mut rx, mut ry) = (vec![0.0; k0], vec![0.0; k1]);
+    let (mut ax, mut ay) = (vec![0.0; k0], vec![0.0; k1]);
+    let (mut ux, mut uy) = (vec![0.0; k0], vec![0.0; k1]);
+    for t in 1..=iters {
+        let w = t as f64;
+        for i in 0..k0 { ux[i] = (0..k1).map(|j| a[i * k1 + j] * y[j]).sum(); }
+        let v: f64 = (0..k0).map(|i| ux[i] * x[i]).sum();
+        for i in 0..k0 { rx[i] = (rx[i] + ux[i] - v).max(0.0); }
+        let s: f64 = rx.iter().sum(); for i in 0..k0 { x[i] = if s > 0.0 { rx[i] / s } else { 1.0 / k0 as f64 }; ax[i] += w * x[i]; }
+        for j in 0..k1 { uy[j] = (0..k0).map(|i| a[i * k1 + j] * x[i]).sum(); } // (White answers Black's new strategy: alternating)
+        let v: f64 = (0..k1).map(|j| uy[j] * y[j]).sum();
+        for j in 0..k1 { ry[j] = (ry[j] + v - uy[j]).max(0.0); }
+        let s: f64 = ry.iter().sum(); for j in 0..k1 { y[j] = if s > 0.0 { ry[j] / s } else { 1.0 / k1 as f64 }; ay[j] += w * y[j]; }
+    }
+    let (sx, sy): (f64, f64) = (ax.iter().sum(), ay.iter().sum());
+    (ax.iter().map(|v| v / sx).collect(), ay.iter().map(|v| v / sy).collect())
+}
+
+/// The mix after a search by the decoupled PUCT: the matrix game of the root's joint moves, solved. `n[c][i]`: the visits
+/// of player c's legal move i; `m[c][i]`: the sum of Black's values over them; `joint(i, j)`: the visits of the pair
+/// (Black's i, White's j) and the sum of Black's values over them. The candidates: each player's k most visited moves
+/// among those with at least a quarter of his top move's visits (a move seldom tried has a value too noisy to weigh).
+/// A pair's mean is drawn towards a guess by M visits of it: the root's mean d plus what each of the two moves adds
+/// (their means drawn towards d the same way): few simulations leave many pairs untried. Returns per player
+/// (legal index, share).
+pub fn root_mix(k: usize, n: [&[i32]; 2], m: [&[f64]; 2], joint: impl Fn(usize, usize) -> (u32, f64)) -> [Vec<(usize, f64)>; 2] {
+    const M: f64 = 4.0;
+    let top = |n: &[i32]| {
+        let mx = n.iter().copied().max().unwrap_or(0);
+        let mut v: Vec<usize> = (0..n.len()).filter(|&i| n[i] > 0 && 4 * n[i] >= mx).collect();
+        v.sort_by(|&a, &b| n[b].cmp(&n[a]).then(a.cmp(&b))); v.truncate(k.max(1)); v
+    };
+    let (cb, cw) = (top(n[0]), top(n[1]));
+    if cb.is_empty() || cw.is_empty() { return [Vec::new(), Vec::new()]; }
+    let tot: i64 = n[0].iter().map(|&x| x as i64).sum();
+    let d = m[0].iter().sum::<f64>() / tot.max(1) as f64;
+    let mean = |c: usize, i: usize| (m[c][i] + M * d) / (n[c][i] as f64 + M);
+    let mut a = vec![0.0; cb.len() * cw.len()];
+    for (x, &i) in cb.iter().enumerate() { for (y, &j) in cw.iter().enumerate() {
+        let g = (mean(0, i) + mean(1, j) - d).clamp(-1.0, 1.0);
+        let (nn, s) = joint(i, j);
+        a[x * cw.len() + y] = (s + M * g) / (nn as f64 + M);
+    } }
+    let (x, y) = solve(&a, cb.len(), cw.len(), 1000);
+    [cb.iter().zip(x).map(|(&i, s)| (i, s)).collect(), cw.iter().zip(y).map(|(&j, s)| (j, s)).collect()]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{solve, RmNode};
+    use crate::mt::Mt64;
+    fn u(r: &mut Mt64) -> f64 { (r.next_u64() >> 11) as f64 / (1u64 << 53) as f64 }
+    /// Runs the node against a fixed matrix of values (Black's), noise added: the mix of each player.
+    fn run(a: &[&[f64]], prior: [&[f32]; 2], n: usize, noise: f64, seed: u64) -> (Vec<f64>, Vec<f64>) {
+        let mut r = Mt64::new(seed);
+        let mut nd = RmNode::new(prior, 99, usize::MAX, [None, None], 0.0);
+        for _ in 0..n {
+            let (i, j) = nd.choose(0.1, [u(&mut r), u(&mut r)], [None, None]);
+            let (li, lj) = (nd.cand[0][i] as usize, nd.cand[1][j] as usize);
+            nd.update(i, j, a[li][lj] + noise * (2.0 * u(&mut r) - 1.0));
+        }
+        let mut x = vec![0.0; a.len()]; for (li, s) in nd.mix(0) { x[li] = s; }
+        let mut y = vec![0.0; a[0].len()]; for (li, s) in nd.mix(1) { y[li] = s; }
+        (x, y)
+    }
+    /// Matching pennies: the only equilibrium is half and half for both, whatever the priors say.
+    #[test]
+    fn matching_pennies_mixes_half_and_half() {
+        let a: [&[f64]; 2] = [&[1.0, -1.0], &[-1.0, 1.0]];
+        let (x, y) = run(&a, [&[0.9, 0.1], &[0.2, 0.8]], 20000, 0.3, 7);
+        assert!((x[0] - 0.5).abs() < 0.05 && (y[0] - 0.5).abs() < 0.05, "{x:?} {y:?}");
+    }
+    /// Rock, paper, scissors with a biased payoff: the equilibrium is (1/4, 1/2, 1/4) for both.
+    #[test]
+    fn a_biased_rock_paper_scissors() {
+        // Black's value: rock beats scissors by 2, paper beats rock by 1, scissors beat paper by 1
+        let a: [&[f64]; 3] = [&[0.0, -1.0, 2.0], &[1.0, 0.0, -1.0], &[-2.0, 1.0, 0.0]];
+        let (x, y) = run(&a, [&[0.6, 0.2, 0.2], &[0.2, 0.2, 0.6]], 40000, 0.2, 11);
+        let want = [0.25, 0.5, 0.25];
+        for i in 0..3 { assert!((x[i] - want[i]).abs() < 0.05 && (y[i] - want[i]).abs() < 0.05, "{x:?} {y:?}"); }
+    }
+    /// The matrix solver: matching pennies, the biased rock, paper, scissors, a saddle point.
+    #[test]
+    fn the_solver_finds_the_equilibria() {
+        let (x, y) = solve(&[1.0, -1.0, -1.0, 1.0], 2, 2, 2000);
+        assert!((x[0] - 0.5).abs() < 0.01 && (y[0] - 0.5).abs() < 0.01, "{x:?} {y:?}");
+        let (x, y) = solve(&[0.0, -1.0, 2.0, 1.0, 0.0, -1.0, -2.0, 1.0, 0.0], 3, 3, 2000);
+        for (i, w) in [0.25, 0.5, 0.25].iter().enumerate() { assert!((x[i] - w).abs() < 0.01 && (y[i] - w).abs() < 0.01, "{x:?} {y:?}"); }
+        let (x, y) = solve(&[0.2, 0.3, 0.5, 0.6, -0.1, 0.0], 3, 2, 2000); // Black's row 1 dominates; White's column 0 then
+        assert!(x[1] > 0.99 && y[0] > 0.99, "{x:?} {y:?}");
+    }
+    /// A dominant move is played alone.
+    #[test]
+    fn a_dominant_move_is_pure() {
+        let a: [&[f64]; 3] = [&[0.2, 0.3, 0.4], &[0.5, 0.6, 0.7], &[-0.1, 0.0, 0.1]];
+        let (x, y) = run(&a, [&[0.4, 0.2, 0.4], &[0.3, 0.3, 0.4]], 20000, 0.1, 3);
+        assert!(x[1] > 0.9 && y[0] > 0.9, "{x:?} {y:?}");
+    }
+}

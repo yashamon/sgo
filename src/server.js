@@ -47,6 +47,11 @@ function placeOf(rule, cm) { return (rule === 'B' ? 1 : rule === 'D' ? (4 | 16) 
 function makeServer(ROOT, post) {
   var SGO = ROOT; // the engine of the board side in play (ROOT.make(size))
   var SIMS0 = 100; // the nets' simulations per move, as in the ladder, unless the agent names its own (opp.sims)
+  // mixed play for a net: its move drawn from a mix, the solution of the matrix game of its root's joint moves (each
+  // player's 6 most visited moves, the mean value of each pair: engine/src/rm.rs root_mix), not the most visited move.
+  // The search is the same. opp.rm: another { k, gamma, mode } (Search::rm_mode), or false: the most visited move
+  var MIX = { k: 6, gamma: 0, mode: 2 };
+  function mixedOf(opp) { return !opp || opp.rm === false ? null : opp.rm && opp.rm.k > 0 ? opp.rm : MIX; }
   var cur = null;
   function tick() { return new Promise(function (r) { setTimeout(r, 0); }); }
   function keyOf(g) { return g.k.join(''); }
@@ -116,7 +121,8 @@ function makeServer(ROOT, post) {
   // timed turn): a fifteenth of it and most of the increment, never closer than 1.5 s to the end
   function allowance(left, inc) { return Math.max(300, Math.min(left - 1500, left / 15 + 0.8 * inc)); }
   function overTime(me) { return me.allow != null && Date.now() - me.t0 > me.allow; }
-  async function netMove(c, me) {
+  async function netMove(c, me, opp) { // (opp: the net's agent; the game's opponent unless two bots play)
+    opp = opp || me.opp;
     var gpu = me.gpu, batch, id = me.id;
     if (gpu) batch = me.sims > 200 ? 16 : 8;
     else {
@@ -126,7 +132,8 @@ function makeServer(ROOT, post) {
       if (!Z.net) { post({ type: 'error', id: id, message: 'the net could not start' }); return null; } // (said, not left at "thinking")
       batch = Math.max(4, Math.min(12, 2 * ((Z.helpers || []).length + 1)));
     }
-    var s = new ZS.Search(SGO, cur.place, cur.rng), t0 = Date.now(), r;
+    var s = new ZS.Search(SGO, cur.place, cur.rng), t0 = Date.now(), r, mixed = mixedOf(opp);
+    if (mixed) s.rm = mixed;
     try { r = await s.run(cur.g, cur.sims, function (x, k) {
       var p = gpu ? gpuEval(x, k) : evaluate(x, k);
       if (Date.now() - t0 > 40) { t0 = Date.now(); return p.then(function (v) { return tick().then(function () { return v; }); }); } // let messages in
@@ -135,11 +142,17 @@ function makeServer(ROOT, post) {
     catch (e) { // the GPU failed: this game goes on with the CPU
       if (!gpu || cur !== me) return null;
       me.gpu = false; if (me.sims > SIMS0) me.sims = SIMS0; // (a deeper search was for the GPU: on the CPU it would take minutes a move)
-      post({ type: 'gpufail', id: id, message: String(e && e.message || e) }); return netMove(c, me);
+      post({ type: 'gpufail', id: id, message: String(e && e.message || e) }); return netMove(c, me, opp);
     }
     if (!r || cur !== me) return null;
     var pol = c === SGO.B ? r.polB : r.polW, val = c === SGO.B ? r.value : -r.value;
     if (userPassed(c) && (leads(c) || val < -0.9)) return -1;
+    if (mixed && (val < -0.9 || val > 0.9)) { // a decided game: the visit shares, as without mixed play (below)
+      pol = new Float32Array(SGO.NA); var nv = c === SGO.B ? r.root.N0 : r.root.N1, nt = 0;
+      for (var a1 = 0; a1 < r.root.L; a1++) nt += nv[a1];
+      for (var a0 = 0; a0 < r.root.L; a0++) pol[r.root.legal[a0]] = nv[a0] / Math.max(1, nt);
+      mixed = null;
+    }
     // a decided game (|value| > 0.9: every move scores alike, the visits are near uniform): the choice is restricted to
     // the playout moves (no suicide, no own-eye fill) and the pass, so the agent stops throwing stones away
     if (val < -0.9 || val > 0.9) {
@@ -151,7 +164,7 @@ function makeServer(ROOT, post) {
     // on a display seen before in this game the move is sampled from the visits instead of the most visited one (two
     // bots: each its own record, the color in the key)
     var key = (cur.bots ? c + '|' : '') + keyOf(cur.g), rep = cur.seen.has(key); cur.seen.add(key);
-    var m = SGO.pick(pol, rep, cur.rng);
+    var m = SGO.pick(pol, rep || !!mixed, cur.rng); // (mixed play: drawn from the mix)
     return m === SGO.PASS ? -1 : m;
   }
   async function mcMove(c, budget, me) { // the engine's Monte Carlo agent, in steps with pauses
@@ -171,7 +184,7 @@ function makeServer(ROOT, post) {
   async function botMove(me, c, opp) {
     if (opp.kind !== 'net') return mcMove(c, opp.budget, me);
     me.netName = opp.name; me.netBytes = opp.bytes; me.gpu = !!opp.gpu; me.sims = opp.sims || SIMS0;
-    var m = await netMove(c, me);
+    var m = await netMove(c, me, opp);
     opp.gpu = me.gpu; opp.sims = me.sims; // (the GPU failed: this bot goes on with the CPU)
     return m;
   }

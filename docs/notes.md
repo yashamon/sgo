@@ -450,3 +450,37 @@ stop the module for good, as it aborts with the context still in use. The page's
 
 Against the JavaScript engine, in the same browser engine (V8): the Monte Carlo agents and the dead-stone estimate ran
 1.5 to 2 times faster, the search's own bookkeeping 3 times; the nets' forward pass is unchanged.
+
+## Mixed play
+
+The players of SGo move at once, so a turn is a matrix game: the best play is often a mix of moves, not one move. A bot
+that always plays its most visited move can be read: an opponent who knows the move answers it.
+
+The nets' search is the decoupled PUCT: each player picks his move by his own visits and values, as if alone. On g60,
+in the middle game, an opponent who knows the most visited move gains on average 0.15 (against Black) and 0.23
+(against White) of the value (Black's, in [-1, 1]; 400 simulations at the root, 64 for each pair of the 8 top moves
+a player, the pairs' matrix solved). Played as a mix, the visit shares give away about 0.1.
+
+`engine/src/rm.rs` holds three ways to mix (`Search::rm_mode`, `sgo_search_rm`):
+
+- 0: regret matching at every node of the search (Lisý, Kovařík, Lanctot, Bošanský 2013); its mix is the result.
+- 1: the same at the root only.
+- 2: the search as before; at its end, the matrix game of the root's pairs of moves is solved (regret matching+, 1000
+  rounds). The candidates: each player's 6 most visited moves, those with at least a quarter of the top's visits.
+  A pair's mean value is drawn towards a guess by 4 visits: the root's mean plus what each of its two moves adds.
+
+g60 with mixed play against g60 as it played (the most visited move), 100 simulations each, colors alternating:
+
+| Way | Score |
+|---|---|
+| 0, five settings | 2 of 24 |
+| 1 | 0 of 3 |
+| 2 | 10.5 of 16 |
+
+At 100 simulations a pair of moves gets a few visits in modes 0 and 1: their values are noise, and the search loses
+depth. Mode 2 keeps the search, and lost nothing (10.5 of 16 is no proof of a gain).
+
+The site's net bots play mode 2: the move is drawn from the mix (`src/server.js`, `MIX`; in a decided game, with
+|value| > 0.9, from the visits as before). The trainer has the same modes (`engine/trainer`, `sz_set_rm`; sgoz's
+config keys `rm` and `rm_mode`). In mode 2 its policy targets stay the visit shares; self-play draws the moves from
+the mix once the visits' temperature is down to 0.5, so the openings vary as before.

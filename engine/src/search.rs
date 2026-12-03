@@ -4,6 +4,7 @@
 //! and writes their features; the caller evaluates them with the net (WebAssembly or GPU); `apply` expands the leaves
 //! and backs the values up. The net itself is not part of this crate.
 
+use crate::rm::RmNode;
 use crate::rng::Rng;
 use crate::rules::{Engine, Game, B, W};
 use std::collections::HashMap;
@@ -96,6 +97,8 @@ type ChildMap = HashMap<u32, u32, BuildHasherDefault<IdHasher>>;
 struct Node {
     g: Game, terminal: bool, expanded: bool, pending: bool, value: f64,
     legal: Vec<u16>, p0: Vec<f32>, p1: Vec<f32>, w0: Vec<f64>, w1: Vec<f64>, n0: Vec<i32>, n1: Vec<i32>, ntot: i32, child: ChildMap,
+    /// Mixed play (`Search::rm_k` > 0): the node's regret matching.
+    rm: Option<Box<RmNode>>,
 }
 
 /// What a search found: the visit shares of both players over the points and the pass, the root's mean value for
@@ -113,6 +116,17 @@ pub struct Search {
     /// The coach: this player's (0 Black, 1 White) root move is fixed to `force_a` (a point, or n*n); -1: nobody's.
     pub force_c: i32,
     pub force_a: i32,
+    /// Mixed play: at each node both players choose by regret matching among their `rm_k` moves of highest prior (and
+    /// the pass), exploring with the prior at the share `rm_gamma`; the result is each player's mix at the root, not the
+    /// visit shares (crate::rm). 0: the decoupled PUCT. `rm_mode`: 0 regret matching at every node; 1 at the root only,
+    /// the decoupled PUCT below it; 2 the decoupled PUCT everywhere, and at the end the matrix game of the root's joint
+    /// moves (each player's `rm_k` most visited moves, the mean value of each pair) is solved (crate::rm::solve): the
+    /// search as sharp as without mixed play, the mix from its values.
+    pub rm_k: usize,
+    pub rm_gamma: f64,
+    pub rm_mode: u8,
+    /// Mode 2: the root's joint moves (Black's legal index * |legal| + White's): visits and the sum of Black's values.
+    joint: HashMap<u32, (u32, f64), BuildHasherDefault<IdHasher>>,
     leaves: Vec<(usize, Vec<u32>)>,
     syms: Vec<usize>,
     sym: Vec<Vec<u16>>,
@@ -121,7 +135,7 @@ pub struct Search {
 
 impl Search {
     pub fn new(e: &mut Engine, g: &Game, place: i32, sims: i32, batch: usize) -> Search {
-        let mut s = Search { place, cpuct: 1.5, fpu: 0.2, nodes: Vec::new(), sims, batch, done: 0, force_c: -1, force_a: -1,
+        let mut s = Search { place, cpuct: 1.5, fpu: 0.2, nodes: Vec::new(), sims, batch, done: 0, force_c: -1, force_a: -1, rm_k: 0, rm_gamma: 0.2, rm_mode: 0, joint: HashMap::default(),
             leaves: Vec::new(), syms: Vec::new(), sym: sym_table(e.n), tmp: vec![0.0; e.nn] };
         s.new_node(e, g.clone());
         s
@@ -131,7 +145,7 @@ impl Search {
         let mut value = 0.0;
         if terminal { let m = e.margin(&g.k); value = if m > 0 { 1.0 } else if m < 0 { -1.0 } else { 0.0 }; }
         self.nodes.push(Node { g, terminal, expanded: false, pending: false, value, legal: Vec::new(), p0: Vec::new(), p1: Vec::new(),
-            w0: Vec::new(), w1: Vec::new(), n0: Vec::new(), n1: Vec::new(), ntot: 0, child: ChildMap::default() });
+            w0: Vec::new(), w1: Vec::new(), n0: Vec::new(), n1: Vec::new(), ntot: 0, child: ChildMap::default(), rm: None });
         self.nodes.len() - 1
     }
     /// The trainer's selection for player c at node ni: the index of a legal move.
@@ -155,7 +169,15 @@ impl Search {
     }
     // the path's statistics: a visit with a virtual loss on the way down; the value replaces the loss on the way up
     fn backup(&mut self, path: &[u32], v: f64) {
-        for u in (0..path.len()).step_by(3) { let nd = &mut self.nodes[path[u] as usize]; nd.w0[path[u + 1] as usize] += 1.0 + v; nd.w1[path[u + 2] as usize] += 1.0 - v; }
+        if self.rm_k > 0 && self.rm_mode == 2 && path.len() >= 3 { // (every path starts at the root)
+            let l = self.nodes[0].legal.len() as u32; let e = self.joint.entry(path[1] * l + path[2]).or_insert((0, 0.0)); e.0 += 1; e.1 += v;
+        }
+        for u in (0..path.len()).step_by(3) {
+            let nd = &mut self.nodes[path[u] as usize]; nd.w0[path[u + 1] as usize] += 1.0 + v; nd.w1[path[u + 2] as usize] += 1.0 - v;
+            if let Some(rm) = nd.rm.as_mut() {
+                if let (Some(i), Some(j)) = (rm.index_of(0, path[u + 1] as usize), rm.index_of(1, path[u + 2] as usize)) { rm.update(i, j, v); }
+            }
+        }
     }
     fn undo(&mut self, path: &[u32]) {
         for u in (0..path.len()).step_by(3) {
@@ -184,7 +206,14 @@ impl Search {
                     if self.nodes[ni].pending { self.undo(&path); } else { self.nodes[ni].pending = true; self.leaves.push((ni, path)); }
                     break;
                 }
-                let (ib, iw) = (self.select(ni, 0), self.select(ni, 1));
+                let (ib, iw) = if self.nodes[ni].rm.is_some() {
+                    let force = if ni == 0 && self.force_c >= 0 { self.nodes[ni].legal.iter().position(|&a| a as i32 == self.force_a) } else { None };
+                    let gamma = self.rm_gamma; let u = [rng.unit(), rng.unit()];
+                    let rm = self.nodes[ni].rm.as_mut().unwrap();
+                    let fc = [if self.force_c == 0 { force.and_then(|f| rm.index_of(0, f)) } else { None }, if self.force_c == 1 { force.and_then(|f| rm.index_of(1, f)) } else { None }];
+                    let (i, j) = rm.choose(gamma, u, fc);
+                    (rm.cand[0][i] as usize, rm.cand[1][j] as usize)
+                } else { (self.select(ni, 0), self.select(ni, 1)) };
                 let l;
                 {
                     let nd = &mut self.nodes[ni];
@@ -250,6 +279,11 @@ impl Search {
             for i in 0..l { p[i] = (p[i] as f64 / tot) as f32; }
             if c == 0 { nd.p0 = p; } else { nd.p1 = p; }
         }
+        if self.rm_k > 0 && (self.rm_mode == 0 || (self.rm_mode == 1 && ni == 0)) {
+            let mut must = [None, None];
+            if ni == 0 && self.force_c >= 0 { must[self.force_c as usize] = legal.iter().position(|&a| a as i32 == self.force_a); }
+            nd.rm = Some(Box::new(RmNode::new([&nd.p0, &nd.p1], self.rm_k, l - 1, must, v)));
+        }
         nd.legal = legal; nd.expanded = true; nd.pending = false;
     }
     pub fn result(&self, e: &Engine) -> SearchResult {
@@ -259,6 +293,21 @@ impl Search {
         let t = std::cmp::max(1, r.ntot) as f64;
         let mut sw = 0f64;
         for i in 0..r.legal.len() { let a = r.legal[i] as usize; pol_b[a] = (r.n0[i] as f64 / t) as f32; pol_w[a] = (r.n1[i] as f64 / t) as f32; sw += r.w0[i]; }
+        if let Some(rm) = r.rm.as_ref() { // mixed play: each player's mix
+            pol_b.fill(0.0); pol_w.fill(0.0);
+            for (li, x) in rm.mix(0) { pol_b[r.legal[li] as usize] = x as f32; }
+            for (li, x) in rm.mix(1) { pol_w[r.legal[li] as usize] = x as f32; }
+        }
+        if self.rm_k > 0 && self.rm_mode == 2 && r.ntot > 0 { // mixed play: the root's matrix game, solved
+            let l = r.legal.len();
+            let mw: Vec<f64> = r.w1.iter().map(|w| -w).collect(); // (w0 holds the sum of Black's values over the visits, w1 of White's)
+            let mx = crate::rm::root_mix(self.rm_k, [&r.n0, &r.n1], [&r.w0, &mw], |i, j| self.joint.get(&((i * l + j) as u32)).copied().unwrap_or((0, 0.0)));
+            if !mx[0].is_empty() {
+                pol_b.fill(0.0); pol_w.fill(0.0);
+                for &(i, x) in &mx[0] { pol_b[r.legal[i] as usize] = x as f32; }
+                for &(j, y) in &mx[1] { pol_w[r.legal[j] as usize] = y as f32; }
+            }
+        }
         SearchResult { pol_b, pol_w, value: if r.ntot != 0 { sw / r.ntot as f64 } else { r.value },
             legal: r.legal.clone(), n0: r.n0.clone(), n1: r.n1.clone(), w0: r.w0.clone(), w1: r.w1.clone() }
     }

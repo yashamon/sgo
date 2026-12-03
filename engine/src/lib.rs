@@ -1,5 +1,5 @@
 //! The SGo engine of the app: the rules (`rules`), random play and the Monte Carlo agents (`play`), the search of the
-//! self-play nets (`search`), life and checkmate (`mate`, on the fast position `fast`), and the interface the page
+//! self-play nets (`search`, its regret matching for mixed play: `rm`), life and checkmate (`mate`, on the fast position `fast`), and the interface the page
 //! calls through WebAssembly (`abi`). No dependencies.
 
 // the code keeps the shape of the engine it was ported from, line by line, so that the two can be compared
@@ -10,6 +10,7 @@ pub mod fast;
 pub mod play;
 pub mod mate;
 pub mod mt;
+pub mod rm;
 pub mod rng;
 pub mod rules;
 pub mod search;

@@ -250,6 +250,14 @@ pub extern "C" fn sgo_search_begin(n: i32, place: i32, sims: i32, batch: i32, fo
     with(n, |c, e| { let g = c.game(e.nn); let mut s = Search::new(e, &g, place, sims, (batch.clamp(1, MAXB as i32)) as usize); s.force_c = force_c; s.force_a = force_a; slot(&mut c.searches, (e.n, s)) })
 }
 
+/// Mixed play for search h (before its first round): regret matching among each player's k moves of highest prior and the
+/// pass, exploring with the prior at the share gamma_milli / 1000; the result is then each player's mix (crate::rm).
+/// mode: Search::rm_mode (0 every node, 1 the root only, 2 the decoupled PUCT and the root's matrix game solved at the end).
+#[no_mangle]
+pub extern "C" fn sgo_search_rm(h: i32, k: i32, gamma_milli: i32, mode: i32) {
+    CTX.with(|c| { if let Some(Some(s)) = c.borrow_mut().searches.get_mut(h as usize) { s.1.rm_k = k.max(0) as usize; s.1.rm_gamma = gamma_milli.clamp(0, 1000) as f64 / 1000.0; s.1.rm_mode = mode.clamp(0, 2) as u8; } })
+}
+
 fn search_side(h: i32) -> Option<usize> { CTX.with(|c| c.borrow().searches.get(h as usize).and_then(|m| m.as_ref()).map(|m| m.0)) }
 
 /// One round: the leaves' features go to X; their count (0: nothing to evaluate this round).
