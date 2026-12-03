@@ -210,9 +210,57 @@ impl Fast {
         }
         true
     }
+    /// The clusters of the zone `rg` (neither clean nor frozen), pushed to `keep` (Lean SgoCluster.Cluster): sets of
+    /// stones without liberty (each of their chains and q-groups has none), connected, such that every point next to the
+    /// set is a stone of the attacker c in his alive set (`sx`) or a stone of one chain L of the defender, and L touches
+    /// q-stones of the set only and has a liberty; every q-stone of the set touches L; every q-group of it touches a stone
+    /// of `sx`; every chain of c in it touches a q-stone of it; no chain of it is captured at any reading of the turn.
+    /// While the defender plays alone, c's stones there stay and its q-stones turn only to c (Lean
+    /// SgoCluster.cluster_run): the count takes the set as it stands.
+    fn zone_clusters(&mut self, g: &SGame, rg: &[usize], c: i8, sx: &[bool], keep: &mut Vec<usize>) {
+        let p = &g.p; let nn = self.g.nn; let d = opp(c);
+        let mut trapped = vec![false; nn];
+        for &x in rg { if p.k[x] != EMPTY && p.plib[p.cid[x] as usize] == 0 { trapped[x] = true; } }
+        let mut seen = vec![false; nn];
+        for &x0 in rg {
+            if !trapped[x0] || seen[x0] { continue; }
+            let mut kk = vec![x0]; seen[x0] = true; let mut u = 0;
+            while u < kk.len() { let q = kk[u]; for &r in self.g.nbrs(q) { let r = r as usize; if trapped[r] && !seen[r] { seen[r] = true; kk.push(r); } } u += 1; }
+            let mut ink = vec![false; nn]; for &q in &kk { ink[q] = true; }
+            // the points next to the set: c's alive stones, or one chain of d touching q-stones only
+            let mut l: i32 = -1; let mut ok = true;
+            'out: for &q in &kk {
+                for &v in self.g.nbrs(q) {
+                    let v = v as usize; if ink[v] || sx[v] { continue; }
+                    if p.k[v] == d && p.k[q] == R && (l < 0 || l == p.cid[v] as i32) { l = p.cid[v] as i32; continue; }
+                    ok = false; break 'out;
+                }
+            }
+            if !ok || l < 0 || p.plib[l as usize] == 0 { continue; }
+            // every q-stone touches L; every q-group touches sx; every chain of c touches a q-stone of the set
+            let (mut qgood, mut cgood) = (vec![false; nn], vec![false; nn]);
+            for &q in &kk {
+                let r = p.cid[q] as usize;
+                if p.k[q] == R {
+                    if !self.g.nbrs(q).iter().any(|&v| p.k[v as usize] == d && p.cid[v as usize] as i32 == l) { ok = false; break; }
+                    if self.g.nbrs(q).iter().any(|&v| sx[v as usize]) { qgood[r] = true; }
+                } else if p.k[q] == c && self.g.nbrs(q).iter().any(|&v| ink[v as usize] && p.k[v as usize] == R) { cgood[r] = true; }
+            }
+            if !ok { continue; }
+            for &q in &kk {
+                let r = p.cid[q] as usize;
+                if (p.k[q] == R && !qgood[r]) || (p.k[q] == c && !cgood[r]) { ok = false; break; }
+            }
+            if !ok { continue; }
+            // no chain of the set is captured at any reading
+            for &q in &kk { if p.k[q] != R && p.cid[q] as usize == q && !self.chain_stands(p, q) { ok = false; break; } }
+            if ok { keep.extend_from_slice(&kk); }
+        }
+    }
     /// The count of a checkmate by c (rule 6.4, docs/checkmate.md): the board after it and c's margin. exact = false: when the margin
     /// without the defender's kept chains (an upper bound for c) is no win, that bound is returned (no attack run).
-    /// `hows` counts the zones: closed, pair, search, budget, unclean (a frozen zone is not counted).
+    /// `hows` counts the zones: closed, pair, search, budget, unclean (a frozen zone is not counted; an unclean zone may hold
+    /// clusters, counted as they stand).
     pub fn mate_count(&mut self, cap: i32, g: &SGame, c: i8, exact: bool, mut hows: Option<&mut [i32; 5]>) -> Count {
         let nn = self.g.nn; let d = opp(c); let k = g.p.k;
         let mut out = Count { k: g.p.k, margin: 0 };
@@ -241,7 +289,13 @@ impl Fast {
             let how = if clean { self.region_open(&k, rg, &in_r, d) } else if frozen && self.zone_frozen(g, rg) { 5 } else { 4 };
             if let Some(hs) = hows.as_mut() { if how < 5 { hs[how as usize] += 1; } }
             if how == 5 { } // frozen: counted as it stands
-            else if how != 0 { for &p in rg { out.k[p] = d; } }
+            else if how != 0 {
+                for &p in rg { out.k[p] = d; }
+                if how == 4 && frozen { // the clusters of an unclean zone count as they stand
+                    let mut keep = Vec::new(); self.zone_clusters(g, rg, c, &sx, &mut keep);
+                    for &p in &keep { out.k[p] = k[p]; }
+                }
+            }
             else if rg.iter().any(|&p| k[p] == d) { any_closed = true; for &p in rg { mask[p] = 1; } }
             for &p in rg { in_r[p] = false; }
         }
@@ -359,5 +413,75 @@ mod frozen_tests {
             }
         }
         assert!(seen > 20 && runs > 80, "too few frozen zones met: {seen}");
+    }
+
+    /// The game of docs/checkmate.md after Black's H1 (turn 41): Black's A1 B1 C1 B2 are trapped by White's A2 C2 D1,
+    /// which are trapped too, and the q-stones A3 B3 sit between them and White's group above. White cannot take the
+    /// corner while Black passes: the cluster counts as it stands, Black's four stones for Black.
+    #[test]
+    fn a_cluster_counts_as_it_stands() {
+        let mut f = Fast::new(9, SITE, false);
+        let g = game(&f, "XXXOXXXX.OXOXX.XOOqqXXXXX.XOOOOOOXXXO.O.O.OOX...O.O.OO...OO.OO.O....O.O..O..O.O..",
+            "37 23 21 37 39 36 29 41 0 20 18 39 20 33 0 28 28 40 38 14 3 12 5 11 1 0 24 16 12 7 11 24 10 15 8 32 26 0 17 0 2 0 22 25 25 0 0 0 13 0 4 0 1 36 0 0 0 9 5 0 21 3 0 34 0 0 0 0 8 0 29 0 0 35 0 0 31 0 30 0 0", 42);
+        let corner = [0usize, 1, 2, 10];
+        let a = f.mate_count(cap_of(9), &g, B, true, None);
+        for &x in &corner { assert_eq!(a.k[x], W); }
+        f.place = SITE | FROZEN;
+        let b = f.mate_count(cap_of(9), &g, B, true, None);
+        for &x in &corner { assert_eq!(b.k[x], B); }
+        for x in [9usize, 11, 3] { assert_eq!(b.k[x], W); }
+        for x in [18usize, 19] { assert_eq!(b.k[x], crate::rules::R); }
+        assert_eq!(b.margin, a.margin + 10, "4 points to Black, 2 to neither instead of 9 to White, by {} then {}", a.margin, b.margin);
+    }
+
+    /// Random games, the defender filling his own points too. At every position, in every zone, the stones of every
+    /// cluster the count finds: through random runs of the defender alone, the attacker's stones stay his and the
+    /// q-stones stay or turn to the attacker (the defender's stones there count for him anyway).
+    #[test]
+    fn clusters_hold_while_the_defender_plays_alone() {
+        let n = 7; let nn = n * n;
+        let mut f = Fast::new(n, SITE | FROZEN, false);
+        let mut rng = Mt64::new(20261204);
+        let (mut seen, mut runs) = (0, 0);
+        for _ in 0..1500 {
+            let mut p = Pos::from_display(&f.g, &vec![0i8; nn], &vec![0i16; nn]);
+            for t in 1..90 {
+                let pick = |p: &Pos, rng: &mut Mt64| -> i32 {
+                    let e: Vec<usize> = (0..nn).filter(|&i| p.k[i] == EMPTY).collect();
+                    if e.is_empty() || rng.below(10) == 0 { -1 } else { e[rng.below(e.len())] as i32 }
+                };
+                let (m0, m1) = (pick(&p, &mut rng), pick(&p, &mut rng));
+                f.resolve_turn(&mut p, t, m0, m1);
+                if t < 20 { continue; }
+                let k = p.k;
+                for c in [B, W] {
+                    let mut fs = Vec::new(); f.alive_set(&k, c, &mut fs);
+                    let sx: Vec<bool> = (0..nn).map(|i| fs[i] != 0 && k[i] == c).collect();
+                    if !sx.iter().any(|&b| b) { continue; }
+                    let mut lab = vec![-1i32; nn];
+                    for i in 0..nn {
+                        if sx[i] || lab[i] >= 0 { continue; }
+                        let mut rg = vec![i]; lab[i] = 1; let mut u = 0;
+                        while u < rg.len() { let q = rg[u]; for &r in f.g.nbrs(q) { let r = r as usize; if !sx[r] && lab[r] < 0 { lab[r] = 1; rg.push(r); } } u += 1; }
+                        let g = SGame { p: p.clone(), next: t + 1, prev_hash: !0u64, ended: false, ko_b: -1, ko_w: -1, passes: 0 };
+                        let mut keep = Vec::new(); f.zone_clusters(&g, &rg, c, &sx, &mut keep);
+                        if keep.is_empty() { continue; }
+                        seen += 1;
+                        let d = opp(c);
+                        for _ in 0..4 {
+                            let mut q = p.clone(); runs += 1;
+                            for t2 in (t + 1)..(t + 80) {
+                                let e: Vec<usize> = (0..nn).filter(|&i| q.k[i] == EMPTY).collect();
+                                let m = if e.is_empty() || rng.below(8) == 0 { -1 } else { e[rng.below(e.len())] as i32 };
+                                if d == B { f.resolve_turn(&mut q, t2, m, -1) } else { f.resolve_turn(&mut q, t2, -1, m) }
+                                for &x in &keep { assert!(p.k[x] == d || q.k[x] == p.k[x] || q.k[x] == c, "a cluster stone turned: {} to {} (attacker {})", p.k[x], q.k[x], c); }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        assert!(seen > 10 && runs > 40, "too few clusters met: {seen}");
+        eprintln!("clusters met: {seen}, runs: {runs}");
     }
 }

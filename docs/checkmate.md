@@ -83,7 +83,8 @@ After every turn the game makes the count twice, once with each player as the at
 
    - a zone with more than twelve inner points: there not every filling is tried;
    - a zone that is not clean: it holds a q-stone, or a stone whose group has no liberty. There a stone can be safe
-     without being alive, and the count does not judge it. One exception: a frozen zone (below).
+     without being alive, and the count does not judge it. Two exceptions: a frozen zone, and the clusters of a zone
+     (below).
 
 4. **Open zones go to the defender**, whole.
 
@@ -92,8 +93,23 @@ After every turn the game makes the count twice, once with each player as the at
    decohere. Each stone there counts for its owner; a q-stone counts for neither. Such a zone arises when a player has
    filled his own area, and his stones stand only by the trapped stones and q-stones among them. The defender cannot
    play there, and nothing there can change: the rules read the zone, the points next to it, and whether the groups
-   there have a liberty, and the attacker's alive stones around it always keep one. (The count looks for frozen zones
-   only when the attacker has an alive stone.)
+   there have a liberty, and the attacker's alive stones around it always keep one.
+
+   **Clusters count as they stand**, in a zone that is neither clean nor frozen. A cluster is a connected set of stones
+   whose groups and q-groups have no liberty, such that:
+
+   - every point next to it is an alive stone of the attacker or a stone of one group of the defender; that group has a
+     liberty and touches only the cluster's q-stones;
+   - every q-stone of the cluster touches that group, and every q-group of it touches an alive stone of the attacker;
+   - every group of the attacker in it touches a q-stone of it;
+   - no group in it can be captured, as in a frozen zone.
+
+   While the defender plays alone, the attacker's stones there stay his, and its q-stones stay or turn to the attacker.
+   So each stone of the cluster counts for its owner and a q-stone for neither; the rest of the zone goes to the
+   defender. The simplest cluster is one q-stone between an alive stone of the attacker and a group of the defender
+   with a liberty.
+
+   (The count looks for frozen zones and clusters only when the attacker has an alive stone.)
 
 5. **Every other zone goes to the attacker.** The defender's stones there come off. (Such a zone is clean, so no
    q-stone is in it or next to it.) Two kinds of his stones stay:
@@ -122,14 +138,14 @@ that he could keep.
 the count's, and the attacker's at least the count's. So a checkmate takes no win that he could still secure.
 
 **Safe and alive.** A stone can be safe without being alive only where a q-stone, or a group without a liberty,
-blocks a capture. The count gives every zone holding one of these to the defender (step 3), unless the zone is frozen
-(step 4): then nothing in it ever changes, and it counts as it stands. In the other zones play is plain Go, sealed off
-by the attacker's alive stones. There safe and alive are the same.
+blocks a capture. The count gives every zone holding one of these to the defender (step 3), except a frozen zone or
+a cluster (step 4): there nothing turns to the defender, and it counts as it stands. In the other zones play is plain
+Go, sealed off by the attacker's alive stones. There safe and alive are the same.
 
 ## In Lean
 
-The proofs are part of sgolean, the Lean 4 formalization of SGo, from its release 1.7 (frozen zones: `SgoFrozen.lean`,
-after 1.7)
+The proofs are part of sgolean, the Lean 4 formalization of SGo, from its release 1.7 (frozen zones and clusters:
+`SgoFrozen.lean` and `SgoCluster.lean`, after 1.7)
 ([its page](https://yashamon.github.io/web2/papers/sgoleanformalization/); its section
 [The game's rules: checkmate](https://yashamon.github.io/web2/papers/sgoleanformalization/#the-games-rules-checkmate)
 maps every file). They use only Lean's standard axioms
@@ -147,6 +163,7 @@ is the attacker and Black the defender.
 | The game's turn, runnable: the suicide clause and decoherence | `SgoSite.resolveTurnSite`, `SgoSite.siteBlackRun_eq`, `SgoSite.siteWhiteRun_eq` | `SgoSite.lean` |
 | The largest alive set, computed as the engine computes it | `SgoAliveG.aliveG_max`, `SgoAliveG.aliveG_alive` | `SgoAliveG.lean` |
 | Frozen zones: such a zone never changes while the defender plays alone; with them the count still bounds both areas | `SgoFrozen.frozen_run`, `SgoFrozen.score_frz`, `SgoFrozen.mate_safe_frz` | `SgoFrozen.lean` |
+| Clusters: while the defender plays alone, the attacker's stones there stay and its q-stones turn only to him; with them the count still bounds both areas | `SgoCluster.cluster_run`, `SgoCluster.score_clu`, `SgoCluster.mate_safe_clu` | `SgoCluster.lean` |
 
 What Lean does not cover:
 

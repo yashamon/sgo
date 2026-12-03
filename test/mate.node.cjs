@@ -149,6 +149,18 @@ small(5, 600 * Q, 0.55, 0.12); small(6, 300 * Q, 0.6, 0.1);
   const r = E.mateCheck(g, 244 | 256);
   ok(r && r.by === 1 && r.m === 4, 'frozen zone: Black checkmates by 4 with frozen zones (got ' + (r ? r.by + ' ' + r.m : 'none') + ')');
 }
+// ---------- 6. a cluster (256 also takes clusters) ----------
+// The q-stone E1 sits between Black's alive D1 and White's group E2 F1, which has a liberty at G2. White cannot turn it
+// while Black passes: it counts for neither, not for White, and Black wins by 1 (engine/src/mate.rs; Lean SgoCluster).
+{
+  const E = ENG.SGO.make(9), g = E.newGame(), K = '010132222111122022110112222111011322221111222222111222221111212022211111220221010';
+  const S = '0 35 0 32 33 48 20 43 40 23 19 3 14 25 8 0 12 41 47 36 0 27 31 2 7 34 35 17 18 22 0 13 29 30 1 47 21 15 21 1 7 26 29 6 38 17 31 14 15 46 5 10 23 26 11 16 2 12 48 24 9 4 27 0 3 4 5 9 20 11 10 28 36 28 0 24 19 25 0 34 0'.split(' ').map(Number);
+  for (let i = 0; i < 81; i++) { g.k[i] = +K[i]; g.s[i] = S[i]; }
+  g.next = 49;
+  ok(E.mateCheck(g, 244) === null, 'cluster: no checkmate without frozen zones and clusters');
+  const r = E.mateCheck(g, 244 | 256);
+  ok(r && r.by === 1 && r.m === 1 && r.k[4] === 3, 'cluster: Black checkmates by 1, E1 still a q-stone (got ' + (r ? r.by + ' ' + r.m + ' ' + r.k[4] : 'none') + ')');
+}
 
 console.log(failed ? failed + ' FAILED' : 'all passed');
 process.exit(failed ? 1 : 0);

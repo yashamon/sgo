@@ -11,7 +11,7 @@
 // The game then ends ('mate'), and the record says by whom: mate = { by, margin (Black's), dead: the stones the count
 // takes off, k: the board of the count }
 function playTurn(SGO, g, m0, m1, place, mate) {
-  if (mate) place |= 32 | (mate >= 2 ? 64 : 0) | (mate >= 3 ? 128 | 256 : 0); // the site's rules come together, by their level (placeOf): checkmate and the suicide clause; the decoherence; the ending by two pseudo passes and the count's frozen zones
+  if (mate) place |= 32 | (mate >= 2 ? 64 : 0) | (mate >= 3 ? 128 | 256 : 0); // the site's rules come together, by their level (placeOf): checkmate and the suicide clause; the decoherence; the ending by two pseudo passes and the count's frozen zones and clusters
   var t = g.next, placed = SGO.copyGame(g), fired = [];
   SGO.placeJoint(placed.k, placed.s, t, m0, m1, place);
   SGO.turn(g, m0, m1, place, fired);
