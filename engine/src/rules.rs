@@ -35,7 +35,7 @@ pub const PASS2: i32 = 128;
 /// alive set that holds no empty point, in which no chain is captured at any reading of the turn and no q-group
 /// decoheres, counts as it stands, each stone for its owner and q-stones for neither (mate.rs; Lean
 /// SgoFrozen.frozen_run, mate_safe_frz); so does a cluster in another zone that is not clean, held by one chain of the
-/// defender through q-stones (Lean SgoCluster.cluster_run, mate_safe_clu). Read by the count only.
+/// defender (Lean SgoCluster.cluster_run, mate_safe_clu). Read by the count only.
 pub const FROZEN: i32 = 256;
 /// A pass, as a move of a turn. (The page's `PASS` is another thing: the pass's index, n * n, in a policy array.)
 pub const PASS: i32 = -1;

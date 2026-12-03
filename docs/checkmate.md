@@ -99,12 +99,14 @@ After every turn the game makes the count twice, once with each player as the at
    whose groups and q-groups have no liberty, such that:
 
    - every point next to it is an alive stone of the attacker or a stone of one group of the defender; that group has a
-     liberty and touches only the cluster's q-stones;
+     liberty;
    - every q-stone of the cluster touches that group, and every q-group of it touches an alive stone of the attacker;
    - every group of the attacker in it touches a q-stone of it;
    - no group in it can be captured, as in a frozen zone.
 
    While the defender plays alone, the attacker's stones there stay his, and its q-stones stay or turn to the attacker.
+   Should the defender capture his own group, every q-stone of the cluster turns the attacker's color and joins the
+   attacker's stones there to his alive stones: surrounding them again captures nothing.
    So each stone of the cluster counts for its owner and a q-stone for neither; the rest of the zone goes to the
    defender. The simplest cluster is one q-stone between an alive stone of the attacker and a group of the defender
    with a liberty.

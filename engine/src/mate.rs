@@ -212,9 +212,11 @@ impl Fast {
     }
     /// The clusters of the zone `rg` (neither clean nor frozen), pushed to `keep` (Lean SgoCluster.Cluster): sets of
     /// stones without liberty (each of their chains and q-groups has none), connected, such that every point next to the
-    /// set is a stone of the attacker c in his alive set (`sx`) or a stone of one chain L of the defender, and L touches
-    /// q-stones of the set only and has a liberty; every q-stone of the set touches L; every q-group of it touches a stone
-    /// of `sx`; every chain of c in it touches a q-stone of it; no chain of it is captured at any reading of the turn.
+    /// set is a stone of the attacker c in his alive set (`sx`) or a stone of one chain L of the defender, which has a
+    /// liberty (L touches q-stones of the set and stones of c there); every q-stone of the set touches L; every q-group of
+    /// it touches a stone of `sx`; every chain of c in it touches a q-stone of it; no chain of it is captured at any
+    /// reading of the turn. (Should the defender capture L himself and surround a chain of c there again: by then the
+    /// q-stones have turned c's and joined it to `sx`.)
     /// While the defender plays alone, c's stones there stay and its q-stones turn only to c (Lean
     /// SgoCluster.cluster_run): the count takes the set as it stands.
     fn zone_clusters(&mut self, g: &SGame, rg: &[usize], c: i8, sx: &[bool], keep: &mut Vec<usize>) {
@@ -227,12 +229,12 @@ impl Fast {
             let mut kk = vec![x0]; seen[x0] = true; let mut u = 0;
             while u < kk.len() { let q = kk[u]; for &r in self.g.nbrs(q) { let r = r as usize; if trapped[r] && !seen[r] { seen[r] = true; kk.push(r); } } u += 1; }
             let mut ink = vec![false; nn]; for &q in &kk { ink[q] = true; }
-            // the points next to the set: c's alive stones, or one chain of d touching q-stones only
+            // the points next to the set: c's alive stones, or one chain of d (next to q-stones and stones of c)
             let mut l: i32 = -1; let mut ok = true;
             'out: for &q in &kk {
                 for &v in self.g.nbrs(q) {
                     let v = v as usize; if ink[v] || sx[v] { continue; }
-                    if p.k[v] == d && p.k[q] == R && (l < 0 || l == p.cid[v] as i32) { l = p.cid[v] as i32; continue; }
+                    if p.k[v] == d && (p.k[q] == R || p.k[q] == c) && (l < 0 || l == p.cid[v] as i32) { l = p.cid[v] as i32; continue; }
                     ok = false; break 'out;
                 }
             }
@@ -435,15 +437,17 @@ mod frozen_tests {
     }
 
     /// Random games, the defender filling his own points too. At every position, in every zone, the stones of every
-    /// cluster the count finds: through random runs of the defender alone, the attacker's stones stay his and the
+    /// cluster the count finds: through random runs of the defender alone, and through his attack (he captures L
+    /// himself, then surrounds the attacker's chains of the cluster again), the attacker's stones stay his and the
     /// q-stones stay or turn to the attacker (the defender's stones there count for him anyway).
     #[test]
     fn clusters_hold_while_the_defender_plays_alone() {
         let n = 7; let nn = n * n;
         let mut f = Fast::new(n, SITE | FROZEN, false);
         let mut rng = Mt64::new(20261204);
-        let (mut seen, mut runs) = (0, 0);
-        for _ in 0..1500 {
+        let (mut seen, mut runs, mut touching) = (0, 0, 0);
+        let games: usize = std::env::var("CLUSTER_GAMES").ok().and_then(|v| v.parse().ok()).unwrap_or(1500); // (more for a longer search)
+        for _ in 0..games {
             let mut p = Pos::from_display(&f.g, &vec![0i8; nn], &vec![0i16; nn]);
             for t in 1..90 {
                 let pick = |p: &Pos, rng: &mut Mt64| -> i32 {
@@ -468,20 +472,38 @@ mod frozen_tests {
                         if keep.is_empty() { continue; }
                         seen += 1;
                         let d = opp(c);
+                        let held = |q: &Pos| keep.iter().all(|&x| p.k[x] == d || q.k[x] == p.k[x] || q.k[x] == c);
                         for _ in 0..4 {
                             let mut q = p.clone(); runs += 1;
                             for t2 in (t + 1)..(t + 80) {
                                 let e: Vec<usize> = (0..nn).filter(|&i| q.k[i] == EMPTY).collect();
                                 let m = if e.is_empty() || rng.below(8) == 0 { -1 } else { e[rng.below(e.len())] as i32 };
                                 if d == B { f.resolve_turn(&mut q, t2, m, -1) } else { f.resolve_turn(&mut q, t2, -1, m) }
-                                for &x in &keep { assert!(p.k[x] == d || q.k[x] == p.k[x] || q.k[x] == c, "a cluster stone turned: {} to {} (attacker {})", p.k[x], q.k[x], c); }
+                                assert!(held(&q), "a cluster stone turned (attacker {c})");
                             }
+                        }
+                        // the defender's attack: he fills the liberties of L until it is captured, then surrounds the
+                        // attacker's chains of the cluster again, then fills L's old points, then plays at random
+                        let lpts: Vec<usize> = (0..nn).filter(|&v| p.k[v] == d && !keep.contains(&v) && f.g.nbrs(v).iter().any(|&x| keep.contains(&(x as usize)))).collect();
+                        if lpts.is_empty() { continue; }
+                        if keep.iter().any(|&x| p.k[x] == c && f.g.nbrs(x).iter().any(|&v| lpts.contains(&(v as usize)))) { touching += 1; }
+                        let lchain: Vec<usize> = (0..nn).filter(|&v| p.k[v] == d && p.cid[v] == p.cid[lpts[0]]).collect();
+                        let nb: Vec<Vec<usize>> = (0..nn).map(|i| f.g.nbrs(i).iter().map(|&x| x as usize).collect()).collect();
+                        let libs = |q: &Pos, x: usize| -> Vec<usize> { let mut out = Vec::new(); let mut s = q.cid[x] as usize; let r = s;
+                            loop { for &v in &nb[s] { if q.k[v] == EMPTY && !out.contains(&v) { out.push(v); } } s = q.nxt[s] as usize; if s == r { break; } } out };
+                        for _ in 0..3 {
+                            let mut q = p.clone(); let mut t2 = t + 1; runs += 1;
+                            let mut mv = |q: &mut Pos, m: i32, t2: &mut i32| { if d == B { f.resolve_turn(q, *t2, m, -1) } else { f.resolve_turn(q, *t2, -1, m) } *t2 += 1; };
+                            for _ in 0..60 { if q.k[lpts[0]] != d { break; } let ls = libs(&q, lpts[0]); if ls.is_empty() { break; } let m = ls[rng.below(ls.len())]; mv(&mut q, m as i32, &mut t2); assert!(held(&q), "the sacrifice of L turned a cluster stone (attacker {c})"); }
+                            for _ in 0..3 { for &x in &keep { if p.k[x] == c && q.k[x] == c { for m in libs(&q, x) { if q.k[m] == EMPTY { mv(&mut q, m as i32, &mut t2); assert!(held(&q), "surrounding again turned a cluster stone (attacker {c})"); } } } } }
+                            for &m in &lchain { if q.k[m] == EMPTY { mv(&mut q, m as i32, &mut t2); assert!(held(&q), "refilling L turned a cluster stone (attacker {c})"); } }
+                            for _ in 0..30 { let e: Vec<usize> = (0..nn).filter(|&i| q.k[i] == EMPTY).collect(); let m = if e.is_empty() { -1 } else { e[rng.below(e.len())] as i32 }; mv(&mut q, m, &mut t2); assert!(held(&q), "a cluster stone turned after the attack (attacker {c})"); }
                         }
                     }
                 }
             }
         }
         assert!(seen > 10 && runs > 40, "too few clusters met: {seen}");
-        eprintln!("clusters met: {seen}, runs: {runs}");
+        eprintln!("clusters met: {seen} ({touching} where L touches the attacker's stones), runs: {runs}");
     }
 }
