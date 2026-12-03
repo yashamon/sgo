@@ -33,8 +33,8 @@
     startGame(p.rule, p.opp, S.B, [], null, n, { self: true });
   }
   // (st.penHold: Black's pass held by the drawing of white stones)
-  function undoOK(g) { return !!g && g.self && g.live && st.rv === null && !st.animating && (st.self0 !== null || g.records.length > 0); }
-  function redoOK(g) { return !!g && g.self && g.live && st.rv === null && !st.animating && st.self0 === null && !g.ended && !g.scoring && !!(g.redo && g.redo.length); }
+  function undoOK(g) { return !!g && g.self && g.live && !g.demo && st.rv === null && !st.animating && (st.self0 !== null || g.records.length > 0); }
+  function redoOK(g) { return !!g && g.self && g.live && !g.demo && st.rv === null && !st.animating && st.self0 === null && !g.ended && !g.scoring && !!(g.redo && g.redo.length); }
   // the sandbox game cut back to its first k turns (a count, an agreed end, the analysis beyond k go with them)
   function sandboxTo(g, k) {
     botsOff(g, null, true); // (the bots stop: their turns after k wait on redo, as any)
@@ -77,11 +77,12 @@
   }
   function sandboxBack(k) { // Play from here, in a sandbox: back to the turn on view, the later turns waiting on redo
     var g = st.game; if (!g || !g.self || !g.live) return;
+    if (g.demo) { demoEnd(); return; } // (the demo: the visitor's own game)
     g.redo = g.redo || []; for (var j = g.history.length - 1; j >= k; j--) g.redo.push(g.history[j].slice());
     sandboxTo(g, k);
   }
   function renderSandbox() {
-    var g = st.game, bar = $('sandbar'), on = !!(g && g.self && g.live); bar.hidden = !on; document.body.classList.toggle('drawing', on); // (a drag on a touch screen draws, it does not scroll)
+    var g = st.game, bar = $('sandbar'), on = !!(g && g.self && g.live && !g.demo); bar.hidden = !on; document.body.classList.toggle('drawing', on); // (a drag on a touch screen draws, it does not scroll)
     var sb = $('rp-sandbox'), over = overOK(g); sb.hidden = !(sandboxOK(g) || over); $('zen-sandbox').hidden = sb.hidden;
     var kb = ' (' + st.prefs.kSand + ')';
     if (!sb.hidden) sb.title = (over ? 'Explore the position on view: you play both sides, with undo. ' + (g.online && !g.watch && g.live && !g.ended ? 'The game goes on meanwhile: exit the sandbox to make your move.' : 'Exit sandbox then returns to ' + (g.puzzle ? 'the puzzle.' : 'the game.'))
@@ -235,7 +236,7 @@
     var end = rec.after.ended ? BOTS_END[rec.reason] || 'the end of the game' : null;
     if (end) g.bots = null; // (the server's game has ended: nothing to stop)
     applyTurn(g, rec);
-    if (end) { toast('The bots stopped: ' + end + '.'); return; }
+    if (end) { if (g.demo) demoAgain(g); else toast('The bots stopped: ' + end + '.'); return; } // (the demo: another game after a while, 08d-demo.js)
     (function next() { // the next turn, once this one is shown
       if (st.game !== g || g.bots !== run) return;
       if (st.animating) { setTimeout(next, 100); return; }

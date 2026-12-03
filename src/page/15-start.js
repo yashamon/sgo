@@ -32,10 +32,12 @@
     } } catch (e) { ok = false; }
     // a game in progress came back: zen mode is open to it. Nothing to resume: the page puts a game up by itself (no
     // zen mode in it), unless a game the user had just started, with no turn played yet, was on view
-    if (!ok) startFromPrefs(!(c && c.auto === 0 && c.live !== false && !c.ended && Array.isArray(c.history) && !c.history.length));
-    initAccount(); gpuProbe();
     var left = null; try { left = localStorage.getItem(NKEY); } catch (e) {}
     var inv = HOST ? /[?&]join=([0-9a-z]{6})(&|$)/i.exec(location.search) : null;
+    // nothing to resume: a demo game on the board (08d-demo.js), unless an online game calls
+    if (!ok) { var auto = !(c && c.auto === 0 && c.live !== false && !c.ended && Array.isArray(c.history) && !c.history.length);
+      if (!(auto && !inv && !left && demoStart())) startFromPrefs(auto); }
+    initAccount(); gpuProbe();
     if (inv) { // an invite link: straight into that game; the address is cleaned so that a reload does not join again
       net.wantJoin = inv[1].toLowerCase(); st.vs = 'person'; st.pm = 'join';
       try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) {}

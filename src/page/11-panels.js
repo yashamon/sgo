@@ -49,7 +49,7 @@
     return 'Game over · ' + (m === 0 ? 'a draw' : (you ? 'you win by ' : oppName(g) + ' wins by ') + Math.abs(m)) + (why ? ' (' + why + ')' : '');
   }
   function renderTop() {
-    var g = st.game, a = g.agent, wn = (g.watch && g.watch.names) || (botsOn(g) ? g.bots.ids : null); // (a sandbox where bots play: their names)
+    var g = st.game, a = g.agent, wn = (g.watch && g.watch.names) || (botsOn(g) ? g.bots.ids : g.demo ? g.demoIds : null); // (a sandbox where bots play, the demo: their names)
     var opp = g.online || g.label ? esc(oppName(g)) + '<span class="elo">' + (g.online || g.label ? 'online' : '') + '</span>'
       : g.puzzle ? 'White<span class="elo">' + (g.puzzle.P.forced ? (g.puzzle.P.kind === 'live' ? 'attacks' : 'defends') : 'passes') + '</span>' : a.id + '<span class="elo">' + (a.elo ? '+' + a.elo : a.elo === 0 ? '0' : '—') + '</span>';
     $('pl-b').innerHTML = stoneIcon(1) + (wn ? esc(wn[0]) : g.userColor === S.B ? 'You' : opp) + '<span class="clk" id="clk-b" title="Time left" hidden></span>';
@@ -94,6 +94,7 @@
       else if (st.sel >= 0) msg = coord(st.sel) + ' selected · click it again or press Play';
       else msg = 'Turn ' + g.view.next + (st.prefs.oneclick && !trainOK(g) ? ' · click a point to play it' : ' · choose a point') + (g.online && net.g && (net.g.oppPeer || net.g.oppMoves.length) && !net.oppHere ? ' · the opponent is away' : '');
     }
+    if (g.demo && st.rv === null) msg = demoLine(g); // (the demo, 08d-demo.js)
     $('msg').textContent = msg;
     if (rec) $('last').innerHTML = turnLine(rec, g);
     else $('last').textContent = st.rv !== null ? 'Step forward to see the first turn.' : g.watch ? 'A turn is shown when both players have made their move.' : g.puzzle ? (g.puzzle.P.kind === 'judge' ? 'A group is safe when the other side, moving alone, can never capture it.' : (g.puzzle.P.forced ? 'White ' + (g.puzzle.P.kind === 'live' ? 'attacks' : 'defends') + ': he answers at the same moment, with his best move.' : 'White only passes: your stone is placed at once.')) : g.self ? 'Sandbox: you choose both moves of a turn, Black’s first.' : 'Your choice stays hidden until both are in.';

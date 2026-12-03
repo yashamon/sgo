@@ -101,6 +101,7 @@
   function canAct() { var g = st.game; return !!g && g.live && !g.watch && !g.ended && !g.scoring && st.committed === null && !st.animating && st.rv === null && !botsOn(g); }
   function clickPoint(i) {
     var g = st.game;
+    if (g && g.demo) { demoEnd(); return; } // the demo ends: the visitor's own game (08d-demo.js)
     if (g && g.scoring && st.rv === null) { toggleDead(i); return; }
     if (g && g.puzzle && g.puzzle.P.kind === 'judge') { puzzleToggle(i); return; }
     if (!canAct() || i < 0 || g.view.k[i]) return;
