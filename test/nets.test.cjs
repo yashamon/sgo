@@ -72,7 +72,7 @@ module.exports = {
   },
   'on a GPU the opponent and the coach share their net, and asking the coach while the bot thinks does not stop the GPU; two nets are held, a third takes the place of the older': async (t) => {
     // a GPU of the test's own: every net made on it is noted, with each device given back; a round on a device given back fails, as on a real one
-    const p = await open(t, { init: () => {
+    const p = await open(t, { size: 9, init: () => { // (9×9 at first: the 11×11 net is not loaded yet)
       window.ZGPU_TEST_MS = 1e9; window.__gpu = { made: [], gone: [] };
       const fake = { adapter: async () => ({}), create: async (zn, mb, side) => { side = side || 9; const N = side * side, id = window.__gpu.made.push(side) - 1; let dead = false;
         return { gpu: true, side, maxBatch: mb, destroy: () => { dead = true; window.__gpu.gone.push(id); },
@@ -98,7 +98,7 @@ module.exports = {
     await endGame(p); await p.locator('#new-open').click(); await p.locator('#size-9').click(); ok((await p.locator('#ladder button[data-id="g60+"]').count()) === 1 && !/GPU stopped/.test(await toast()), 'and the GPU is still in use');
   },
   'a net whose 8-bit file is missing is read from the full file': async (t) => {
-    const p = await open(t); let asked = 0, full = 0;
+    const p = await open(t, { size: 9 }); let asked = 0, full = 0; // (9×9 at first: the 11×11 net is not loaded yet)
     await p.route('**/nets/g60-11.q8.txt*', (r) => { asked++; return r.fulfill({ status: 404, body: 'not found' }); }); // (11×11: a net the page has not loaded yet; ?v=: the file's hash)
     p.on('request', (r) => { if (/\/nets\/g60-11\.txt(\?v=[0-9a-f]{12})?$/.test(r.url())) full++; });
     await p.locator('#new-open').click(); await p.locator('#size-11').click(); await p.locator('#ladder button[data-id="g60"]').click(); await p.locator('#new').click();
@@ -149,7 +149,7 @@ module.exports = {
     const p = await open(t);
     await p.locator('#new-open').click(); await p.locator('#size-11').click();
     const ids = await p.locator('#ladder .rung').evaluateAll((bs) => bs.map((b) => b.getAttribute('data-id') + ':' + b.querySelector('.elo').textContent));
-    ok(ids.slice(0, 5).join(',') === 'g60:—,g24 Nash:—,g20 Nash:—,g16 Nash:—,g12 Nash:—', 'g60, then the Nash nets, newest first (' + ids.join(',') + ')');
+    ok(ids.slice(0, 9).join(',') === 'g60:—,g40 Nash:—,g36 Nash:—,g32 Nash:—,g28 Nash:—,g24 Nash:—,g20 Nash:—,g16 Nash:—,g12 Nash:—', 'g60, then the Nash nets, newest first (' + ids.join(',') + ')');
     await p.locator('#ladder button[data-id="g24 Nash"]').click();
     has(await p.locator('#opp-detail').innerText(), /g24 Nash: self-play net of a 11×11 line.*generation 24.*From generation 10 it trained on mixed play.*drawn from its mix.*Unrated/, 'its description');
     has(await p.locator('#ladder button[data-id="g24 Nash"]').innerText(), /Nash net/, 'its kind: Nash net');
@@ -180,7 +180,7 @@ module.exports = {
     ok((await rows(p)) === 0, 'no turn played (no silent pass)');
   },
   'a move made while the net is still downloading is kept, and played when the net has loaded': async (t) => {
-    const p = await open(t);
+    const p = await open(t, { size: 9 }); // (9×9 at first: the 11×11 net is not loaded yet)
     await p.route('**/nets/g60-11*', async (r) => { await sleep(2500); await r.continue(); }); // a slow download (11×11: a net the page has not loaded yet)
     await p.locator('#new-open').click(); await p.locator('#size-11').click(); await p.locator('#ladder button[data-id="g60"]').click(); await p.locator('#new').click();
     await sleep(300); has(await p.locator('#ai-text').innerText().catch(() => '') + ' ' + await msg(p), /Loading g60/, 'the net is loading');

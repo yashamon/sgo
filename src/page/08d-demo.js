@@ -1,11 +1,11 @@
   // ---------- the demo: a visitor with nothing to resume sees a game played on the board, not a still one, on 11×11
-  // (DEMO_SIZE) whatever the board of New game. On a desktop the top bot of 11×11 plays itself (g60 of the 11×11 line;
-  // the bots of the sandbox, from the empty board), and a fixed game of g60 against itself is shown while its file
+  // (DEMO_SIZE) whatever the board of New game. On a desktop the latest Nash net plays itself (DEMO_BOT: mixed play,
+  // as the bots of the sandbox, from the empty board), and a fixed game of it against itself is shown while its file
   // downloads; on a phone or a tablet the fixed game alone. A game over, another follows. The first click on the board
   // ends the demo: the visitor's own game, an empty board of New game's size. Nothing of it is saved. (window.SGO_DEMO:
   // false, no demo; 'fixed' or 'live' forces one: the tests) ----------
-  var DEMO_SIZE = 11;
-  var DEMO11 = 'J3 C3,C5 C9,B8 D6,D5 C8,B7 B9,B3 C7,B2 C2,J9 J9,H10 H10,E5 K8,G9 F2,H8 H8,J6 J6,K5 K5,H5 K7,J2 C4,B4 B4,B1 A3,E2 C1,E3 F3,E4 F4,F5 F5,E6 E6,C6 D7,B6 G7,E10 E10,F9 F7,K10 A5,H4 J11,E1 G11,H6 F11,H7 H7,G6 G6,L6 E8,D11 A2,K9 A1,K11 K11,L10 G2,H2 H2,F1 G1,G4 G4,J1 H3,H1 A8,G3 A9,L4 L4,G10 G10,F10 F8,E11 E9,H11 G8,F11 G11,J10 H9,H11 J8,J11 C11,G11 D10,B5 L9,A6 L11,K3 K3,A4 C10,A5 A5,A7 A7,L7 L7,K2 K6,D2 L5,L6 L6,D1 D4,D3 B2,L2 A10,pass L8,pass F6,pass A11,pass B11,pass J4,J5 K4,pass K4,L3 L3,J4 J4,pass B10,pass H3,F4 H3,pass D9,pass D8,pass K4,K1 K4,pass K4,G5 L1,pass G2,F2 F2,G1 G1,pass G2,K4 J7,pass H3,pass E7'; // g60 of the 11×11 line against itself under the game's rules, 100 simulations, the first 4 turns sampled: Black checkmates by 10 on turn 92
+  var DEMO_SIZE = 11, DEMO_BOT = 'g40 Nash';
+  var DEMO11 = 'C3 C9,J3 B3,C4 C2,J9 B2,D3 C6,B4 D2,E3 F3,E2 E2,F5 F4,E4 H2,G5 J2,G4 K3,J4 F10,D9 K2,D8 C8,D10 C7,C10 C10,E8 D11,F8 H9,J10 G3,J8 D5,G2 E5,H3 G1,F2 F2,F1 D4,H1 A4,K4 H8,H10 H10,J7 H7,F6 H6,J6 J6,K7 F7,E7 E6,C5 G9,D6 K5,L4 K10,K9 K9,L8 H5,J11 H4,G3 J5,G11 L3,E10 G10,K11 L10,L7 F11,E11 E11,L5 B11,L6 A5,F9 J1,E6 D7,G7 B5,G6 C11,G8 B10,H11 H11,K6 G1'; // g40 Nash against itself under the game's rules, as the site plays it (100 simulations, mixed play): Black checkmates by 17 on turn 54
   var DEMO_STEP = window.SGO_DEMO_STEP || 1500, DEMO_REST = window.SGO_DEMO_REST || 8000; // ms: a turn of the fixed game; the pause before the next game (shorter in the tests)
   function demoMode() { // 'live', 'fixed', or '' for none
     var w = window.SGO_DEMO; if (w === false) return ''; if (w === 'fixed' || w === 'live') return w;
@@ -14,7 +14,7 @@
   }
   function demoStart() {
     var mode = demoMode(); if (!mode) return false;
-    var p = st.prefs, size = DEMO_SIZE, a = findAgent(p.rule, null, size); // (the top bot of the side at the ladder's search: g60, not g60+)
+    var p = st.prefs, size = DEMO_SIZE, a = findAgent(p.rule, DEMO_BOT, size);
     startGame(p.rule, p.opp, S.B, [], null, size, { self: true, auto: true });
     var g = st.game; g.demo = mode;
     if (mode === 'fixed') { demoFixed(g); return true; }
@@ -37,7 +37,7 @@
     }, function () { if (st.game === g && g.bots === run) { g.bots = null; g.demo = 'fixed'; demoFixed(g); } });
   }
   function demoFixed(g) { // the fixed game, a turn every DEMO_STEP ms once the last is shown
-    var run = g.bots = { ids: ['g60', 'g60'], fixed: true }, turns = DEMO11.split(','), i = 0; g.demoIds = run.ids; render();
+    var run = g.bots = { ids: [DEMO_BOT, DEMO_BOT], fixed: true }, turns = DEMO11.split(','), i = 0; g.demoIds = run.ids; render();
     (function next() {
       if (st.game !== g || g.bots !== run) return;
       if (st.animating) { setTimeout(next, 100); return; }

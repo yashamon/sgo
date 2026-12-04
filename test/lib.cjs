@@ -15,7 +15,9 @@ async function open(t, opt = {}) {
   if (opt.clock) await p.clock.install();
   if (opt.init) await p.addInitScript(opt.init);
   await p.addInitScript((d) => { window.SGO_DEMO = d; }, opt.demo === undefined ? false : opt.demo); // (the demo game of a first visit only when asked for)
-  if (opt.zen) await p.addInitScript(() => { try { if (!localStorage.getItem('sgo-arena-v1')) localStorage.setItem('sgo-arena-v1', JSON.stringify({ prefs: { zen: true, pv: 3 } })); } catch (e) {} }); // the tests use the whole page: zen mode (off by default) is on only when asked for
+  // the tests use the whole page: zen mode (off by default) is on only when asked for; size: the board of New game at
+  // first (11×11 by default)
+  if (opt.zen || opt.size) await p.addInitScript((o) => { try { if (!localStorage.getItem('sgo-arena-v1')) { const pr = { pv: 3 }; if (o.zen) pr.zen = true; if (o.size) pr.size = o.size; localStorage.setItem('sgo-arena-v1', JSON.stringify({ prefs: pr })); } } catch (e) {} }, { zen: !!opt.zen, size: opt.size || 0 });
   if (opt.passkey) { // p.newDevice(transport): the authenticator is taken away and another one put in its place
     const cdp = await c.newCDPSession(p); await cdp.send('WebAuthn.enable'); let id = null;
     p.newDevice = async (transport = 'internal') => { if (id) await cdp.send('WebAuthn.removeVirtualAuthenticator', { authenticatorId: id });

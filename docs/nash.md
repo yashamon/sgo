@@ -60,7 +60,8 @@ The value target is the result of the game, as before. A search for a position w
 simulations; the other moves of self-play, 100 (playout cap randomization [10]).
 
 The first Nash line is 11×11 (sgoz11n). It was trained from scratch under the game's rules, with the decoupled PUCT
-to generation 9 and mixed play from generation 10. The site offers generations 12, 16, 20 and 24.
+to generation 9 and mixed play from generation 10. The site offers every fourth generation from 12 to 40; the latest,
+g40 Nash, plays itself in the demo a first visit sees.
 
 Related work: Simultaneous AlphaZero [11] runs regret-matching search with learned values in Markov games. Albatross
 [12] learns a smooth best response logit equilibrium for simultaneous games.
