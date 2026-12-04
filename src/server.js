@@ -154,7 +154,18 @@ function makeServer(ROOT, post) {
       post({ type: 'error', id: id, message: 'the net gave no numbers' }); return null;
     }
     var pol = c === SGO.B ? r.polB : r.polW, val = c === SGO.B ? r.value : -r.value;
-    if (userPassed(c) && (leads(c) || val < -0.9)) return -1;
+    // the log of the move (the page keeps it in the game's record, 'bl'): the turn, the color, GPU or CPU, the
+    // simulations, the value for the bot, mixed or not, the pass's share in the policy and in the visits, the top
+    // moves, why, and the move
+    var nv = c === SGO.B ? r.root.N0 : r.root.N1, sims = 0, pv = 0;
+    for (var a5 = 0; a5 < r.root.L; a5++) { sims += nv[a5]; if (r.root.legal[a5] === SGO.PASS) pv = nv[a5]; }
+    var nm = function (a) { return a === SGO.PASS || a < 0 ? 'pass' : 'ABCDEFGHJKLMNOPQRST'[a % SGO.size] + (Math.floor(a / SGO.size) + 1); };
+    var top = Array.from(pol).map(function (p, a) { return [a, p]; }).filter(function (q) { return q[1] > 0.01; }).sort(function (x, y) { return y[1] - x[1]; }).slice(0, 5)
+      .map(function (q) { return nm(q[0]) + ':' + q[1].toFixed(2); }).join(',');
+    function logged(m, why) { post({ type: 'botlog', id: id, line: 't' + cur.g.next + ' ' + (c === SGO.B ? 'B' : 'W') + ' ' + (gpu ? 'gpu' : 'cpu') + ' s' + sims + ' v' + val.toFixed(2) + ' ' + (mixed ? 'mix' + mixed.mode : 'max') +
+      ' pass' + pol[SGO.PASS].toFixed(3) + '/' + (pv / Math.max(1, sims)).toFixed(3) + ' ' + top + ' ' + why + ' ' + nm(m) }); return m; }
+    var decided = val < -0.9 || val > 0.9;
+    if (userPassed(c) && (leads(c) || val < -0.9)) return logged(-1, 'answers-pass');
     if (mixed && (val < -0.9 || val > 0.9)) { // a decided game: the visit shares, as without mixed play (below)
       pol = new Float32Array(SGO.NA); var nv = c === SGO.B ? r.root.N0 : r.root.N1, nt = 0;
       for (var a1 = 0; a1 < r.root.L; a1++) nt += nv[a1];
@@ -166,14 +177,14 @@ function makeServer(ROOT, post) {
     if (val < -0.9 || val > 0.9) {
       var keep = new Uint8Array(SGO.NA); keep[SGO.PASS] = 1; SGO.policyMoves(cur.g.k, c).forEach(function (m) { keep[m] = 1; });
       var tot = 0; for (var a2 = 0; a2 < SGO.NA; a2++) { if (!keep[a2]) pol[a2] = 0; tot += pol[a2]; }
-      if (tot === 0) return -1;
+      if (tot === 0) return logged(-1, 'decided-none');
       for (var a3 = 0; a3 < SGO.NA; a3++) pol[a3] /= tot;
     }
     // on a display seen before in this game the move is sampled from the visits instead of the most visited one (two
     // bots: each its own record, the color in the key)
     var key = (cur.bots ? c + '|' : '') + keyOf(cur.g), rep = cur.seen.has(key); cur.seen.add(key);
     var m = SGO.pick(pol, rep || !!mixed, cur.rng); // (mixed play: drawn from the mix)
-    return m === SGO.PASS ? -1 : m;
+    return logged(m === SGO.PASS ? -1 : m, (decided ? 'decided-' : '') + (rep ? 'repeat' : mixed ? 'drawn' : 'top'));
   }
   async function mcMove(c, budget, me) { // the engine's Monte Carlo agent, in steps with pauses
     var g = me.g, rng = me.rng, id = me.id;

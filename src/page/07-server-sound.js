@@ -44,6 +44,7 @@
     if (m.type === 'judged') { onJudged(m); return; }
     if (m.type === 'gpufail') { GPU.ok = false; gpuDropAll(); coach.loaded = null; try { localStorage.removeItem(GPU_KEY); } catch (e) {} deepSet(false); toast('The GPU stopped; the nets play on the CPU.'); renderSetup(); return; } // (the coach loads its net again, on the CPU)
     var g = st.game; if (!g || !g.live || g.online || m.id !== g.id) return;
+    if (m.type === 'botlog') { (g.botlog = g.botlog || []).push(m.line); if (g.botlog.length > 600) g.botlog.shift(); return; } // the log of the net's moves (server.js netMove), kept in the game's record
     if (g.bots) { botsMsg(g, m); return; } // (the bots of a sandbox: 08s-sandbox.js)
     if (g.ended || g.scoring) return; // (a message of the bot after the game ended or a count opened here: a resignation, a flag)
     if (m.type === 'thinking') { if (!st.aiReady) { st.aiFrac = m.frac; renderAI(); } }

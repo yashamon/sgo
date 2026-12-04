@@ -156,6 +156,14 @@ module.exports = {
     await play(p, [60], 180000); ok((await rows(p)) === 1, 'the net answered the first move');
     ok(!/stopped|could not/.test(await msg(p)), 'no error');
   },
+  'the log of the moves of a net: the numbers of each move, kept in the record of the game (bl)': async (t) => {
+    const p = await open(t);
+    await p.locator('#new-open').click(); await p.locator('#size-11').click(); await p.locator('#ladder button[data-id="g24 Nash"]').click(); await p.locator('#new').click(); await sleep(500);
+    await play(p, [60], 180000); await play(p, [38], 180000); await sleep(300);
+    const bl = await p.evaluate((k) => { const a = JSON.parse(localStorage.getItem(k) || '[]'); return a[0] && a[0].bl; }, 'sgo-arena-games-v1');
+    ok(Array.isArray(bl) && bl.length === 2, 'two lines (' + JSON.stringify(bl) + ')');
+    ok(bl.every((l, i) => new RegExp('^t' + (i + 1) + ' W (gpu|cpu) s\\d+ v-?\\d\\.\\d\\d mix0 pass\\d\\.\\d{3}/\\d\\.\\d{3} \\S* (drawn|repeat|answers-pass|decided-\\w+) (pass|[A-L]\\d+)$').test(l)), 'each: turn, color, GPU or CPU, simulations, value, mixed, the pass, the top moves, why, the move');
+  },
   'a net that gives no numbers (NaN weights) is said to have stopped; its move is not made a pass': async (t) => {
     const p = await open(t), fs = require('fs'), path = require('path');
     const zn = Buffer.from(fs.readFileSync(path.join(__dirname, '..', 'web', 'nets', 'g24-11n.txt'), 'utf8'), 'base64');
