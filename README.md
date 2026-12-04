@@ -2,6 +2,12 @@
 
 Simultaneous Go: both players choose a move at the same moment, and the stones land together.
 
+**Project status.** The website is fully operational with no known bugs, but the networking and the interface are
+still loose. The rules engine, on the other hand, is specified in
+[Lean](https://yashamon.github.io/web2/papers/sgoleanformalization/), and the Rust engine is tested against Lean's
+runnable rules: the turn, the alive sets, the checkmates ([docs/checkmate.md](docs/checkmate.md)). It should be
+bulletproof. Major remaining work: finish training the chain of neural-net Nash bots on all board sizes.
+
 **Play: <https://redstonego.org>**
 
 The game is from the paper [*Simultaneous Go via objective quantum reduction*](https://yashamon.github.io/web2/papers/sgo.pdf).[^rules]
