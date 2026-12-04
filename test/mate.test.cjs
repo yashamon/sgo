@@ -103,7 +103,7 @@ module.exports = {
     const p = await open(t); await sandbox(p, 5);
     for (const c of BUILD) await alone(p, c);
     await until(async () => /checkmate/.test(await msg(p)), 'the checkmate');
-    await p.locator('#fired-list button.rn[data-rule="6.4"]').click();
+    await p.locator('#fired-open').click(); await p.locator('#fired-list button.rn[data-rule="6.4"]').click(); // (the line opens the banner)
     await until(async () => p.locator('#r-6\\.4').isVisible(), 'the rules sheet at 6.4');
     has(await p.locator('#r-6\\.4').innerText(), /^6\.4\s*Checkmate\. A player is checkmated when the other player would win even by passing on every turn from now on\./, 'the rule opens with the idea');
     ok((await p.locator('#r-6\\.4 a[href="https://github.com/yashamon/sgo/blob/main/docs/checkmate.md"]').count()) === 1, 'the count and its proof: a link to docs/checkmate.md');

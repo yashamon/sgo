@@ -290,6 +290,10 @@
     $('sheet').addEventListener('cancel', function (e) { if (unzoomExample()) e.preventDefault(); });
     $('sheet').addEventListener('close', function () { unzoomExample(); });
     $('fired-list').addEventListener('click', function (e) { var b = e.target.closest('.rn, .rref'); if (b) openSheet(b.getAttribute('data-rule')); });
+    // the banner's line: a click opens the banner over the page, or closes it; so do Esc and a click elsewhere
+    $('fired-open').addEventListener('click', function () { st.firedOpen = !st.firedOpen; renderFired(); });
+    document.addEventListener('click', function (e) { if (st.firedOpen && !$('fired').contains(e.target) && !e.target.closest('.rulepop, dialog')) { st.firedOpen = false; renderFired(); } }, true);
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && st.firedOpen && !document.querySelector('dialog[open]')) { e.preventDefault(); e.stopImmediatePropagation(); st.firedOpen = false; renderFired(); $('fired-open').focus(); } }, true);
     (function () { // a rule number in a banner (under the board, or under an example of the sheet): the rule itself pops
       // up on a mouse hover, after a short wait, or on keyboard focus; a click or a tap goes to the rule in the sheet
       var pop = null, tm = 0, at = null;

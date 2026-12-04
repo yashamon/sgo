@@ -35,7 +35,9 @@ async function board(p) {
       const x = Math.round((cx - m0) / d), y = n - 1 - Math.round((cy - m0) / d); occ[y * n + x] = (/\bk(\d)\b/.exec(c.getAttribute('class')) || [])[1] || '?'; });
     return { n, d, m0, occ }; });
 }
-async function click(p, i) { const b = await board(p), bb = await p.locator('#board').boundingBox(), s = bb.width / 420; await p.mouse.click(bb.x + (b.m0 + b.d * (i % b.n)) * s, bb.y + (b.m0 + b.d * (b.n - 1 - Math.floor(i / b.n))) * s); }
+async function click(p, i) { // (the board in view first: a click on a button below it may have scrolled the page)
+  await p.evaluate(() => { const e = document.getElementById('board'), r = e.getBoundingClientRect(); if (r.top < 0 || r.bottom > innerHeight) e.scrollIntoView({ block: r.height > innerHeight ? 'start' : 'nearest' }); });
+  const b = await board(p), bb = await p.locator('#board').boundingBox(), s = bb.width / 420; await p.mouse.click(bb.x + (b.m0 + b.d * (i % b.n)) * s, bb.y + (b.m0 + b.d * (b.n - 1 - Math.floor(i / b.n))) * s); }
 // an empty point, the first of `prefer` that is free
 async function free(p, prefer) { const b = await board(p); for (const i of prefer.concat([...Array(b.n * b.n).keys()])) if (!(i in b.occ)) return i; throw new Error('the board is full'); }
 // one turn against a bot: a click on a free point, until the turn is in the list

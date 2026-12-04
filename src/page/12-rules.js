@@ -129,9 +129,22 @@
       else if (rec.reason === 'pass') lines.push({ r: '6.3', t: what + (g.cm >= 3 ? ', after a pseudo pass on the turn before' : '') + ': the count opens.' });
       else if (!rec.reason && g.cm >= 3) lines.push({ r: '6.3', t: what + '. Play goes on: if the next turn is a pseudo pass too, the count opens.' });
     }
-    el.hidden = st.zen ? !st.zenRules : (!lines.length || !st.prefs.banner);
+    // outside zen mode the line is kept while a game is on view (the banner on): empty when no rule acted, so that nothing
+    // moves; it names the turn and the rules, and opens the banner (firedOpen). Another turn on view closes it
+    el.hidden = st.zen ? !st.zenRules : !st.prefs.banner;
+    var key = rec ? g.id + ':' + rec.t : '';
+    if (key !== st.firedKey) { st.firedKey = key; st.firedOpen = false; }
+    el.classList.toggle('empty', !lines.length);
+    if (!lines.length) st.firedOpen = false;
+    $('fired-pop').hidden = !st.zen && !st.firedOpen; $('fired-open').setAttribute('aria-expanded', String(!!st.firedOpen)); // (zen mode: the banner whole)
+    if (lines.length) {
+      var rs = []; lines.forEach(function (l) { if (rs.indexOf(l.r) < 0) rs.push(l.r); });
+      $('fired-sum').textContent = 'Turn ' + rec.t + ' · what the rules did: ' + rs.join(' · ');
+      $('fired-open').title = st.firedOpen ? 'Close (Esc)' : 'What the rules did on this turn';
+    }
     if (lines.length) { $('fired-head').textContent = 'Turn ' + rec.t + ' · what the rules did'; $('fired-list').innerHTML = firedHtml(lines); }
     else if (st.zen) { $('fired-head').textContent = rec ? 'Turn ' + rec.t + ' · what the rules did' : 'What the rules did'; $('fired-list').innerHTML = '<li>' + (rec ? 'The stones were placed. No other rule acted.' : 'No turn has been played yet.') + '</li>'; }
+    else { $('fired-sum').textContent = ''; $('fired-head').textContent = ''; $('fired-list').innerHTML = ''; } // (an empty line: nothing of another turn left in it)
   }
 
   // ---------- the rules sheet: its examples are played on the page's engine, and their captions are the banner's lines ----------

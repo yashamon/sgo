@@ -473,7 +473,7 @@ body.focus .alpha { top: -6px; left: 7px; font-size: 8px; } body.focus .brand .o
   /* the count and the coach's answer under them; each part of the column has a share of the board's height, and scrolls
      beyond it, so the column never runs past the board (the user's clock level with its bottom, the buttons under it) */
   body.focus .table > #scorebox, body.focus .table > #coach { grid-column: 2; grid-row: 7; width: 100%; margin-top: 12px; max-height: calc(var(--bw) * 0.45); overflow-y: auto; }
-  body.focus .turns { max-height: calc(var(--bw) * 0.3); } body.focus .table > #fired { max-height: calc(var(--bw) * 0.28); overflow-y: auto; }
+  body.focus .turns { max-height: calc(var(--bw) * 0.3); } body.focus .table > #fired.firedbar { overflow: visible; } /* (one line; its banner opens over the column) */
 }
 body.zen .head, body.zen .play, body.zen .log, body.zen .games, body.zen .foot, body.zen .table > .bar, body.zen #ana, body.zen #scorebox { display: none; }
 body.zen .table { position: static; padding-right: var(--zen-pad, 0px); }
@@ -811,6 +811,21 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .rn { appearance: none; flex: none; font-family: var(--font-mono); font-size: 12px; font-weight: 600; min-width: 3.3em; text-align: center; padding: 1px 6px; border-radius: 6px; border: 1px solid var(--accent); background: var(--accent-soft); color: var(--fg); cursor: pointer; line-height: 1.5; }
 .rn:hover { filter: brightness(1.05); }
 .rn.static { cursor: default; }
+/* the banner of a game: one line kept for it, so that nothing moves when a rule acts; the line names the turn and the
+   rules, and a click on it opens the banner itself over the page (above the line); in zen mode the banner shows whole */
+#fired.firedbar { position: relative; padding: 0; border: 0; background: none; border-radius: 0; }
+.fl-open { appearance: none; display: flex; align-items: center; gap: 8px; width: 100%; min-height: 30px; padding: 4px 10px; font: inherit; font-size: 13px; text-align: left; color: var(--fg);
+  background: var(--surface); border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 8px; cursor: pointer; white-space: nowrap; overflow: hidden; }
+.fl-open #fired-sum { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.fl-open .fl-more { flex: none; color: var(--muted); font-size: 11px; }
+.fl-open[aria-expanded="true"] .fl-more { transform: rotate(180deg); }
+#fired.empty .fl-open { visibility: hidden; }
+.firedpop { position: absolute; left: 0; right: 0; bottom: calc(100% + 4px); z-index: 7; max-height: min(60vh, 420px); overflow-y: auto; border: 1px solid var(--line); border-left: 3px solid var(--accent);
+  background: var(--surface); border-radius: 8px; padding: 8px 12px; box-shadow: 0 16px 40px -18px var(--shadow); }
+.firedpop[hidden] { display: none; }
+body.zen #fired.firedbar { border: 1px solid var(--line); border-left: 3px solid var(--accent); background: var(--surface); border-radius: 8px; padding: 8px 12px; }
+body.zen #fired-open { display: none; }
+body.zen .firedpop { position: static; border: 0; padding: 0; box-shadow: none; max-height: none; overflow: visible; }
 
 /* the rules sheet */
 .sheet { width: min(780px, calc(100vw - 24px)); max-height: calc(100vh - 32px); padding: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--fg); box-shadow: 0 30px 80px -20px var(--shadow); }
@@ -922,7 +937,7 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
         <div class="btns"><button type="button" id="assist" class="btn coachbtn" aria-pressed="false" title="The coach’s search at this position: the moves it would play for each side, and Black’s winning chance" hidden>AI assist</button><button type="button" id="ask" class="btn coachbtn" hidden disabled>Ask coach</button><button type="button" id="resign" class="btn" title="Give the game up: your opponent wins" hidden>Resign</button><button type="button" id="endbtn" class="btn" title="Offer to end the game: mark the dead stones and count" hidden>End game</button><button type="button" id="pass" class="btn">Pass</button><button type="button" id="play" class="btn primary" disabled>Play</button></div>
       </div>
     </div>
-    <div class="fired" id="fired" hidden aria-live="polite"><p class="fired-head" id="fired-head"></p><ul class="fired-list" id="fired-list"></ul></div>
+    <div class="fired firedbar" id="fired" hidden aria-live="polite"><button type="button" class="fl-open" id="fired-open" aria-expanded="false" aria-controls="fired-pop"><span id="fired-sum"></span><span class="fl-more" aria-hidden="true">▾</span></button><div class="firedpop" id="fired-pop"><p class="fired-head" id="fired-head"></p><ul class="fired-list" id="fired-list"></ul></div></div>
     <div class="fired coachbox scorebox" id="scorebox" hidden aria-live="polite"><p class="fired-head" id="sc-head"></p><div id="sc-body"></div><div class="loadrow sc-acts"><button type="button" id="sc-agree" class="btn primary">Agree</button><button type="button" id="sc-resume" class="btn">Resume play</button></div></div>
     <div class="fired coachbox puzbox" id="puzbox" hidden aria-live="polite"><p class="fired-head" id="puz-head"></p><div id="puz-body"></div><div class="loadrow sc-acts"><button type="button" id="puz-check" class="btn primary" hidden>Check</button><button type="button" id="puz-kill" class="btn" hidden title="White alone, you passing: watch how he captures the group from here">Show how White kills</button><button type="button" id="puz-retry" class="btn">Retry</button><button type="button" id="puz-next" class="btn">Next puzzle</button><button type="button" id="puz-all" class="btn" aria-haspopup="dialog">All puzzles</button></div></div>
     <div class="fired coachbox" id="coach" hidden aria-live="polite"><p class="fired-head" id="coach-head"></p><div id="coach-body"></div></div>
@@ -1074,7 +1089,7 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
       <div class="optrow"><div><span class="optname" id="opt-oneclick">One-click moves</span><p class="hint">A click on a point plays it at once. Off: the first click selects and the second plays, which is slower. Assisted mode always selects first.</p></div><button type="button" class="tog" data-pref="oneclick" aria-pressed="false" aria-labelledby="opt-oneclick">Off</button></div>
       <div class="optrow"><div><span class="optname" id="opt-anim">Animation</span><p class="hint">Show the stones landing, then the captures. <b class="warn">Slower: every turn then takes about half a second longer, a full second with captures.</b> Off: the turn appears at once.</p></div><button type="button" class="tog" data-pref="anim" aria-pressed="false" aria-labelledby="opt-anim">Off</button></div>
       <div class="optrow"><div><span class="optname" id="opt-sound">Sound</span><p class="hint">A knock when the stones land, and a lower one for a capture.</p></div><button type="button" class="tog" data-pref="sound" aria-pressed="false" aria-labelledby="opt-sound">Off</button></div>
-      <div class="optrow"><div><span class="optname" id="opt-banner">Rules banner</span><p class="hint">Under the board, say which rules acted on the turn.</p></div><button type="button" class="tog" data-pref="banner" aria-pressed="false" aria-labelledby="opt-banner">Off</button></div>
+      <div class="optrow"><div><span class="optname" id="opt-banner">Rules banner</span><p class="hint">A line under the board, kept for it, names the rules that acted on the turn; a click on it shows what they did.</p></div><button type="button" class="tog" data-pref="banner" aria-pressed="false" aria-labelledby="opt-banner">Off</button></div>
       <div class="optrow"><div><span class="optname" id="opt-zen">Zen mode</span><p class="hint">Off by default: the page in a game is plain already. A click on the board leaves the board alone, as large as the window allows, with the title (the rules) and small buttons at the right, faded: Sandbox explores the position in a sandbox, What the rules did shows the banner of the last turn, Exit zen mode (or Esc) brings the page back. In assisted mode Ask coach asks about the point you selected. Each has a key too, chosen below. With a clock, the time left stays next to the board. A count and the end of the game bring the page back too. This holds in a game you started or resumed. A fresh game the page puts up by itself keeps the whole page.</p></div><button type="button" class="tog" data-pref="zen" aria-pressed="false" aria-labelledby="opt-zen">Off</button></div>
       <div class="optrow keysrow"><div><span class="optname">Keys</span><p class="hint">In zen mode: What the rules did, and Ask coach. Anywhere: Sandbox, into a sandbox at the position on view, and out of it again. Click a key, then press the new key or combination. Esc gives the choice up. If nothing happens, another program holds that combination: press another. Esc always leaves zen mode.</p><p class="hint" id="keys-msg" aria-live="polite"></p></div>
         <div class="keyset"><span class="keyline">What the rules did<button type="button" class="tog keybtn" data-key="kRules">Alt+W</button></span><span class="keyline">Ask coach<button type="button" class="tog keybtn" data-key="kAsk">Alt+A</button></span><span class="keyline">Sandbox<button type="button" class="tog keybtn" data-key="kSand">Alt+B</button></span><button type="button" class="ghostbtn" id="keys-reset">Defaults</button></div></div>
@@ -2989,7 +3004,7 @@ function sgoMain() {
   // rv: null = the live view; k = the replay view, the display after turn k (0 = the empty board).
   // the keys of zen mode's buttons, as the options hold them (comboOf): what the page starts with, and their names
   var KEYS = { kRules: 'Alt+W', kAsk: 'Alt+A', kSand: 'Alt+B' }, KEY_NAMES = { kRules: 'What the rules did', kAsk: 'Ask coach', kSand: 'Sandbox' };
-  var st = { prefs: { rule: 'D', opp: 'g60', color: 'black', size: 9, stamps: false, area: false, train: false, rated: false, cyan: false, oneclick: true, anim: false, sound: false, banner: true, zen: false, kRules: 'Alt+W', kAsk: 'Alt+A', kSand: 'Alt+B', clock: 'none', pv: 3, puz: {} }, game: null, zen: false, zenRules: false, vs: 'bot', pm: 'find', seq: 0, askLeft: 2, coach: null, review: null,
+  var st = { prefs: { rule: 'D', opp: 'g60', color: 'black', size: 9, stamps: false, area: false, train: false, rated: false, cyan: false, oneclick: true, anim: false, sound: false, banner: true, zen: false, kRules: 'Alt+W', kAsk: 'Alt+A', kSand: 'Alt+B', clock: 'none', pv: 3, puz: {} }, game: null, zen: false, zenRules: false, firedOpen: false, firedKey: '', vs: 'bot', pm: 'find', seq: 0, askLeft: 2, coach: null, review: null,
     sel: -1, committed: null, aiReady: false, aiFrac: 0, animating: false, cursor: 40, kbd: false, hover: -1, rv: null, anim: 0 };
   var EMPTY_VIEW = { k: new Array(N).fill(0), s: new Array(N).fill(0), next: 1, ended: false };
   function loadSaved() { try { var raw = localStorage.getItem(KEY); return raw ? JSON.parse(raw) : null; } catch (e) { return null; } }
@@ -4478,9 +4493,22 @@ function sgoMain() {
       else if (rec.reason === 'pass') lines.push({ r: '6.3', t: what + (g.cm >= 3 ? ', after a pseudo pass on the turn before' : '') + ': the count opens.' });
       else if (!rec.reason && g.cm >= 3) lines.push({ r: '6.3', t: what + '. Play goes on: if the next turn is a pseudo pass too, the count opens.' });
     }
-    el.hidden = st.zen ? !st.zenRules : (!lines.length || !st.prefs.banner);
+    // outside zen mode the line is kept while a game is on view (the banner on): empty when no rule acted, so that nothing
+    // moves; it names the turn and the rules, and opens the banner (firedOpen). Another turn on view closes it
+    el.hidden = st.zen ? !st.zenRules : !st.prefs.banner;
+    var key = rec ? g.id + ':' + rec.t : '';
+    if (key !== st.firedKey) { st.firedKey = key; st.firedOpen = false; }
+    el.classList.toggle('empty', !lines.length);
+    if (!lines.length) st.firedOpen = false;
+    $('fired-pop').hidden = !st.zen && !st.firedOpen; $('fired-open').setAttribute('aria-expanded', String(!!st.firedOpen)); // (zen mode: the banner whole)
+    if (lines.length) {
+      var rs = []; lines.forEach(function (l) { if (rs.indexOf(l.r) < 0) rs.push(l.r); });
+      $('fired-sum').textContent = 'Turn ' + rec.t + ' · what the rules did: ' + rs.join(' · ');
+      $('fired-open').title = st.firedOpen ? 'Close (Esc)' : 'What the rules did on this turn';
+    }
     if (lines.length) { $('fired-head').textContent = 'Turn ' + rec.t + ' · what the rules did'; $('fired-list').innerHTML = firedHtml(lines); }
     else if (st.zen) { $('fired-head').textContent = rec ? 'Turn ' + rec.t + ' · what the rules did' : 'What the rules did'; $('fired-list').innerHTML = '<li>' + (rec ? 'The stones were placed. No other rule acted.' : 'No turn has been played yet.') + '</li>'; }
+    else { $('fired-sum').textContent = ''; $('fired-head').textContent = ''; $('fired-list').innerHTML = ''; } // (an empty line: nothing of another turn left in it)
   }
 
   // ---------- the rules sheet: its examples are played on the page's engine, and their captions are the banner's lines ----------
@@ -5671,6 +5699,10 @@ function sgoMain() {
     $('sheet').addEventListener('cancel', function (e) { if (unzoomExample()) e.preventDefault(); });
     $('sheet').addEventListener('close', function () { unzoomExample(); });
     $('fired-list').addEventListener('click', function (e) { var b = e.target.closest('.rn, .rref'); if (b) openSheet(b.getAttribute('data-rule')); });
+    // the banner's line: a click opens the banner over the page, or closes it; so do Esc and a click elsewhere
+    $('fired-open').addEventListener('click', function () { st.firedOpen = !st.firedOpen; renderFired(); });
+    document.addEventListener('click', function (e) { if (st.firedOpen && !$('fired').contains(e.target) && !e.target.closest('.rulepop, dialog')) { st.firedOpen = false; renderFired(); } }, true);
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && st.firedOpen && !document.querySelector('dialog[open]')) { e.preventDefault(); e.stopImmediatePropagation(); st.firedOpen = false; renderFired(); $('fired-open').focus(); } }, true);
     (function () { // a rule number in a banner (under the board, or under an example of the sheet): the rule itself pops
       // up on a mouse hover, after a short wait, or on keyboard focus; a click or a tap goes to the rule in the sheet
       var pop = null, tm = 0, at = null;

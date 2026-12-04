@@ -127,7 +127,8 @@ module.exports = {
   'the rules banner: a rule number shows its rule on hover and opens it in the rules sheet on a click': async (t) => {
     const H = await open(t), G = await open(t); await pair(H, G, { size: 5 });
     await turn(H, G, 1, 0); await turn(H, G, 5, 12); // the guest's stone in the corner is taken
-    const line = H.locator('#fired-list li').first(); await until(async () => await line.isVisible(), 'the banner');
+    await until(async () => /what the rules did: 4\.3/.test(await H.locator('#fired-open').innerText()), 'the banner\'s line names the rule');
+    await H.locator('#fired-open').click(); const line = H.locator('#fired-list li').first(); await until(async () => await line.isVisible(), 'a click on it opens the banner');
     const num = line.locator('.rn'); ok((await num.innerText()) === '4.3', 'the capture rule leads the line (' + (await line.innerText()) + ')');
     ok((await H.locator('.rulepop:visible').count()) === 0, 'no popup by itself');
     await num.hover(); await until(async () => (await H.locator('.rulepop:visible').count()) === 1, 'the popup on hover');
@@ -136,7 +137,7 @@ module.exports = {
     await num.click(); await until(async () => await H.locator('#sheet #r-4\\.3.hit').isVisible(), 'a click opens the rule in the sheet');
     ok((await H.locator('.rulepop:visible').count()) === 0, 'and the popup is away');
     await H.locator('#sheet-close').click();
-    const inl = G.locator('#fired-list .rref').first();
+    await G.locator('#fired-open').click(); const inl = G.locator('#fired-list .rref').first();
     if (await inl.count()) { const r = await inl.innerText(); await inl.click(); await until(async () => await G.locator('#sheet .rl.hit').isVisible(), 'a number inside the sentence opens its rule too'); has(await G.locator('#sheet .rl.hit b').innerText(), new RegExp('^' + r.replace('.', '\\.') + '$'), 'the rule named'); }
   },
   'the invite link, the attention mark, a resignation': async (t) => {
