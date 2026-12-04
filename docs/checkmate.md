@@ -147,7 +147,8 @@ Go, sealed off by the attacker's alive stones. There safe and alive are the same
 ## In Lean
 
 The proofs are part of sgolean, the Lean 4 formalization of SGo, from its release 1.7 (frozen zones and clusters,
-`SgoFrozen.lean` and `SgoCluster.lean`: release 1.8)
+`SgoFrozen.lean` and `SgoCluster.lean`: release 1.8; the count runnable, `SgoCount.lean`: since 1.8, not yet in a
+release)
 ([its page](https://yashamon.github.io/web2/papers/sgoleanformalization/); its section
 [The game's rules: checkmate](https://yashamon.github.io/web2/papers/sgoleanformalization/#the-games-rules-checkmate)
 maps every file). They use only Lean's standard axioms
@@ -166,12 +167,16 @@ is the attacker and Black the defender.
 | The largest alive set, computed as the engine computes it | `SgoAliveG.aliveG_max`, `SgoAliveG.aliveG_alive` | `SgoAliveG.lean` |
 | Frozen zones: such a zone never changes while the defender plays alone; with them the count still bounds both areas | `SgoFrozen.frozen_run`, `SgoFrozen.score_frz`, `SgoFrozen.mate_safe_frz` | `SgoFrozen.lean` |
 | Clusters: while the defender plays alone, the attacker's stones there stay and its q-stones turn only to him; with them the count still bounds both areas | `SgoCluster.cluster_run`, `SgoCluster.score_clu`, `SgoCluster.mate_safe_clu` | `SgoCluster.lean` |
+| The count, runnable (without frozen zones and clusters): where it says checkmate, it is one | `SgoCount.mateB`, `SgoCount.mate_cert` | `SgoCount.lean` |
 
 What Lean does not cover:
 
 - **The engine's code.** It is tested against Lean, not proved equal to it. `TestSite.lean` replays 748 games of the
   engine with `SgoSite.resolveTurnSite`. `TestAlive.lean` checks the engine's alive sets against `SgoAliveG.aliveG` on
-  222 positions. Both are checked by `native_decide`.
-- **The search for open zones** (step 3). It is tested, not proved.
+  222 positions. `TestMate.lean` checks the engine's checkmates against Lean's count: on 105 positions where the
+  engine's count (without frozen zones and clusters) calls a checkmate, `SgoCount.mateB` calls it too, so each is one.
+  All three are checked by `native_decide`.
+- **Frozen zones and clusters in the runnable count.** They are proved (`SgoFrozen`, `SgoCluster`), but Lean's
+  runnable count does not have them yet; a checkmate that needs them is tested only through the count without them.
 - **An attacker with no alive stone.** `SgoScore.mate_safe` assumes one. Without it the one zone is the whole board,
   which has more than twelve inner points on the game's boards (5×5 and up), so the count calls it open.
