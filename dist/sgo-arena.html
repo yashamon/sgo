@@ -1899,6 +1899,14 @@ function makeServer(ROOT, post) {
       post({ type: 'gpufail', id: id, message: String(e && e.message || e) }); return netMove(c, me, opp);
     }
     if (!r || cur !== me) return null;
+    // a search whose net gave no numbers (NaN): its policy has no positive share, or its value is not one. The move
+    // picker would make that a pass without a word: on the GPU the move is searched again on the CPU, else it is said
+    var sane = r.value >= -1.001 && r.value <= 1.001, pc = c === SGO.B ? r.polB : r.polW, ps = 0;
+    for (var a4 = 0; a4 < SGO.NA; a4++) if (pc[a4] > 0) ps += pc[a4];
+    if (!sane || !(ps > 0.5)) {
+      if (gpu) { me.gpu = false; if (me.sims > SIMS0) me.sims = SIMS0; post({ type: 'gpufail', id: id, message: 'the GPU gave no numbers' }); return netMove(c, me, opp); }
+      post({ type: 'error', id: id, message: 'the net gave no numbers' }); return null;
+    }
     var pol = c === SGO.B ? r.polB : r.polW, val = c === SGO.B ? r.value : -r.value;
     if (userPassed(c) && (leads(c) || val < -0.9)) return -1;
     if (mixed && (val < -0.9 || val > 0.9)) { // a decided game: the visit shares, as without mixed play (below)

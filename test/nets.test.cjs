@@ -156,6 +156,17 @@ module.exports = {
     await play(p, [60], 180000); ok((await rows(p)) === 1, 'the net answered the first move');
     ok(!/stopped|could not/.test(await msg(p)), 'no error');
   },
+  'a net that gives no numbers (NaN weights) is said to have stopped; its move is not made a pass': async (t) => {
+    const p = await open(t), fs = require('fs'), path = require('path');
+    const zn = Buffer.from(fs.readFileSync(path.join(__dirname, '..', 'web', 'nets', 'g24-11n.txt'), 'utf8'), 'base64');
+    for (let i = 32; i + 1 < zn.length; i += 2) { zn[i] = 0x00; zn[i + 1] = 0x7e; } // every weight a NaN (half precision)
+    const body = zn.toString('base64');
+    await p.route('**/nets/g24-11n*', (r) => r.fulfill({ status: 200, contentType: 'text/plain', body }));
+    await p.locator('#new-open').click(); await p.locator('#size-11').click(); await p.locator('#ladder button[data-id="g24 Nash"]').click(); await p.locator('#new').click(); await sleep(500);
+    const i = await free(p, [60]); await click(p, i);
+    await until(async () => /stopped: the net gave no numbers/.test(await p.locator('body').innerText()), 'the bot said it stopped', 120000);
+    ok((await rows(p)) === 0, 'no turn played (no silent pass)');
+  },
   'a move made while the net is still downloading is kept, and played when the net has loaded': async (t) => {
     const p = await open(t);
     await p.route('**/nets/g60-11*', async (r) => { await sleep(2500); await r.continue(); }); // a slow download (11×11: a net the page has not loaded yet)
