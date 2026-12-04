@@ -5,11 +5,21 @@ Simultaneous Go: both players choose a move at the same moment, and the stones l
 **Play: <https://redstonego.org>**
 
 The game is from the paper [*Simultaneous Go via objective quantum reduction*](https://yashamon.github.io/web2/papers/sgo.pdf).[^rules]
-You play against self-play nets (on 9×9, 11×11 and 19×19) and the paper's Monte Carlo agents, or against a person online, casual or rated.
+You play against self-play nets (on 9×9, 11×11 and 19×19), Nash nets that play mixed strategies (on 11×11), and the
+paper's Monte Carlo agents, or against a person online, casual or rated.
 
 The game runs in the browser: the rules engine, the nets and their search. The server connects the players, keeps the
 accounts and referees rated games. One source builds three forms: the website, an Android app that wraps it, and a
 claude.ai artifact.
+
+## Nash bots
+
+Both players move at once, so each turn is a matrix game, and the best play is often a mix of moves (von Neumann's
+minimax theorem). A bot that always plays its most visited move can be read. The Nash bots search with regret
+matching at every node, as Monte Carlo tree search for simultaneous moves does (Hart and Mas-Colell 2000; Lanctot,
+Lisý and Winands 2013; Lisý, Kovařík, Lanctot and Bošanský 2013), learn the resulting mixes in self-play in the manner
+of AlphaZero, and draw their move from the mix. The theory, the details, what is measured, and the references:
+[docs/nash.md](docs/nash.md).
 
 ## Layout
 
@@ -52,7 +62,8 @@ This needs a Cloudflare account, and `npx wrangler login` once. The address is s
 ## More
 
 [docs/notes.md](docs/notes.md) has the details: online play, the count, accounts and rated games, the clock, the engine
-and its tests, and the measurements.
+and its tests, and the measurements. [docs/checkmate.md](docs/checkmate.md): checkmate, its count and its proof in
+Lean. [docs/nash.md](docs/nash.md): the Nash bots.
 
 ## Support
 

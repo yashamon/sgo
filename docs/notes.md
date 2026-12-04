@@ -457,9 +457,10 @@ The players of SGo move at once, so a turn is a matrix game: the best play is of
 that always plays its most visited move can be read: an opponent who knows the move answers it.
 
 The nets' search is the decoupled PUCT: each player picks his move by his own visits and values, as if alone. On g60,
-in the middle game, an opponent who knows the most visited move gains on average 0.15 (against Black) and 0.23
-(against White) of the value (Black's, in [-1, 1]; 400 simulations at the root, 64 for each pair of the 8 top moves
-a player, the pairs' matrix solved). Played as a mix, the visit shares give away about 0.1.
+in the middle game, an opponent who knows the most visited move gains on average 0.15 (against Black) and 0.21
+(against White) of the value (Black's, in [-1, 1]; turns 10 to 30 of three games, 11 positions; 400 simulations at the
+root, 64 for each pair of the 8 top moves a player, the pairs' matrix solved). Played as a mix, the visit shares give
+away 0.09. The theory, the Nash bots and the references: [nash.md](nash.md).
 
 `engine/src/rm.rs` holds three ways to mix (`Search::rm_mode`, `sgo_search_rm`):
 

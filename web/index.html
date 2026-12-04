@@ -2489,7 +2489,7 @@ function sgoMain() {
   // in self-play both players choose by regret matching at every node of the search, and the net learns their mixes.
   // They play as they trained: regret matching in their search, the move drawn from the root's mix (src/server.js,
   // engine/src/rm.rs). The net files: nets/g24-11n.txt
-  var NASH_FROM = { 11: 10 };
+  var NASH_FROM = { 11: 10 }, NASH_DOC = 'https://github.com/yashamon/sgo/blob/main/docs/nash.md'; // (what they are, with the references)
   function nash(side, gens) { return gens.map(function (k) { return { id: 'g' + k + ' Nash', kind: 'net', net: 'g' + k + '-' + side + 'n', gen: k, elo: null, line: side, nash: true, rm: { k: 8, gamma: 0.2, mode: 0 } }; }); }
   var NETS = { 11: line(11, [60]).concat(nash(11, [24, 20, 16, 12])), 19: line(19, [31, 28, 24, 20, 16, 12, 8, 4]) }, RULES_FROM = { 11: 55 };
   function mcFor(size) { return MC_ALL.filter(function (a) { return a.budget <= (MAXBUDGET[size] || 205); }); }
@@ -4279,7 +4279,9 @@ function sgoMain() {
   function renderSetup() {
     var p = st.prefs, g = st.game, html = '';
     SIZES.forEach(function (n) { $('size-' + n).setAttribute('aria-checked', String(p.size === n)); });
-    $('size-hint').textContent = p.size === 9 ? 'The nets play ' + netSides() + '.' : (p.size === 19 ? 'On 19×19 the opponents are the nets of the 19×19 line, every fourth generation and the last, unrated.' : NETS[p.size] ? 'On ' + p.size + '×' + p.size + ' the opponents are the last net of the ' + p.size + '×' + p.size + ' line' + (NETS[p.size].some(function (a) { return a.nash; }) ? ', the Nash nets (trained on mixed play)' : '') + ' and the Monte Carlo agents, unrated.' : 'Off ' + netSides() + ' the opponents are the Monte Carlo agents, unrated.') + ' Turn cap ' + SGO.make(p.size).CAP + '.';
+    // (the hint is the page's own text; "Nash" links to the page that explains the Nash bots)
+    $('size-hint').innerHTML = esc(p.size === 9 ? 'The nets play ' + netSides() + '.' : (p.size === 19 ? 'On 19×19 the opponents are the nets of the 19×19 line, every fourth generation and the last, unrated.' : NETS[p.size] ? 'On ' + p.size + '×' + p.size + ' the opponents are the last net of the ' + p.size + '×' + p.size + ' line' + (NETS[p.size].some(function (a) { return a.nash; }) ? ', the \u0001 nets (trained on mixed play)' : '') + ' and the Monte Carlo agents, unrated.' : 'Off ' + netSides() + ' the opponents are the Monte Carlo agents, unrated.') + ' Turn cap ' + SGO.make(p.size).CAP + '.')
+      .replace('\u0001', '<a href="' + NASH_DOC + '" target="_blank" rel="noopener">Nash</a>');
     $('opp-sub').textContent = p.size !== 9 ? 'unrated on ' + p.size + '×' + p.size : 'ladder Elo, mc26 = 0';
     var list = agentsFor(p.rule, p.size), top = Math.max.apply(null, [1600].concat(list.map(function (a) { return a.elo || 0; }))); // the bar of the top agent fills its track
     list.forEach(function (a) {

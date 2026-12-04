@@ -36,7 +36,7 @@
   // in self-play both players choose by regret matching at every node of the search, and the net learns their mixes.
   // They play as they trained: regret matching in their search, the move drawn from the root's mix (src/server.js,
   // engine/src/rm.rs). The net files: nets/g24-11n.txt
-  var NASH_FROM = { 11: 10 };
+  var NASH_FROM = { 11: 10 }, NASH_DOC = 'https://github.com/yashamon/sgo/blob/main/docs/nash.md'; // (what they are, with the references)
   function nash(side, gens) { return gens.map(function (k) { return { id: 'g' + k + ' Nash', kind: 'net', net: 'g' + k + '-' + side + 'n', gen: k, elo: null, line: side, nash: true, rm: { k: 8, gamma: 0.2, mode: 0 } }; }); }
   var NETS = { 11: line(11, [60]).concat(nash(11, [24, 20, 16, 12])), 19: line(19, [31, 28, 24, 20, 16, 12, 8, 4]) }, RULES_FROM = { 11: 55 };
   function mcFor(size) { return MC_ALL.filter(function (a) { return a.budget <= (MAXBUDGET[size] || 205); }); }

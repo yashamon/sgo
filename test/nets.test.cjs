@@ -121,6 +121,7 @@ module.exports = {
     const ids = await p.locator('#ladder .rung').evaluateAll((bs) => bs.map((b) => b.getAttribute('data-id') + ':' + b.querySelector('.elo').textContent));
     ok(ids[0] === 'g60:—' && ids.slice(1).every((x) => /^(g\d+ Nash|mc\d+|random):/.test(x)) && !ids.includes('mc3277:—'), 'the net, unrated, then the Nash nets and the Monte Carlo agents (' + ids.join(' ') + ')');
     has(await p.locator('#size-hint').innerText(), /On 11×11 the opponents are the last net of the 11×11 line, the Nash nets \(trained on mixed play\) and the Monte Carlo agents, unrated/, 'the hint');
+    ok((await p.locator('#size-hint a[href="https://github.com/yashamon/sgo/blob/main/docs/nash.md"][target="_blank"]').innerText()) === 'Nash', 'Nash: a link to docs/nash.md');
     await p.locator('#ladder button[data-id="g60"]').click(); has(await p.locator('#opp-detail').innerText(), /g60: self-play net of the 11×11 line, generation 60.*the paper’s rules to generation 54, then the game’s.*Unrated/, 'its description');
     await p.locator('#new').click(); await sleep(500);
     await play(p, [60], 240000); ok((await rows(p)) === 1, 'the net answered the first move');
