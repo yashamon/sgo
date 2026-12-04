@@ -135,10 +135,12 @@ side passes while it has a move, and a group is marked dead where its points wen
 of the playouts. On the other boards, and where the net cannot be loaded or has no answer within forty seconds,
 random playouts judge. Online the two pages judge separately; where they differ the host's marks stand.
 
-In these playouts no player fills its own single eye. The playout policy of the agents allows that move when the
-eye is the group's last liberty: played on the very turn the opponent takes the eye, the two stones make a q-stone,
-which blocks the capture for good. A count does not credit a group with that guess. One eye is no life; two are
-(the genus two condition). Before this rule the judges took a group with one eye inside the opponent's wall for
+In these playouts no player fills its own single eye. The playout policy of the agents allows that move only where
+the stone connects a chain that has its last liberty there to a chain that keeps another one. (A group whose last
+liberty is its eye does not fill it: under the game's rules that is a suicide, and if the opponent takes the eye on
+the same turn the suicide clause gives the point to his stone. Under the paper's rules the two stones made a q-stone
+there, which blocked the capture; the policy offered that fill until 12-04.) A count credits no group with one eye.
+One eye is no life; two are (the genus two condition). Before this rule the judges took a group with one eye inside the opponent's wall for
 alive, and a bot then refused a count that marked it dead. Checked on such a game (three positions, 50 playouts
 each): exactly the stones inside the wall died, in every playout, and no stone of the wall.
 

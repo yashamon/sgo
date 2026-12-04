@@ -209,8 +209,12 @@ pub struct Fast {
     mark: i32,
     /// The placement rule and the site's flags (rules::ORPHAN, CLAUSE, DECO), as `rules` reads them.
     pub place: i32,
-    /// The playouts' eye defense (the trainer's eyedef).
+    /// The playouts may fill an own single point eye to save a chain in atari there (the trainer's eyedef; see
+    /// legal_policy).
     pub eyedef: bool,
+    /// The C++ trainer's eye rule: a chain also fills the eye that is its last liberty (a suicide under the game's
+    /// rules). Off; tests/cpp_ref.rs turns it on to compare with the numbers the C++ printed.
+    pub cpp_eye: bool,
     /// Per turn: stages that removed a stone, the most removing basic reductions in one stage; q-stones created
     /// (counted on, never reset here).
     pub depth: i32,
@@ -220,7 +224,7 @@ pub struct Fast {
 
 impl Fast {
     pub fn new(n: usize, place: i32, eyedef: bool) -> Fast {
-        Fast { g: Geo::new(n), eng: Engine::new(n), seen: [0; MAXC], mark: 0, place, eyedef, depth: 0, inner: 0, qcreated: 0 }
+        Fast { g: Geo::new(n), eng: Engine::new(n), seen: [0; MAXC], mark: 0, place, eyedef, cpp_eye: false, depth: 0, inner: 0, qcreated: 0 }
     }
     #[inline]
     fn orphan(&self) -> bool { (self.place & ORPHAN) != 0 }
@@ -425,15 +429,17 @@ impl Fast {
     pub fn margin(&mut self, k: &[i8]) -> i32 { let nn = self.g.nn; self.eng.margin(&k[..nn]) }
 
     // ---------- the playout policy ----------
-    /// May color c play the empty i: not its own single point eye (unless, with the eye defense, an own chain has
-    /// its last liberty there), not a classical suicide.
+    /// May color c play the empty i: not its own single point eye (unless, with `eyedef`, the stone connects an own
+    /// chain that has its last liberty there to an own chain that keeps another one: it saves the first), not a
+    /// classical suicide. A chain whose last liberty is its eye does not fill it: that is a suicide.
     pub fn legal_policy(&self, p: &Pos, c: i8, i: usize) -> bool {
         let (mut eye, mut lib) = (true, false);
         for &q in self.g.nbrs(i) { let k = p.k[q as usize]; if k != c { eye = false; } if k == EMPTY { lib = true; } }
         if eye {
             if !self.eyedef { return false; }
-            for &q in self.g.nbrs(i) { if p.only_lib_is(p.cid[q as usize] as usize, i) { return true; } }
-            return false;
+            let (mut last, mut free) = (false, false); // an own chain in atari there; an own chain with another liberty
+            for &q in self.g.nbrs(i) { if p.only_lib_is(p.cid[q as usize] as usize, i) { last = true; } else { free = true; } }
+            return last && (free || self.cpp_eye);
         }
         if lib { return true; }
         for &q in self.g.nbrs(i) {

@@ -1,6 +1,6 @@
-//! Random play: the playout policy (not the mover's own single point eye, unless an own chain has its last liberty
-//! there, the Ko defense; not classical suicide), random playouts, the end-game judgment, and the Monte Carlo agent
-//! of the paper.
+//! Random play: the playout policy (not the mover's own single point eye, unless the stone connects an own chain
+//! that has its last liberty there to one that keeps another; not classical suicide), random playouts, the end-game
+//! judgment, and the Monte Carlo agent of the paper.
 
 use crate::rng::Rng;
 use crate::rules::{opp, Engine, Game, B, CE, EMPTY, W};
@@ -22,14 +22,15 @@ impl Engine {
         let ca = self.nbc[i] as usize;
         let (mut eye, mut lib) = (true, false);
         for a in 0..ca { let kk = k[self.nb0[i * 4 + a] as usize]; if kk != c { eye = false; } if kk == EMPTY { lib = true; } }
-        if eye {
+        if eye { // filled only to save a chain: an own chain has its last liberty there, and another keeps one more
+            let (mut last, mut free) = (false, false);
             for a in 0..ca {
                 let q = self.nb0[i * 4 + a] as usize;
                 self.component(k, q, CE);
                 let (n, first) = self.distinct_libs(k);
-                if n == 1 && first == i { return true; }
+                if n == 1 && first == i { last = true; } else { free = true; }
             }
-            return false;
+            return last && free;
         }
         if lib { return true; }
         for a in 0..ca {

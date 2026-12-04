@@ -12,10 +12,10 @@
 //   net.logits(g) -> Promise of the policy logits (Black's N + 1, then White's)
 //   opt: sims (a turn, at the start), ms (when given, the simulations follow this device: about ms a turn, between
 //   min and max), progress(turns played), draw (one move in four is drawn by the visits: a second playout differs)
-// The moves of the count's playouts. The playout policy lets a group fill its own single eye when that is its last
-// liberty: played on the very turn the opponent takes it, the two stones make a q-stone, which blocks the capture for
-// good. A count does not credit a group with that guess: one eye is no life (two are: the genus two condition), so
-// in these playouts no player plays a point whose neighbors are all its own stones.
+// The moves of the count's playouts. The playout policy lets a player fill its own single eye where the stone
+// connects a chain in atari there to a chain with another liberty. A count credits no group with one eye: one eye
+// is no life (two are: the genus two condition), so in these playouts no player plays a point whose neighbors are
+// all its own stones.
 function countMoves(S, k, c) {
   return S.policyMoves(k, c).filter(function (p) { var nb = S.NBR[p]; for (var i = 0; i < nb.length; i++) if (k[nb[i]] !== c) return true; return false; });
 }

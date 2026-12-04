@@ -519,9 +519,10 @@ await test('the count: in its playouts no player fills its own single eye, so a 
   const S = ENG.SGO, ZS = ENG.ZS, g = S.newGame(), e1 = at('E1'), inside = ['C1', 'D1', 'F1', 'G1', 'E2', 'F2'].map(at);
   rec.split(',').forEach((t) => { const [b, w] = t.split(' '); S.turn(g, at(b), at(w), 20); });
   ok(inside.every((p) => g.k[p] === S.W) && g.k[e1] === 0, 'the position');
-  ok(S.policyMoves(g.k, S.W).indexOf(e1) >= 0 && C.countMoves(S, g.k, S.W).indexOf(e1) < 0, 'White may not fill its own eye in a count');
+  ok(S.policyMoves(g.k, S.W).indexOf(e1) < 0 && C.countMoves(S, g.k, S.W).indexOf(e1) < 0, 'White may not fill its own eye, the group\'s last liberty: not by the playout policy, nor in a count');
   ok(C.countMoves(S, g.k, S.B).indexOf(e1) >= 0, 'Black may take it');
-  const both = S.copyGame(g); S.turn(both, e1, e1, 20); ok(both.k[e1] === 3 && inside.every((p) => both.k[p] === S.W), 'played by both on one turn it is a q-stone, and the white stones stand: the guess the count does not credit');
+  const both = S.copyGame(g); S.turn(both, e1, e1, 20); ok(both.k[e1] === 3 && inside.every((p) => both.k[p] === S.W), 'under the paper\'s rules, played by both on one turn it is a q-stone, and the white stones stand');
+  const cl = S.copyGame(g); S.turn(cl, e1, e1, 20 | 32 | 64); ok(cl.k[e1] === S.B && inside.every((p) => cl.k[p] === 0), 'under the game\'s rules the suicide clause gives the point to Black, and the white stones are captured: the fill saves nothing');
   // a net that wants E1 above all for both colors: by its policy alone, and with a search that visits only E1
   const N = 81, NA = 82, evaluate = (x, k) => { const L = new Float32Array(k * 2 * NA); for (let i = 0; i < k; i++) { L[i * 2 * NA + e1] = 9; L[i * 2 * NA + NA + e1] = 9; } return Promise.resolve({ logits: L, value: new Float32Array(k) }); };
   const own = await C.policyJudge(S, ZS, evaluate, g, 20, new S.Rng(1), 8);

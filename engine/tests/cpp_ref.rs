@@ -1,6 +1,8 @@
 //! The trainer's draws against the C++ trainer (sgo.cpp / sgoz.cpp, built without contracting multiply-adds): the
 //! numbers below were printed by the C++ for the same seeds (2026-12-01). mt19937_64, gamma<float>, random playouts,
-//! the Monte Carlo agents (SGo and Go, superko), life and the checkmate count along random games.
+//! the Monte Carlo agents (SGo and Go, superko), life and the checkmate count along random games. The C++ playout
+//! policy lets a chain fill the eye that is its last liberty; the engine no longer does (fast.rs legal_policy), so
+//! these tests turn the C++ rule on (`cpp_eye`).
 use sgo_engine::fast::{mix64, Fast, GoGame, GoOpts, SGame};
 use sgo_engine::mt::{Gamma, Mt64};
 use sgo_engine::rules::{B, W};
@@ -21,7 +23,7 @@ fn random_numbers() {
 
 fn play(n: usize) -> (u64, i64, u64, i32, f64, u64, f64) {
     let cap = if n == 9 { 200 } else { 2 * (n * n) as i32 };
-    let mut f = Fast::new(n, 4 | 16 | 32 | 64, true);
+    let mut f = Fast::new(n, 4 | 16 | 32 | 64, true); f.cpp_eye = true;
     let mut rng = Mt64::new(12345); let (mut hh, mut tot) = (0u64, 0i64);
     for _ in 0..300 {
         let mut g = SGame::new(n * n);
@@ -47,7 +49,7 @@ fn playouts_and_agents() {
 
 fn mate(n: usize, games: usize, cd: usize) -> (i32, i32, [i64; 5], u64) {
     let cap = if n == 9 { 200 } else { 2 * (n * n) as i32 };
-    let mut f = Fast::new(n, 4 | 16 | 32 | 64, true); let mut rng = Mt64::new(2024);
+    let mut f = Fast::new(n, 4 | 16 | 32 | 64, true); f.cpp_eye = true; let mut rng = Mt64::new(2024);
     let (mut h, mut pos, mut wins, mut hw) = (0u64, 0, 0, [0i64; 5]);
     for _ in 0..games {
         let mut g = SGame::new(n * n);

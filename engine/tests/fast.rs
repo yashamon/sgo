@@ -77,3 +77,38 @@ fn two_double_passes() {
         assert!(step(&mut g, &mut h, -1, -1)); assert_eq!(g.passes, 2);
     }
 }
+
+/// The playout policy at an own single point eye: a chain whose last liberty is the eye does not fill it (a suicide
+/// under the game's rules); a stone that connects a chain in atari there to a chain with another liberty is offered.
+/// The fast policy and the plain one agree on every point of random games.
+#[test]
+fn eye_fill() {
+    let n = 5; let nn = n * n;
+    let at = |s: &str| { let b = s.as_bytes(); (b[1] - b'1') as usize * n + (b[0] - b'A') as usize };
+    let set = |bl: &[&str], wh: &[&str]| { let mut k = vec![0i8; nn]; for s in bl { k[at(s)] = B; } for s in wh { k[at(s)] = W; } k };
+    let mut e = Engine::new(n);
+    let f = Fast::new(n, 4 | 16 | 32 | 64, true);
+    let st = vec![0i16; nn];
+    let k = set(&["A2", "B2", "B1"], &["A3", "B3", "C3", "C2", "C1"]); // the eye A1 is the chain's last liberty
+    let p = sgo_engine::fast::Pos::from_display(&f.g, &k, &st);
+    assert!(!f.legal_policy(&p, B, at("A1"))); assert!(!e.legal_policy(&k, B, at("A1")));
+    let k = set(&["A1", "B1", "D1", "C2", "D2"], &["A2", "B2"]); // C1 connects A1-B1 (in atari) to a chain with liberties
+    let p = sgo_engine::fast::Pos::from_display(&f.g, &k, &st);
+    assert!(f.legal_policy(&p, B, at("C1"))); assert!(e.legal_policy(&k, B, at("C1")));
+    let mut mt = Mt64::new(77); let mut seen = 0usize;
+    for n in [5usize, 7, 9] {
+        let mut e = Engine::new(n); let f = Fast::new(n, 4 | 16 | 32 | 64, true); let mut f2 = Fast::new(n, 4 | 16 | 32 | 64, true); let cap = e.cap;
+        for _ in 0..40 {
+            let mut h = SGame::new(n * n);
+            while !h.ended {
+                let a = f2.random_move(&h.p, B, -1, &mut mt); let b = f2.random_move(&h.p, W, -1, &mut mt);
+                f2.sgo_turn(cap, &mut h, a, b);
+                for i in 0..n * n { if h.p.k[i] != 0 { continue; } for c in [B, W] {
+                    let x = f.legal_policy(&h.p, c, i); assert_eq!(x, e.legal_policy(&h.p.k[..n * n], c, i), "point {} color {}", i, c);
+                    if x && f.g.nbrs(i).iter().all(|&q| h.p.k[q as usize] == c) { seen += 1; }
+                } }
+            }
+        }
+    }
+    assert!(seen > 0, "no saving eye fill arose");
+}

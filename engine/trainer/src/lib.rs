@@ -621,7 +621,8 @@ pub extern "C" fn sz_nplanes(fs: i32) -> i32 { nplanes(fs) as i32 }
 pub extern "C" fn sz_set_game(game: i32, komi: f64) { with_cfg(|c| { c.game = game; c.ko = game == 1; c.komi = if game == 1 { komi } else { 0.0 }; }); }
 #[no_mangle]
 pub extern "C" fn sz_game_fs() -> i32 { if cfg().game == 1 { 2 } else { 1 } }
-/// The planes the color swap inverts (Go: black to move); returns how many.
+/// The planes the color swap inverts (Go: black to move); returns how many. (Go with a komi is not symmetric under
+/// the swap: the trainer swaps the samples of SGo only, sgoz/train.py.)
 #[no_mangle]
 pub unsafe extern "C" fn sz_swap_invert(inv: *mut i32) -> i32 { if cfg().game == 1 { *inv = 12; 1 } else { 0 } }
 /// The color swap of the features: perm[i] = the plane that plane i becomes.
