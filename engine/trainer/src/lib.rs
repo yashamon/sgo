@@ -114,13 +114,16 @@ struct Node {
 #[derive(Default)]
 struct Tree { nodes: Vec<Node>, root: usize, sims: i32, target: i32, noise: bool, path: Vec<[usize; 3]>, pending: i32,
     /// Mixed play, mode 2: the root's joint moves (Black's legal index * |legal| + White's): visits, the sum of Black's values.
-    joint: Option<HashMap<usize, (u32, f64)>> }
+    joint: Option<HashMap<usize, (u32, f64)>>,
+    /// Mixed play in this search (Cfg::rm_k > 0 and the searching player's own switch, Player::rm).
+    rm: bool }
 
 impl Tree {
-    fn reset(&mut self, c: &Cfg, f: &mut Fast, g: &SGame, target: i32, noise: bool) {
+    fn reset(&mut self, c: &Cfg, f: &mut Fast, g: &SGame, target: i32, noise: bool, rm: bool) {
         self.nodes.clear(); self.nodes.reserve(target as usize + 2);
         self.root = self.new_node(c, f, g.clone()); self.sims = 0; self.target = target; self.noise = noise; self.path.clear(); self.pending = -1;
-        self.joint = if c.rm_k > 0 && c.rm_mode == 2 { Some(HashMap::new()) } else { None };
+        self.rm = rm && c.rm_k > 0;
+        self.joint = if self.rm && c.rm_mode == 2 { Some(HashMap::new()) } else { None };
     }
     fn new_node(&mut self, c: &Cfg, f: &mut Fast, g: SGame) -> usize {
         let mut terminal = g.ended || g.next > c.cap; let mut value = 0.0f32;
@@ -203,7 +206,7 @@ impl Tree {
                 if s > 0.0 { for i in 0..l { nd.p[cc][i] = 0.75f32 * nd.p[cc][i] + 0.25f32 * d[i] / s; } }
             }
         }
-        if c.rm_k > 0 && (c.rm_mode == 0 || (c.rm_mode == 1 && is_root)) { nd.rm = Some(Box::new(RmNode::new([&nd.p[0], &nd.p[1]], c.rm_k, l - 1, [None, None], v as f64))); } // (after the root's noise)
+        if self.rm && (c.rm_mode == 0 || (c.rm_mode == 1 && is_root)) { nd.rm = Some(Box::new(RmNode::new([&nd.p[0], &nd.p[1]], c.rm_k, l - 1, [None, None], v as f64))); } // (after the root's noise)
         nd.expanded = true; self.pending = -1;
         self.backup(v);
     }
@@ -334,7 +337,7 @@ impl GoTree {
 
 // ---------- players, games, the pool ----------
 #[derive(Clone, Copy, Default)]
-struct Player { kind: i32, net: i32, fs: i32, sims: i32, budget: i32, pr: Params } // kind 0 net, 1 Monte Carlo
+struct Player { kind: i32, net: i32, fs: i32, sims: i32, budget: i32, pr: Params, rm: bool } // kind 0 net, 1 Monte Carlo; rm: mixed play (when Cfg::rm_k > 0)
 struct Sample { x: Vec<u8>, tf: f32, pb: Vec<f32>, pw: Vec<f32> }
 struct Slot {
     active: bool, game: i32, g: SGame, tree: Tree, phase: i32, // self-play: 0 search; arena: 0 Black's search, 1 White's
@@ -398,8 +401,8 @@ impl Pool {
             else { let pp = player_of(self, s.game, Pool::mover_of(s)); let st = s.gs.clone(); s.gt.reset(c, &mut s.f, &st, pp.sims, false); }
             return;
         }
-        if self.mode == 0 { s.full = s.rng.next_u64() % 10000 < (self.p_full * 10000.0) as u64; let t = if s.full { self.sims_full } else { self.sims_fast }; let full = s.full; s.tree.reset(c, &mut s.f, &s.g, t, full); }
-        else { let pp = player_of(self, s.game, s.phase); s.tree.reset(c, &mut s.f, &s.g, pp.sims, false); }
+        if self.mode == 0 { s.full = s.rng.next_u64() % 10000 < (self.p_full * 10000.0) as u64; let t = if s.full { self.sims_full } else { self.sims_fast }; let full = s.full; s.tree.reset(c, &mut s.f, &s.g, t, full, true); }
+        else { let pp = player_of(self, s.game, s.phase); s.tree.reset(c, &mut s.f, &s.g, pp.sims, false, pp.rm); }
     }
     fn finish_game_go(&self, s: &mut Slot) {
         let c = &self.c; let md = s.f.go_margin_b(c.go(), &s.gs.g.p.k); let z = if md > 0.0 { 1.0f32 } else if md < 0.0 { -1.0 } else { 0.0 }; let n = c.nn;
@@ -474,7 +477,7 @@ impl Pool {
             let open = s.g.next <= c.open_sample; // the opening of a varied ladder game
             s.tree.root_mix(c.rm_k, na, &mut pb, &mut pw);
             let pol = if s.phase == 0 { &pb } else { &pw };
-            let m = if repeat || open || c.rm_k > 0 { sample_t(pol, na, 1.0, &mut s.rng) } else { argmax_pol(pol, na, &mut s.rng) }; // (mixed play: from the mix)
+            let m = if repeat || open || s.tree.rm { sample_t(pol, na, 1.0, &mut s.rng) } else { argmax_pol(pol, na, &mut s.rng) }; // (mixed play: from the mix)
             if s.phase == 0 { s.mb = m; s.phase = 1; self.arena_move(s); } else { s.mw = m; self.play_turn(s); }
         }
     }
@@ -634,7 +637,7 @@ pub unsafe extern "C" fn sz_swap_perm(perm: *mut i32) {
 pub extern "C" fn sz_selfplay(games: i32, slots: i32, seed: u64, sims_full: i32, sims_fast: i32, p_full: f32, cpuct: f32, fpu: f32, mix: f32) -> *mut Pool {
     let mut p = new_pool(0, games, slots, seed);
     p.sims_full = sims_full; p.sims_fast = sims_fast; p.p_full = p_full;
-    p.slf = Player { kind: 0, net: 0, fs: if p.c.game == 1 { 2 } else { 1 }, sims: 100, budget: 0, pr: Params { cpuct, fpu, mix } };
+    p.slf = Player { kind: 0, net: 0, fs: if p.c.game == 1 { 2 } else { 1 }, sims: 100, budget: 0, pr: Params { cpuct, fpu, mix }, rm: true };
     if p.c.game == 1 { p.temp_half = 18.0; } // Go: the half-life in plies (9 moves a side, as in SGo)
     Box::into_raw(Box::new(p))
 }
@@ -644,10 +647,14 @@ pub extern "C" fn sz_selfplay(games: i32, slots: i32, seed: u64, sims_full: i32,
 pub extern "C" fn sz_arena(games: i32, slots: i32, seed: u64, ka: i32, net_a: i32, fs_a: i32, sims_a: i32, mix_a: f32, budget_a: i32,
                            kb: i32, net_b: i32, fs_b: i32, sims_b: i32, mix_b: f32, budget_b: i32, cpuct: f32, fpu: f32) -> *mut Pool {
     let mut p = new_pool(1, games, slots, seed);
-    p.pl[0] = Player { kind: ka, net: net_a, fs: fs_a, sims: sims_a, budget: budget_a, pr: Params { cpuct, fpu, mix: mix_a } };
-    p.pl[1] = Player { kind: kb, net: net_b, fs: fs_b, sims: sims_b, budget: budget_b, pr: Params { cpuct, fpu, mix: mix_b } };
+    p.pl[0] = Player { kind: ka, net: net_a, fs: fs_a, sims: sims_a, budget: budget_a, pr: Params { cpuct, fpu, mix: mix_a }, rm: true };
+    p.pl[1] = Player { kind: kb, net: net_b, fs: fs_b, sims: sims_b, budget: budget_b, pr: Params { cpuct, fpu, mix: mix_b }, rm: true };
     Box::into_raw(Box::new(p))
 }
+/// A match where one net plays mixed and the other not (a ladder of the Nash nets and the others): each player's own
+/// switch for mixed play (Cfg::rm_k > 0 still needed); both on by default.
+#[no_mangle]
+pub unsafe extern "C" fn sz_arena_rm(p: *mut Pool, rm_a: i32, rm_b: i32) { let p = &mut *p; p.pl[0].rm = rm_a != 0; p.pl[1].rm = rm_b != 0; }
 #[no_mangle]
 pub unsafe extern "C" fn sz_free(p: *mut Pool) { if !p.is_null() { drop(Box::from_raw(p)); } }
 #[no_mangle]
@@ -830,6 +837,21 @@ mod tests {
             drop(o); sz_free(p);
         }
       }
+        // a match where A plays mixed and B does not (sz_arena_rm): the games finish
+        sz_set_rm(4, 0.2, 0);
+        let p = sz_arena(4, 4, 777, 0, 0, 1, 20, 0.0, 0, 0, 1, 1, 20, 0.0, 0, 1.5, 0.2);
+        unsafe {
+            sz_arena_rm(p, 1, 0);
+            assert!((*p).pl[0].rm && !(*p).pl[1].rm);
+            let na = 26; let mut rounds = 0;
+            while sz_step(p) > 0 && rounds < 20000 {
+                rounds += 1;
+                for net in 0..2 { let k = sz_pending(p, net) as usize; if k == 0 { continue; }
+                    let lg = vec![0f32; k * 2 * na]; let v = vec![0f32; k]; sz_feed(p, net, lg.as_ptr(), v.as_ptr()); }
+            }
+            assert_eq!(sz_finished(p), 4, "the match's games finish");
+            sz_free(p);
+        }
         sz_set_rm(0, 0.2, 0);
     }
 }
