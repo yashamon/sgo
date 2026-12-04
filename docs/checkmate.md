@@ -146,8 +146,8 @@ Go, sealed off by the attacker's alive stones. There safe and alive are the same
 
 ## In Lean
 
-The proofs are part of sgolean, the Lean 4 formalization of SGo, from its release 1.7 (frozen zones and clusters:
-`SgoFrozen.lean` and `SgoCluster.lean`, after 1.7)
+The proofs are part of sgolean, the Lean 4 formalization of SGo, from its release 1.7 (frozen zones and clusters,
+`SgoFrozen.lean` and `SgoCluster.lean`: release 1.8)
 ([its page](https://yashamon.github.io/web2/papers/sgoleanformalization/); its section
 [The game's rules: checkmate](https://yashamon.github.io/web2/papers/sgoleanformalization/#the-games-rules-checkmate)
 maps every file). They use only Lean's standard axioms
