@@ -2159,6 +2159,10 @@ function makeServer(ROOT, post) {
   // root_mix). For the nets trained with mixed play (marked Nash, once there are some); the others play their most
   // visited move
   function mixedOf(opp) { return opp && opp.rm && opp.rm.k > 0 ? opp.rm : null; }
+  // the move is drawn from the mix without its shares under MIX_FLOOR: at 100 simulations those are the search's noise
+  // (the pass, always a candidate, keeps about half a percent of g24 Nash's mix in most positions: a pass every few
+  // games, for nothing)
+  var MIX_FLOOR = 0.05;
   var cur = null;
   function tick() { return new Promise(function (r) { setTimeout(r, 0); }); }
   function keyOf(g) { return g.k.join(''); }
@@ -2290,6 +2294,9 @@ function makeServer(ROOT, post) {
     // on a display seen before in this game the move is sampled from the visits instead of the most visited one (two
     // bots: each its own record, the color in the key)
     var key = (cur.bots ? c + '|' : '') + keyOf(cur.g), rep = cur.seen.has(key); cur.seen.add(key);
+    if (mixed) { var mx0 = 0; for (var a6 = 0; a6 < SGO.NA; a6++) mx0 = Math.max(mx0, pol[a6]); for (var a7 = 0; a7 < SGO.NA; a7++) if (pol[a7] < MIX_FLOOR && pol[a7] < mx0) pol[a7] = 0; }
+    var ptot = 0; for (var a8 = 0; a8 < SGO.NA; a8++) ptot += pol[a8];
+    if (ptot > 0) for (var a9 = 0; a9 < SGO.NA; a9++) pol[a9] /= ptot; // (the picker gives what a sum short of 1 leaves to the pass)
     var m = SGO.pick(pol, rep || !!mixed, cur.rng); // (mixed play: drawn from the mix)
     return logged(m === SGO.PASS ? -1 : m, (decided ? 'decided-' : '') + (rep ? 'repeat' : mixed ? 'drawn' : 'top'));
   }

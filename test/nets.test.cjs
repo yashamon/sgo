@@ -156,13 +156,16 @@ module.exports = {
     await play(p, [60], 180000); ok((await rows(p)) === 1, 'the net answered the first move');
     ok(!/stopped|could not/.test(await msg(p)), 'no error');
   },
-  'the log of the moves of a net: the numbers of each move, kept in the record of the game (bl)': async (t) => {
+  'the log of the moves of a net: the numbers of each move, kept in the record of the game (bl); no draw under the floor of 5%': async (t) => {
     const p = await open(t);
     await p.locator('#new-open').click(); await p.locator('#size-11').click(); await p.locator('#ladder button[data-id="g24 Nash"]').click(); await p.locator('#new').click(); await sleep(500);
     await play(p, [60], 180000); await play(p, [38], 180000); await sleep(300);
     const bl = await p.evaluate((k) => { const a = JSON.parse(localStorage.getItem(k) || '[]'); return a[0] && a[0].bl; }, 'sgo-arena-games-v1');
     ok(Array.isArray(bl) && bl.length === 2, 'two lines (' + JSON.stringify(bl) + ')');
     ok(bl.every((l, i) => new RegExp('^t' + (i + 1) + ' W (gpu|cpu) s\\d+ v-?\\d\\.\\d\\d mix0 pass\\d\\.\\d{3}/\\d\\.\\d{3} \\S* (drawn|repeat|answers-pass|decided-\\w+) (pass|[A-L]\\d+)$').test(l)), 'each: turn, color, GPU or CPU, simulations, value, mixed, the pass, the top moves, why, the move');
+    ok(bl.every((l) => { const f = l.split(' '), mv = f[f.length - 1], why = f[f.length - 2], top = f[f.length - 3].split(',').filter(Boolean).map((q) => q.split(':'));
+      if (why !== 'drawn') return true; const e = top.find((q) => q[0] === mv);
+      return e ? +e[1] >= 0.05 : top.length === 5 && top.every((q) => +q[1] >= 0.05); }), 'a move drawn from the mix has a share of 5% at least (the floor)');
   },
   'a net that gives no numbers (NaN weights) is said to have stopped; its move is not made a pass': async (t) => {
     const p = await open(t), fs = require('fs'), path = require('path');
