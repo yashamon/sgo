@@ -481,7 +481,9 @@ At 100 simulations a pair of moves gets a few visits in modes 0 and 1: their val
 depth. Mode 2 keeps the search, and lost nothing (10.5 of 16 is no proof of a gain).
 
 The site's net bots still play their most visited move. A bot plays mode 2 only when its agent asks for it
-(`opp.rm` in `src/server.js`; in a decided game, with |value| > 0.9, it takes the visits as before): this is for the
-nets trained with mixed play, which will be marked Nash. The trainer has the same modes (`engine/trainer`, `sz_set_rm`; sgoz's
+(`opp.rm` in `src/server.js`; in a decided game, with |value| > 0.9, it takes the visits as before): the nets trained
+with mixed play, marked Nash. The first are on 11×11: generations 12 to 24 of sgoz11n, a line from scratch under the
+game's rules that trained with regret matching at every node (mode 0, 8 moves a side) from generation 10. They play as
+they trained: mode 0, 100 simulations (`src/page/02-agents.js`, `nash`; files `nets/g24-11n.txt`). The trainer has the same modes (`engine/trainer`, `sz_set_rm`; sgoz's
 config keys `rm` and `rm_mode`). In mode 2 its policy targets stay the visit shares; self-play draws the moves from
 the mix once the visits' temperature is down to 0.5, so the openings vary as before.

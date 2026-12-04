@@ -203,7 +203,7 @@
   function botsStartOK(g) { return !!g && g.self && g.live && !g.ended && !g.scoring && st.rv === null && !st.animating && !botsOn(g); }
   function botSpec(a) { // what the game server needs to play agent a
     if (a.kind !== 'net') return Promise.resolve({ kind: 'mc', budget: a.budget });
-    return netBytes(a.net).then(function (bytes) { return { kind: 'net', name: a.net, bytes: bytes, sims: a.deep && !GPU.ok ? 100 : a.sims || 100, gpu: GPU.ok }; });
+    return netBytes(a.net).then(function (bytes) { return { kind: 'net', name: a.net, bytes: bytes, sims: a.deep && !GPU.ok ? 100 : a.sims || 100, gpu: GPU.ok, rm: a.rm || false }; }); // (rm: a Nash net's mixed play)
   }
   function botsStart() {
     var g = st.game; if (!botsStartOK(g)) return;

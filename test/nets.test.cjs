@@ -115,12 +115,12 @@ module.exports = {
     ok(await p.evaluate(() => !!window.SGO_STANDALONE), 'the page came back with the site\'s script');
     await newBot(p, { size: 5, bot: 'mc26' }); const r0 = await rows(p); await click(p, 12); await until(async () => (await rows(p)) > r0, 'a turn against a bot, offline');
   },
-  'an 11×11 game against g60 of the 11×11 line, unrated, with the Monte Carlo agents below it; the net answers a move': async (t) => {
+  'an 11×11 game against g60 of the 11×11 line, unrated, with the Nash nets and the Monte Carlo agents below it; the net answers a move': async (t) => {
     const p = await open(t);
     await p.locator('#new-open').click(); await p.locator('#size-11').click();
     const ids = await p.locator('#ladder .rung').evaluateAll((bs) => bs.map((b) => b.getAttribute('data-id') + ':' + b.querySelector('.elo').textContent));
-    ok(ids[0] === 'g60:—' && ids.slice(1).every((x) => /^(mc\d+|random):/.test(x)) && !ids.includes('mc3277:—'), 'the net, unrated, then the Monte Carlo agents (' + ids.join(' ') + ')');
-    has(await p.locator('#size-hint').innerText(), /On 11×11 the opponents are the last net of the 11×11 line and the Monte Carlo agents, unrated/, 'the hint');
+    ok(ids[0] === 'g60:—' && ids.slice(1).every((x) => /^(g\d+ Nash|mc\d+|random):/.test(x)) && !ids.includes('mc3277:—'), 'the net, unrated, then the Nash nets and the Monte Carlo agents (' + ids.join(' ') + ')');
+    has(await p.locator('#size-hint').innerText(), /On 11×11 the opponents are the last net of the 11×11 line, the Nash nets \(trained on mixed play\) and the Monte Carlo agents, unrated/, 'the hint');
     await p.locator('#ladder button[data-id="g60"]').click(); has(await p.locator('#opp-detail').innerText(), /g60: self-play net of the 11×11 line, generation 60.*the paper’s rules to generation 54, then the game’s.*Unrated/, 'its description');
     await p.locator('#new').click(); await sleep(500);
     await play(p, [60], 240000); ok((await rows(p)) === 1, 'the net answered the first move');
@@ -143,6 +143,18 @@ module.exports = {
     await play(p, [180], 240000); ok((await rows(p)) === 1, 'the net answered the first move');
     ok(await p.evaluate(() => document.querySelectorAll('#stones circle.face').length) >= 2, 'both stones on the board');
     has(await msg(p), /Turn 2/, 'and the game goes on'); ok(!/stopped|could not/.test(await msg(p)), 'no error');
+  },
+  'the Nash nets of 11×11: listed after g60, unrated, described as trained on mixed play; one answers a move': async (t) => {
+    const p = await open(t);
+    await p.locator('#new-open').click(); await p.locator('#size-11').click();
+    const ids = await p.locator('#ladder .rung').evaluateAll((bs) => bs.map((b) => b.getAttribute('data-id') + ':' + b.querySelector('.elo').textContent));
+    ok(ids.slice(0, 5).join(',') === 'g60:—,g24 Nash:—,g20 Nash:—,g16 Nash:—,g12 Nash:—', 'g60, then the Nash nets, newest first (' + ids.join(',') + ')');
+    await p.locator('#ladder button[data-id="g24 Nash"]').click();
+    has(await p.locator('#opp-detail').innerText(), /g24 Nash: self-play net of a 11×11 line.*generation 24.*From generation 10 it trained on mixed play.*drawn from its mix.*Unrated/, 'its description');
+    has(await p.locator('#ladder button[data-id="g24 Nash"]').innerText(), /Nash net/, 'its kind: Nash net');
+    await p.locator('#new').click(); await sleep(500);
+    await play(p, [60], 180000); ok((await rows(p)) === 1, 'the net answered the first move');
+    ok(!/stopped|could not/.test(await msg(p)), 'no error');
   },
   'a move made while the net is still downloading is kept, and played when the net has loaded': async (t) => {
     const p = await open(t);

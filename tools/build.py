@@ -63,7 +63,7 @@ def web():
     # the nets the page offers (src/page/02-agents.js: the 9×9 list, the lines of other sides) must all be in web/nets:
     # a site built without them would serve no bots, and its service worker would drop the nets visitors keep
     agents = rd(os.path.join('page', '02-agents.js')); need = set(re.findall(r"net: '([^']+)'\s*[,}]", agents))
-    for side, gens in re.findall(r"line\((\d+), \[([\d, ]+)\]\)", agents): need |= {'g%s-%s' % (k.strip(), side) for k in gens.split(',')}
+    for kind, side, gens in re.findall(r"(line|nash)\((\d+), \[([\d, ]+)\]\)", agents): need |= {'g%s-%s%s' % (k.strip(), side, 'n' if kind == 'nash' else '') for k in gens.split(',')}
     lacking = sorted(f for n in need for f in (n + '.txt', n + '.q8.txt') if not os.path.exists(os.path.join(WEB, 'nets', f)))
     if lacking and '--no-nets' not in sys.argv: sys.exit('web/nets lacks ' + ', '.join(lacking) + ' (tools/znet_pack.py, tools/znet_q8.py; or build with --no-nets)')
     # each net by the hash of its content: the page asks for nets/<file>?v=<hash>, so a net packed again under its name

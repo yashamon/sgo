@@ -31,7 +31,7 @@
       var bytes = r[0];
       if (st.game !== g || !g.live) return;
       g.loading = null; if (g.ended || g.scoring) { render(); return; } // the game ended, or is being counted, while the net came: nobody to play (play resumed sends the game again)
-      go({ kind: 'net', name: a.net, bytes: bytes, sims: a.deep && !GPU.ok ? 100 : a.sims || 100, gpu: GPU.ok }); // (g60+ without the GPU it was offered for: the search of g60)
+      go({ kind: 'net', name: a.net, bytes: bytes, sims: a.deep && !GPU.ok ? 100 : a.sims || 100, gpu: GPU.ok, rm: a.rm || false }); // (rm: a Nash net's mixed play. g60+ without the GPU it was offered for: the search of g60)
       if (st.committed !== null) send({ type: 'move', id: g.id, move: st.committed }); // a move played while the net loaded: the server had no game to take it
       render();
     }, function (e) {

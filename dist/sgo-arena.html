@@ -2091,7 +2091,13 @@ function sgoMain() {
   // play far weaker. The net files are named by generation and side (nets/g31-19.txt); the ids are the generations, as
   // on 9×9, within the side's list. RULES_FROM: the generation from which a line learned the game's rules
   function line(side, gens) { return gens.map(function (k) { return { id: 'g' + k, kind: 'net', net: 'g' + k + '-' + side, gen: k, elo: null, line: side }; }); }
-  var NETS = { 11: line(11, [60]), 19: line(19, [31, 28, 24, 20, 16, 12, 8, 4]) }, RULES_FROM = { 11: 55 };
+  // Nash nets: a line trained from scratch under the game's rules (sgoz11n), with mixed play from generation NASH_FROM:
+  // in self-play both players choose by regret matching at every node of the search, and the net learns their mixes.
+  // They play as they trained: regret matching in their search, the move drawn from the root's mix (src/server.js,
+  // engine/src/rm.rs). The net files: nets/g24-11n.txt
+  var NASH_FROM = { 11: 10 };
+  function nash(side, gens) { return gens.map(function (k) { return { id: 'g' + k + ' Nash', kind: 'net', net: 'g' + k + '-' + side + 'n', gen: k, elo: null, line: side, nash: true, rm: { k: 8, gamma: 0.2, mode: 0 } }; }); }
+  var NETS = { 11: line(11, [60]).concat(nash(11, [24, 20, 16, 12])), 19: line(19, [31, 28, 24, 20, 16, 12, 8, 4]) }, RULES_FROM = { 11: 55 };
   function mcFor(size) { return MC_ALL.filter(function (a) { return a.budget <= (MAXBUDGET[size] || 205); }); }
   function agentsFor(rule, size) {
     if ((size || 9) === 9) return AGENTS.D;
@@ -2105,7 +2111,7 @@ function sgoMain() {
     for (i = 0; i < list.length; i++) if (!list[i].deep) return list[i]; // an opponent no longer offered: the top one at the ladder's search (g60, not g60+)
     return list[0];
   }
-  function kindOf(a) { if (a.kind === 'net') return 'self-play net'; return a.budget ? 'Monte Carlo' : 'random mover'; }
+  function kindOf(a) { if (a.kind === 'net') return a.nash ? 'Nash net' : 'self-play net'; return a.budget ? 'Monte Carlo' : 'random mover'; }
   function timeOf(a, size) {
     var pts = (size || 9) * (size || 9) / 81; // the net's work grows with the points of the board (GPU.ms is a 9×9 batch)
     if (a.kind === 'net' && GPU.ok) { var gs = 1.3 * (a.sims || 100) / 8 * GPU.ms * pts / 1000 + 0.1 * (a.sims || 100) / 100; // rounds of 8 leaves, and the tree's own work
@@ -2119,6 +2125,10 @@ function sgoMain() {
     if (a.kind === 'net' && a.deep)
       return a.id + ': ' + a.net + ' with ' + a.sims + ' simulations a move instead of 100. Unrated: more search makes it stronger than ' + a.net + ', by an amount not measured. ' +
         'Offered because this browser runs the net on the GPU (' + timeOf(a) + ').';
+    if (a.kind === 'net' && a.nash)
+      return a.id + ': self-play net of a ' + a.line + '×' + a.line + ' line trained from scratch under the game’s rules, generation ' + a.gen + '. From generation ' + NASH_FROM[a.line] +
+        ' it trained on mixed play: both players move at once, so the best play is often a mix of moves. In its search each player picks his moves by regret matching, and the net learns the mixes. ' +
+        'It plays the same way: its move is drawn from its mix, so it does not always play the same move in the same position. Unrated. ' + (a.sims || 100) + '-simulation search, ' + timeOf(a, size) + '. Its first game downloads the net (' + (HOST ? 3 : 6) + ' MB).';
     if (a.kind === 'net' && a.line)
       return a.id + ': self-play net of the ' + a.line + '×' + a.line + ' line, generation ' + a.gen + '. The same residual net as the 9×9 net (10 blocks, 128 channels), trained from scratch on ' +
         a.line + '×' + a.line + ' on its own games' + (RULES_FROM[a.line] ? ': the paper’s rules to generation ' + (RULES_FROM[a.line] - 1) + ', then the game’s.' : ', under the paper’s rules; its training goes on under the game’s.') + ' Unrated: there is no ' + a.line + '×' + a.line + ' ladder yet. ' +
@@ -2738,7 +2748,7 @@ function sgoMain() {
       var bytes = r[0];
       if (st.game !== g || !g.live) return;
       g.loading = null; if (g.ended || g.scoring) { render(); return; } // the game ended, or is being counted, while the net came: nobody to play (play resumed sends the game again)
-      go({ kind: 'net', name: a.net, bytes: bytes, sims: a.deep && !GPU.ok ? 100 : a.sims || 100, gpu: GPU.ok }); // (g60+ without the GPU it was offered for: the search of g60)
+      go({ kind: 'net', name: a.net, bytes: bytes, sims: a.deep && !GPU.ok ? 100 : a.sims || 100, gpu: GPU.ok, rm: a.rm || false }); // (rm: a Nash net's mixed play. g60+ without the GPU it was offered for: the search of g60)
       if (st.committed !== null) send({ type: 'move', id: g.id, move: st.committed }); // a move played while the net loaded: the server had no game to take it
       render();
     }, function (e) {
@@ -3355,7 +3365,7 @@ function sgoMain() {
   function botsStartOK(g) { return !!g && g.self && g.live && !g.ended && !g.scoring && st.rv === null && !st.animating && !botsOn(g); }
   function botSpec(a) { // what the game server needs to play agent a
     if (a.kind !== 'net') return Promise.resolve({ kind: 'mc', budget: a.budget });
-    return netBytes(a.net).then(function (bytes) { return { kind: 'net', name: a.net, bytes: bytes, sims: a.deep && !GPU.ok ? 100 : a.sims || 100, gpu: GPU.ok }; });
+    return netBytes(a.net).then(function (bytes) { return { kind: 'net', name: a.net, bytes: bytes, sims: a.deep && !GPU.ok ? 100 : a.sims || 100, gpu: GPU.ok, rm: a.rm || false }; }); // (rm: a Nash net's mixed play)
   }
   function botsStart() {
     var g = st.game; if (!botsStartOK(g)) return;
@@ -3872,7 +3882,7 @@ function sgoMain() {
   function renderSetup() {
     var p = st.prefs, g = st.game, html = '';
     SIZES.forEach(function (n) { $('size-' + n).setAttribute('aria-checked', String(p.size === n)); });
-    $('size-hint').textContent = p.size === 9 ? 'The nets play ' + netSides() + '.' : (p.size === 19 ? 'On 19×19 the opponents are the nets of the 19×19 line, every fourth generation and the last, unrated.' : NETS[p.size] ? 'On ' + p.size + '×' + p.size + ' the opponents are the last net of the ' + p.size + '×' + p.size + ' line and the Monte Carlo agents, unrated.' : 'Off ' + netSides() + ' the opponents are the Monte Carlo agents, unrated.') + ' Turn cap ' + SGO.make(p.size).CAP + '.';
+    $('size-hint').textContent = p.size === 9 ? 'The nets play ' + netSides() + '.' : (p.size === 19 ? 'On 19×19 the opponents are the nets of the 19×19 line, every fourth generation and the last, unrated.' : NETS[p.size] ? 'On ' + p.size + '×' + p.size + ' the opponents are the last net of the ' + p.size + '×' + p.size + ' line' + (NETS[p.size].some(function (a) { return a.nash; }) ? ', the Nash nets (trained on mixed play)' : '') + ' and the Monte Carlo agents, unrated.' : 'Off ' + netSides() + ' the opponents are the Monte Carlo agents, unrated.') + ' Turn cap ' + SGO.make(p.size).CAP + '.';
     $('opp-sub').textContent = p.size !== 9 ? 'unrated on ' + p.size + '×' + p.size : 'ladder Elo, mc26 = 0';
     var list = agentsFor(p.rule, p.size), top = Math.max.apply(null, [1600].concat(list.map(function (a) { return a.elo || 0; }))); // the bar of the top agent fills its track
     list.forEach(function (a) {
