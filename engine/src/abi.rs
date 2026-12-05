@@ -255,7 +255,12 @@ pub extern "C" fn sgo_search_begin(n: i32, place: i32, sims: i32, batch: i32, fo
 /// mode: Search::rm_mode (0 every node, 1 the root only, 2 the decoupled PUCT and the root's matrix game solved at the end).
 #[no_mangle]
 pub extern "C" fn sgo_search_rm(h: i32, k: i32, gamma_milli: i32, mode: i32) {
-    CTX.with(|c| { if let Some(Some(s)) = c.borrow_mut().searches.get_mut(h as usize) { s.1.rm_k = k.max(0) as usize; s.1.rm_gamma = gamma_milli.clamp(0, 1000) as f64 / 1000.0; s.1.rm_mode = mode.clamp(0, 2) as u8; } })
+    CTX.with(|c| { if let Some(Some(s)) = c.borrow_mut().searches.get_mut(h as usize) { s.1.rm_k = k.max(0) as usize; s.1.rm_gamma = gamma_milli.clamp(0, 1000) as f64 / 1000.0; s.1.rm_mode = mode.clamp(0, 3) as u8; } })
+}
+/// Mode 3: the moves the double oracle added to the candidates, Black's + 100 * White's.
+#[no_mangle]
+pub extern "C" fn sgo_search_do_added(h: i32) -> i32 {
+    CTX.with(|c| c.borrow().searches.get(h as usize).and_then(|m| m.as_ref()).map(|m| { let (a, b) = m.1.do_added(); (a + 100 * b) as i32 }).unwrap_or(0))
 }
 
 fn search_side(h: i32) -> Option<usize> { CTX.with(|c| c.borrow().searches.get(h as usize).and_then(|m| m.as_ref()).map(|m| m.0)) }

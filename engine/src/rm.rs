@@ -145,14 +145,23 @@ pub fn solve(a: &[f64], k0: usize, k1: usize, iters: usize) -> (Vec<f64>, Vec<f6
 /// (their means drawn towards d the same way): few simulations leave many pairs untried. Returns per player
 /// (legal index, share).
 pub fn root_mix(k: usize, n: [&[i32]; 2], m: [&[f64]; 2], joint: impl Fn(usize, usize) -> (u32, f64)) -> [Vec<(usize, f64)>; 2] {
-    const M: f64 = 4.0;
-    let top = |n: &[i32]| {
-        let mx = n.iter().copied().max().unwrap_or(0);
-        let mut v: Vec<usize> = (0..n.len()).filter(|&i| n[i] > 0 && 4 * n[i] >= mx).collect();
-        v.sort_by(|&a, &b| n[b].cmp(&n[a]).then(a.cmp(&b))); v.truncate(k.max(1)); v
-    };
-    let (cb, cw) = (top(n[0]), top(n[1]));
+    let (cb, cw) = (top_moves(n[0], k), top_moves(n[1], k));
     if cb.is_empty() || cw.is_empty() { return [Vec::new(), Vec::new()]; }
+    let (x, y, _) = pair_game(&cb, &cw, n, m, joint);
+    [cb.iter().zip(x).map(|(&i, s)| (i, s)).collect(), cw.iter().zip(y).map(|(&j, s)| (j, s)).collect()]
+}
+
+/// A player's k most visited moves among those with at least a quarter of his top move's visits.
+pub fn top_moves(n: &[i32], k: usize) -> Vec<usize> {
+    let mx = n.iter().copied().max().unwrap_or(0);
+    let mut v: Vec<usize> = (0..n.len()).filter(|&i| n[i] > 0 && 4 * n[i] >= mx).collect();
+    v.sort_by(|&a, &b| n[b].cmp(&n[a]).then(a.cmp(&b))); v.truncate(k.max(1)); v
+}
+
+/// The matrix game of the root's joint moves among the candidates `cb` (Black's) and `cw` (White's), solved: the two
+/// mixes and the game's value for Black. A pair's mean is drawn towards a guess by M visits of it (root_mix).
+pub fn pair_game(cb: &[usize], cw: &[usize], n: [&[i32]; 2], m: [&[f64]; 2], joint: impl Fn(usize, usize) -> (u32, f64)) -> (Vec<f64>, Vec<f64>, f64) {
+    const M: f64 = 4.0;
     let tot: i64 = n[0].iter().map(|&x| x as i64).sum();
     let d = m[0].iter().sum::<f64>() / tot.max(1) as f64;
     let mean = |c: usize, i: usize| (m[c][i] + M * d) / (n[c][i] as f64 + M);
@@ -163,7 +172,8 @@ pub fn root_mix(k: usize, n: [&[i32]; 2], m: [&[f64]; 2], joint: impl Fn(usize, 
         a[x * cw.len() + y] = (s + M * g) / (nn as f64 + M);
     } }
     let (x, y) = solve(&a, cb.len(), cw.len(), 1000);
-    [cb.iter().zip(x).map(|(&i, s)| (i, s)).collect(), cw.iter().zip(y).map(|(&j, s)| (j, s)).collect()]
+    let mut v = 0.0; for i in 0..cb.len() { for j in 0..cw.len() { v += x[i] * a[i * cw.len() + j] * y[j]; } }
+    (x, y, v)
 }
 
 #[cfg(test)]

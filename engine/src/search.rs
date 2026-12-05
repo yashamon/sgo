@@ -108,6 +108,23 @@ pub struct SearchResult {
     pub legal: Vec<u16>, pub n0: Vec<i32>, pub n1: Vec<i32>, pub w0: Vec<f64>, pub w1: Vec<f64>,
 }
 
+/// Mode 3, the double oracle at the root. The first pass is the decoupled PUCT; its most visited moves are each
+/// player's candidates, and their matrix game is solved (as in mode 2). Then, in rounds, one player at a time looks for
+/// a best response: at the root the other's move is drawn from his current mix, and the player chooses by PUCT among
+/// ALL his moves, with statistics of this round alone (an untried move counts as the game's value). A move outside his
+/// candidates that scores better against the mix than the game's value joins them, and the game is solved again.
+#[derive(Clone)]
+struct DoRoot {
+    cand: [Vec<usize>; 2], mix: [Vec<f64>; 2], v: f64,
+    /// The round under way: whose best response (-1: the first pass); his moves' visits and summed values in it.
+    who: i32, on: Vec<i32>, ow: Vec<f64>,
+    next_at: i32, round: i32, added: [u32; 2],
+}
+/// Mode 3: the rounds after the first pass (which takes half of the simulations); a response must beat the game's
+/// value by this much, on at least two visits, its mean drawn towards the game's value by two visits.
+const DO_ROUNDS: i32 = 4;
+const DO_EPS: f64 = 0.03;
+
 pub struct Search {
     place: i32, cpuct: f64, fpu: f64, nodes: Vec<Node>,
     pub sims: i32,
@@ -121,12 +138,13 @@ pub struct Search {
     /// visit shares (crate::rm). 0: the decoupled PUCT. `rm_mode`: 0 regret matching at every node; 1 at the root only,
     /// the decoupled PUCT below it; 2 the decoupled PUCT everywhere, and at the end the matrix game of the root's joint
     /// moves (each player's `rm_k` most visited moves, the mean value of each pair) is solved (crate::rm::solve): the
-    /// search as sharp as without mixed play, the mix from its values.
+    /// search as sharp as without mixed play, the mix from its values. 3: the double oracle at the root (DoRoot).
     pub rm_k: usize,
     pub rm_gamma: f64,
     pub rm_mode: u8,
     /// Mode 2: the root's joint moves (Black's legal index * |legal| + White's): visits and the sum of Black's values.
     joint: HashMap<u32, (u32, f64), BuildHasherDefault<IdHasher>>,
+    dor: Option<Box<DoRoot>>,
     leaves: Vec<(usize, Vec<u32>)>,
     syms: Vec<usize>,
     sym: Vec<Vec<u16>>,
@@ -135,7 +153,7 @@ pub struct Search {
 
 impl Search {
     pub fn new(e: &mut Engine, g: &Game, place: i32, sims: i32, batch: usize) -> Search {
-        let mut s = Search { place, cpuct: 1.5, fpu: 0.2, nodes: Vec::new(), sims, batch, done: 0, force_c: -1, force_a: -1, rm_k: 0, rm_gamma: 0.2, rm_mode: 0, joint: HashMap::default(),
+        let mut s = Search { place, cpuct: 1.5, fpu: 0.2, nodes: Vec::new(), sims, batch, done: 0, force_c: -1, force_a: -1, rm_k: 0, rm_gamma: 0.2, rm_mode: 0, joint: HashMap::default(), dor: None,
             leaves: Vec::new(), syms: Vec::new(), sym: sym_table(e.n), tmp: vec![0.0; e.nn] };
         s.new_node(e, g.clone());
         s
@@ -169,8 +187,9 @@ impl Search {
     }
     // the path's statistics: a visit with a virtual loss on the way down; the value replaces the loss on the way up
     fn backup(&mut self, path: &[u32], v: f64) {
-        if self.rm_k > 0 && self.rm_mode == 2 && path.len() >= 3 { // (every path starts at the root)
+        if self.rm_k > 0 && self.rm_mode >= 2 && path.len() >= 3 { // (every path starts at the root)
             let l = self.nodes[0].legal.len() as u32; let e = self.joint.entry(path[1] * l + path[2]).or_insert((0, 0.0)); e.0 += 1; e.1 += v;
+            if let Some(d) = self.dor.as_mut() { if d.who >= 0 { let c = d.who as usize; d.ow[path[1 + c] as usize] += 1.0 + if c == 0 { v } else { -v }; } }
         }
         for u in (0..path.len()).step_by(3) {
             let nd = &mut self.nodes[path[u] as usize]; nd.w0[path[u + 1] as usize] += 1.0 + v; nd.w1[path[u + 2] as usize] += 1.0 - v;
@@ -180,11 +199,73 @@ impl Search {
         }
     }
     fn undo(&mut self, path: &[u32]) {
+        if path.len() >= 3 { if let Some(d) = self.dor.as_mut() { if d.who >= 0 { let i = path[1 + d.who as usize] as usize; d.on[i] -= 1; d.ow[i] += 1.0; } } }
         for u in (0..path.len()).step_by(3) {
             let nd = &mut self.nodes[path[u] as usize];
             let (a, b) = (path[u + 1] as usize, path[u + 2] as usize);
             nd.n0[a] -= 1; nd.w0[a] += 1.0; nd.n1[b] -= 1; nd.w1[b] += 1.0; nd.ntot -= 1;
         }
+    }
+    // ----- mode 3: the double oracle at the root -----
+    /// The end of a stage: after the first pass the candidates are the most visited moves; after a round the best
+    /// response found joins its player's candidates if it beats the game's value; the game is solved.
+    fn do_close(&self, d: &mut DoRoot) {
+        let r = &self.nodes[0];
+        if d.who < 0 { d.cand = [crate::rm::top_moves(&r.n0, self.rm_k), crate::rm::top_moves(&r.n1, self.rm_k)]; }
+        else {
+            let c = d.who as usize; let vc = if c == 0 { d.v } else { -d.v };
+            let (mut best, mut bi) = (vc + DO_EPS, None);
+            for i in 0..d.on.len() {
+                if d.on[i] < 2 || d.cand[c].contains(&i) { continue; }
+                let q = (d.ow[i] + 2.0 * vc) / (d.on[i] as f64 + 2.0);
+                if q > best { best = q; bi = Some(i); }
+            }
+            if let Some(i) = bi { d.cand[c].push(i); d.added[c] += 1; }
+        }
+        if d.cand[0].is_empty() || d.cand[1].is_empty() { return; }
+        let l = r.legal.len();
+        let mw: Vec<f64> = r.w1.iter().map(|w| -w).collect();
+        let (x, y, v) = crate::rm::pair_game(&d.cand[0], &d.cand[1], [&r.n0, &r.n1], [&r.w0, &mw], |i, j| self.joint.get(&((i * l + j) as u32)).copied().unwrap_or((0, 0.0)));
+        d.mix = [x, y]; d.v = v;
+    }
+    /// Before a round of leaves: the stage ends when its simulations are done, and the next player's round begins.
+    fn do_step(&mut self) {
+        if self.rm_k == 0 || self.rm_mode != 3 || !self.nodes[0].expanded { return; }
+        let mut d = match self.dor.take() { Some(d) => d, None => {
+            let first = (self.sims / 2).max(1);
+            Box::new(DoRoot { cand: [Vec::new(), Vec::new()], mix: [Vec::new(), Vec::new()], v: 0.0, who: -1, on: Vec::new(), ow: Vec::new(), next_at: first, round: ((self.sims - first) / DO_ROUNDS).max(1), added: [0, 0] })
+        } };
+        if self.done >= d.next_at && self.done < self.sims {
+            self.do_close(&mut d);
+            if !d.cand[0].is_empty() && !d.cand[1].is_empty() {
+                let l = self.nodes[0].legal.len();
+                d.who = if d.who < 0 { 0 } else { 1 - d.who }; d.on = vec![0; l]; d.ow = vec![0.0; l]; d.next_at += d.round;
+            }
+        }
+        self.dor = Some(d);
+    }
+    /// A descent of a round at the root: the other's move from his mix (u uniform in [0, 1)), the player's by PUCT
+    /// among all his moves on the round's statistics. Returns (Black's legal index, White's).
+    fn do_select(&mut self, u: f64) -> (usize, usize) {
+        let mut d = self.dor.take().unwrap();
+        let (c, nd) = (d.who as usize, &self.nodes[0]); let o = 1 - c;
+        let mut jo = d.cand[o][d.cand[o].len() - 1]; let mut acc = 0.0;
+        for (x, &li) in d.mix[o].iter().zip(&d.cand[o]) { acc += x; if u < acc { jo = li; break; } }
+        let p = if c == 1 { &nd.p1 } else { &nd.p0 };
+        let tot: i32 = d.on.iter().sum(); let sq = ((tot + 1) as f64).sqrt(); let vc = if c == 0 { d.v } else { -d.v };
+        let (mut best, mut bi) = (-1e30f64, 0usize);
+        for i in 0..nd.legal.len() {
+            let q = if d.on[i] != 0 { d.ow[i] / d.on[i] as f64 } else { vc };
+            let sc = q + self.cpuct * p[i] as f64 * sq / (1 + d.on[i]) as f64;
+            if sc > best { best = sc; bi = i; }
+        }
+        d.on[bi] += 1; d.ow[bi] -= 1.0;
+        self.dor = Some(d);
+        if c == 0 { (bi, jo) } else { (jo, bi) }
+    }
+    /// Mode 3: how many moves the rounds added to Black's and White's candidates.
+    pub fn do_added(&self) -> (u32, u32) {
+        match self.dor.as_ref() { Some(d0) => { let mut d = (**d0).clone(); if self.nodes[0].ntot > 0 { self.do_close(&mut d); } (d.added[0], d.added[1]) } None => (0, 0) }
     }
     pub fn finished(&self) -> bool { self.done >= self.sims }
     /// The leaves of the last round that wait for the net's answer.
@@ -194,6 +275,7 @@ impl Search {
     pub fn collect(&mut self, e: &mut Engine, rng: &mut Rng, xs: &mut [f32]) -> usize {
         let pass = e.nn as u16;
         self.leaves.clear(); self.syms.clear();
+        self.do_step();
         let want = std::cmp::min(self.batch as i32, self.sims - self.done).max(0) as usize;
         let mut tries = 0;
         while self.leaves.len() < want && tries < 2 * want && self.done < self.sims {
@@ -206,7 +288,7 @@ impl Search {
                     if self.nodes[ni].pending { self.undo(&path); } else { self.nodes[ni].pending = true; self.leaves.push((ni, path)); }
                     break;
                 }
-                let (ib, iw) = if self.nodes[ni].rm.is_some() {
+                let (ib, iw) = if ni == 0 && self.dor.as_ref().is_some_and(|d| d.who >= 0) { let u = rng.unit(); self.do_select(u) } else if self.nodes[ni].rm.is_some() {
                     let force = if ni == 0 && self.force_c >= 0 { self.nodes[ni].legal.iter().position(|&a| a as i32 == self.force_a) } else { None };
                     let gamma = self.rm_gamma; let u = [rng.unit(), rng.unit()];
                     let rm = self.nodes[ni].rm.as_mut().unwrap();
@@ -306,6 +388,15 @@ impl Search {
                 pol_b.fill(0.0); pol_w.fill(0.0);
                 for &(i, x) in &mx[0] { pol_b[r.legal[i] as usize] = x as f32; }
                 for &(j, y) in &mx[1] { pol_w[r.legal[j] as usize] = y as f32; }
+            }
+        }
+        if self.rm_k > 0 && self.rm_mode == 3 && r.ntot > 0 { // mixed play: the double oracle's game, solved
+            let mut d = match self.dor.as_ref() { Some(d0) => (**d0).clone(), None => DoRoot { cand: [Vec::new(), Vec::new()], mix: [Vec::new(), Vec::new()], v: 0.0, who: -1, on: Vec::new(), ow: Vec::new(), next_at: 0, round: 1, added: [0, 0] } };
+            self.do_close(&mut d);
+            if !d.cand[0].is_empty() && !d.cand[1].is_empty() {
+                pol_b.fill(0.0); pol_w.fill(0.0);
+                for (&i, &x) in d.cand[0].iter().zip(&d.mix[0]) { pol_b[r.legal[i] as usize] = x as f32; }
+                for (&j, &y) in d.cand[1].iter().zip(&d.mix[1]) { pol_w[r.legal[j] as usize] = y as f32; }
             }
         }
         SearchResult { pol_b, pol_w, value: if r.ntot != 0 { sw / r.ntot as f64 } else { r.value },

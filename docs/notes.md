@@ -475,7 +475,7 @@ in the middle game, an opponent who knows the most visited move gains on average
 root, 64 for each pair of the 8 top moves a player, the pairs' matrix solved). Played as a mix, the visit shares give
 away 0.09. The theory, the Nash bots and the references: [nash.md](nash.md).
 
-`engine/src/rm.rs` holds three ways to mix (`Search::rm_mode`, `sgo_search_rm`):
+`engine/src/rm.rs` holds four ways to mix (`Search::rm_mode`, `sgo_search_rm`):
 
 - 0: regret matching at every node of the search (Lisý, Kovařík, Lanctot, Bošanský 2013); its mix is the result.
 - 1: the same at the root only.
@@ -483,6 +483,11 @@ away 0.09. The theory, the Nash bots and the references: [nash.md](nash.md).
   rounds). The candidates: each player's most visited moves (at most the `rm` setting: 8 in the Nash lines), those with
   at least a quarter of the top's visits.
   A pair's mean value is drawn towards a guess by 4 visits: the root's mean plus what each of its two moves adds.
+- 3: the double oracle at the root (McMahan, Gordon, Blum 2003). Half the simulations as mode 2, whose matrix game
+  gives each player's candidates and mix. Then four rounds, one player at a time: at the root the other's move is drawn
+  from his mix, and the player searches all his moves (PUCT on that round's statistics; an untried move counts as the
+  game's value). A move outside his candidates that beats the game's value by 0.03 joins them, and the game is solved
+  again. Not in the site's wasm.
 
 g60 with mixed play against g60 as it played (the most visited move), 100 simulations each, colors alternating:
 
@@ -500,5 +505,6 @@ The site's net bots still play their most visited move. A bot plays mode 2 only 
 with mixed play, marked Nash. The first are on 11×11: every fourth generation from 12 to 40 of sgoz11n, a line from scratch under the
 game's rules that trained with regret matching at every node (mode 0, 8 moves a side) from generation 10. They play as
 they trained: mode 0, 100 simulations (`src/page/02-agents.js`, `nash`; files `nets/g24-11n.txt`). The trainer has the same modes (`engine/trainer`, `sz_set_rm`; sgoz's
-config keys `rm` and `rm_mode`). In mode 2 its policy targets stay the visit shares; self-play draws the moves from
-the mix once the visits' temperature is down to 0.5, so the openings vary as before.
+config keys `rm` and `rm_mode`). In modes 2 and 3 its policy targets stay the visit shares; self-play draws the moves
+from the mix once the visits' temperature is down to 0.5, so the openings vary as before. In mode 3 the root's visits
+hold the first pass's, the mixes' and the best responses': the net learns the mix and the answers to it together.
