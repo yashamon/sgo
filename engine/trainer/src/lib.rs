@@ -441,11 +441,15 @@ struct Slot {
     qc: i32, peak: i32, peak_inner: i32, // q-stones created in the game's turns, the largest recursion depth of a turn, the most removing reductions in a stage
     gs: GState, gt: GoTree, hist: HashSet<u64>, // Go: the game, its tree, the positions so far (superko)
     f: Fast,
+    turns: Vec<i32>, // arena, SGo: the game's turns, Black's move and White's (-1 the pass)
 }
 #[derive(Default)]
 struct Out {
     x: Vec<u8>, tf: Vec<f32>, pb: Vec<f32>, pw: Vec<f32>, z: Vec<f32>, own: Vec<f32>, margin: Vec<f32>, n: i32,
     res: Vec<i32>, mates: [i64; 2], mate_nets: [i64; 2], gst: Vec<i32>, finished: i32,
+    /// Arena, SGo: each finished game's turns, as game, checkmate (0 none, 1 by Black, 2 by White), the number of turns
+    /// t, then t pairs (Black's move, White's; -1 the pass).
+    moves: Vec<i32>,
 }
 pub struct Pool {
     mode: i32, games: i32, seed: u64, c: Cfg, geo: Geo,
@@ -482,7 +486,7 @@ fn argmax_pol(pol: &[f32], na: usize, rng: &mut Mt64) -> i32 {
 impl Pool {
     fn start_game(&self, s: &mut Slot) -> bool {
         let gi = match self.started.fetch_update(Ordering::SeqCst, Ordering::SeqCst, |v| if v < self.games { Some(v + 1) } else { None }) { Ok(v) => v, Err(_) => return false };
-        s.active = true; s.game = gi; s.mate = 0; s.qc = 0; s.peak = 0; s.peak_inner = 0; s.g = SGame::new(self.c.nn); s.phase = 0; s.recs.clear(); s.seen.clear();
+        s.active = true; s.game = gi; s.mate = 0; s.qc = 0; s.peak = 0; s.peak_inner = 0; s.g = SGame::new(self.c.nn); s.phase = 0; s.recs.clear(); s.seen.clear(); s.turns.clear();
         s.rng = Mt64::new(mix64(self.seed.wrapping_mul(1000003).wrapping_add(17).wrapping_add(7919u64.wrapping_mul(s.game as u64))));
         if self.c.game == 1 { s.gs = GState::new(self.c.nn); s.hist.clear(); s.hist.insert(s.gs.g.p.hash); }
         true
@@ -528,7 +532,10 @@ impl Pool {
                 o.x.extend_from_slice(&r.x); o.tf.push(r.tf); o.pb.extend_from_slice(&r.pb); o.pw.extend_from_slice(&r.pw);
                 o.z.push(z); o.margin.push(m as f32); o.own.extend_from_slice(&own); o.n += 1;
             }
-        } else { o.res.extend_from_slice(&[s.game, m, ab as i32, s.g.next - 1]); }
+        } else {
+            o.res.extend_from_slice(&[s.game, m, ab as i32, s.g.next - 1]);
+            o.moves.extend_from_slice(&[s.game, if s.mate == B { 1 } else if s.mate == W { 2 } else { 0 }, (s.turns.len() / 2) as i32]); o.moves.extend_from_slice(&s.turns);
+        }
         let qf = s.g.p.k[..n].iter().filter(|&&k| k == R).count() as i32;
         o.gst.extend_from_slice(&[s.game, m, if self.mode == 0 { -1 } else { ab as i32 }, s.g.next - 1, s.qc, qf, s.peak, s.peak_inner, -1, -1]);
         o.finished += 1;
@@ -541,6 +548,7 @@ impl Pool {
         s.seen.insert(kinds_hash(&s.g.p.k, c.nn));
         let q0 = s.f.qcreated;
         let (m0, m1) = (if s.mb == nn { -1 } else { s.mb }, if s.mw == nn { -1 } else { s.mw });
+        if self.mode == 1 { s.turns.push(m0); s.turns.push(m1); }
         s.f.sgo_turn(c.cap, &mut s.g, m0, m1);
         s.qc += s.f.qcreated - q0; if s.f.depth > s.peak { s.peak = s.f.depth; } if s.f.inner > s.peak_inner { s.peak_inner = s.f.inner; }
         if !s.g.ended && s.g.next <= c.cap && c.mate && (s.g.next - 1) % c.mate_every == 0 {
@@ -687,7 +695,7 @@ fn new_slot(c: &Cfg) -> Slot {
     Slot {
         active: false, game: -1, g: SGame::new(c.nn), tree: Tree::default(), phase: 0, mb: -1, mw: -1, full: false, recs: Vec::new(), seen: HashSet::new(),
         mate: 0, mate_k: [0; MAXC], rng: Mt64::new(1), qc: 0, peak: 0, peak_inner: 0,
-        gs: GState::new(c.nn), gt: GoTree::default(), hist: HashSet::new(), f: c.fast(),
+        gs: GState::new(c.nn), gt: GoTree::default(), hist: HashSet::new(), f: c.fast(), turns: Vec::new(),
     }
 }
 fn new_pool(mode: i32, games: i32, slots: i32, seed: u64) -> Pool {
@@ -857,6 +865,12 @@ pub extern "C" fn sz_mate_where(every: i32, tree: i32) { with_cfg(|c| { c.mate_e
 pub unsafe extern "C" fn sz_matestats(p: *mut Pool, out: *mut i64) { let p = &*p; let o = p.out.lock().unwrap(); *out = o.mates[0]; *out.add(1) = o.mates[1]; }
 #[no_mangle]
 pub unsafe extern "C" fn sz_matenets(p: *mut Pool, out: *mut i64) { let p = &*p; let o = p.out.lock().unwrap(); *out = o.mate_nets[0]; *out.add(1) = o.mate_nets[1]; }
+/// Arena, SGo: how many numbers sz_moves gives.
+#[no_mangle]
+pub unsafe extern "C" fn sz_moves_len(p: *mut Pool) -> i32 { let p = &*p; p.out.lock().unwrap().moves.len() as i32 }
+/// Arena, SGo: the turns of the finished games (Out::moves), sz_moves_len numbers.
+#[no_mangle]
+pub unsafe extern "C" fn sz_moves(p: *mut Pool, out: *mut i32) { let p = &*p; let o = p.out.lock().unwrap(); std::ptr::copy_nonoverlapping(o.moves.as_ptr(), out, o.moves.len()); }
 #[no_mangle]
 pub unsafe extern "C" fn sz_results(p: *mut Pool, out: *mut i32) -> i32 { let p = &*p; let o = p.out.lock().unwrap(); std::ptr::copy_nonoverlapping(o.res.as_ptr(), out, o.res.len()); (o.res.len() / 4) as i32 }
 
@@ -988,6 +1002,20 @@ mod tests {
                     let lg = vec![0f32; k * 2 * na]; let v = vec![0f32; k]; sz_feed(p, net, lg.as_ptr(), v.as_ptr()); }
             }
             assert_eq!(sz_finished(p), 4, "the match's games finish");
+            // the games' turns (sz_moves): played again, each game ends as the match says (its turns; its margin when no checkmate ended it)
+            let mut mv = vec![0i32; sz_moves_len(p) as usize]; sz_moves(p, mv.as_mut_ptr());
+            let mut res = vec![0i32; 16]; assert_eq!(sz_results(p, res.as_mut_ptr()), 4);
+            let (c, mut i, mut seen) = (cfg(), 0usize, 0);
+            while i < mv.len() {
+                let (gi, mate, t) = (mv[i], mv[i + 1], mv[i + 2] as usize); i += 3;
+                let mut f = c.fast(); let mut g = SGame::new(c.nn);
+                for k in 0..t { f.sgo_turn(c.cap, &mut g, mv[i + 2 * k], mv[i + 2 * k + 1]); } i += 2 * t;
+                let r = (0..4).find(|&j| res[4 * j] == gi).expect("the game's result");
+                assert_eq!(t as i32, res[4 * r + 3], "game {gi}: its turns");
+                if mate == 0 { assert_eq!(f.margin(&g.p.k), res[4 * r + 1], "game {gi}: its margin"); }
+                seen += 1;
+            }
+            assert_eq!(seen, 4, "the turns of every game");
             sz_free(p);
         }
         sz_set_rm(0, 0.2, 0);
