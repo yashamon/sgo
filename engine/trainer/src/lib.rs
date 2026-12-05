@@ -37,7 +37,8 @@ struct Cfg {
     /// moves are drawn from them (sgo_engine::rm). 0: the decoupled PUCT with the visit shares. rm_mode: 0 regret matching
     /// at every node; 1 at the root only, the decoupled PUCT below; 2 the decoupled PUCT everywhere, the policy targets
     /// the visit shares, and the moves drawn from the solution of the root's matrix game (sgo_engine::rm::root_mix);
-    /// 3 the double oracle at the root (DoRoot): the targets the visit shares, the moves drawn from its solved game.
+    /// 3 the double oracle at the root (DoRoot): the targets the visit shares, the moves drawn from its solved game;
+    /// 4 the search as without mixed play, the moves drawn from the root's visit shares (temperature 1).
     rm_k: usize, rm_gamma: f32, rm_mode: u8,
 }
 impl Cfg {
@@ -145,7 +146,7 @@ impl Tree {
         self.nodes.clear(); self.nodes.reserve(target as usize + 2);
         self.root = self.new_node(c, f, g.clone()); self.sims = 0; self.target = target; self.noise = noise; self.path.clear(); self.pending = -1;
         self.rm = rm.is_some() && c.rm_k > 0; self.mode = rm.unwrap_or(0);
-        self.joint = if self.rm && self.mode >= 2 { Some(HashMap::new()) } else { None };
+        self.joint = if self.rm && (self.mode == 2 || self.mode == 3) { Some(HashMap::new()) } else { None };
         self.dor = None;
     }
     fn new_node(&mut self, c: &Cfg, f: &mut Fast, g: SGame) -> usize {
@@ -430,7 +431,7 @@ impl GoTree {
 // ---------- players, games, the pool ----------
 #[derive(Clone, Copy, Default)]
 struct Player { kind: i32, net: i32, fs: i32, sims: i32, budget: i32, pr: Params, rm: i32 } // kind 0 net, 1 Monte Carlo; rm: mixed play (when Cfg::rm_k > 0): 0 not, 1 in Cfg::rm_mode, 10 + m in mode m
-impl Player { fn rm_mode(&self, c: &Cfg) -> Option<u8> { match self.rm { 0 => None, x if x >= 10 => Some((x - 10).clamp(0, 3) as u8), _ => Some(c.rm_mode) } } }
+impl Player { fn rm_mode(&self, c: &Cfg) -> Option<u8> { match self.rm { 0 => None, x if x >= 10 => Some((x - 10).clamp(0, 4) as u8), _ => Some(c.rm_mode) } } }
 struct Sample { x: Vec<u8>, tf: f32, pb: Vec<f32>, pw: Vec<f32> }
 struct Slot {
     active: bool, game: i32, g: SGame, tree: Tree, phase: i32, // self-play: 0 search; arena: 0 Black's search, 1 White's
@@ -560,9 +561,9 @@ impl Pool {
                 s.recs.push(r);
             }
             // mixed play: the move drawn from the mix; modes 2 and 3 (the targets above are the visit shares): once the
-            // temperature of the visits is down to half (the opening varied as without it)
+            // temperature of the visits is down to half (the opening varied as without it); mode 4: the visit shares
             let tv = temperature(self, s.g.next);
-            let t = if s.tree.rm && (s.tree.mode < 2 || (tv <= 0.5 && s.tree.root_mix(c.rm_k, na, &mut pb, &mut pw))) { 1.0 } else { tv };
+            let t = if s.tree.rm && (s.tree.mode < 2 || s.tree.mode == 4 || (tv <= 0.5 && s.tree.root_mix(c.rm_k, na, &mut pb, &mut pw))) { 1.0 } else { tv };
             s.mb = sample_t(&pb, na, t, &mut s.rng); s.mw = sample_t(&pw, na, t, &mut s.rng);
             self.play_turn(s);
         } else {
@@ -746,7 +747,8 @@ pub extern "C" fn sz_arena(games: i32, slots: i32, seed: u64, ka: i32, net_a: i3
     Box::into_raw(Box::new(p))
 }
 /// A match where one net plays mixed and the other not, or the two in different modes (a ladder of several lines): each
-/// player's own mixed play, 0 not, 1 in the rules' mode (Cfg::rm_mode), 10 + m in mode m (Cfg::rm_k > 0 still needed);
+/// player's own mixed play, 0 not, 1 in the rules' mode (Cfg::rm_mode), 10 + m in mode m (Cfg::rm_k > 0 still needed;
+/// 14: the visit shares);
 /// both 1 by default.
 #[no_mangle]
 pub unsafe extern "C" fn sz_arena_rm(p: *mut Pool, rm_a: i32, rm_b: i32) { let p = &mut *p; p.pl[0].rm = rm_a.max(0); p.pl[1].rm = rm_b.max(0); }
@@ -846,7 +848,7 @@ pub extern "C" fn sz_set_pass2(on: i32) { with_cfg(|c| c.pass2 = on != 0); }
 /// Mixed play in SGo's searches: k candidate moves a player (and the pass), exploration gamma, mode (Cfg::rm_mode); k = 0
 /// turns it off.
 #[no_mangle]
-pub extern "C" fn sz_set_rm(k: i32, gamma: f32, mode: i32) { with_cfg(|c| { c.rm_k = k.max(0) as usize; c.rm_gamma = gamma.clamp(0.0, 1.0); c.rm_mode = mode.clamp(0, 3) as u8; }); }
+pub extern "C" fn sz_set_rm(k: i32, gamma: f32, mode: i32) { with_cfg(|c| { c.rm_k = k.max(0) as usize; c.rm_gamma = gamma.clamp(0.0, 1.0); c.rm_mode = mode.clamp(0, 4) as u8; }); }
 #[no_mangle]
 pub extern "C" fn sz_set_mate(on: i32) { with_cfg(|c| c.mate = on != 0 && c.game != 1); }
 #[no_mangle]
@@ -910,7 +912,7 @@ mod tests {
     /// shares). Mode 3 on one tree, a game of parities. Matches between players of different modes.
     #[test]
     fn mixed_selfplay_runs_and_its_targets_are_mixes() {
-      for mode in [0, 2, 3] { // (modes 2 and 3: the targets are the visit shares, the moves drawn from the root's matrix game)
+      for mode in [0, 2, 3, 4] { // (modes 2 to 4: the targets are the visit shares; the moves from the root's matrix game, or the visits)
         sz_config(5, 4, 1, 1, 60); sz_set_rm(4, 0.2, mode); sz_set_mate(0);
         let p = sz_selfplay(6, 3, 12345, 40, 20, 1.0, 1.5, 0.2, 0.0);
         let na = 26; let mut rounds = 0;
@@ -974,11 +976,11 @@ mod tests {
             assert_eq!(sz_finished(p), 4, "the match's games finish");
             sz_free(p);
         }
-        // the double oracle (mode 3) against regret matching (mode 0)
+        // the double oracle (mode 3) against the visit shares (mode 4)
         let p = sz_arena(4, 4, 778, 0, 0, 1, 40, 0.0, 0, 0, 1, 1, 40, 0.0, 0, 1.5, 0.2);
         unsafe {
-            sz_arena_rm(p, 13, 10);
-            assert!((*p).pl[0].rm_mode(&cfg()) == Some(3) && (*p).pl[1].rm_mode(&cfg()) == Some(0));
+            sz_arena_rm(p, 13, 14);
+            assert!((*p).pl[0].rm_mode(&cfg()) == Some(3) && (*p).pl[1].rm_mode(&cfg()) == Some(4));
             let na = 26; let mut rounds = 0;
             while sz_step(p) > 0 && rounds < 20000 {
                 rounds += 1;

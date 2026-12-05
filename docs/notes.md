@@ -507,4 +507,6 @@ game's rules that trained with regret matching at every node (mode 0, 8 moves a 
 they trained: mode 0, 100 simulations (`src/page/02-agents.js`, `nash`; files `nets/g24-11n.txt`). The trainer has the same modes (`engine/trainer`, `sz_set_rm`; sgoz's
 config keys `rm` and `rm_mode`). In modes 2 and 3 its policy targets stay the visit shares; self-play draws the moves
 from the mix once the visits' temperature is down to 0.5, so the openings vary as before. In mode 3 the root's visits
-hold the first pass's, the mixes' and the best responses': the net learns the mix and the answers to it together.
+hold the first pass's, the mixes' and the best responses': the net learns the mix and the answers to it together. The
+trainer's mode 4 is the search as without mixed play, the move drawn from the root's visit shares (temperature 1): the
+plain nets' way to mix, for the ladders.
