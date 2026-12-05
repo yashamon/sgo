@@ -148,6 +148,12 @@ A bot agrees to a marking that counts no better for the user than the site's own
 groups that died in more than half of the playouts: it gives up what is probably dead, and does not ask the user to
 give up more than what is surely dead.
 
+A count can be disputed once. When a count ends in play resuming (a player resumes, or a bot does not agree), the
+page says that the next count is automatic: End game is no longer offered, and two pseudo passes in a row end the
+game, counted as it stands (rule 6.3), with no stone taken off, as the bots' training counts. A player who passes
+with dead stones in his area should capture them first. So a count cannot be offered and disputed again and again,
+and nobody can end the game alone. The turn of the dispute is kept with the game (`disp`; a record's `Disputed` line).
+
 An earlier version let three judges vote (the net with search, its policy, random playouts). The measurement that
 chose it, on 22 positions, predates the rule above and is not repeated for the present method.
 
@@ -186,8 +192,12 @@ the result: a count both agree to, the rules' own endings, a resignation, time, 
 before the first turn is complete: leaving then aborts the game (after twenty seconds away). After that, leaving
 loses: starting a new game resigns the rated one. A player away from a count for two minutes loses. The referee
 opens no count for a player whose move is sealed, and takes no resumption without a count. Once both moves are
-sealed, each player has two minutes to reveal its own (a page does so at once): the one who holds its move back, or
-left, loses on time; if neither revealed, nothing is rated.
+sealed, each player has two minutes to reveal its own (a page does so at once), and the time from the second seal to
+its reveal, beyond two seconds, is charged to its clock: a player who has seen the other's move cannot hold its own
+back to think for free. The one who holds its move back past its time, or the two minutes, or left, loses on time; if
+neither revealed, the one who was there to reveal and did not loses, and with both there or both away nothing is
+rated. After a count that ended in play resuming the referee takes no count offer: the count is automatic (rule 6.3),
+and two pseudo passes in a row end the game, counted as it stands.
 
 The server limits what one address may ask of the accounts: 40 sign-ups, sign-ins, link codes and recovery keys in
 ten minutes, and 10 new accounts an hour (`PER_IP` in `accounts.js`). The list of games in progress holds 500 games
@@ -338,7 +348,8 @@ server's stamps of the two (so an offer is no free pause).
 On the website the game server keeps the time (`worker/src/room.js`). It notes when each seal, each reveal, the
 pairing, a resumption and the start of a count reached it, and sends these stamps to both players. Both pages compute
 the clocks from them: a turn's clock starts at the later reveal of the turn before, and a player's time runs to the
-stamp of its seal. So the two pages hold the same times to the millisecond, neither measures the other, and a page
+stamp of its seal, and again from the later seal to its own reveal beyond two seconds (a reveal held back is charged,
+as the referee charges it). So the two pages hold the same times to the millisecond, neither measures the other, and a page
 that slept reads the right times when it wakes. A seal that reaches the server more than a second after its
 player's time is up loses the game. A player who sends nothing is claimed by the other page three seconds after the
 time is up. Limits: a player who reconnects is stamped again (each page keeps the first stamp it saw), and in a

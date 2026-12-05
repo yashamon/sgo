@@ -89,6 +89,20 @@ module.exports = {
     await newBot(p, { size: 5, bot: 'mc205' }); await play(p, [12]); await play(p, [7]);
     ok((await rows(p)) >= 2, 'two turns');
   },
+  'a count can be disputed once: after play resumes, End game is gone, and two pseudo passes end the game counted as it stands (6.3)': async (t) => {
+    const p = await open(t); await newBot(p, { size: 5 });
+    for (const i of [12, 7]) await play(p, [i]);
+    await p.locator('#endbtn').click(); await until(async () => /Click a group/.test(await p.locator('#sc-body').innerText()), 'the count', 60000);
+    has(await p.locator('#sc-body').innerText(), /If play resumes, the next count is automatic/, 'the count says so before it is disputed');
+    await p.locator('#sc-resume').click(); await until(async () => /next count is automatic/.test(await p.locator('#toast').innerText()), 'the warning');
+    ok(!(await p.locator('#endbtn').isVisible()), 'End game is no longer offered');
+    has(await record(p), /\nDisputed\n|\nDisputed$/, 'the record keeps the dispute');
+    await p.reload(); await until(async () => (await rows(p)) === 2, 'the game back after a reload'); ok(!(await p.locator('#endbtn').isVisible()), 'still no End game after a reload');
+    for (let n = 0; n < 40 && !/Game over/.test(await msg(p)); n++) { const r0 = await rows(p); await p.locator('#pass').click(); await until(async () => (await rows(p)) > r0 || /Game over/.test(await msg(p)), 'the turn'); }
+    has(await msg(p), /Game over · .*both passed: counted as it stands/, 'two pseudo passes in a row end the game, counted as it stands: ' + (await msg(p)));
+    ok(!(await p.locator('#scorebox').isVisible()), 'no count opened');
+    has(await record(p), /counted as it stands\.$/, 'the record\'s result');
+  },
   'the count on 9×9 where the net cannot judge: random playouts alone, at once': async (t) => {
     const p = await open(t, { init: 'window.Worker = undefined;' });
     await newBot(p, { size: 9 }); for (const i of [40, 22, 58]) await play(p, [i]);

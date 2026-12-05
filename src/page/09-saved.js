@@ -22,6 +22,7 @@
       ended: !!g.ended, reason: g.reason || '', margin: marginOf(g), created: g.created || Date.now(), updated: Date.now() };
     if (g.resumes && g.resumes.length) r.resumes = g.resumes.slice();
     if (g.agreed) r.dead = g.agreed.dead.slice();
+    if (g.disp != null) r.disp = g.disp; // the turn at which a count ended in play resuming (the next count was automatic)
     if (g.clk) { r.tc = g.clk.key; r.cl = Math.round(g.clk.my); if (g.clk.op !== null && !g.online) r.co = Math.round(g.clk.op); }
     if (g.reason === 'time' || g.reason === 'resign') r.tl = g.tloser;
     if (g.online) { r.opp = 'online'; r.oppName = (g.agent.name || 'Opponent').slice(0, 60); }
@@ -128,7 +129,7 @@
     var h = historyOf(rec), size = SIZES.indexOf(rec.size) >= 0 ? rec.size : 9, me = rec.userColor === S.W ? S.W : S.B, tl = rec.tl === 1 || rec.tl === 2 ? rec.tl : 0;
     var isPt = function (x) { return Number.isInteger(x) && x >= 0 && x < size * size; };
     var ex = { resumes: Array.isArray(rec.resumes) ? rec.resumes.filter(Number.isInteger) : [], agreed: rec.reason === 'agreed' && Array.isArray(rec.dead) && rec.dead.every(isPt) ? { dead: rec.dead } : null,
-      clock: typeof rec.tc === 'string' ? { key: rec.tc, my: rec.cl, op: typeof rec.co === 'number' ? rec.co : undefined } : null, time: rec.reason === 'time' ? tl : 0, resign: rec.reason === 'resign' ? tl : 0, cm: rec.cm === 1 || rec.cm === 2 || rec.cm === 3 ? rec.cm : 0 };
+      clock: typeof rec.tc === 'string' ? { key: rec.tc, my: rec.cl, op: typeof rec.co === 'number' ? rec.co : undefined } : null, time: rec.reason === 'time' ? tl : 0, resign: rec.reason === 'resign' ? tl : 0, cm: rec.cm === 1 || rec.cm === 2 || rec.cm === 3 ? rec.cm : 0, disp: Number.isInteger(rec.disp) && rec.disp >= 0 && rec.disp <= h.length ? rec.disp : null };
     if (mode === 'resume' && !rec.ended && rec.opp !== 'online') { setPrefsFor(rec.rule, size, rec.opp); startGame(rec.rule, rec.opp, me, h, rec.id, size, ex);
       if (Array.isArray(rec.bl) && st.game) st.game.botlog = rec.bl.filter(function (x) { return typeof x === 'string'; }).slice(-600); } // (the log goes on from where it was)
     else openRecord(rec.rule, rec.opp, me, h, h.length, rec.id, size, rec.opp === 'online' ? (rec.oppName || 'Opponent') : null, ex);
@@ -187,6 +188,7 @@
       var mt = /^result:\s*([BW])\+(time|resign)/i.exec(line); if (mt) out[mt[2].toLowerCase()] = mt[1].toUpperCase() === 'B' ? S.W : S.B; // the loser on time, or by resignation
       if (mr || mb || mw || /^(sgo|result|turn)\b/i.test(line)) continue;
       if (/^resume\b/i.test(line)) { out.resumes.push(out.hist.length); continue; }
+      if (/^disputed\b/i.test(line)) { if (out.disp == null) out.disp = out.hist.length; continue; }
       if (/^dead:/i.test(line)) { var dt = line.replace(/^dead:/i, '').split(/[\s,;]+/).filter(Boolean); out.dead = [];
         for (var di = 0; di < dt.length; di++) { if (/^none$/i.test(dt[di])) continue; var dp = parsePoint(dt[di], n); if (dp === null || dp < 0) { out.err = 'The Dead line: “' + dt[di] + '” is not a point of the board.'; return out; } out.dead.push(dp); }
         continue; }
@@ -212,7 +214,7 @@
     var r = replay(rule, p.hist, p.resumes, undefined, p.cm);
     if (r.bad >= 0) { if (prev) setSize(prev.size); return 'Turn ' + (r.bad + 1) + ': ' + r.why + '.'; }
     setPrefsFor(rule, size, opp);
-    openRecord(rule, opp, userColor, p.hist, undefined, null, size, null, { resumes: p.resumes, agreed: p.dead ? { dead: p.dead } : null, time: p.time, resign: p.resign, cm: p.cm });
+    openRecord(rule, opp, userColor, p.hist, undefined, null, size, null, { resumes: p.resumes, agreed: p.dead ? { dead: p.dead } : null, time: p.time, resign: p.resign, cm: p.cm, disp: p.disp == null ? null : p.disp });
     return null;
   }
 

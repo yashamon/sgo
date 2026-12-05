@@ -1,7 +1,19 @@
   // ---------- the count: both passing, or a player's offer (End game), stops play. Either player marks dead chains of
   // stones (black or white; q-stones cannot be marked); the engine counts the area without them; both agree and the game
   // ends with that count, or play resumes from the same turn. A bot marks the stones its playouts lose (the engine's
-  // ownership) and agrees to any marking that counts no better for its opponent than its own ----------
+  // ownership) and agrees to any marking that counts no better for its opponent than its own. Once a count has ended in
+  // play resuming, the count is automatic (rule 6.3): End game is no longer offered, and two pseudo passes in a row end
+  // the game, counted as it stands (no stone taken off) ----------
+  // g.disp: the turn count at which a count ended in play resuming (online, the epoch of the game says so too)
+  function autoCount(g) { return !!g && !g.self && (g.disp != null || !!(g.online && net.g && (net.g.ep || 0) > 0)); }
+  function countAuto(g) { // two pseudo passes after a disputed count: the game ends, counted as it stands
+    g.ended = true; g.reason = 'pass'; g.scoring = null;
+    if (!g.online) send({ type: 'stop' });
+    if (g.clk) clockHold(g.clk);
+    if (g.online && net.g) { net.g.finished = true; netSave(); netPublish(); }
+    save(); persist(g); render(); if (g.online) renderOnline();
+  }
+  var AUTO_NOTE = 'The next count is automatic: when two pseudo passes come in a row, the game ends and the board is counted as it stands, with no stone taken off. Capture the dead stones before you pass.';
   var judgeSeq = 0, judgeWait = {};
   function chainOf(k, i) {
     var c = k[i], out = [i], seen = {}; seen[i] = 1;
@@ -75,6 +87,7 @@
   }
   function enterScoring(from, by) {
     var g = st.game; if (!g || g.scoring || g.ended || !g.live || g.watch) return;
+    if (autoCount(g)) { if (from === 'pass') countAuto(g); return; } // (an offer is not taken: End game is no longer offered)
     if (!g.online) send({ type: 'stop' });
     if (g.clk) clockHold(g.clk); // the clocks wait while the players count
     st.committed = null; st.sel = -1; st.aiReady = false; st.aiFrac = 0; st.coach = null;
@@ -97,7 +110,7 @@
     if (g.online && net.g) net.g.rs = true;
     lostBy('resign', g.userColor);
   }
-  function offerEnd() { if (canAct() && (!st.game.online || net.oppHere)) { enterScoring('offer', 'you'); render(); } }
+  function offerEnd() { if (canAct() && !autoCount(st.game) && (!st.game.online || net.oppHere)) { enterScoring('offer', 'you'); render(); } }
   function toggleDead(i) {
     var g = st.game, sc = g.scoring; if (!sc || sc.state !== 'marking' || i < 0) return;
     var k = g.view.k; if (k[i] !== 1 && k[i] !== 2) return;
@@ -113,7 +126,7 @@
     if (g.self) { finishAgreed(sc.dead); return; } // training: the marking is the user's own for both sides
     var sign = g.aiColor === S.B ? 1 : -1, mine = marginWith(g.view.k, sc.dead), its = marginWith(g.view.k, sc.give || sc.suggest || []);
     if (sign * mine >= sign * its) finishAgreed(sc.dead);
-    else { toast(oppName(g) + ' does not agree: by its marking the count is ' + leadText(its) + '. Play resumes.'); resumePlay(); }
+    else resumePlay(false, oppName(g) + ' does not agree: by its marking the count is ' + leadText(its) + '. Play resumes.');
   }
   function finishAgreed(dead) {
     var g = st.game; g.scoring = null; g.ended = true; g.reason = 'agreed';
@@ -122,13 +135,15 @@
     if (g.online && net.g) { net.g.finished = true; netSave(); netPublish(); }
     save(); persist(g); render(); if (g.online) renderOnline();
   }
-  function resumePlay(remote) {
+  function resumePlay(remote, why) { // why: what the toast says first (a bot that does not agree)
     var g = st.game; if (!g || !g.scoring) return;
     var k = g.history.length; g.scoring = null;
     if (g.view.ended) { // the count followed a double pass: the game goes on after it
       g.resumes.push(k); g.view = { k: g.view.k, s: g.view.s, next: g.view.next, ended: false };
       if (g.h) { g.h.ended = false; g.h.streak = 0; g.h.passes = 0; }
     }
+    if (g.disp == null && !g.self) { g.disp = k; toast((why || 'Play resumes.') + ' ' + AUTO_NOTE); } // the first count that ends in play resuming: the next one is automatic
+    else if (why) toast(why);
     resetTurn(); if (g.clk) clockGo(g.clk);
     if (g.online) netScoreResume(remote); else sendNew();
     save(); persist(g); render();
@@ -144,7 +159,7 @@
   function countText(d) { var n = (d || []).length; return n === 0 ? 'no stones' : n === 1 ? 'one stone' : n + ' stones'; }
   function renderScore() {
     var g = st.game, box = $('scorebox'), sc = g && g.scoring;
-    $('endbtn').hidden = !(g && g.live && !g.watch && !g.puzzle && !g.ended && !sc);
+    $('endbtn').hidden = !(g && g.live && !g.watch && !g.puzzle && !g.ended && !sc && !autoCount(g));
     var rb = $('resign'); rb.hidden = !(g && g.live && !g.watch && !g.self && !g.puzzle && !g.ended && !sc && (!g.online || (net.g && (net.g.oppPeer || net.g.oppMoves.length))));
     rb.textContent = st.resignArm ? 'Resign: sure?' : 'Resign'; rb.classList.toggle('armed', !!st.resignArm);
     $('endbtn').disabled = !(canAct() && (!g.online || net.oppHere));
@@ -156,6 +171,7 @@
     else {
       body = '<p>' + (sc.how === 'net' ? 'The net ' + COACH_NET + ' played the position out ' + (sc.n || 50) + ' times, twice with search, as ' + COACH_NET + ' plays. A group is marked dead where it died in at least 98% of them. One eye does not save a group there.' : 'The dead stones are marked as random playouts judge them.') + ' Click a group to change its mark. Dead stones come off, and their points count for the side around them. q-stones stay.</p>' +
         '<p><b>Black ' + a.b + ' : White ' + a.w + '</b> · ' + leadText(a.b - a.w) + '</p>';
+      if (!g.self) body += '<p class="sub">If play resumes, the next count is automatic: the board as it stands, no stone taken off.</p>';
       if (!g.online) body += '<p class="sub">' + countText(sc.suggest) + ' judged dead. ' + esc(opp) + ' agrees to any marking that counts no better for you than ' + (sc.how === 'net' ? 'that one with, besides, its own groups that died in more than half of the playouts.' : 'that one.') + '</p>';
       else body += '<p class="sub">' + (sc.ok ? 'You agree. Waiting for ' + esc(opp) + '.' : sc.oppOk ? esc(opp) + ' agrees to this marking.' : 'Both players must agree to the same marking.') + '</p>';
     }

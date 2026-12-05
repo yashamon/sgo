@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { glicko2, makeAccounts, b64u, RATING, LIVE, PER_IP, netOf } from '../worker/src/accounts.js';
-import { newRef, step, tick, deadline, present, view, LATE, ABORT_MS, AWAY_MS, REVEAL_MS, KEEP_MS } from '../worker/src/referee.js';
+import { newRef, step, tick, deadline, present, view, LATE, REVEAL_GRACE, ABORT_MS, AWAY_MS, REVEAL_MS, KEEP_MS } from '../worker/src/referee.js';
 import { newAttachment, admits, opened, handle, closed, alarmed, liveOf, LIMITS, RATE_RETRY_MS } from '../worker/src/room.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -244,6 +244,29 @@ await test('referee: a count, then play resumes; seals carry the count\'s number
   ok(ref.k === 4 && !ref.result && !ref.count, 'after the resumption one double pass is not enough again');
   await pl.turn(6, 8, 34000);
   ok(ref.k === 5 && !ref.result, 'a turn after the resumption');
+});
+await test('referee: after a count that ended in play resuming, the count is automatic (rule 6.3)', async () => {
+  const ref = fresh(), pl = players(ref);
+  await pl.turn(12, 7, 5000); await pl.turn(-1, -1, 7000); await pl.turn(-1, -1, 8000); ok(ref.count && ref.ep === 0, 'the first count');
+  pl.P[0].ep = 1; pl.P[0].sc = null; await step(ref, 0, pl.P[0], 9000, E.make(5)); pl.P[1].ep = 1; pl.P[1].sc = null;
+  ok(ref.ep === 1 && !ref.count, 'disputed: play resumes');
+  pl.P[0].sc = { k: 3, v: 0, d: '', ok: false }; await step(ref, 0, pl.P[0], 9500, E.make(5)); ok(!ref.count, 'no count is offered any more');
+  pl.P[0].sc = null; await pl.turn(6, -1, 10000); await pl.turn(-1, -1, 11000); ok(ref.k === 5 && !ref.result, 'one double pass: play goes on');
+  await pl.turn(-1, -1, 12000);
+  ok(ref.result && ref.result.why === 'rules' && !ref.count && ref.result.margin === 1 && ref.result.w === 0, 'two pseudo passes in a row: the game ends, counted as it stands (two black stones, one white): ' + JSON.stringify(ref.result));
+});
+await test('referee: a reveal held back after both seals runs its player\'s clock', async () => {
+  let ref = fresh(), pl = players(ref); await pl.turn(12, 7, 5000); // the banks: 181000 each, the turn from 5000
+  pl.seal(0, 6); await step(ref, 0, pl.P[0], 6000, E.make(5)); pl.seal(1, 8); await step(ref, 1, pl.P[1], 7000, E.make(5));
+  pl.reveal(0); await step(ref, 0, pl.P[0], 7100, E.make(5)); pl.reveal(1); await step(ref, 1, pl.P[1], 37000, E.make(5));
+  ok(ref.k === 2 && ref.bank[0] === 181000 - 1000 + 5000 && ref.bank[1] === 181000 - 2000 - (37000 - 7000 - REVEAL_GRACE) + 5000,
+    'the host revealed at once and pays its seal only; the guest held its reveal 30 s and pays them, less the grace: ' + JSON.stringify(ref.bank));
+  ref = fresh({ tc: '1+0' }); pl = players(ref); await pl.turn(12, 7, 5000); // the banks: 56000
+  pl.seal(0, 6); await step(ref, 0, pl.P[0], 6000, E.make(5)); pl.seal(1, 8); await step(ref, 1, pl.P[1], 7000, E.make(5)); pl.reveal(0); await step(ref, 0, pl.P[0], 7100, E.make(5));
+  const dl = 7000 + REVEAL_GRACE + 56000 + LATE - 2000 + 20;
+  ok(deadline(ref) === dl, 'the alarm: the guest\'s time runs out while it holds its reveal: ' + deadline(ref) + ' (not the two minutes)');
+  ok(!tick(ref, dl - 21) && !ref.result, 'not before');
+  ok(tick(ref, dl) && ref.result.why === 'time' && ref.result.w === 0, 'the player who held its reveal past its time loses on time: ' + JSON.stringify(ref.result));
 });
 await test('referee: breaking the protocol loses', async () => {
   let ref = fresh(), pl = players(ref); await pl.turn(12, 7, 5000);

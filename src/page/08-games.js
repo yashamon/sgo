@@ -31,7 +31,7 @@
     if (ex.agreed && ex.agreed.dead) { g.ended = true; g.reason = 'agreed'; g.agreed = { dead: ex.agreed.dead.slice(), margin: marginWith(g.view.k, ex.agreed.dead) }; }
     if (ex.time === 1 || ex.time === 2) { g.ended = true; g.reason = 'time'; g.tloser = ex.time; } // lost on time by that color
     if (ex.resign === 1 || ex.resign === 2) { g.ended = true; g.reason = 'resign'; g.tloser = ex.resign; } // given up by that color
-    g.px = ex.px || 0; g.clk = null; g.init = ex.init ? { k: Array.from(ex.init.k), s: Array.from(ex.init.s), next: 1, ended: false } : null;
+    g.px = ex.px || 0; g.disp = Number.isInteger(ex.disp) ? ex.disp : null; g.clk = null; g.init = ex.init ? { k: Array.from(ex.init.k), s: Array.from(ex.init.s), next: 1, ended: false } : null;
     return g;
   }
   function resetTurn() { st.sel = -1; st.committed = null; st.aiReady = false; st.aiFrac = 0; st.animating = false; st.hover = -1; st.anim++; st.askLeft = ASK_MAX; st.coach = null; st.review = null; st.self0 = null; st.penHold = false; }
@@ -86,7 +86,7 @@
     if (onlineBusy()) return; // (an online game in progress is not left for a bot: the button is not offered there)
     var oppId = findAgent(g.rule, st.prefs.rule === g.rule && st.prefs.size === g.size ? st.prefs.opp : g.agent.id, g.size).id;
     setPrefsFor(g.rule, g.size, oppId);
-    startGame(g.rule, oppId, g.userColor, g.history.slice(0, k), null, g.size, { resumes: (g.resumes || []).filter(function (r) { return r <= k; }), clock: { key: st.prefs.clock }, cm: g.cm });
+    startGame(g.rule, oppId, g.userColor, g.history.slice(0, k), null, g.size, { resumes: (g.resumes || []).filter(function (r) { return r <= k; }), clock: { key: st.prefs.clock }, cm: g.cm, disp: g.disp != null && g.disp <= k ? g.disp : null });
   }
   function choose(ch) {
     var p = st.prefs, g = realGame();

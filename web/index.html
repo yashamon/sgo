@@ -1251,7 +1251,7 @@ body.zen .firedpop { position: static; border: 0; padding: 0; box-shadow: none; 
     <h3>6 · The end and the score</h3>
     <p class="rl" id="r-6.1"><b>6.1</b> The game ends when the players agree to end it. This is the main way to end the game. As in Go, they may also agree to remove some black or white stones as dead. It also ends when the board is full.</p>
     <p class="rl" id="r-6.2"><b>6.2</b> The winner is decided by area, as under Chinese rules. The empty points fall into regions, as stones fall into groups (3.1). A region counts for Black when it is next to a black stone and to no white stone. It may be next to q-stones. Black’s area is the number of black stones plus the number of points in the regions that count for Black. Likewise for White. A q-stone counts for neither player. The larger area wins. Equal areas are a draw.</p>
-    <p class="rl" id="r-6.3"><b>6.3</b> Either player may offer to end the game (End game). A pseudo pass is a turn after which the board, stamps included, is as it was. A double pass is a pseudo pass too. Two pseudo passes in a row open the count. After one, play goes on. Play stops, and the game marks the groups it judges dead; either player may change the marks. q-stones cannot be marked. The dead stones come off, and the area is counted as in 6.2. If both players agree to the same marking, the game ends with that count. If not, play resumes from the same turn. A player may also resign: the other player wins. A game may be played with a clock. Each player then has a bank of time, and a few seconds are added after every turn. Both clocks run from the start of a turn until the player’s move is played. A count stops both clocks. If a player offered the count and play resumes, its time is taken from that player’s clock. A player whose time runs out loses. A game also ends at the turn cap, and is counted as it stands: 60 turns on 5×5, 120 on 7×7, 200 on 9×9, 250 on 11×11, 300 on 13×13 and 500 on 19×19.</p>
+    <p class="rl" id="r-6.3"><b>6.3</b> Either player may offer to end the game (End game). A pseudo pass is a turn after which the board, stamps included, is as it was. A double pass is a pseudo pass too. Two pseudo passes in a row open the count. After one, play goes on. Play stops, and the game marks the groups it judges dead; either player may change the marks. q-stones cannot be marked. The dead stones come off, and the area is counted as in 6.2. If both players agree to the same marking, the game ends with that count. If not, play resumes from the same turn. After that the count is automatic: End game is no longer offered, and when two pseudo passes come in a row again, the game ends and the board is counted as it stands (6.2), with no stone taken off. So capture dead stones before you pass. A player may also resign: the other player wins. A game may be played with a clock. Each player then has a bank of time, and a few seconds are added after every turn. Both clocks run from the start of a turn until the player’s move is played. A count stops both clocks. If a player offered the count and play resumes, its time is taken from that player’s clock. A player whose time runs out loses. A game also ends at the turn cap, and is counted as it stands: 60 turns on 5×5, 120 on 7×7, 200 on 9×9, 250 on 11×11, 300 on 13×13 and 500 on 19×19.</p>
     <p class="rl" id="r-6.4"><b>6.4</b> Checkmate. A player is checkmated when the other player would win even by passing on every turn from now on. That is: however the checkmated player plays on, alone, he cannot reach the other player’s area. The game then ends at once, and the other player wins. Call the player who would win the attacker, and the other the defender. After every turn each player is tested as the attacker, by a fixed count. The count can miss a checkmate, but it never calls a false one: this is verified in Lean. Both players are never checkmated at once. The count and its proof: <a href="https://github.com/yashamon/sgo/blob/main/docs/checkmate.md" target="_blank" rel="noopener">checkmate in detail</a>.</p>
     <h3 id="r-7">7 · More complex examples</h3>
     <p class="note">From the paper, in its order. A turn’s moves are written Black/White. Stones without a number were on the board before turn 1.</p>
@@ -2786,7 +2786,19 @@ function sgoMain() {
   // ---------- the count: both passing, or a player's offer (End game), stops play. Either player marks dead chains of
   // stones (black or white; q-stones cannot be marked); the engine counts the area without them; both agree and the game
   // ends with that count, or play resumes from the same turn. A bot marks the stones its playouts lose (the engine's
-  // ownership) and agrees to any marking that counts no better for its opponent than its own ----------
+  // ownership) and agrees to any marking that counts no better for its opponent than its own. Once a count has ended in
+  // play resuming, the count is automatic (rule 6.3): End game is no longer offered, and two pseudo passes in a row end
+  // the game, counted as it stands (no stone taken off) ----------
+  // g.disp: the turn count at which a count ended in play resuming (online, the epoch of the game says so too)
+  function autoCount(g) { return !!g && !g.self && (g.disp != null || !!(g.online && net.g && (net.g.ep || 0) > 0)); }
+  function countAuto(g) { // two pseudo passes after a disputed count: the game ends, counted as it stands
+    g.ended = true; g.reason = 'pass'; g.scoring = null;
+    if (!g.online) send({ type: 'stop' });
+    if (g.clk) clockHold(g.clk);
+    if (g.online && net.g) { net.g.finished = true; netSave(); netPublish(); }
+    save(); persist(g); render(); if (g.online) renderOnline();
+  }
+  var AUTO_NOTE = 'The next count is automatic: when two pseudo passes come in a row, the game ends and the board is counted as it stands, with no stone taken off. Capture the dead stones before you pass.';
   var judgeSeq = 0, judgeWait = {};
   function chainOf(k, i) {
     var c = k[i], out = [i], seen = {}; seen[i] = 1;
@@ -2860,6 +2872,7 @@ function sgoMain() {
   }
   function enterScoring(from, by) {
     var g = st.game; if (!g || g.scoring || g.ended || !g.live || g.watch) return;
+    if (autoCount(g)) { if (from === 'pass') countAuto(g); return; } // (an offer is not taken: End game is no longer offered)
     if (!g.online) send({ type: 'stop' });
     if (g.clk) clockHold(g.clk); // the clocks wait while the players count
     st.committed = null; st.sel = -1; st.aiReady = false; st.aiFrac = 0; st.coach = null;
@@ -2882,7 +2895,7 @@ function sgoMain() {
     if (g.online && net.g) net.g.rs = true;
     lostBy('resign', g.userColor);
   }
-  function offerEnd() { if (canAct() && (!st.game.online || net.oppHere)) { enterScoring('offer', 'you'); render(); } }
+  function offerEnd() { if (canAct() && !autoCount(st.game) && (!st.game.online || net.oppHere)) { enterScoring('offer', 'you'); render(); } }
   function toggleDead(i) {
     var g = st.game, sc = g.scoring; if (!sc || sc.state !== 'marking' || i < 0) return;
     var k = g.view.k; if (k[i] !== 1 && k[i] !== 2) return;
@@ -2898,7 +2911,7 @@ function sgoMain() {
     if (g.self) { finishAgreed(sc.dead); return; } // training: the marking is the user's own for both sides
     var sign = g.aiColor === S.B ? 1 : -1, mine = marginWith(g.view.k, sc.dead), its = marginWith(g.view.k, sc.give || sc.suggest || []);
     if (sign * mine >= sign * its) finishAgreed(sc.dead);
-    else { toast(oppName(g) + ' does not agree: by its marking the count is ' + leadText(its) + '. Play resumes.'); resumePlay(); }
+    else resumePlay(false, oppName(g) + ' does not agree: by its marking the count is ' + leadText(its) + '. Play resumes.');
   }
   function finishAgreed(dead) {
     var g = st.game; g.scoring = null; g.ended = true; g.reason = 'agreed';
@@ -2907,13 +2920,15 @@ function sgoMain() {
     if (g.online && net.g) { net.g.finished = true; netSave(); netPublish(); }
     save(); persist(g); render(); if (g.online) renderOnline();
   }
-  function resumePlay(remote) {
+  function resumePlay(remote, why) { // why: what the toast says first (a bot that does not agree)
     var g = st.game; if (!g || !g.scoring) return;
     var k = g.history.length; g.scoring = null;
     if (g.view.ended) { // the count followed a double pass: the game goes on after it
       g.resumes.push(k); g.view = { k: g.view.k, s: g.view.s, next: g.view.next, ended: false };
       if (g.h) { g.h.ended = false; g.h.streak = 0; g.h.passes = 0; }
     }
+    if (g.disp == null && !g.self) { g.disp = k; toast((why || 'Play resumes.') + ' ' + AUTO_NOTE); } // the first count that ends in play resuming: the next one is automatic
+    else if (why) toast(why);
     resetTurn(); if (g.clk) clockGo(g.clk);
     if (g.online) netScoreResume(remote); else sendNew();
     save(); persist(g); render();
@@ -2929,7 +2944,7 @@ function sgoMain() {
   function countText(d) { var n = (d || []).length; return n === 0 ? 'no stones' : n === 1 ? 'one stone' : n + ' stones'; }
   function renderScore() {
     var g = st.game, box = $('scorebox'), sc = g && g.scoring;
-    $('endbtn').hidden = !(g && g.live && !g.watch && !g.puzzle && !g.ended && !sc);
+    $('endbtn').hidden = !(g && g.live && !g.watch && !g.puzzle && !g.ended && !sc && !autoCount(g));
     var rb = $('resign'); rb.hidden = !(g && g.live && !g.watch && !g.self && !g.puzzle && !g.ended && !sc && (!g.online || (net.g && (net.g.oppPeer || net.g.oppMoves.length))));
     rb.textContent = st.resignArm ? 'Resign: sure?' : 'Resign'; rb.classList.toggle('armed', !!st.resignArm);
     $('endbtn').disabled = !(canAct() && (!g.online || net.oppHere));
@@ -2941,6 +2956,7 @@ function sgoMain() {
     else {
       body = '<p>' + (sc.how === 'net' ? 'The net ' + COACH_NET + ' played the position out ' + (sc.n || 50) + ' times, twice with search, as ' + COACH_NET + ' plays. A group is marked dead where it died in at least 98% of them. One eye does not save a group there.' : 'The dead stones are marked as random playouts judge them.') + ' Click a group to change its mark. Dead stones come off, and their points count for the side around them. q-stones stay.</p>' +
         '<p><b>Black ' + a.b + ' : White ' + a.w + '</b> · ' + leadText(a.b - a.w) + '</p>';
+      if (!g.self) body += '<p class="sub">If play resumes, the next count is automatic: the board as it stands, no stone taken off.</p>';
       if (!g.online) body += '<p class="sub">' + countText(sc.suggest) + ' judged dead. ' + esc(opp) + ' agrees to any marking that counts no better for you than ' + (sc.how === 'net' ? 'that one with, besides, its own groups that died in more than half of the playouts.' : 'that one.') + '</p>';
       else body += '<p class="sub">' + (sc.ok ? 'You agree. Waiting for ' + esc(opp) + '.' : sc.oppOk ? esc(opp) + ' agrees to this marking.' : 'Both players must agree to the same marking.') + '</p>';
     }
@@ -3016,7 +3032,7 @@ function sgoMain() {
   var EMPTY_VIEW = { k: new Array(N).fill(0), s: new Array(N).fill(0), next: 1, ended: false };
   function loadSaved() { try { var raw = localStorage.getItem(KEY); return raw ? JSON.parse(raw) : null; } catch (e) { return null; } }
   function snapGame() { var g = st.game; return g && !g.online && !g.puzzle && !g.over && !g.demo ? { rule: g.rule, opp: g.agent.id, userColor: g.userColor, history: g.history.slice(), ended: g.ended, live: g.live, rv: st.rv, sid: g.sid || null, size: g.size, auto: g.auto ? 1 : 0, self: g.self ? 1 : 0, from: g.from || null,
-    resumes: (g.resumes || []).slice(), agreed: g.agreed || null, clock: g.clk ? { key: g.clk.key, my: Math.round(g.clk.my), op: g.clk.op === null ? null : Math.round(g.clk.op) } : null, time: g.reason === 'time' ? g.tloser : 0, resign: g.reason === 'resign' ? g.tloser : 0, cm: +g.cm || 0 } : null; }
+    resumes: (g.resumes || []).slice(), agreed: g.agreed || null, clock: g.clk ? { key: g.clk.key, my: Math.round(g.clk.my), op: g.clk.op === null ? null : Math.round(g.clk.op) } : null, time: g.reason === 'time' ? g.tloser : 0, resign: g.reason === 'resign' ? g.tloser : 0, cm: +g.cm || 0, disp: g.disp == null ? null : g.disp } : null; }
   function save() { clearTimeout(saveT); try { localStorage.setItem(KEY, JSON.stringify({ prefs: st.prefs, game: snapGame() })); } catch (e) {} }
   var saveT = 0; function saveSoon() { clearTimeout(saveT); saveT = setTimeout(save, 250); } // while the replay slider is dragged: once, when it rests
 
@@ -3253,7 +3269,7 @@ function sgoMain() {
     if (ex.agreed && ex.agreed.dead) { g.ended = true; g.reason = 'agreed'; g.agreed = { dead: ex.agreed.dead.slice(), margin: marginWith(g.view.k, ex.agreed.dead) }; }
     if (ex.time === 1 || ex.time === 2) { g.ended = true; g.reason = 'time'; g.tloser = ex.time; } // lost on time by that color
     if (ex.resign === 1 || ex.resign === 2) { g.ended = true; g.reason = 'resign'; g.tloser = ex.resign; } // given up by that color
-    g.px = ex.px || 0; g.clk = null; g.init = ex.init ? { k: Array.from(ex.init.k), s: Array.from(ex.init.s), next: 1, ended: false } : null;
+    g.px = ex.px || 0; g.disp = Number.isInteger(ex.disp) ? ex.disp : null; g.clk = null; g.init = ex.init ? { k: Array.from(ex.init.k), s: Array.from(ex.init.s), next: 1, ended: false } : null;
     return g;
   }
   function resetTurn() { st.sel = -1; st.committed = null; st.aiReady = false; st.aiFrac = 0; st.animating = false; st.hover = -1; st.anim++; st.askLeft = ASK_MAX; st.coach = null; st.review = null; st.self0 = null; st.penHold = false; }
@@ -3308,7 +3324,7 @@ function sgoMain() {
     if (onlineBusy()) return; // (an online game in progress is not left for a bot: the button is not offered there)
     var oppId = findAgent(g.rule, st.prefs.rule === g.rule && st.prefs.size === g.size ? st.prefs.opp : g.agent.id, g.size).id;
     setPrefsFor(g.rule, g.size, oppId);
-    startGame(g.rule, oppId, g.userColor, g.history.slice(0, k), null, g.size, { resumes: (g.resumes || []).filter(function (r) { return r <= k; }), clock: { key: st.prefs.clock }, cm: g.cm });
+    startGame(g.rule, oppId, g.userColor, g.history.slice(0, k), null, g.size, { resumes: (g.resumes || []).filter(function (r) { return r <= k; }), clock: { key: st.prefs.clock }, cm: g.cm, disp: g.disp != null && g.disp <= k ? g.disp : null });
   }
   function choose(ch) {
     var p = st.prefs, g = realGame();
@@ -3592,7 +3608,7 @@ function sgoMain() {
     var g = st.game; if (!resumeOK(g)) return;
     var f = g.from || { opp: resumeOpp(g), sid: null, clock: null };
     setPrefsFor(g.rule, g.size, f.opp);
-    startGame(g.rule, f.opp, S.B, g.history.slice(), f.sid, g.size, { resumes: (g.resumes || []).slice(), clock: f.clock, cm: g.cm });
+    startGame(g.rule, f.opp, S.B, g.history.slice(), f.sid, g.size, { resumes: (g.resumes || []).slice(), clock: f.clock, cm: g.cm, disp: g.disp != null && g.disp <= g.history.length ? g.disp : null });
     if (f.zen) zenEnter(); // (entered from zen mode)
   }
   function sandboxSize() { // a plain sandbox on another board: an empty one (the board becomes the one chosen in New game too)
@@ -3708,7 +3724,7 @@ function sgoMain() {
     var g = st.game; if (!overOK(g)) return null;
     var k = st.rv === null ? g.records.length : st.rv, res = (g.resumes || []).filter(function (r) { return r <= k; });
     if (k > 0 && displayAt(k).ended) res.push(k); // the sandbox goes on after the end of a game
-    var sb = makeGame(g.rule, 'self', S.B, g.history.slice(0, k).concat(extra || []), true, g.size, { init: g.init, px: g.px, resumes: res, cm: g.cm });
+    var sb = makeGame(g.rule, 'self', S.B, g.history.slice(0, k).concat(extra || []), true, g.size, { init: g.init, px: g.px, resumes: res, cm: g.cm, disp: g.disp != null && g.disp <= k ? g.disp : null });
     if (!sb) return null;
     sb.self = true; sb.over = true; sb.auto = true; sb.agent = { id: 'self', kind: 'self', elo: null };
     if (sb.ended && !extra) { sb.ended = false; sb.h.ended = false; sb.h.streak = 0; sb.h.passes = 0; sb.view = { k: sb.view.k, s: sb.view.s, next: sb.view.next, ended: false }; }
@@ -3856,6 +3872,7 @@ function sgoMain() {
       ended: !!g.ended, reason: g.reason || '', margin: marginOf(g), created: g.created || Date.now(), updated: Date.now() };
     if (g.resumes && g.resumes.length) r.resumes = g.resumes.slice();
     if (g.agreed) r.dead = g.agreed.dead.slice();
+    if (g.disp != null) r.disp = g.disp; // the turn at which a count ended in play resuming (the next count was automatic)
     if (g.clk) { r.tc = g.clk.key; r.cl = Math.round(g.clk.my); if (g.clk.op !== null && !g.online) r.co = Math.round(g.clk.op); }
     if (g.reason === 'time' || g.reason === 'resign') r.tl = g.tloser;
     if (g.online) { r.opp = 'online'; r.oppName = (g.agent.name || 'Opponent').slice(0, 60); }
@@ -3962,7 +3979,7 @@ function sgoMain() {
     var h = historyOf(rec), size = SIZES.indexOf(rec.size) >= 0 ? rec.size : 9, me = rec.userColor === S.W ? S.W : S.B, tl = rec.tl === 1 || rec.tl === 2 ? rec.tl : 0;
     var isPt = function (x) { return Number.isInteger(x) && x >= 0 && x < size * size; };
     var ex = { resumes: Array.isArray(rec.resumes) ? rec.resumes.filter(Number.isInteger) : [], agreed: rec.reason === 'agreed' && Array.isArray(rec.dead) && rec.dead.every(isPt) ? { dead: rec.dead } : null,
-      clock: typeof rec.tc === 'string' ? { key: rec.tc, my: rec.cl, op: typeof rec.co === 'number' ? rec.co : undefined } : null, time: rec.reason === 'time' ? tl : 0, resign: rec.reason === 'resign' ? tl : 0, cm: rec.cm === 1 || rec.cm === 2 || rec.cm === 3 ? rec.cm : 0 };
+      clock: typeof rec.tc === 'string' ? { key: rec.tc, my: rec.cl, op: typeof rec.co === 'number' ? rec.co : undefined } : null, time: rec.reason === 'time' ? tl : 0, resign: rec.reason === 'resign' ? tl : 0, cm: rec.cm === 1 || rec.cm === 2 || rec.cm === 3 ? rec.cm : 0, disp: Number.isInteger(rec.disp) && rec.disp >= 0 && rec.disp <= h.length ? rec.disp : null };
     if (mode === 'resume' && !rec.ended && rec.opp !== 'online') { setPrefsFor(rec.rule, size, rec.opp); startGame(rec.rule, rec.opp, me, h, rec.id, size, ex);
       if (Array.isArray(rec.bl) && st.game) st.game.botlog = rec.bl.filter(function (x) { return typeof x === 'string'; }).slice(-600); } // (the log goes on from where it was)
     else openRecord(rec.rule, rec.opp, me, h, h.length, rec.id, size, rec.opp === 'online' ? (rec.oppName || 'Opponent') : null, ex);
@@ -4021,6 +4038,7 @@ function sgoMain() {
       var mt = /^result:\s*([BW])\+(time|resign)/i.exec(line); if (mt) out[mt[2].toLowerCase()] = mt[1].toUpperCase() === 'B' ? S.W : S.B; // the loser on time, or by resignation
       if (mr || mb || mw || /^(sgo|result|turn)\b/i.test(line)) continue;
       if (/^resume\b/i.test(line)) { out.resumes.push(out.hist.length); continue; }
+      if (/^disputed\b/i.test(line)) { if (out.disp == null) out.disp = out.hist.length; continue; }
       if (/^dead:/i.test(line)) { var dt = line.replace(/^dead:/i, '').split(/[\s,;]+/).filter(Boolean); out.dead = [];
         for (var di = 0; di < dt.length; di++) { if (/^none$/i.test(dt[di])) continue; var dp = parsePoint(dt[di], n); if (dp === null || dp < 0) { out.err = 'The Dead line: “' + dt[di] + '” is not a point of the board.'; return out; } out.dead.push(dp); }
         continue; }
@@ -4046,7 +4064,7 @@ function sgoMain() {
     var r = replay(rule, p.hist, p.resumes, undefined, p.cm);
     if (r.bad >= 0) { if (prev) setSize(prev.size); return 'Turn ' + (r.bad + 1) + ': ' + r.why + '.'; }
     setPrefsFor(rule, size, opp);
-    openRecord(rule, opp, userColor, p.hist, undefined, null, size, null, { resumes: p.resumes, agreed: p.dead ? { dead: p.dead } : null, time: p.time, resign: p.resign, cm: p.cm });
+    openRecord(rule, opp, userColor, p.hist, undefined, null, size, null, { resumes: p.resumes, agreed: p.dead ? { dead: p.dead } : null, time: p.time, resign: p.resign, cm: p.cm, disp: p.disp == null ? null : p.disp });
     return null;
   }
 
@@ -4188,7 +4206,7 @@ function sgoMain() {
     if (g.reason === 'time') return 'Game over · ' + (g.tloser === g.userColor ? oppName(g) + ' wins on time' : 'you win on time');
     if (g.reason === 'resign') return 'Game over · ' + (g.tloser === g.userColor ? 'you resigned' : oppName(g) + ' resigned: you win');
     var m = marginOf(g);
-    var why = ENDWHY[g.reason] || '';
+    var why = g.reason === 'pass' && autoCount(g) ? 'both passed: counted as it stands' : ENDWHY[g.reason] || '';
     if (g.self) return 'Game over · ' + (m === 0 ? 'a draw' : (m > 0 ? 'Black' : 'White') + ' wins by ' + Math.abs(m)) + (why ? ' (' + why + ')' : '');
     var you = (m > 0 && g.userColor === S.B) || (m < 0 && g.userColor === S.W);
     return 'Game over · ' + (m === 0 ? 'a draw' : (you ? 'you win by ' : oppName(g) + ' wins by ') + Math.abs(m)) + (why ? ' (' + why + ')' : '');
@@ -4345,10 +4363,11 @@ function sgoMain() {
     var b = g.userColor === S.B ? 'you' : on, w = g.userColor === S.W ? 'you' : on;
     if (g.watch) { b = watchSide(g, S.B).replace(/[^A-Za-z0-9]+/g, '') || 'Black'; w = watchSide(g, S.W).replace(/[^A-Za-z0-9]+/g, '') || 'White'; }
     var lines = ['SGo ' + g.size + 'x' + g.size + (g.cm >= 3 ? ', with checkmate, decoherence and two pseudo passes to end' : g.cm >= 2 ? ', with checkmate and decoherence' : g.cm ? ', with checkmate' : '') + '. Black: ' + b + '. White: ' + w + '. Turn, Black, White:'];
-    g.records.forEach(function (r) { lines.push(r.t + ' ' + coord(r.m0) + ' ' + coord(r.m1)); if ((g.resumes || []).indexOf(r.t) >= 0) lines.push('Resume'); });
+    if (g.disp === 0) lines.push('Disputed');
+    g.records.forEach(function (r) { lines.push(r.t + ' ' + coord(r.m0) + ' ' + coord(r.m1)); if ((g.resumes || []).indexOf(r.t) >= 0) lines.push('Resume'); if (g.disp === r.t) lines.push('Disputed'); });
     if (g.agreed) lines.push('Dead: ' + (g.agreed.dead.length ? g.agreed.dead.map(coord).join(' ') : 'none'));
     if (g.ended && (g.reason === 'time' || g.reason === 'resign')) lines.push('Result: ' + (g.tloser === S.B ? 'W' : 'B') + '+' + g.reason + '.');
-    else if (g.ended) { var mm = marginOf(g); lines.push('Result: ' + (mm === 0 ? 'draw' : leadText(mm)) + (g.agreed ? ', agreed count' : g.reason === 'mate' ? ', checkmate by ' + (g.mate.by === S.B ? 'Black' : 'White') : '') + '.'); }
+    else if (g.ended) { var mm = marginOf(g); lines.push('Result: ' + (mm === 0 ? 'draw' : leadText(mm)) + (g.agreed ? ', agreed count' : g.reason === 'mate' ? ', checkmate by ' + (g.mate.by === S.B ? 'Black' : 'White') : g.reason === 'pass' && autoCount(g) ? ', counted as it stands' : '') + '.'); }
     return lines.join('\n');
   }
   // the wood grain: a few hundred faint wavy fibres, as a PNG under the board's lines. Made once, after the first paint,
@@ -4505,8 +4524,8 @@ function sgoMain() {
       lines = lines.filter(function (l) { return !/^Game over: (both passed|the board stayed)/.test(l.t); });
       var what = dbl ? 'Both passed' : 'This turn changed nothing, a pseudo pass';
       if (g.self && rec.reason === 'pass') lines.push({ r: '6.3', t: what + (g.cm >= 3 ? ', after a pseudo pass' : '') + '. In the sandbox play goes on: End game opens the count.' });
-      else if (rec.reason === 'pass') lines.push({ r: '6.3', t: what + (g.cm >= 3 ? ', after a pseudo pass on the turn before' : '') + ': the count opens.' });
-      else if (!rec.reason && g.cm >= 3) lines.push({ r: '6.3', t: what + '. Play goes on: if the next turn is a pseudo pass too, the count opens.' });
+      else if (rec.reason === 'pass') lines.push({ r: '6.3', t: what + (g.cm >= 3 ? ', after a pseudo pass on the turn before' : '') + (autoCount(g) ? ': the game ends, counted as it stands (the count is automatic after a disputed one).' : ': the count opens.') });
+      else if (!rec.reason && g.cm >= 3) lines.push({ r: '6.3', t: what + '. Play goes on: if the next turn is a pseudo pass too, ' + (autoCount(g) ? 'the game ends, counted as it stands.' : 'the count opens.') });
     }
     // outside zen mode the line is kept while a game is on view (the banner on): empty when no rule acted, so that nothing
     // moves; it names the turn and the rules, and opens the banner (firedOpen). Another turn on view closes it
@@ -5063,7 +5082,7 @@ function sgoMain() {
     if (ahead) { // the other player resumed play
       g.ep = op.ep;
       if (game.scoring) resumePlay(true);
-      else { resetTurn(); if (game.clk && game.clk.held === null) game.clk.mine = null; netScoreResume(true); render(); } // (a page reloaded during the count: its sealed move goes with the turn, and its clock runs again)
+      else { if (game.disp == null) { game.disp = game.history.length; toast('Play resumes. ' + AUTO_NOTE); } resetTurn(); if (game.clk && game.clk.held === null) game.clk.mine = null; netScoreResume(true); render(); } // (a page reloaded during the count: its sealed move goes with the turn, and its clock runs again)
       return;
     }
     var sc = game.scoring;
@@ -5084,7 +5103,7 @@ function sgoMain() {
   // clocks from its stamp. So no browser measures the other, and a page that slept reads the right times when it wakes.
   // A seal stamped more than LATE after its player's time ran out loses the game. net.g.sv keeps the stamps seen (the
   // first sight of each counts: a player who reconnects is stamped again). ----------
-  var LATE = 1000;
+  var LATE = 1000, RGRACE = 2000; // RGRACE: the referee's REVEAL_GRACE
   function netStamps(me, op) {
     var g = net.g, game = st.game, c = g && g.clk;
     if (!c || !game || !game.online || game.ended || !me || !me.st || !net.nr || !net.nr.offset) return;
@@ -5096,13 +5115,17 @@ function sgoMain() {
       if (sv.rmy == null && mp.rv && mp.rv.k === k - 1 && ms.rv) sv.rmy = ms.rv;
       if (sv.rop == null && opp && os && opp.rv && opp.rv.k === k - 1 && os.rv) sv.rop = os.rv;
     }
-    if (sv.k !== k) { sv.k = k; sv.my = null; sv.op = null; }
+    if (sv.k !== k) { sv.pk = sv.k; sv.pmy = sv.my; sv.pop = sv.op; sv.k = k; sv.my = null; sv.op = null; } // (the seals of the turn before: its reveals are charged from the later one)
     if (sv.ep !== ep) { if (sv.ep !== undefined) sv.epk = k; sv.ep = ep; sv.my = null; sv.op = null; } // a resumption: the turn's seals are made again
     if (!(sv.t0k === k && sv.t0ep === ep)) { // when this turn's clock started
       var t0 = null, a = mp.ep === ep && ms.ep ? ms.ep : null, b = opp && os && opp.ep === ep && os.ep ? os.ep : null, host = g.role === 'host' ? me : op;
       if (sv.epk === k) t0 = a !== null && b !== null ? Math.min(a, b) : a !== null ? a : b;
       else if (k === 0) t0 = host && host.presence && host.presence.pair && host.st && host.st.pair ? host.st.pair : null;
-      else if (sv.rmy != null && sv.rop != null) t0 = Math.max(sv.rmy, sv.rop);
+      else if (sv.rmy != null && sv.rop != null) {
+        t0 = Math.max(sv.rmy, sv.rop);
+        if (sv.pk === k - 1 && sv.pmy != null && sv.pop != null) { // a reveal held back after both seals: its time is its player's (referee.js)
+          var S2 = Math.max(sv.pmy, sv.pop); c.my = Math.max(0, c.my - Math.max(0, sv.rmy - S2 - RGRACE)); if (c.op !== null) c.op = Math.max(0, c.op - Math.max(0, sv.rop - S2 - RGRACE)); }
+      }
       if (t0 === null) return;
       if (sv.epk === k && sv.cOffer && sv.cK === k && sv.cEp === ep - 1 && typeof sv.cE === 'number') { // play resumed after a count a player offered: its time is that player's (referee.js)
         var charge = Math.max(0, t0 - sv.cE); if (sv.cMine) c.my = Math.max(0, c.my - charge); else if (c.op !== null) c.op = Math.max(0, c.op - charge); sv.cOffer = false; }
@@ -5321,7 +5344,7 @@ function sgoMain() {
     else if ((hp.tl && hp.tl.k === K) || (gp.tw && gp.tw.k === K)) over = { reason: 'time', loser: S.B };
     else if ((gp.tl && gp.tl.k === K) || (hp.tw && hp.tw.k === K)) over = { reason: 'time', loser: S.W };
     else if (agree[0] && agree[1]) over = { reason: 'agreed', dead: decodeDead(newer.d) };
-    else if (g.h.ended && lastWhy !== 'pass') over = { reason: lastWhy };
+    else if (g.h.ended && (lastWhy !== 'pass' || ep > 0)) over = { reason: lastWhy }; // (after a resumption two pseudo passes end the game: the count is automatic)
     g.scoring = null; g.agreed = null; g.tloser = 0; w.note = '';
     if (over) {
       g.ended = true; g.reason = over.reason; g.tloser = over.loser || 0; w.note = over.note || '';
@@ -5942,7 +5965,7 @@ function sgoMain() {
     }
     try { navigator.clipboard.writeText(text).then(function () { toast(msg); }, fallback); } catch (e) { fallback(); }
   }
-  function toast(msg) { var el = $('toast'); el.textContent = msg; el.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(function () { el.hidden = true; }, 2600); }
+  function toast(msg) { var el = $('toast'); el.textContent = msg; el.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(function () { el.hidden = true; }, Math.min(15000, Math.max(2600, 55 * String(msg).length))); } // (a long message stays long enough to be read)
 
   // ---------- start: a game in progress or a loaded record comes back (after an update of the page, or from this
   // browser's storage) ----------
@@ -5969,7 +5992,7 @@ function sgoMain() {
     try { if (c && c.rule === 'D' && Array.isArray(c.history) && c.history.length && (c.userColor === 1 || c.userColor === 2)) {
       var cs = SIZES.indexOf(c.size) >= 0 ? c.size : 9, csid = typeof c.sid === 'string' ? c.sid : null, isPt = function (x) { return Number.isInteger(x) && x >= 0 && x < cs * cs; };
       var cex = { resumes: Array.isArray(c.resumes) ? c.resumes.filter(Number.isInteger) : [], agreed: c.agreed && Array.isArray(c.agreed.dead) && c.agreed.dead.every(isPt) ? { dead: c.agreed.dead } : null,
-        clock: c.clock && typeof c.clock.key === 'string' ? c.clock : null, time: c.time === 1 || c.time === 2 ? c.time : 0, resign: c.resign === 1 || c.resign === 2 ? c.resign : 0, self: c.self === 1, cm: c.cm === 1 || c.cm === 2 || c.cm === 3 ? c.cm : 0, // (a game from before checkmate came keeps the old rules)
+        clock: c.clock && typeof c.clock.key === 'string' ? c.clock : null, time: c.time === 1 || c.time === 2 ? c.time : 0, resign: c.resign === 1 || c.resign === 2 ? c.resign : 0, self: c.self === 1, cm: c.cm === 1 || c.cm === 2 || c.cm === 3 ? c.cm : 0, disp: Number.isInteger(c.disp) && c.disp >= 0 ? c.disp : null, // (a game from before checkmate came keeps the old rules)
         from: c.from && typeof c.from.opp === 'string' ? { opp: c.from.opp, sid: typeof c.from.sid === 'string' ? c.from.sid : null, t: Number.isInteger(c.from.t) ? c.from.t : 0, zen: c.from.zen === true,
           back: c.from.back && typeof c.from.back.sid === 'string' ? { sid: c.from.back.sid, live: !!c.from.back.live } : null, // (Exit sandbox and its key: back to the game, from the saved games)
           clock: c.from.clock && typeof c.from.clock.key === 'string' ? { key: c.from.clock.key, my: +c.from.clock.my || 0, op: c.from.clock.op === null ? null : typeof c.from.clock.op === 'number' ? c.from.clock.op : undefined } : null } : null };

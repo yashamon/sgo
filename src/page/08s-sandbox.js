@@ -24,7 +24,7 @@
     var g = st.game; if (!resumeOK(g)) return;
     var f = g.from || { opp: resumeOpp(g), sid: null, clock: null };
     setPrefsFor(g.rule, g.size, f.opp);
-    startGame(g.rule, f.opp, S.B, g.history.slice(), f.sid, g.size, { resumes: (g.resumes || []).slice(), clock: f.clock, cm: g.cm });
+    startGame(g.rule, f.opp, S.B, g.history.slice(), f.sid, g.size, { resumes: (g.resumes || []).slice(), clock: f.clock, cm: g.cm, disp: g.disp != null && g.disp <= g.history.length ? g.disp : null });
     if (f.zen) zenEnter(); // (entered from zen mode)
   }
   function sandboxSize() { // a plain sandbox on another board: an empty one (the board becomes the one chosen in New game too)
@@ -140,7 +140,7 @@
     var g = st.game; if (!overOK(g)) return null;
     var k = st.rv === null ? g.records.length : st.rv, res = (g.resumes || []).filter(function (r) { return r <= k; });
     if (k > 0 && displayAt(k).ended) res.push(k); // the sandbox goes on after the end of a game
-    var sb = makeGame(g.rule, 'self', S.B, g.history.slice(0, k).concat(extra || []), true, g.size, { init: g.init, px: g.px, resumes: res, cm: g.cm });
+    var sb = makeGame(g.rule, 'self', S.B, g.history.slice(0, k).concat(extra || []), true, g.size, { init: g.init, px: g.px, resumes: res, cm: g.cm, disp: g.disp != null && g.disp <= k ? g.disp : null });
     if (!sb) return null;
     sb.self = true; sb.over = true; sb.auto = true; sb.agent = { id: 'self', kind: 'self', elo: null };
     if (sb.ended && !extra) { sb.ended = false; sb.h.ended = false; sb.h.streak = 0; sb.h.passes = 0; sb.view = { k: sb.view.k, s: sb.view.s, next: sb.view.next, ended: false }; }

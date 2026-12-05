@@ -94,7 +94,7 @@
     else if ((hp.tl && hp.tl.k === K) || (gp.tw && gp.tw.k === K)) over = { reason: 'time', loser: S.B };
     else if ((gp.tl && gp.tl.k === K) || (hp.tw && hp.tw.k === K)) over = { reason: 'time', loser: S.W };
     else if (agree[0] && agree[1]) over = { reason: 'agreed', dead: decodeDead(newer.d) };
-    else if (g.h.ended && lastWhy !== 'pass') over = { reason: lastWhy };
+    else if (g.h.ended && (lastWhy !== 'pass' || ep > 0)) over = { reason: lastWhy }; // (after a resumption two pseudo passes end the game: the count is automatic)
     g.scoring = null; g.agreed = null; g.tloser = 0; w.note = '';
     if (over) {
       g.ended = true; g.reason = over.reason; g.tloser = over.loser || 0; w.note = over.note || '';

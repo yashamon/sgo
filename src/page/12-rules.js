@@ -126,8 +126,8 @@
       lines = lines.filter(function (l) { return !/^Game over: (both passed|the board stayed)/.test(l.t); });
       var what = dbl ? 'Both passed' : 'This turn changed nothing, a pseudo pass';
       if (g.self && rec.reason === 'pass') lines.push({ r: '6.3', t: what + (g.cm >= 3 ? ', after a pseudo pass' : '') + '. In the sandbox play goes on: End game opens the count.' });
-      else if (rec.reason === 'pass') lines.push({ r: '6.3', t: what + (g.cm >= 3 ? ', after a pseudo pass on the turn before' : '') + ': the count opens.' });
-      else if (!rec.reason && g.cm >= 3) lines.push({ r: '6.3', t: what + '. Play goes on: if the next turn is a pseudo pass too, the count opens.' });
+      else if (rec.reason === 'pass') lines.push({ r: '6.3', t: what + (g.cm >= 3 ? ', after a pseudo pass on the turn before' : '') + (autoCount(g) ? ': the game ends, counted as it stands (the count is automatic after a disputed one).' : ': the count opens.') });
+      else if (!rec.reason && g.cm >= 3) lines.push({ r: '6.3', t: what + '. Play goes on: if the next turn is a pseudo pass too, ' + (autoCount(g) ? 'the game ends, counted as it stands.' : 'the count opens.') });
     }
     // outside zen mode the line is kept while a game is on view (the banner on): empty when no rule acted, so that nothing
     // moves; it names the turn and the rules, and opens the banner (firedOpen). Another turn on view closes it

@@ -311,7 +311,7 @@
     if (ahead) { // the other player resumed play
       g.ep = op.ep;
       if (game.scoring) resumePlay(true);
-      else { resetTurn(); if (game.clk && game.clk.held === null) game.clk.mine = null; netScoreResume(true); render(); } // (a page reloaded during the count: its sealed move goes with the turn, and its clock runs again)
+      else { if (game.disp == null) { game.disp = game.history.length; toast('Play resumes. ' + AUTO_NOTE); } resetTurn(); if (game.clk && game.clk.held === null) game.clk.mine = null; netScoreResume(true); render(); } // (a page reloaded during the count: its sealed move goes with the turn, and its clock runs again)
       return;
     }
     var sc = game.scoring;
@@ -332,7 +332,7 @@
   // clocks from its stamp. So no browser measures the other, and a page that slept reads the right times when it wakes.
   // A seal stamped more than LATE after its player's time ran out loses the game. net.g.sv keeps the stamps seen (the
   // first sight of each counts: a player who reconnects is stamped again). ----------
-  var LATE = 1000;
+  var LATE = 1000, RGRACE = 2000; // RGRACE: the referee's REVEAL_GRACE
   function netStamps(me, op) {
     var g = net.g, game = st.game, c = g && g.clk;
     if (!c || !game || !game.online || game.ended || !me || !me.st || !net.nr || !net.nr.offset) return;
@@ -344,13 +344,17 @@
       if (sv.rmy == null && mp.rv && mp.rv.k === k - 1 && ms.rv) sv.rmy = ms.rv;
       if (sv.rop == null && opp && os && opp.rv && opp.rv.k === k - 1 && os.rv) sv.rop = os.rv;
     }
-    if (sv.k !== k) { sv.k = k; sv.my = null; sv.op = null; }
+    if (sv.k !== k) { sv.pk = sv.k; sv.pmy = sv.my; sv.pop = sv.op; sv.k = k; sv.my = null; sv.op = null; } // (the seals of the turn before: its reveals are charged from the later one)
     if (sv.ep !== ep) { if (sv.ep !== undefined) sv.epk = k; sv.ep = ep; sv.my = null; sv.op = null; } // a resumption: the turn's seals are made again
     if (!(sv.t0k === k && sv.t0ep === ep)) { // when this turn's clock started
       var t0 = null, a = mp.ep === ep && ms.ep ? ms.ep : null, b = opp && os && opp.ep === ep && os.ep ? os.ep : null, host = g.role === 'host' ? me : op;
       if (sv.epk === k) t0 = a !== null && b !== null ? Math.min(a, b) : a !== null ? a : b;
       else if (k === 0) t0 = host && host.presence && host.presence.pair && host.st && host.st.pair ? host.st.pair : null;
-      else if (sv.rmy != null && sv.rop != null) t0 = Math.max(sv.rmy, sv.rop);
+      else if (sv.rmy != null && sv.rop != null) {
+        t0 = Math.max(sv.rmy, sv.rop);
+        if (sv.pk === k - 1 && sv.pmy != null && sv.pop != null) { // a reveal held back after both seals: its time is its player's (referee.js)
+          var S2 = Math.max(sv.pmy, sv.pop); c.my = Math.max(0, c.my - Math.max(0, sv.rmy - S2 - RGRACE)); if (c.op !== null) c.op = Math.max(0, c.op - Math.max(0, sv.rop - S2 - RGRACE)); }
+      }
       if (t0 === null) return;
       if (sv.epk === k && sv.cOffer && sv.cK === k && sv.cEp === ep - 1 && typeof sv.cE === 'number') { // play resumed after a count a player offered: its time is that player's (referee.js)
         var charge = Math.max(0, t0 - sv.cE); if (sv.cMine) c.my = Math.max(0, c.my - charge); else if (c.op !== null) c.op = Math.max(0, c.op - charge); sv.cOffer = false; }

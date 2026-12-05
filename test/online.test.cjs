@@ -65,6 +65,20 @@ module.exports = {
     const swap = (r) => r.split('\n').slice(1).map((l) => { const m = /^(\d+) (\S+) (\S+)$/.exec(l); return m ? m[1] + ' ' + m[3] + ' ' + m[2] : l.replace(/([BW])\+/, (x, c) => (c === 'B' ? 'W' : 'B') + '+'); }).join('|');
     ok((await record(H)).split('\n').slice(1).join('|') === swap(await record(G)), 'the two records are mirror images');
   },
+  'a count can be disputed once online too: after play resumes, End game is gone on both pages, and two pseudo passes end the game counted as it stands': async (t) => {
+    const H = await open(t), G = await open(t); await pair(H, G, { size: 5 });
+    for (const [a, b] of [[12, 7], [6, 8]]) await turn(H, G, a, b);
+    await H.locator('#endbtn').click();
+    await until(async () => /Click a group/.test(await H.locator('#sc-body').innerText()) && /Click a group/.test(await G.locator('#sc-body').innerText()), 'the count on both pages', 60000);
+    await G.locator('#sc-resume').click(); await until(async () => /click a point/.test(await msg(H)) && /click a point/.test(await msg(G)), 'play resumed on both pages');
+    ok(!(await H.locator('#endbtn').isVisible()) && !(await G.locator('#endbtn').isVisible()), 'End game is no longer offered on either page');
+    const pass2 = async () => { const r0 = await rows(H); await H.locator('#pass').click(); await G.locator('#pass').click(); await until(async () => ((await rows(H)) > r0 && (await rows(G)) > r0) || (/Game over/.test(await msg(H)) && /Game over/.test(await msg(G))), 'a double pass'); };
+    await pass2(); ok(!/Game over/.test(await msg(H)), 'one double pass: play goes on');
+    await pass2();
+    await until(async () => /Game over/.test(await msg(H)) && /Game over/.test(await msg(G)), 'the end on both pages');
+    has(await msg(H), /counted as it stands/, 'counted as it stands: ' + (await msg(H))); has(await msg(G), /counted as it stands/, 'on both pages');
+    ok(!(await H.locator('#scorebox').isVisible()) && !(await G.locator('#scorebox').isVisible()), 'no count opened');
+  },
   'watching: a third browser finds the game in the list and follows its turns, its count and its end': async (t) => {
     const H = await open(t), G = await open(t), W = await open(t); await pair(H, G, { size: 5, clock: '3+5' });
     await turn(H, G, 12, 7);

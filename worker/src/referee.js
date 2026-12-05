@@ -6,8 +6,12 @@
 //   - when both reveals are in, the turn is played on the referee's own board by the engine;
 //   - the clock is the pages' clock by the server's stamps, computed here: a turn's clock starts at the second reveal
 //     of the turn before (at the pairing, for the first turn; at the resumption, after a count); a player's time on a
-//     turn runs from there to its seal; the increment is added after every turn; a count holds the clocks; a seal
-//     more than LATE after its player's time ran out, or no seal by then, loses;
+//     turn runs from there to its seal, and again from the second seal of the turn to its own reveal, less
+//     REVEAL_GRACE (a page reveals at once: holding a reveal back, a player who has seen the other's move would think
+//     for free); the increment is added after every turn; a count holds the clocks; a seal or a reveal more than LATE
+//     after its player's time ran out, or none by then, loses;
+//   - after a count that ended in play resuming (ep > 0) the count is automatic: no count is offered any more, and two
+//     pseudo passes in a row end the game, counted as it stands (rule 6.3);
 //   - the game ends by the rules (the board unchanged twice, full, or the turn cap: counted as it stands), by checkmate
 //     (rule 6.4: after a turn, a player whose checkmate count wins wins, by that count; ref.cm: a game with the site's
 //     rules, every rated game since, which also have the suicide clause of rule 2.2), by a count
@@ -25,7 +29,7 @@
 //     once): the one who holds its move back, or left, loses on time; when neither revealed, the one who was there
 //     and the other not; with both there, or both away, nothing is rated.
 // The referee's board has the host as Black. A side is 0 (the host) or 1 (the guest).
-export const LATE = 1000, ABORT_MS = 20000, AWAY_MS = 120000, REVEAL_MS = 120000, KEEP_MS = 3600000, PLACE = 20; // KEEP_MS: how long the room keeps a finished game; PLACE: the engine's number of the paper's rules
+export const LATE = 1000, REVEAL_GRACE = 2000, ABORT_MS = 20000, AWAY_MS = 120000, REVEAL_MS = 120000, KEEP_MS = 3600000, PLACE = 20; // KEEP_MS: how long the room keeps a finished game; PLACE: the engine's number of the paper's rules
 const HEX32 = /^[0-9a-f]{32}$/, MV = /^([0-9a-z]{2}|--)$/, SALT = /^[0-9a-f]{16}$/, TC = /^(\d{1,3})\+(\d{1,3})$/;
 const dec = (s) => (s === '--' ? -1 : parseInt(s, 36));
 const placeOf = (ref) => (ref.cm ? PLACE | 32 : PLACE) | (ref.cm >= 2 ? 64 : 0) | (ref.cm >= 3 ? 128 | 256 : 0); // the site's rules (ref.cm, a level): 1 the suicide clause (32) too, 2 the decoherence (64) as well, 3 the ending by two pseudo passes in a row (128) and the checkmate count's frozen zones and clusters (256)
@@ -58,7 +62,7 @@ export function tick(ref, now) {
     const away = [0, 1].filter((i) => !ref.here[i] && ref.gone[i] && now - ref.gone[i] >= AWAY_MS).sort((a, b) => ref.gone[a] - ref.gone[b]);
     return away.length ? lose(ref, away[0], 'time', now) : false;
   }
-  const over = [0, 1].map((i) => (ref.seal[i] ? ref.seal[i].t : now) - ref.t0 > ref.bank[i] + LATE);
+  const over = [0, 1].map((i) => used(ref, i, now) > ref.bank[i] + LATE);
   if (!over[0] && !over[1]) {
     if (!ref.seal[0] || !ref.seal[1] || now - Math.max(ref.seal[0].t, ref.seal[1].t) < REVEAL_MS) return false;
     const held = [0, 1].filter((i) => !ref.rev[i]); // both moves were sealed long ago: who has not revealed its own
@@ -67,12 +71,22 @@ export function tick(ref, now) {
   }
   return lose(ref, over[0] && over[1] ? (ref.bank[0] <= ref.bank[1] ? 0 : 1) : over[0] ? 0 : 1, 'time', now); // both: the one whose time ended first
 }
+// player i's time on the turn in hand at time now: from the turn's start to its seal (or now), and, once both moves
+// are sealed, from the second seal to its reveal (or now), less REVEAL_GRACE
+function used(ref, i, now) {
+  const a = (ref.seal[i] ? ref.seal[i].t : now) - ref.t0;
+  if (!ref.seal[0] || !ref.seal[1]) return a;
+  const S = Math.max(ref.seal[0].t, ref.seal[1].t);
+  return a + Math.max(0, (ref.rev[i] ? ref.rev[i].t : now) - S - REVEAL_GRACE);
+}
 // when tick should next be asked (null: never)
 export function deadline(ref) {
   if (ref.result) return ref.result.at + KEEP_MS; // then the room forgets the game
   let t = Infinity;
   if (ref.k === 0) for (let i = 0; i < 2; i++) if (!ref.here[i] && ref.gone[i]) t = Math.min(t, ref.gone[i] + ABORT_MS);
   if (!ref.count) for (let i = 0; i < 2; i++) { if (!ref.seal[i]) t = Math.min(t, ref.t0 + ref.bank[i] + LATE + 20); }
+  if (!ref.count && ref.seal[0] && ref.seal[1]) for (let i = 0; i < 2; i++) { // a reveal held back runs the clock
+    if (!ref.rev[i]) t = Math.min(t, Math.max(ref.seal[0].t, ref.seal[1].t) + REVEAL_GRACE + ref.bank[i] + LATE - (ref.seal[i].t - ref.t0) + 20); }
   if (!ref.count && ref.seal[0] && ref.seal[1]) t = Math.min(t, Math.max(ref.seal[0].t, ref.seal[1].t) + REVEAL_MS);
   else if (ref.count) for (let i = 0; i < 2; i++) if (!ref.here[i] && ref.gone[i]) t = Math.min(t, ref.gone[i] + AWAY_MS); // (an absence counts only in a count: tick)
   return t === Infinity ? null : t;
@@ -93,7 +107,7 @@ export async function step(ref, i, p, now, E) {
     ref.t0 = now; ref.seal = [null, null]; ref.rev = [null, null]; changed = true;
   }
   if ((p.ep || 0) !== ref.ep) return changed; // a page that has not heard of the resumption yet
-  if (p.sc && p.sc.k === ref.k && Number.isInteger(p.sc.v) && typeof p.sc.d === 'string' && typeof p.sc.ok === 'boolean') {
+  if (p.sc && p.sc.k === ref.k && Number.isInteger(p.sc.v) && typeof p.sc.d === 'string' && typeof p.sc.ok === 'boolean' && (ref.count || ref.ep === 0)) { // (after a resumption no count is offered: it is automatic)
     if (!ref.count) { // the count begins: the clocks stop here
       if (ref.seal[i]) return changed; // not by a player whose move is sealed: that turn is played first
       for (let j = 0; j < 2; j++) ref.bank[j] = Math.max(0, ref.bank[j] - Math.max(0, (ref.seal[j] ? Math.min(ref.seal[j].t, now) : now) - ref.t0));
@@ -123,10 +137,10 @@ export async function step(ref, i, p, now, E) {
       if (bad[0] || bad[1]) return bad[0] && bad[1] ? finish(ref, null, 'abort', 0, now) : lose(ref, bad[0] ? 0 : 1, 'illegal', now); // an occupied point
       const ev = []; E.turn(g, mv[0], mv[1], placeOf(ref), ev);
       ref.ms[0] += ref.rev[0].m; ref.ms[1] += ref.rev[1].m; ref.k++;
-      for (let j = 0; j < 2; j++) ref.bank[j] = Math.max(0, ref.bank[j] - Math.max(0, ref.seal[j].t - ref.t0)) + ref.inc;
+      for (let j = 0; j < 2; j++) ref.bank[j] = Math.max(0, ref.bank[j] - used(ref, j, now)) + ref.inc;
       ref.t0 = now; ref.seal = [null, null]; ref.rev = [null, null];
       if (g.ended) {
-        if (ev.some((e) => e.e === 'end' && e.why === 'pass')) { ref.passed = true; ref.count = { t: now, sc: [null, null] }; } // two pseudo passes in a row (level 3; before it, one double pass): the count opens
+        if (ev.some((e) => e.e === 'end' && e.why === 'pass') && ref.ep === 0) { ref.passed = true; ref.count = { t: now, sc: [null, null] }; } // two pseudo passes in a row (level 3; before it, one double pass): the count opens; after a resumption it is automatic (below)
         else { const mg = E.margin(g.k); return finish(ref, mg > 0 ? 0 : mg < 0 ? 1 : -1, 'rules', mg, now); }
       } else if (ref.cm) {
         const r = E.mateCheck(g, placeOf(ref)); // checkmate (the engine's count, engine/src/mate.rs): the board of the host is Black's
