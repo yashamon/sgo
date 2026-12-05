@@ -305,11 +305,11 @@ export function makeAccounts(store) {
       if (q.path === '/api/recover/begin') { // the recovery key: then a new passkey may be made
         const h = await recHash(b.key), uid = await store.get('r:' + h), u = uid ? await store.get('u:' + uid) : null;
         if (!u || !u.rec || u.rec.h !== h) return err(401, 'This recovery key is wrong.');
-        return ok({ challenge: await challenge({ kind: 'rec', uid: u.uid }, now), userId: u.uid, name: u.name });
+        return ok({ challenge: await challenge({ kind: 'rec', uid: u.uid, rec: h }, now), userId: u.uid, name: u.name }); // (bound to this key: a key replaced meanwhile does not finish)
       }
       if (q.path === '/api/recover/finish') { // the new passkey; the old ones, the sessions and the used key go
         const ch = await takeChallenge(b.challenge, 'rec', now); if (!ch) return err(400, 'That took too long. Try again.');
-        const u = await store.get('u:' + ch.uid); if (!u || !u.rec) return err(401, 'This recovery key is wrong.');
+        const u = await store.get('u:' + ch.uid); if (!u || !u.rec || u.rec.h !== ch.rec) return err(401, 'This recovery key is wrong.');
         const old = u.creds, sess = u.sess || []; u.creds = [];
         await addCredential(u, b, q.origin, b.challenge, now);
         for (const c of old) await store.delete('c:' + c);

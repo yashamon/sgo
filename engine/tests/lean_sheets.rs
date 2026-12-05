@@ -1,8 +1,8 @@
 //! The engine against the sheets that Lean checks (sgolean TestsD.lean and TestSerial.lean: Lean's resolveTurn and
 //! sgoEv pass them): 1,722 display resolutions on 3x3 and 240 games on 3x3 and 5x5 under the paper's rules (rule D), through the
-//! display rules (`rules`) and, with the feature `trainer`, the fast position. And the sheet of the site's rules (the
-//! suicide clause, the decoherence; sgolean TestSite.lean: SgoSite.resolveTurnSite replays it): 748 games. And, with the
-//! feature `trainer`, the alive sets of the checkmate count against Lean's largest alive set (sgolean TestAlive.lean:
+//! display rules (`rules`) and the fast position. And the sheet of the site's rules (the
+//! suicide clause, the decoherence; sgolean TestSite.lean: SgoSite.resolveTurnSite replays it): 748 games. And the
+//! alive sets of the checkmate count against Lean's largest alive set (sgolean TestAlive.lean:
 //! SgoAliveG.aliveG): 222 positions.
 use sgo_engine::rules::{Engine, Game};
 

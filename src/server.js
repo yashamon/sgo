@@ -144,11 +144,13 @@ function makeServer(ROOT, post) {
       return p;
     }, batch, function () { return cur === me; }, function (f) { post({ type: 'thinking', id: id, frac: f }); }, function () { return overTime(me); }); }
     catch (e) { // the GPU failed: this game goes on with the CPU
-      if (!gpu || cur !== me) return null;
+      if (cur !== me) return null;
+      if (!gpu) { post({ type: 'error', id: id, message: 'the net failed: ' + String(e && e.message || e) }); return null; } // (said, not left at "thinking")
       me.gpu = false; if (me.sims > SIMS0) me.sims = SIMS0; // (a deeper search was for the GPU: on the CPU it would take minutes a move)
       post({ type: 'gpufail', id: id, message: String(e && e.message || e) }); return netMove(c, me, opp);
     }
     if (!r || cur !== me) return null;
+    if (!r.root.L) return -1; // (a root with no move to search: the game stands at its turn cap; a pass)
     // a search whose net gave no numbers (NaN): its policy has no positive share, or its value is not one. The move
     // picker would make that a pass without a word: on the GPU the move is searched again on the CPU, else it is said
     var sane = r.value >= -1.001 && r.value <= 1.001, pc = c === SGO.B ? r.polB : r.polW, ps = 0;
@@ -249,10 +251,11 @@ function makeServer(ROOT, post) {
       else if (msg.type === 'gres') { var f = Z.wait[msg.seq]; if (f) { delete Z.wait[msg.seq]; f(msg); } }
       else if (msg.type === 'new') {
         SGO = ROOT.make(msg.size || 9);
-        var place = placeOf(msg.rule, msg.mate);
+        var place = placeOf(msg.rule, msg.mate) | (msg.px || 0); // (px: the place flags of a game beyond its rule and level, a puzzle's)
         cur = { id: msg.id, place: place, mate: !!msg.mate, g: SGO.newGame(), opp: msg.opp, aiColor: msg.aiColor, rng: new SGO.Rng(msg.seed),
           seen: new Set(), sims: msg.opp.sims || SIMS0, aiMove: null, userMove: null, history: [], netName: msg.opp.name, netBytes: msg.opp.bytes, gpu: !!msg.opp.gpu,
           bots: msg.bots && msg.bots.length === 2 ? msg.bots : null, busy: false };
+        if (msg.init) { cur.g.k.set(msg.init.k); cur.g.s.set(msg.init.s); } // (a game from set stones: a sandbox over a puzzle)
         if (msg.opp.kind === 'net' && !cur.gpu) { try { loadNet(msg.opp.name, msg.opp.bytes); } catch (e) { post({ type: 'error', id: cur.id, message: String(e && e.message || e) }); cur = null; return; } }
         else netsIdle();
         // a restored game: replay its turns
@@ -273,7 +276,8 @@ function makeServer(ROOT, post) {
       } else if (msg.type === 'clock') { // the bot's time left at the start of this turn
         if (cur && msg.id === cur.id && typeof msg.left === 'number' && typeof msg.inc === 'number') cur.allow = allowance(msg.left, msg.inc);
       } else if (msg.type === 'judge') { // the end-game judgment of a position: the ownership of each point
-        var E = ROOT.make(msg.size || 9), pl = placeOf(msg.rule, msg.cm), h = E.newGame(), rs2 = msg.resumes || [];
+        var E = ROOT.make(msg.size || 9), pl = placeOf(msg.rule, msg.cm) | (msg.px || 0), h = E.newGame(), rs2 = msg.resumes || [];
+        if (msg.init) { h.k.set(msg.init.k); h.s.set(msg.init.s); }
         (msg.history || []).forEach(function (t, u) { E.turn(h, t[0], t[1], pl); if (rs2.indexOf(u + 1) >= 0) { h.ended = false; h.streak = 0; h.passes = 0; } });
         var own = E.ownership(h, pl, new E.Rng(msg.seed >>> 0), msg.n || 200);
         post({ type: 'judged', req: msg.req, own: Array.from(own) });

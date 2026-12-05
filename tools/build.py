@@ -117,6 +117,6 @@ def web():
     print(os.path.join(WEB, 'index.html'), len(skel.encode()), 'bytes; version', ver, '; fonts:', 'own' if own else 'Google Fonts', '; missing: ' + ', '.join(missing) if missing else '')
 
 if __name__ == '__main__':
-    what = sys.argv[1:] or ['artifact', 'web']
+    what = [a for a in sys.argv[1:] if not a.startswith('--')] or ['artifact', 'web']
     if 'artifact' in what: artifact()
     if 'web' in what: web()

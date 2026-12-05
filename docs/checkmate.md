@@ -178,5 +178,9 @@ What Lean does not cover:
   All three are checked by `native_decide`.
 - **Frozen zones and clusters in the runnable count.** They are proved (`SgoFrozen`, `SgoCluster`), but Lean's
   runnable count does not have them yet; a checkmate that needs them is tested only through the count without them.
+- **The turn cap.** The theorem lets the defender play on for as long as he likes; at the end the stones he could not
+  keep come off. A game that reaches the turn cap (rule 6.3) is counted as it stands. So in the last turns before the cap
+  a checkmate can be called where the defender, by playing on to the cap, would have kept stones the attacker had no
+  turns left to capture. (Found by a reviewer on 5×5: a checkmate by 5 that seven more turns would have made a draw.)
 - **An attacker with no alive stone.** `SgoScore.mate_safe` assumes one. Without it the one zone is the whole board,
   which has more than twelve inner points on the game's boards (5×5 and up), so the count calls it open.

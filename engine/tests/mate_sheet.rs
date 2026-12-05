@@ -17,7 +17,8 @@ fn kinds_str(k: &[i8], nn: usize, swap: bool) -> String {
 
 fn kinds_of(s: &str) -> Vec<i8> { s.chars().map(|c| match c { 'b' => 1, 'w' => 2, 'r' => 3, _ => 0 }).collect() }
 
-/// The engine's count with White attacking, on the position of the kinds alone (the count reads no stamps).
+/// The engine's count with White attacking, on the position of the kinds alone, every stamp 0 (the sheet keeps no
+/// stamps: the count is checked on the position as Lean's test reads it, not with the stamps it had in its game).
 fn white_mates(n: usize, kinds: &str) -> bool {
     let mut fa = Fast::new(n, PLACE, true);
     let k = kinds_of(kinds);

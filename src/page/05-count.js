@@ -37,8 +37,8 @@
     var req = ++judgeSeq, seed = seed32(), k = g.view.k;
     if (g.online && net.g) { var str = net.g.code + '|' + g.history.length + '|' + (net.g.ep || 0); seed = 2166136261; for (var i = 0; i < str.length; i++) { seed ^= str.charCodeAt(i); seed = Math.imul(seed, 16777619) >>> 0; } }
     var flip = !!(g.online && net.g && net.g.role === 'guest' && net.g.myColor === S.B);
-    var msg = { type: 'judge', req: req, rule: g.rule, cm: +g.cm || 0, size: g.size, history: flip ? g.history.map(function (t) { return [t[1], t[0]]; }) : g.history, resumes: g.resumes || [], n: g.size <= 9 ? 256 : g.size <= 13 ? 128 : 64, seed: seed };
-    var useNet = g.size === 9 && g.rule === 'D', rnd = null, nets = null, asked = false;
+    var msg = { type: 'judge', req: req, rule: g.rule, cm: +g.cm || 0, size: g.size, history: flip ? g.history.map(function (t) { return [t[1], t[0]]; }) : g.history, resumes: g.resumes || [], n: g.size <= 9 ? 256 : g.size <= 13 ? 128 : 64, seed: seed, init: g.init ? { k: g.init.k, s: g.init.s } : null, px: g.px || 0 };
+    var useNet = g.size === 9 && g.rule === 'D' && !g.init && !g.px, rnd = null, nets = null, asked = false; // (a game from set stones or by a puzzle's rules: the playouts judge, which start from them)
     function deadOf(own, tb, tw) { return deadFromOwn(k, flip ? Array.prototype.map.call(own, function (x) { return -x; }) : own, tb, tw); }
     function finish() {
       if (!judgeWait[req] || !rnd || (useNet && !nets)) return;

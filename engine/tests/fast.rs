@@ -44,8 +44,8 @@ fn lockstep(n: usize, place: i32, games: usize, seed: u32) -> (usize, usize) {
 #[test]
 fn fast_equals_display() {
     for &place in &[4, 4 | 16, 4 | 16 | 32, 4 | 16 | 32 | 64, 4 | 16 | 32 | 64 | PASS2, 1] {
-        for &n in &[5usize, 7, 9] {
-            let (t, q) = lockstep(n, place, if n == 9 { 150 } else { 300 }, 7 + n as u32 + place as u32);
+        for &n in &[5usize, 7, 9, 13, 19] { // (the larger boards: the widest marks and stamps, a few games each)
+            let (t, q) = lockstep(n, place, match n { 9 => 150, 13 => 20, 19 => 6, _ => 300 }, 7 + n as u32 + place as u32);
             eprintln!("place {} n {}: {} turns, {} q-stone sightings", place, n, t, q);
         }
     }

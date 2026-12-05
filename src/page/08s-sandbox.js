@@ -38,7 +38,7 @@
   // the sandbox game cut back to its first k turns (a count, an agreed end, the analysis beyond k go with them)
   function sandboxTo(g, k) {
     botsOff(g, null, true); // (the bots stop: their turns after k wait on redo, as any)
-    var res = (g.resumes || []).filter(function (r) { return r <= k; }), r = replay(g.rule, g.history.slice(0, k), res, g.init, g.cm);
+    var res = (g.resumes || []).filter(function (r) { return r <= k; }), r = replay(g.rule, g.history.slice(0, k), res, g.init, g.cm, g.px);
     if (r.bad >= 0) return;
     g.history = g.history.slice(0, k); g.records = r.recs; g.h = r.h; g.resumes = res;
     g.view = { k: Array.from(r.h.k), s: Array.from(r.h.s), next: r.h.next, ended: r.h.ended };
@@ -51,6 +51,7 @@
   function sandboxUndo() {
     var g = st.game; if (!undoOK(g)) return;
     if (st.self0 !== null && !st.penHold) { st.self0 = null; st.sel = -1; ana.side = 0; render(); return; } // Black's held move first
+    if (!g.history.length) { st.self0 = null; st.penHold = false; st.sel = -1; ana.side = 0; render(); return; } // (a held pass and no turn to take back)
     var pen = st.penHold; // (drawing white stones: Black's pass is held by the drawing itself, and stays)
     g.redo = g.redo || []; g.redo.push(g.history[g.history.length - 1].slice());
     sandboxTo(g, g.history.length - 1);
@@ -59,7 +60,7 @@
   function sandboxRedo() {
     var g = st.game; if (!redoOK(g)) return;
     botsOff(g, null, true);
-    var t = g.redo.pop(), rec = playTurn(S, g.h, t[0], t[1], placeOf(g.rule), g.cm);
+    var t = g.redo.pop(), rec = playTurn(S, g.h, t[0], t[1], placeOf(g.rule) | (g.px || 0), g.cm);
     rec.after = { k: Array.from(g.h.k), s: Array.from(g.h.s), next: g.h.next, ended: g.h.ended };
     st.sel = -1; ana.side = 0;
     applyTurn(g, rec);
@@ -139,7 +140,7 @@
     var g = st.game; if (!overOK(g)) return null;
     var k = st.rv === null ? g.records.length : st.rv, res = (g.resumes || []).filter(function (r) { return r <= k; });
     if (k > 0 && displayAt(k).ended) res.push(k); // the sandbox goes on after the end of a game
-    var sb = makeGame(g.rule, 'self', S.B, g.history.slice(0, k).concat(extra || []), true, g.size, { init: g.init, resumes: res, cm: g.cm });
+    var sb = makeGame(g.rule, 'self', S.B, g.history.slice(0, k).concat(extra || []), true, g.size, { init: g.init, px: g.px, resumes: res, cm: g.cm });
     if (!sb) return null;
     sb.self = true; sb.over = true; sb.auto = true; sb.agent = { id: 'self', kind: 'self', elo: null };
     if (sb.ended && !extra) { sb.ended = false; sb.h.ended = false; sb.h.streak = 0; sb.h.passes = 0; sb.view = { k: sb.view.k, s: sb.view.s, next: sb.view.next, ended: false }; }
@@ -174,7 +175,7 @@
   function drawStone(i, c) {
     var g = st.game; if (!drawOK() || i < 0 || g.view.k[i]) return false;
     var m0 = c === S.B ? i : -1, m1 = c === S.B ? -1 : i;
-    var rec = playTurn(S, g.h, m0, m1, placeOf(g.rule), g.cm);
+    var rec = playTurn(S, g.h, m0, m1, placeOf(g.rule) | (g.px || 0), g.cm);
     rec.after = { k: Array.from(g.h.k), s: Array.from(g.h.s), next: g.h.next, ended: g.h.ended };
     sandboxPlayed(g, [m0, m1]); st.sel = -1;
     applyTurn(g, rec);
@@ -200,7 +201,7 @@
     function ok(id) { for (var i = 0; i < list.length; i++) if (list[i].id === id) return id; return list[0].id; }
     return [ok(p.b), ok(p.w)];
   }
-  function botsStartOK(g) { return !!g && g.self && g.live && !g.ended && !g.scoring && st.rv === null && !st.animating && !botsOn(g); }
+  function botsStartOK(g) { return !!g && g.self && g.live && !overLive() && !g.ended && !g.scoring && st.rv === null && !st.animating && !botsOn(g); }
   function botSpec(a) { // what the game server needs to play agent a
     if (a.kind !== 'net') return Promise.resolve({ kind: 'mc', budget: a.budget });
     return netBytes(a.net).then(function (bytes) { return { kind: 'net', name: a.net, bytes: bytes, sims: a.deep && !GPU.ok ? 100 : a.sims || 100, gpu: GPU.ok, rm: a.rm || false }; }); // (rm: a Nash net's mixed play)
@@ -215,7 +216,7 @@
     probe.then(function () { return Promise.all(a.map(botSpec)); }).then(function (opps) {
       if (st.game !== g || g.bots !== run) return;
       run.loading = false;
-      send({ type: 'new', id: g.id, rule: g.rule, size: g.size, aiColor: S.W, seed: seed32(), history: g.history, resumes: g.resumes || [], opp: opps[1], bots: opps, mate: +g.cm || 0 });
+      send({ type: 'new', id: g.id, rule: g.rule, size: g.size, aiColor: S.W, seed: seed32(), history: g.history, resumes: g.resumes || [], opp: opps[1], bots: opps, mate: +g.cm || 0, init: g.init ? { k: g.init.k, s: g.init.s } : null, px: g.px || 0 });
       render();
     }, function (e) { if (g.bots === run) botsOff(g, 'A bot could not be downloaded (' + (e && e.message || 'network') + ').'); });
   }
@@ -230,7 +231,7 @@
     var run = g.bots;
     if (m.type === 'error') { botsOff(g, 'A bot stopped: ' + m.message); return; }
     if (m.type !== 'turn') return;
-    var t = [m.rec.m0, m.rec.m1], rec = playTurn(S, g.h, t[0], t[1], placeOf(g.rule), g.cm); // (the same turn on the page's game: its engine is the server's)
+    var t = [m.rec.m0, m.rec.m1], rec = playTurn(S, g.h, t[0], t[1], placeOf(g.rule) | (g.px || 0), g.cm); // (the same turn on the page's game: its engine is the server's)
     rec.after = { k: Array.from(g.h.k), s: Array.from(g.h.s), next: g.h.next, ended: g.h.ended };
     sandboxPlayed(g, t);
     var end = rec.after.ended ? BOTS_END[rec.reason] || 'the end of the game' : null;

@@ -444,11 +444,12 @@
       $('on-name').value = HOST.name(); renderAccount();
       $('on-name').addEventListener('change', function () { $('on-name').value = HOST.setName($('on-name').value); net.names = {}; renderOnline(); if (st.game && st.game.online) { syncOppName(); render(); } });
     }
-    $('on-create').addEventListener('click', function () { closeNew(); net.seek = null; netHost(); });
-    $('on-seek').addEventListener('click', function () { closeNew(); netSeek(); });
-    $('on-join').addEventListener('click', function () { netJoin($('on-code').value); });
-    $('on-code').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); netJoin(this.value); } });
-    $('on-list').addEventListener('click', function (e) { var b = e.target.closest('button[data-join]'); if (b) netJoin(b.getAttribute('data-join')); });
+    var inGame = function () { if (!onlineBusy()) return false; toast('Finish your own game first.'); return true; }; // (an online game in progress is not left by starting another)
+    $('on-create').addEventListener('click', function () { if (inGame()) return; closeNew(); net.seek = null; netHost(); });
+    $('on-seek').addEventListener('click', function () { if (inGame()) return; closeNew(); netSeek(); });
+    $('on-join').addEventListener('click', function () { if (inGame()) return; netJoin($('on-code').value); });
+    $('on-code').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); if (!inGame()) netJoin(this.value); } });
+    $('on-list').addEventListener('click', function (e) { var b = e.target.closest('button[data-join]'); if (b && !inGame()) netJoin(b.getAttribute('data-join')); });
     ['on-status', 'on-status2'].forEach(function (id) { $(id).addEventListener('click', function (e) {
       if (e.target.closest('.on-cancel')) { seekStop(); return; }
       if (e.target.closest('.on-unwatch')) { watchStop(); return; }

@@ -53,7 +53,9 @@
       }, DEMO_STEP);
     })();
   }
-  function demoAgain(g) { setTimeout(function () { if (st.game === g && g.demo && !g.bots) demoStart(); }, DEMO_REST); } // another game, if the visitor has done nothing
+  function demoAgain(g) { // another game, if the visitor has done nothing; not in a hidden tab, nor while the visitor joins or looks for an online game
+    setTimeout(function () { if (st.game !== g || !g.demo || g.bots) return; if (document.hidden || net.g || net.seek) return demoAgain(g); demoStart(); }, DEMO_REST);
+  }
   function demoEnd() { // the visitor's own game: an empty board against the opponent of New game
     var g = st.game; if (!g || !g.demo) return;
     if (g.bots) { g.bots = null; send({ type: 'stop' }); }

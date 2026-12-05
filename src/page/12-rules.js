@@ -112,8 +112,8 @@
   function mateLine(m) {
     var a = areaOf(m.k), by = m.by === S.B ? 'Black' : 'White', other = m.by === S.B ? 'White' : 'Black';
     return 'Checkmate: ' + other + ' could not win even if ' + by + ' passed from now on. By ' + by + '’s count, ' + by + ' wins, ' + a.b + ' : ' + a.w + '. ' + by +
-      ' keeps his largest alive set. ' + other + ' gets every open zone, where he could still make a group alive; ' + by + ' the other zones. ' +
-      (m.dead.length ? 'The stones marked × come off.' : 'No stone comes off.');
+      ' keeps his largest alive set. ' + other + ' gets every open zone, where he could still make a group alive; a zone that can no longer change, or a group ' +
+      'held in place, counts as it stands; ' + by + ' gets the other zones. ' + (m.dead.length ? 'The stones marked × count for the other player.' : 'No stone changes hands.');
   }
   function renderFired() {
     var g = st.game, el = $('fired'); if (!g || !el) return;

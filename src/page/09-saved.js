@@ -50,7 +50,7 @@
       if (acct.col === col && e && (e.code === 'invalid_argument' || e.code === 'not_granted' || e.code === 'revoked' || e.code === 'quota_exceeded')) {
         acct.state = 'local'; acct.note = e.code === 'quota_exceeded' ? 'The account store is full; delete some games. New turns are kept in this browser.' : '';
         var last = acct.dirty[id] || rec; delete acct.dirty[id]; last.localOnly = true; localPut(last); renderGames(); // (the latest state of the game, if a newer one waited)
-      }
+      } else if (acct.col === col && !acct.dirty[id]) { rec.localOnly = true; localPut(rec); } // (the write failed, e.g. offline: the record is sent again with the browser's other games, migrate)
       done();
     });
     function done() { if (acct.col !== col) return; acct.writing[id] = false; flush(id); }
@@ -202,6 +202,7 @@
   }
   function loadRecord(text) { // returns an error message, or null when the record is open
     var p = parseRecord(text); if (p.err) return p.err;
+    if (onlineBusy()) return 'Finish your own game first.'; // (before the board size changes: the online game in progress stays as it is)
     if (p.rule && p.rule !== 'D') return 'This record is of rule ' + p.rule + ', a variant of the paper that the game does not play.';
     var rule = 'D', size = p.size || st.prefs.size; // the paper's rules (the code's rule D): records name no rule, or rule D
     var userColor = p.white === 'you' ? S.W : p.black === 'you' ? S.B : S.B;

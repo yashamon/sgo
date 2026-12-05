@@ -22,7 +22,8 @@
 //     does not hold (from a connection not signed in as that player) never draws the other's move out;
 //   - a sealed turn cannot be taken back: a player whose move is sealed cannot open a count (it may have seen the
 //     other move), and once both moves are sealed each player has REVEAL_MS to reveal its own (a page does so at
-//     once): the one who holds its move back, or left, loses on time.
+//     once): the one who holds its move back, or left, loses on time; when neither revealed, the one who was there
+//     and the other not; with both there, or both away, nothing is rated.
 // The referee's board has the host as Black. A side is 0 (the host) or 1 (the guest).
 export const LATE = 1000, ABORT_MS = 20000, AWAY_MS = 120000, REVEAL_MS = 120000, KEEP_MS = 3600000, PLACE = 20; // KEEP_MS: how long the room keeps a finished game; PLACE: the engine's number of the paper's rules
 const HEX32 = /^[0-9a-f]{32}$/, MV = /^([0-9a-z]{2}|--)$/, SALT = /^[0-9a-f]{16}$/, TC = /^(\d{1,3})\+(\d{1,3})$/;
@@ -61,7 +62,8 @@ export function tick(ref, now) {
   if (!over[0] && !over[1]) {
     if (!ref.seal[0] || !ref.seal[1] || now - Math.max(ref.seal[0].t, ref.seal[1].t) < REVEAL_MS) return false;
     const held = [0, 1].filter((i) => !ref.rev[i]); // both moves were sealed long ago: who has not revealed its own
-    return held.length === 2 ? finish(ref, null, 'abort', 0, now) : held.length ? lose(ref, held[0], 'time', now) : false; // neither: nothing is rated
+    if (held.length === 2 && ref.here[0] !== ref.here[1]) return lose(ref, ref.here[0] ? 0 : 1, 'time', now); // neither, and one of them was there to reveal: he held his move back (the other could not: he had left)
+    return held.length === 2 ? finish(ref, null, 'abort', 0, now) : held.length ? lose(ref, held[0], 'time', now) : false; // neither, both there or both away: nothing is rated
   }
   return lose(ref, over[0] && over[1] ? (ref.bank[0] <= ref.bank[1] ? 0 : 1) : over[0] ? 0 : 1, 'time', now); // both: the one whose time ended first
 }

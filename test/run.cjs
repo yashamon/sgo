@@ -31,6 +31,7 @@ const freePort = () => new Promise((res) => { const s = net.createServer(); s.li
     }
   }
   await browser.close(); server.kill();
+  if (!ran) { console.log('no test matched'); process.exit(1); } // (a name that selects nothing is a mistake, not a pass)
   console.log(failed ? failed + ' of ' + ran + ' failed' : 'all ' + ran + ' passed');
   process.exit(failed ? 1 : 0);
 })();

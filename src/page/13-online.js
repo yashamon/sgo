@@ -310,7 +310,8 @@
     else if ((ahead || offer) && g.rv && g.rv.k === k0) return netFail(ahead ? 'The opponent restarted the turn after seeing your move. The game stops here.' : 'The opponent asked for a count after seeing your move. The game stops here.');
     if (ahead) { // the other player resumed play
       g.ep = op.ep;
-      if (game.scoring) resumePlay(true); else netScoreResume(true);
+      if (game.scoring) resumePlay(true);
+      else { resetTurn(); if (game.clk && game.clk.held === null) game.clk.mine = null; netScoreResume(true); render(); } // (a page reloaded during the count: its sealed move goes with the turn, and its clock runs again)
       return;
     }
     var sc = game.scoring;

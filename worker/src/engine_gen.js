@@ -132,7 +132,7 @@ var SGOW = (function () {
             X.sgo_search_apply(h, k);
           }
           if (progress) progress(X.sgo_search_done(h) / sims);
-          if (enough && X.sgo_search_done(h) > 0 && enough()) break;
+          if (enough && X.sgo_search_done(h) > 1 && enough()) break; // (after the first round only the root is evaluated: no move has a visit yet)
         }
         var L = X.sgo_search_result(h), fl = f32(P[7], 2 * NA), d = f64(P[8], 1 + 2 * L), it = i32(P[3], 3 * L);
         return { polB: new Float32Array(fl.subarray(0, NA)), polW: new Float32Array(fl.subarray(NA, 2 * NA)), value: d[0],

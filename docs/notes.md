@@ -469,7 +469,8 @@ away 0.09. The theory, the Nash bots and the references: [nash.md](nash.md).
 - 0: regret matching at every node of the search (Lisý, Kovařík, Lanctot, Bošanský 2013); its mix is the result.
 - 1: the same at the root only.
 - 2: the search as before; at its end, the matrix game of the root's pairs of moves is solved (regret matching+, 1000
-  rounds). The candidates: each player's 6 most visited moves, those with at least a quarter of the top's visits.
+  rounds). The candidates: each player's most visited moves (at most the `rm` setting: 8 in the Nash lines), those with
+  at least a quarter of the top's visits.
   A pair's mean value is drawn towards a guess by 4 visits: the root's mean plus what each of its two moves adds.
 
 g60 with mixed play against g60 as it played (the most visited move), 100 simulations each, colors alternating:

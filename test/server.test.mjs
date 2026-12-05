@@ -292,6 +292,8 @@ await test('referee: a sealed turn is not taken back: no count for a player whos
   pl.reveal(0); await step(ref, 0, pl.P[0], 7100, E.make(5)); pl.reveal(1); await step(ref, 1, pl.P[1], 7000 + REVEAL_MS - 1, E.make(5)); ok(ref.k === 2 && !ref.result, 'a reveal within the time plays the turn');
   [ref, pl] = await sealed();
   ok(tick(ref, 7000 + REVEAL_MS) && ref.result.w === null, 'neither revealed: nothing is rated');
+  [ref, pl] = await sealed(); present(ref, 1, false, 7050);
+  ok(tick(ref, 7000 + REVEAL_MS) && ref.result.why === 'time' && ref.result.w === 1, 'neither revealed and one had left: the one who was there held its move back, and loses: ' + JSON.stringify(ref.result));
   ref = fresh(); pl = players(ref); await pl.turn(12, 7, 5000); pl.seal(0, 6); await step(ref, 0, pl.P[0], 6000, E.make(5));
   pl.P[1].sc = { k: 1, v: 0, d: '', ok: false }; await step(ref, 1, pl.P[1], 6500, E.make(5)); ok(ref.count && !ref.seal[0], 'a player who has not sealed may ask for a count: the other seal is void');
 });

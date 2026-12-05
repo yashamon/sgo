@@ -17,6 +17,7 @@
     if (!coach.loaded || coach.name !== name || (coach.ready && coach.gpu !== GPU.ok)) { // (a new net, or the GPU found or lost since it loaded)
       var w = coachWorker(); coach.name = name; coach.ready = false;
       var pr = coach.loaded = Promise.all([netBytes(name), Promise.race([gpuProbe(), new Promise(function (r) { setTimeout(function () { r(false); }, 6000); })])]).then(function (r) {
+        if (coach.loaded !== pr) return; // (a newer net was asked for meanwhile: this one is not loaded over it)
         coach.gpu = GPU.ok; coach.ready = true;
         w.postMessage({ type: 'init', wasm: wasmBytes() }); w.postMessage({ type: 'load', name: name, side: side, bytes: r[0], gpu: coach.gpu }); });
       pr.then(null, function () { if (coach.loaded === pr) coach.loaded = null; });
@@ -35,14 +36,14 @@
     var id = ++coach.seq, move = st.sel; st.askLeft--;
     st.coach = { id: id, state: 'busy', move: move, t: g.view.next, gid: g.id }; renderCoach(); renderMsg();
     coachReady().then(function () {
-      coach.w.postMessage({ type: 'advise', id: id, place: placeOf(g.rule, g.cm), color: g.userColor, history: g.history, resumes: g.resumes || [], move: move, sims: coachSims(800, 200), seed: seed32() });
+      coach.w.postMessage({ type: 'advise', id: id, place: placeOf(g.rule, g.cm) | (g.px || 0), color: g.userColor, history: g.history, resumes: g.resumes || [], move: move, sims: coachSims(800, 200), seed: seed32() });
     }, function () { coachFail('The coach could not load its net.'); });
   }
   function startReview() {
     var g = st.game; if (!reviewOK(g) || (st.review && st.review.state === 'busy')) return;
     var id = ++coach.seq; st.review = { id: id, state: 'busy', frac: 0, gid: g.id }; renderCoach(); renderLog();
     coachReady().then(function () {
-      coach.w.postMessage({ type: 'review', id: id, place: placeOf(g.rule, g.cm), color: g.userColor, history: g.history, resumes: g.resumes || [], sims: coachSims(200, 64), seed: seed32() });
+      coach.w.postMessage({ type: 'review', id: id, place: placeOf(g.rule, g.cm) | (g.px || 0), color: g.userColor, history: g.history, resumes: g.resumes || [], sims: coachSims(200, 64), seed: seed32() });
     }, function () { coachFail('The coach could not load its net.'); });
   }
   function coachFail(msg) { if (st.coach && st.coach.state === 'busy') { st.coach.state = 'error'; st.coach.err = msg; } if (st.review && st.review.state === 'busy') { st.review.state = 'error'; st.review.err = msg; } renderCoach(); }
@@ -67,22 +68,24 @@
   // coach's visit spread for both sides at the position on view; in a training game (self play, 08-games.js) it runs
   // in live play too, as the AI assist: there it shows the side whose move is being chosen; in a simultaneous game good play is a mix of moves, so it shows the spread,
   // not one best move ----------
-  var ana = { on: false, side: 0, pend: null, err: null };
-  function analysisOK(g) { return !!g && !g.online && !g.puzzle && !g.demo && (g.size === 9 || !!NETS[g.size]) && g.rule === 'D' && (g.ended || !g.live || !!g.self) && (g.records.length > 0 || !!g.self); }
+  var ana = { on: false, side: 0, pend: null, err: null, bad: null };
+  function overLive() { var r = st.real; return !!(r && r.kind === 'online' && r.ctx.game && !r.ctx.game.ended); } // a sandbox over an online game in progress: no coach, no bots there
+  function analysisOK(g) { return !!g && !g.online && !overLive() && !g.puzzle && !g.demo && (g.size === 9 || !!NETS[g.size]) && g.rule === 'D' && (g.ended || !g.live || !!g.self) && (g.records.length > 0 || !!g.self); }
   function anaK() { return st.rv === null ? st.game.records.length : st.rv; }
   function analyse() {
     var g = st.game; if (!ana.on || !analysisOK(g) || ana.pend) return;
     var k = anaK(); g.ana = g.ana || {};
-    if (g.ana[k] || overAt(k)) return;
+    if (g.ana[k] || overAt(k) || (ana.bad && ana.bad.g === g && ana.bad.k === k)) return; // (a position whose analysis failed is not asked again and again)
     var id = ++coach.seq; ana.pend = { id: id, g: g, k: k, line: JSON.stringify([g.history.slice(0, k), g.resumes || []]) }; ana.err = null;
-    coachReady(g.size).then(function () { // (off 9×9 a search costs several times more: fewer simulations)
-      coach.w.postMessage({ type: 'analyse', id: id, place: placeOf(g.rule, g.cm), history: g.history, resumes: g.resumes || [], upto: k, sims: g.size === 9 ? coachSims(1600, 400) : coachSims(800, 100), seed: seed32() });
-    }, function () { ana.pend = null; ana.err = 'The analysis could not load its net.'; renderAna(); });
+    var ready; try { ready = coachReady(g.size); } catch (e) { ana.bad = { g: g, k: k }; ana.pend = null; ana.err = 'The analysis could not start in this browser.'; return; }
+    ready.then(function () { // (off 9×9 a search costs several times more: fewer simulations)
+      coach.w.postMessage({ type: 'analyse', id: id, place: placeOf(g.rule, g.cm) | (g.px || 0), history: g.history, resumes: g.resumes || [], upto: k, sims: g.size === 9 ? coachSims(1600, 400) : coachSims(800, 100), seed: seed32() });
+    }, function () { ana.bad = { g: g, k: k }; ana.pend = null; ana.err = 'The analysis could not load its net.'; renderAna(); });
   }
   function onAna(m) {
     var p = ana.pend; ana.pend = null;
     var same = p.g.history.length >= p.k && JSON.stringify([p.g.history.slice(0, p.k), p.g.resumes || []]) === p.line; // (a sandbox's Undo may have changed the line since it was asked)
-    if (!same) {} else if (m.type === 'analyse') { p.g.ana = p.g.ana || {}; p.g.ana[p.k] = m.result; } else ana.err = m.message || 'The analysis failed.';
+    if (!same) {} else if (m.type === 'analyse') { p.g.ana = p.g.ana || {}; p.g.ana[p.k] = m.result; } else { ana.err = m.message || 'The analysis failed.'; ana.bad = { g: p.g, k: p.k }; }
     renderAna(); drawCurrent(); analyse();
   }
   // the evaluation bar beside the board (as on Lichess): Black's winning chance at the position on view; the result at the

@@ -95,7 +95,7 @@ impl Engine {
             }
             self.pool.push(h);
         }
-        for q in 0..self.nn { own[q] = (own[q] as f64 / count as f64) as f32; }
+        for q in 0..self.nn { own[q] = (own[q] as f64 / count.max(1) as f64) as f32; }
         own
     }
 }
@@ -115,7 +115,7 @@ impl Mc {
     pub fn begin(e: &mut Engine, g: &Game, c: i8, budget: i32, place: i32, rng: &mut Rng) -> Mc {
         let mut mv = e.policy_moves(&g.k, c);
         let k = mv.len();
-        let mut mc = Mc { g: g.clone(), c, budget, place, mv: Vec::new(), menu: 0, m: 0, r: 0, tot: 0.0, best: -1e9, best_mv: -1, done: 0, total: 0, finished: true, result: -1 };
+        let mut mc = Mc { g: g.clone(), c, budget: budget.max(0), place, mv: Vec::new(), menu: 0, m: 0, r: 0, tot: 0.0, best: -1e9, best_mv: -1, done: 0, total: 0, finished: true, result: -1 };
         if k == 0 { return mc; }
         for i in 0..k { let j = i + rng.below((k - i) as u32) as usize; mv.swap(i, j); }
         let menu = if k < 5 { k } else { 5 };

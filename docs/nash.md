@@ -77,12 +77,17 @@ So a Nash bot may play different moves in the same position. That is by design.
 
 ## What is measured, and what is not
 
-- **Training.** Each net plays the net eight generations older. In the line's first 24 generations: g12 v g4 59 of 64
-  games (+429 Elo), g16 v g8 61 of 64 (+523), g20 v g12 57.5 of 64 (+379).
+- **The ladder.** The Nash nets and the nets of the old 11×11 line played in one ladder (each pair of neighbours 96
+  games, of second neighbours 32; the Nash nets mixed, the old ones their most visited move; Elo above the Monte Carlo
+  agent mc26). Nash: g12 1900, g16 2117, g20 2216, g24 2327, g28 2412, g32 2438, g36 2476, g40 2549. The old line at
+  the same generations: 2180, 2294, 2375, 2424, 2514, 2480, 2557, 2686. So at equal generations the Nash nets are the
+  weaker ones so far, and they gain faster: 650 Elo from g12 to g40 against 506. g40 Nash scored 7.5 of 32 against the
+  old line's g60. (In the training loop's own matches g12 v g4 and g16 v g8 are no measure: there g4 and g8, trained
+  with the decoupled PUCT, were made to play mixed.)
 - **Regret matching on a net trained the old way.** With g60, at 100 simulations, regret matching at every node won 2
   of 24 games against g60 playing its most visited move. At 100 simulations a pair of moves gets few visits: its value
-  is noise, and the search goes less deep. A net trained this way is the real test.
-- **Not measured yet.** Whether the Nash nets beat the nets trained the old way, and how exploitable they are.
+  is noise, and the search goes less deep.
+- **Not measured yet.** How exploitable the Nash nets are.
 - **A mix is an estimate.** At 100 simulations the mix estimates the equilibrium of the node's game. It is not the
   equilibrium.
 

@@ -11,7 +11,7 @@
     var n = P.rows.length, k = new Array(n * n).fill(0), at = {}, NB = SGO.make(n).NBR;
     P.rows.forEach(function (r, y) { for (var x = 0; x < n; x++) k[(n - 1 - y) * n + x] = Math.max(0, '.BWq'.indexOf(r[x])); });
     (P.mark || []).forEach(function (c) { SGOL.chain(k, NB, puzPt(n, c)).forEach(function (p) { at[p] = 1; }); });
-    startGame('D', st.prefs.opp, S.B, [], null, n, { init: { k: k, s: new Array(n * n).fill(0) },
+    startGame('D', st.prefs.opp, S.B, [], null, n, { init: { k: k, s: new Array(n * n).fill(0) }, px: SGOPS.PLACE & ~placeOf('D'),
       puzzle: { P: P, i: i, used: 0, state: 'play', marks: [], wrong: 0, targets: Object.keys(at).map(Number) } });
   }
   function puzzleCommit(m) {

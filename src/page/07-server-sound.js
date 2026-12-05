@@ -97,7 +97,7 @@
     if (g.ended && g.live && rec.reason === 'pass') { if (g.self) sandboxPassOn(g); else { g.ended = false; enterScoring('pass'); } } // both passed: the count, not the end (in a sandbox, play goes on)
     else if (!g.ended && g.live && !g.self && !g.watch && g.cm >= 3 && pseudoPass(g.records.length)) toast((rec.m0 < 0 && rec.m1 < 0 ? 'Both passed' : 'This turn changed nothing') + '. If the next turn is a pseudo pass too (it changes nothing, or both pass), the count opens.'); // (6.3)
     st.committed = null; st.aiReady = false; st.aiFrac = 0; st.sel = -1; st.askLeft = ASK_MAX; st.coach = null;
-    if (g.live && !g.bots) attention(g.ended ? 'Game over' : 'Your turn'); // (not while the bots of a sandbox play)
+    if (g.live && !g.bots && !g.demo) attention(g.ended ? 'Game over' : 'Your turn'); // (not while the bots of a sandbox play)
     save(); persist(g);
     if (st.rv === null) { turnSound(rec); animate(rec); } else render(); // in the replay view the board stays where it is
   }
