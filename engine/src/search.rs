@@ -99,6 +99,9 @@ struct Node {
     legal: Vec<u16>, p0: Vec<f32>, p1: Vec<f32>, w0: Vec<f64>, w1: Vec<f64>, n0: Vec<i32>, n1: Vec<i32>, ntot: i32, child: ChildMap,
     /// Mixed play (`Search::rm_k` > 0): the node's regret matching.
     rm: Option<Box<RmNode>>,
+    /// The solved backups (Search::solve_min): the simulations through the node, the sum of the values it reported to
+    /// its parent (Black's), its table's last value and the visits it was solved at.
+    qn: i32, qs: f64, vs: f64, vs_at: i32,
 }
 
 /// What a search found: the visit shares of both players over the points and the pass, the root's mean value for
@@ -170,6 +173,10 @@ pub struct Search {
     pub rm_mode: u8,
     /// Mode 2: the root's table also takes the replies it lacks (crate::rm::root_mix, by_reply).
     pub rm_cand: bool,
+    /// The solved backups: a node below the root with at least this many visits reports to its parent the value of its
+    /// solved table (crate::rm::node_value) in place of its mean: the value it passes up makes the sum it has reported
+    /// so far its visits times the table's value. 0: off (the mean, as the PUCT has it).
+    pub solve_min: i32,
     /// Mode 3: the first pass's share of the simulations, in thousandths, and the number of rounds (DO_FIRST, DO_ROUNDS).
     pub do_first: i32,
     pub do_rounds: i32,
@@ -193,7 +200,7 @@ pub struct Search {
 
 impl Search {
     pub fn new(e: &mut Engine, g: &Game, place: i32, sims: i32, batch: usize) -> Search {
-        let mut s = Search { place, cpuct: 1.5, fpu: 0.2, nodes: Vec::new(), sims, batch, done: 0, force_c: -1, force_a: -1, rm_k: 0, rm_gamma: 0.2, rm_mode: 0, rm_cand: false, do_first: DO_FIRST, do_rounds: DO_ROUNDS, do_cross: 0, do_fill: 2, joint: HashMap::default(), dor: None,
+        let mut s = Search { place, cpuct: 1.5, fpu: 0.2, nodes: Vec::new(), sims, batch, done: 0, force_c: -1, force_a: -1, rm_k: 0, rm_gamma: 0.2, rm_mode: 0, rm_cand: false, solve_min: 0, do_first: DO_FIRST, do_rounds: DO_ROUNDS, do_cross: 0, do_fill: 2, joint: HashMap::default(), dor: None,
             leaves: Vec::new(), syms: Vec::new(), sym: sym_table(e.n), tmp: vec![0.0; e.nn] };
         s.new_node(e, g.clone());
         s
@@ -203,7 +210,7 @@ impl Search {
         let mut value = 0.0;
         if terminal { let m = e.margin(&g.k); value = if m > 0 { 1.0 } else if m < 0 { -1.0 } else { 0.0 }; }
         self.nodes.push(Node { g, terminal, expanded: false, pending: false, value, legal: Vec::new(), p0: Vec::new(), p1: Vec::new(),
-            w0: Vec::new(), w1: Vec::new(), n0: Vec::new(), n1: Vec::new(), ntot: 0, child: ChildMap::default(), rm: None });
+            w0: Vec::new(), w1: Vec::new(), n0: Vec::new(), n1: Vec::new(), ntot: 0, child: ChildMap::default(), rm: None, qn: 0, qs: 0.0, vs: 0.0, vs_at: 0 });
         self.nodes.len() - 1
     }
     /// The trainer's selection for player c at node ni: the index of a legal move.
@@ -226,17 +233,31 @@ impl Search {
         bi
     }
     // the path's statistics: a visit with a virtual loss on the way down; the value replaces the loss on the way up
-    fn backup(&mut self, path: &[u32], v: f64) {
-        if self.rm_k > 0 && self.rm_mode >= 2 && path.len() >= 3 { // (every path starts at the root)
-            let l = self.nodes[0].legal.len() as u32; let e = self.joint.entry(path[1] * l + path[2]).or_insert((0, 0.0)); e.0 += 1; e.1 += v;
-            if let Some(d) = self.dor.as_mut() { if d.who == 0 || d.who == 1 { let c = d.who as usize; let x = if c == 0 { v } else { -v }; let i = path[1 + c] as usize; d.ow[i] += 1.0 + x; d.ow2[i] += x * x; } }
-        }
-        for u in (0..path.len()).step_by(3) {
-            let nd = &mut self.nodes[path[u] as usize]; nd.w0[path[u + 1] as usize] += 1.0 + v; nd.w1[path[u + 2] as usize] += 1.0 - v;
-            if let Some(rm) = nd.rm.as_mut() {
-                if let (Some(i), Some(j)) = (rm.index_of(0, path[u + 1] as usize), rm.index_of(1, path[u + 2] as usize)) { rm.update(i, j, v); }
+    // (bottom up: with the solved backups a node passes up the value its table gives; `leaf`: the path's last node)
+    fn backup(&mut self, path: &[u32], leaf: usize, v: f64) {
+        let mut up = v;
+        if self.solve_min > 0 { let nd = &mut self.nodes[leaf]; nd.qn += 1; nd.qs += up; }
+        for u in (0..path.len()).step_by(3).rev() {
+            let (ni, a, b) = (path[u] as usize, path[u + 1] as usize, path[u + 2] as usize);
+            if u == 0 && self.rm_k > 0 && self.rm_mode >= 2 { // (every path starts at the root)
+                let l = self.nodes[0].legal.len(); let e = self.joint.entry((a * l + b) as u32).or_insert((0, 0.0)); e.0 += 1; e.1 += up;
+                if let Some(d) = self.dor.as_mut() { if d.who == 0 || d.who == 1 { let c = d.who as usize; let x = if c == 0 { up } else { -up }; let i = path[1 + c] as usize; d.ow[i] += 1.0 + x; d.ow2[i] += x * x; } }
             }
+            let nd = &mut self.nodes[ni]; nd.w0[a] += 1.0 + up; nd.w1[b] += 1.0 - up;
+            if let Some(rm) = nd.rm.as_mut() { if let (Some(i), Some(j)) = (rm.index_of(0, a), rm.index_of(1, b)) { rm.update(i, j, up); } }
+            if self.solve_min > 0 && u > 0 { up = self.reported(ni, up); let nd = &mut self.nodes[ni]; nd.qn += 1; nd.qs += up; }
         }
+    }
+    /// The solved backups: what node ni passes up for a simulation whose value reached it as `up`.
+    fn reported(&mut self, ni: usize, up: f64) -> f64 {
+        if self.nodes[ni].ntot < self.solve_min { return up; }
+        if crate::rm::solve_due(self.nodes[ni].ntot, self.nodes[ni].vs_at) {
+            let nd = &self.nodes[ni]; let l = nd.legal.len(); let k = if self.rm_k > 0 { self.rm_k } else { 8 };
+            let mw: Vec<f64> = nd.w1.iter().map(|w| -w).collect(); // (Black's values; w1 holds White's)
+            let v = crate::rm::node_value(k, [&nd.n0, &nd.n1], [&nd.w0, &mw], |i, j| nd.child.get(&((i * l + j) as u32)).map_or((0, 0.0), |&c| { let ch = &self.nodes[c as usize]; (ch.qn as u32, ch.qs) }));
+            let nd = &mut self.nodes[ni]; nd.vs = v; nd.vs_at = nd.ntot;
+        }
+        let nd = &self.nodes[ni]; (nd.qn + 1) as f64 * nd.vs - nd.qs
     }
     fn undo(&mut self, path: &[u32]) {
         if path.len() >= 3 { if let Some(d) = self.dor.as_mut() {
@@ -352,7 +373,7 @@ impl Search {
             let mut path: Vec<u32> = Vec::new();
             let mut ni = 0usize;
             loop {
-                if self.nodes[ni].terminal { let v = self.nodes[ni].value; self.backup(&path, v); self.done += 1; break; }
+                if self.nodes[ni].terminal { let v = self.nodes[ni].value; self.backup(&path, ni, v); self.done += 1; break; }
                 if !self.nodes[ni].expanded {
                     if self.nodes[ni].pending { self.undo(&path); } else { self.nodes[ni].pending = true; self.leaves.push((ni, path)); }
                     break;
@@ -406,7 +427,7 @@ impl Search {
         for (j, (ni, path)) in leaves.iter().enumerate() {
             let (v, sy) = (values[j] as f64, self.syms[j]);
             self.expand(e, *ni, &logits[j * 2 * na..(j + 1) * 2 * na], v, sy);
-            self.backup(path, v);
+            self.backup(path, *ni, v);
             self.done += 1;
         }
     }

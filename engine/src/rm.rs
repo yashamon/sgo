@@ -181,6 +181,19 @@ pub fn root_mix(k: usize, n: [&[i32]; 2], m: [&[f64]; 2], joint: impl Fn(usize, 
     }
 }
 
+/// A node's value for Black by its solved table (the search's solved backups, Search::solve_min): the matrix game of
+/// the pairs of each player's k most visited moves (top_moves), a pair's mean from its child (`joint`: the simulations
+/// through the pair and the sum of the values the child reported), drawn towards its guess as in root_mix. Inside the
+/// tree a node's mean over its visits is not the value of a position that needs a mix: there the players' visits chase
+/// each other, and the mean follows the chase.
+pub fn node_value(k: usize, n: [&[i32]; 2], m: [&[f64]; 2], joint: impl Fn(usize, usize) -> (u32, f64)) -> f64 {
+    let (cb, cw) = (top_moves(n[0], k), top_moves(n[1], k));
+    if cb.is_empty() || cw.is_empty() { return root_mean(n, m); }
+    pair_game(&cb, &cw, n, m, joint).2
+}
+/// The solved backups: a node's table is solved again when its visits have grown by a quarter since the last time.
+pub fn solve_due(ntot: i32, last: i32) -> bool { last == 0 || 4 * ntot as i64 >= 5 * last as i64 }
+
 /// Root solve's candidates by reply (root_mix): a move needs this many visits.
 pub const CAND_MIN: i32 = 4;
 

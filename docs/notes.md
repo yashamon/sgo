@@ -493,6 +493,15 @@ away 0.09. The theory, the Nash bots and the references: [nash.md](nash.md).
   g60's games it changed the table in 40% of the searches and what the mix gives away not at all (-0.003 ± 0.012, plain
   g30 and sgoz9s g30 alike). A first rule, a move's own mean against the top one's, fixed the case at 400 simulations
   and none at 100: a move's mean is taken against the other player's visits, not his mix. Off by default.
+- The solved backups (`Search::solve_min`, `sgo_search_solve`; the trainer's `solve_min`, a rung's `@b16`), with any
+  mode: inside the tree a node's mean over its visits is not the value of a position that needs a mix (the players'
+  visits chase each other there, and the mean follows the chase). A node below the root with at least `solve_min`
+  visits reports to its parent the value of its own solved table (each player's `rm` most visited moves, 8 without
+  it; a pair's mean from its child, drawn towards its guess as at the root), solved again when its visits have grown
+  by a quarter: the value it passes up makes the sum it has reported its visits times that value. At 400 simulations
+  it costs no time. On 21 positions of g60's games the root's mix gave away no less (plain g30 with mode 2: +0.009 ±
+  0.016 with 16 visits, +0.032 ± 0.011 with 64; sgoz9s g30: +0.041 ± 0.024 and +0.004 ± 0.010), but that referee
+  values each pair by g60's plain search, the means. Off by default.
 - 3: the double oracle at the root (McMahan, Gordon, Blum 2003): mode 2, then short rounds that look for a move the
   search visited too little. Seven eighths of the simulations as mode 2, whose matrix game gives each player's
   candidates and mix. Then a round a player (`Search::do_first`, `do_rounds`): at the root the other's move is drawn

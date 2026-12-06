@@ -260,6 +260,11 @@ pub extern "C" fn sgo_search_rm(h: i32, k: i32, gamma_milli: i32, mode: i32) {
 /// Mode 3: the first pass's share of the simulations in thousandths, the number of rounds, the other player's
 /// candidates (0 not, 1 tried first in a round, 2 the static table) and the static table's visits a pair
 /// (Search::do_first, do_rounds, do_cross, do_fill).
+/// The solved backups (Search::solve_min): a node with at least `min` visits reports its solved table's value; 0 off.
+#[no_mangle]
+pub extern "C" fn sgo_search_solve(h: i32, min: i32) {
+    CTX.with(|c| { if let Some(Some(s)) = c.borrow_mut().searches.get_mut(h as usize) { s.1.solve_min = min.max(0); } })
+}
 /// Mode 2: the root's table also takes the replies it lacks (Search::rm_cand), 0 or 1.
 #[no_mangle]
 pub extern "C" fn sgo_search_cand(h: i32, by_value: i32) {

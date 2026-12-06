@@ -48,6 +48,9 @@ struct Cfg {
     do_cross: u8, do_fill: i32,
     /// Mode 2: the root's table also takes the replies it lacks (sgo_engine::rm::root_mix, by_reply; sz_set_cand).
     cand: bool,
+    /// The solved backups (sgo_engine's Search::solve_min; sz_set_solve): a node below the root with at least this many
+    /// visits reports to its parent its solved table's value in place of its mean. 0: off.
+    solve_min: i32,
 }
 impl Cfg {
     // (FROZEN: the checkmate count's frozen zones, with checkmate and the decoherence, as the game's rules)
@@ -120,6 +123,9 @@ struct Node {
     g: SGame, terminal: bool, expanded: bool, value: f32,
     legal: Vec<i16>, p: [Vec<f32>; 2], w: [Vec<f32>; 2], nc: [Vec<i32>; 2], ntot: i32, child: HashMap<i32, usize>,
     rm: Option<Box<RmNode>>, // mixed play (Cfg::rm_k)
+    /// The solved backups: the simulations through the node, the sum of the values it reported to its parent (Black's),
+    /// its table's last value and the visits it was solved at.
+    qn: i32, qs: f64, vs: f64, vs_at: i32,
 }
 /// Mixed play, mode 3: the double oracle at the root (the app's search.rs, mode 3). The first pass (Cfg::do_first of
 /// the simulations) is the decoupled PUCT; its most visited moves are each player's candidates, and their matrix game
@@ -153,17 +159,21 @@ struct Tree { nodes: Vec<Node>, root: usize, sims: i32, target: i32, noise: bool
     /// candidates (0 not, 1 first in a round, 2 the static table) and the static table's visits a pair.
     dor: Option<Box<DoRoot>>, dop: [i32; 4],
     /// Mode 2: the root's table also takes the replies it lacks (Cfg::cand, or the player's own: Player::cand).
-    cand: bool }
+    cand: bool,
+    /// The solved backups' threshold in this search (Cfg::solve_min, or the player's own: Player::solve; 0 off), and the
+    /// node the path of the simulation under way ends at; a table's moves a player (Cfg::rm_k, 8 without it).
+    solve: i32, leaf: usize, solve_k: usize }
 
 impl Tree {
     /// rm: mixed play in this search, in that mode (None: not mixed).
-    fn reset(&mut self, c: &Cfg, f: &mut Fast, g: &SGame, target: i32, noise: bool, rm: Option<u8>, dop: [i32; 4], cand: i32) {
+    fn reset(&mut self, c: &Cfg, f: &mut Fast, g: &SGame, target: i32, noise: bool, rm: Option<u8>, dop: [i32; 4], cand: i32, solve: i32) {
         self.nodes.clear(); self.nodes.reserve(target as usize + 2);
         self.root = self.new_node(c, f, g.clone()); self.sims = 0; self.target = target; self.noise = noise; self.path.clear(); self.pending = -1;
         self.rm = rm.is_some() && c.rm_k > 0; self.mode = rm.unwrap_or(0);
         self.joint = if self.rm && (self.mode == 2 || self.mode == 3) { Some(HashMap::new()) } else { None };
         self.dor = None; self.dop = [if dop[0] > 0 { dop[0] } else { c.do_first }, if dop[1] > 0 { dop[1] } else { c.do_rounds }, match dop[2] { 1 => 1, 2 => 0, 3 => 2, _ => c.do_cross as i32 }, if dop[3] > 0 { dop[3] } else { c.do_fill }];
         self.cand = match cand { 1 => false, 2 => true, _ => c.cand };
+        self.solve = match solve { 0 => c.solve_min, 1 => 0, x => x.max(0) }; self.solve_k = if c.rm_k > 0 { c.rm_k } else { 8 };
     }
     fn new_node(&mut self, c: &Cfg, f: &mut Fast, g: SGame) -> usize {
         let mut terminal = g.ended || g.next > c.cap; let mut value = 0.0f32;
@@ -171,7 +181,7 @@ impl Tree {
         else if c.mate && c.mate_tree && (g.next - 1) % c.mate_every == 0 {
             if let Some((by, _)) = f.mate_check(c.cap, &g) { terminal = true; value = if by == B { 1.0 } else { -1.0 }; }
         }
-        self.nodes.push(Node { g, terminal, expanded: false, value, legal: Vec::new(), p: [Vec::new(), Vec::new()], w: [Vec::new(), Vec::new()], nc: [Vec::new(), Vec::new()], ntot: 0, child: HashMap::new(), rm: None });
+        self.nodes.push(Node { g, terminal, expanded: false, value, legal: Vec::new(), p: [Vec::new(), Vec::new()], w: [Vec::new(), Vec::new()], nc: [Vec::new(), Vec::new()], ntot: 0, child: HashMap::new(), rm: None, qn: 0, qs: 0.0, vs: 0.0, vs_at: 0 });
         self.nodes.len() - 1
     }
     fn select(&self, nd: &Node, c: usize, pr: &Params, at_root: bool) -> usize {
@@ -192,8 +202,8 @@ impl Tree {
         self.path.clear(); let mut ni = self.root;
         if self.rm && self.mode == 3 && self.nodes[ni].expanded { self.do_step(c.rm_k); }
         loop {
-            if self.nodes[ni].terminal { let v = self.nodes[ni].value; self.backup(v); return false; }
-            if !self.nodes[ni].expanded { self.pending = ni as i32; return true; }
+            if self.nodes[ni].terminal { let v = self.nodes[ni].value; self.leaf = ni; self.backup(v); return false; }
+            if !self.nodes[ni].expanded { self.pending = ni as i32; self.leaf = ni; return true; }
             let dsel = if ni != self.root { None } else { match self.dor.as_ref().map(|d| d.who) { // mode 3: the static table's next pair, or a round of the double oracle
                 Some(2) => self.do_fill_next(),
                 Some(w) if w >= 0 => { let u = (rng.next_u64() >> 11) as f64 / (1u64 << 53) as f64; Some(self.do_select(pr, u)) }
@@ -216,16 +226,32 @@ impl Tree {
             }
         }
     }
+    // (bottom up: with the solved backups a node passes up the value its table gives)
     fn backup(&mut self, v: f32) {
-        if let (Some(j), Some(s)) = (self.joint.as_mut(), self.path.first()) { // (the path starts at the root)
-            let e = j.entry(s[1] * self.nodes[s[0]].legal.len() + s[2]).or_insert((0, 0.0)); e.0 += 1; e.1 += v as f64;
-            if let Some(d) = self.dor.as_mut() { if d.who == 0 || d.who == 1 { let c = d.who as usize; let x = if c == 0 { v as f64 } else { -v as f64 }; d.on[s[1 + c]] += 1; d.ow[s[1 + c]] += x; d.ow2[s[1 + c]] += x * x; } }
-        }
-        for s in &self.path {
-            let nd = &mut self.nodes[s[0]]; nd.nc[0][s[1]] += 1; nd.w[0][s[1]] += v; nd.nc[1][s[2]] += 1; nd.w[1][s[2]] -= v; nd.ntot += 1;
-            if let Some(rm) = nd.rm.as_mut() { if let (Some(i), Some(j)) = (rm.index_of(0, s[1]), rm.index_of(1, s[2])) { rm.update(i, j, v as f64); } }
+        let mut up = v as f64;
+        if self.solve > 0 { let nd = &mut self.nodes[self.leaf]; nd.qn += 1; nd.qs += up; }
+        for u in (0..self.path.len()).rev() {
+            let s = self.path[u];
+            if u == 0 { if let Some(j) = self.joint.as_mut() { // (the path starts at the root)
+                let e = j.entry(s[1] * self.nodes[s[0]].legal.len() + s[2]).or_insert((0, 0.0)); e.0 += 1; e.1 += up;
+                if let Some(d) = self.dor.as_mut() { if d.who == 0 || d.who == 1 { let c = d.who as usize; let x = if c == 0 { up } else { -up }; d.on[s[1 + c]] += 1; d.ow[s[1 + c]] += x; d.ow2[s[1 + c]] += x * x; } }
+            } }
+            let nd = &mut self.nodes[s[0]]; nd.nc[0][s[1]] += 1; nd.w[0][s[1]] += up as f32; nd.nc[1][s[2]] += 1; nd.w[1][s[2]] -= up as f32; nd.ntot += 1;
+            if let Some(rm) = nd.rm.as_mut() { if let (Some(i), Some(j)) = (rm.index_of(0, s[1]), rm.index_of(1, s[2])) { rm.update(i, j, up); } }
+            if self.solve > 0 && u > 0 { up = self.reported(s[0], up); let nd = &mut self.nodes[s[0]]; nd.qn += 1; nd.qs += up; }
         }
         self.sims += 1;
+    }
+    /// The solved backups: what node ni passes up for a simulation whose value reached it as `up` (the app's search.rs).
+    fn reported(&mut self, ni: usize, up: f64) -> f64 {
+        if self.nodes[ni].ntot < self.solve { return up; }
+        if sgo_engine::rm::solve_due(self.nodes[ni].ntot, self.nodes[ni].vs_at) {
+            let nd = &self.nodes[ni]; let l = nd.legal.len(); let k = self.solve_k;
+            let m: [Vec<f64>; 2] = [nd.w[0].iter().map(|&x| x as f64).collect(), nd.w[1].iter().map(|&x| -x as f64).collect()]; // (w[1] holds White's values)
+            let v = sgo_engine::rm::node_value(k, [&nd.nc[0], &nd.nc[1]], [&m[0], &m[1]], |i, j| nd.child.get(&((i * l + j) as i32)).map_or((0, 0.0), |&c| { let ch = &self.nodes[c]; (ch.qn as u32, ch.qs) }));
+            let nd = &mut self.nodes[ni]; nd.vs = v; nd.vs_at = nd.ntot;
+        }
+        let nd = &self.nodes[ni]; (nd.qn + 1) as f64 * nd.vs - nd.qs
     }
     /// The net's answer for the pending node: logits (Black's, White's, NA each) and Black's value.
     fn expand(&mut self, c: &Cfg, f: &mut Fast, lb: &[f32], lw: &[f32], v0: f32, pr: &Params, rng: &mut Mt64) {
@@ -472,7 +498,7 @@ impl GoTree {
 
 // ---------- players, games, the pool ----------
 #[derive(Clone, Copy, Default)]
-struct Player { kind: i32, net: i32, fs: i32, sims: i32, budget: i32, pr: Params, rm: i32, dop: [i32; 4], cand: i32 } // kind 0 net, 1 Monte Carlo; rm: mixed play (when Cfg::rm_k > 0): 0 not, 1 in Cfg::rm_mode, 10 + m in mode m
+struct Player { kind: i32, net: i32, fs: i32, sims: i32, budget: i32, pr: Params, rm: i32, dop: [i32; 4], cand: i32, solve: i32 } // solve: the solved backups (0 the rules', 1 off, more: the threshold) // kind 0 net, 1 Monte Carlo; rm: mixed play (when Cfg::rm_k > 0): 0 not, 1 in Cfg::rm_mode, 10 + m in mode m
 impl Player { fn rm_mode(&self, c: &Cfg) -> Option<u8> { match self.rm { 0 => None, x if x >= 10 => Some((x - 10).clamp(0, 4) as u8), _ => Some(c.rm_mode) } } }
 struct Sample { x: Vec<u8>, tf: f32, pb: Vec<f32>, pw: Vec<f32> }
 struct Slot {
@@ -541,8 +567,8 @@ impl Pool {
             else { let pp = player_of(self, s.game, Pool::mover_of(s)); let st = s.gs.clone(); s.gt.reset(c, &mut s.f, &st, pp.sims, false); }
             return;
         }
-        if self.mode == 0 { s.full = s.rng.next_u64() % 10000 < (self.p_full * 10000.0) as u64; let t = if s.full { self.sims_full } else { self.sims_fast }; let full = s.full; s.tree.reset(c, &mut s.f, &s.g, t, full, Some(c.rm_mode), [0, 0, 0, 0], 0); }
-        else { let pp = player_of(self, s.game, s.phase); s.tree.reset(c, &mut s.f, &s.g, pp.sims, false, pp.rm_mode(c), pp.dop, pp.cand); }
+        if self.mode == 0 { s.full = s.rng.next_u64() % 10000 < (self.p_full * 10000.0) as u64; let t = if s.full { self.sims_full } else { self.sims_fast }; let full = s.full; s.tree.reset(c, &mut s.f, &s.g, t, full, Some(c.rm_mode), [0, 0, 0, 0], 0, 0); }
+        else { let pp = player_of(self, s.game, s.phase); s.tree.reset(c, &mut s.f, &s.g, pp.sims, false, pp.rm_mode(c), pp.dop, pp.cand, pp.solve); }
     }
     fn finish_game_go(&self, s: &mut Slot) {
         let c = &self.c; let md = s.f.go_margin_b(c.go(), &s.gs.g.p.k); let z = if md > 0.0 { 1.0f32 } else if md < 0.0 { -1.0 } else { 0.0 }; let n = c.nn;
@@ -755,8 +781,8 @@ fn new_pool(mode: i32, games: i32, slots: i32, seed: u64) -> Pool {
 pub extern "C" fn sz_config(n: i32, place: i32, orphan: i32, eyedef: i32, cap: i32) {
     let n = n as usize; let mut g = CFG.lock().unwrap();
     // as the C++: the game, the app's rules and the opening samples stay; the komi and the ko go back to SGo's
-    let (game, clause, deco, pass2, mate, me, mt, os, rk, rg, rr, df, dr, dc, dl, cd) = match g.as_ref() { Some(c) => (c.game, c.clause, c.deco, c.pass2, c.mate, c.mate_every, c.mate_tree, c.open_sample, c.rm_k, c.rm_gamma, c.rm_mode, c.do_first, c.do_rounds, c.do_cross, c.do_fill, c.cand), None => (0, false, false, false, false, 1, false, 0, 0, 0.2, 0, DO_FIRST, DO_ROUNDS, 0, 2, false) };
-    *g = Some(Cfg { n, nn: n * n, na: n * n + 1, place, orphan: orphan != 0, eyedef: eyedef != 0, cap, game, komi: 0.0, ko: false, clause, deco, pass2, mate, mate_every: me, mate_tree: mt, open_sample: os, rm_k: rk, rm_gamma: rg, rm_mode: rr, do_first: df, do_rounds: dr, do_cross: dc, do_fill: dl, cand: cd });
+    let (game, clause, deco, pass2, mate, me, mt, os, rk, rg, rr, df, dr, dc, dl, cd, sm) = match g.as_ref() { Some(c) => (c.game, c.clause, c.deco, c.pass2, c.mate, c.mate_every, c.mate_tree, c.open_sample, c.rm_k, c.rm_gamma, c.rm_mode, c.do_first, c.do_rounds, c.do_cross, c.do_fill, c.cand, c.solve_min), None => (0, false, false, false, false, 1, false, 0, 0, 0.2, 0, DO_FIRST, DO_ROUNDS, 0, 2, false, 0) };
+    *g = Some(Cfg { n, nn: n * n, na: n * n + 1, place, orphan: orphan != 0, eyedef: eyedef != 0, cap, game, komi: 0.0, ko: false, clause, deco, pass2, mate, mate_every: me, mate_tree: mt, open_sample: os, rm_k: rk, rm_gamma: rg, rm_mode: rr, do_first: df, do_rounds: dr, do_cross: dc, do_fill: dl, cand: cd, solve_min: sm });
 }
 #[no_mangle]
 pub extern "C" fn sz_nplanes(fs: i32) -> i32 { nplanes(fs) as i32 }
@@ -782,7 +808,7 @@ pub unsafe extern "C" fn sz_swap_perm(perm: *mut i32) {
 pub extern "C" fn sz_selfplay(games: i32, slots: i32, seed: u64, sims_full: i32, sims_fast: i32, p_full: f32, cpuct: f32, fpu: f32, mix: f32) -> *mut Pool {
     let mut p = new_pool(0, games, slots, seed);
     p.sims_full = sims_full; p.sims_fast = sims_fast; p.p_full = p_full;
-    p.slf = Player { kind: 0, net: 0, fs: if p.c.game == 1 { 2 } else { 1 }, sims: 100, budget: 0, pr: Params { cpuct, fpu, mix }, rm: 1, dop: [0, 0, 0, 0], cand: 0 };
+    p.slf = Player { kind: 0, net: 0, fs: if p.c.game == 1 { 2 } else { 1 }, sims: 100, budget: 0, pr: Params { cpuct, fpu, mix }, rm: 1, dop: [0, 0, 0, 0], cand: 0, solve: 0 };
     if p.c.game == 1 { p.temp_half = 18.0; } // Go: the half-life in plies (9 moves a side, as in SGo)
     Box::into_raw(Box::new(p))
 }
@@ -792,8 +818,8 @@ pub extern "C" fn sz_selfplay(games: i32, slots: i32, seed: u64, sims_full: i32,
 pub extern "C" fn sz_arena(games: i32, slots: i32, seed: u64, ka: i32, net_a: i32, fs_a: i32, sims_a: i32, mix_a: f32, budget_a: i32,
                            kb: i32, net_b: i32, fs_b: i32, sims_b: i32, mix_b: f32, budget_b: i32, cpuct: f32, fpu: f32) -> *mut Pool {
     let mut p = new_pool(1, games, slots, seed);
-    p.pl[0] = Player { kind: ka, net: net_a, fs: fs_a, sims: sims_a, budget: budget_a, pr: Params { cpuct, fpu, mix: mix_a }, rm: 1, dop: [0, 0, 0, 0], cand: 0 };
-    p.pl[1] = Player { kind: kb, net: net_b, fs: fs_b, sims: sims_b, budget: budget_b, pr: Params { cpuct, fpu, mix: mix_b }, rm: 1, dop: [0, 0, 0, 0], cand: 0 };
+    p.pl[0] = Player { kind: ka, net: net_a, fs: fs_a, sims: sims_a, budget: budget_a, pr: Params { cpuct, fpu, mix: mix_a }, rm: 1, dop: [0, 0, 0, 0], cand: 0, solve: 0 };
+    p.pl[1] = Player { kind: kb, net: net_b, fs: fs_b, sims: sims_b, budget: budget_b, pr: Params { cpuct, fpu, mix: mix_b }, rm: 1, dop: [0, 0, 0, 0], cand: 0, solve: 0 };
     Box::into_raw(Box::new(p))
 }
 /// A match where one net plays mixed and the other not, or the two in different modes (a ladder of several lines): each
@@ -813,6 +839,9 @@ pub unsafe extern "C" fn sz_arena_do(p: *mut Pool, a: *const i32, b: *const i32)
 /// A match: each player's root table in mode 2, 1 by visits only, 2 also the replies it lacks (0: the rules', sz_set_cand).
 #[no_mangle]
 pub unsafe extern "C" fn sz_arena_cand(p: *mut Pool, a: i32, b: i32) { let p = &mut *p; p.pl[0].cand = a.clamp(0, 2); p.pl[1].cand = b.clamp(0, 2); }
+/// A match: each player's solved backups, 1 off, 2 or more the threshold (0: the rules', sz_set_solve).
+#[no_mangle]
+pub unsafe extern "C" fn sz_arena_solve(p: *mut Pool, a: i32, b: i32) { let p = &mut *p; p.pl[0].solve = a.max(0); p.pl[1].solve = b.max(0); }
 #[no_mangle]
 pub unsafe extern "C" fn sz_free(p: *mut Pool) { if !p.is_null() { drop(Box::from_raw(p)); } }
 #[no_mangle]
@@ -918,6 +947,9 @@ pub extern "C" fn sz_set_do(first_permille: i32, rounds: i32, cross: i32, fill: 
 /// Mode 2: the root's table also takes the replies it lacks (1), or holds the moves by visits only (0).
 #[no_mangle]
 pub extern "C" fn sz_set_cand(by_value: i32) { with_cfg(|c| c.cand = by_value != 0); }
+/// The solved backups: a node below the root with at least `min` visits reports its solved table's value (0: off).
+#[no_mangle]
+pub extern "C" fn sz_set_solve(min: i32) { with_cfg(|c| c.solve_min = min.max(0)); }
 #[no_mangle]
 pub extern "C" fn sz_set_mate(on: i32) { with_cfg(|c| c.mate = on != 0 && c.game != 1); }
 #[no_mangle]
@@ -1016,7 +1048,7 @@ mod tests {
         sz_config(5, 4, 1, 1, 60); sz_set_rm(4, 0.2, 3); sz_set_mate(0);
         let c = cfg(); let mut f = c.fast(); let g = SGame::new(c.nn);
         let pr = Params { cpuct: 1.5, fpu: 0.2, mix: 0.0 }; let mut rng = Mt64::new(9);
-        let mut t = Tree::default(); t.reset(&c, &mut f, &g, 400, false, Some(3), [500, 4, 2, 0], 0); // (half of the simulations for four rounds)
+        let mut t = Tree::default(); t.reset(&c, &mut f, &g, 400, false, Some(3), [500, 4, 2, 0], 0, 0); // (half of the simulations for four rounds)
         let lg = vec![0f32; 26]; let mut whos = Vec::new();
         while t.sims < t.target {
             if t.descend(&c, &mut f, &pr, &mut rng) {
@@ -1036,7 +1068,7 @@ mod tests {
             assert!((tot - 1.0).abs() < 1e-3 && even > 0.2 && even < 0.8, "a mix of both parities: even {even}, sum {tot}");
         }
         // the same with the rules' plan (seven eighths for the first pass, a round a player): three stages, and both parities
-        let mut t = Tree::default(); t.reset(&c, &mut f, &g, 400, false, Some(3), [0, 0, 1, 0], 0); // (and the other's candidates tried first)
+        let mut t = Tree::default(); t.reset(&c, &mut f, &g, 400, false, Some(3), [0, 0, 1, 0], 0, 0); // (and the other's candidates tried first)
         let mut whos = Vec::new();
         while t.sims < t.target {
             if t.descend(&c, &mut f, &pr, &mut rng) {
@@ -1049,7 +1081,7 @@ mod tests {
         assert!(t.root_mix(4, 26, &mut pb, &mut pw));
         for pol in [&pb, &pw] { let even: f32 = (0..26).filter(|m| m % 2 == 0).map(|m| pol[m]).sum(); assert!(even > 0.2 && even < 0.8, "a mix of both parities: even {even}"); }
         // the static table: no rounds; both players' candidates in both lists, every pair visited twice at least
-        let mut t = Tree::default(); t.reset(&c, &mut f, &g, 400, false, Some(3), [0, 0, 3, 2], 0);
+        let mut t = Tree::default(); t.reset(&c, &mut f, &g, 400, false, Some(3), [0, 0, 3, 2], 0, 0);
         let mut whos = Vec::new();
         while t.sims < t.target {
             if t.descend(&c, &mut f, &pr, &mut rng) {
@@ -1065,7 +1097,7 @@ mod tests {
         assert!(t.root_mix(4, 26, &mut pb, &mut pw));
         for pol in [&pb, &pw] { let even: f32 = (0..26).filter(|m| m % 2 == 0).map(|m| pol[m]).sum(); assert!(even > 0.2 && even < 0.8, "a mix of both parities: even {even}"); }
         // mode 2 with the table taking the replies it lacks (Tree::cand): both parities
-        let mut t = Tree::default(); t.reset(&c, &mut f, &g, 400, false, Some(2), [0, 0, 0, 0], 2);
+        let mut t = Tree::default(); t.reset(&c, &mut f, &g, 400, false, Some(2), [0, 0, 0, 0], 2, 0);
         assert!(t.cand, "the player's own setting");
         while t.sims < t.target {
             if t.descend(&c, &mut f, &pr, &mut rng) {
@@ -1075,6 +1107,24 @@ mod tests {
         }
         assert!(t.root_mix(4, 26, &mut pb, &mut pw));
         for pol in [&pb, &pw] { let even: f32 = (0..26).filter(|m| m % 2 == 0).map(|m| pol[m]).sum(); assert!(even > 0.2 && even < 0.8, "a mix of both parities: even {even}"); }
+        // the solved backups: at the root each player's first move is the good one (a pair other than the two first moves
+        // is worth -0.5 to Black if his move is not his first, else +0.5); after the two first moves Black has one good
+        // move (his first, +0.5; the others -0.5). There the mean over the visits counts the tries of the others; the
+        // solved table counts the good move. The root's mean of Black's first move
+        let mut mean = |solve: i32| {
+            let mut t = Tree::default(); t.reset(&c, &mut f, &g, 400, false, None, [0, 0, 0, 0], 0, solve); let mut rng = Mt64::new(5);
+            while t.sims < t.target {
+                if t.descend(&c, &mut f, &pr, &mut rng) {
+                    let s = t.path.first().copied();
+                    let v = match s { None => 0.0, Some(s) if s[1] != 0 => -0.5, Some(s) if s[2] != 0 => 0.5,
+                                      _ => if t.path.len() < 2 { 0.0 } else if t.path[1][1] == 0 { 0.5 } else { -0.5 } };
+                    t.expand(&c, &mut f, &lg, &lg, v, &pr, &mut rng);
+                }
+            }
+            let r = &t.nodes[t.root]; r.w[0][0] / r.nc[0][0] as f32
+        };
+        let plain = mean(1); let solved = mean(8);
+        assert!(solved > 0.48 && solved > plain + 0.03, "the root's mean: {plain} by the means, {solved} by the solved tables");
         sz_set_rm(0, 0.2, 0);
         // a match where A plays mixed and B does not (sz_arena_rm): the games finish
         sz_set_rm(4, 0.2, 0);
