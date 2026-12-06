@@ -46,6 +46,8 @@ struct Cfg {
     /// Mode 3, the other player's candidates (the engine's Search::do_cross): 0 not, 1 a round tries them first, 2 the
     /// static table (no rounds: both players' candidates in both lists, every pair visited do_fill times at least).
     do_cross: u8, do_fill: i32,
+    /// Mode 2: the root's table also takes the replies it lacks (sgo_engine::rm::root_mix, by_reply; sz_set_cand).
+    cand: bool,
 }
 impl Cfg {
     // (FROZEN: the checkmate count's frozen zones, with checkmate and the decoherence, as the game's rules)
@@ -149,16 +151,19 @@ struct Tree { nodes: Vec<Node>, root: usize, sims: i32, target: i32, noise: bool
     rm: bool, mode: u8,
     /// Mode 3: the double oracle's state; the first pass's share (thousandths), the rounds of this search, the other's
     /// candidates (0 not, 1 first in a round, 2 the static table) and the static table's visits a pair.
-    dor: Option<Box<DoRoot>>, dop: [i32; 4] }
+    dor: Option<Box<DoRoot>>, dop: [i32; 4],
+    /// Mode 2: the root's table also takes the replies it lacks (Cfg::cand, or the player's own: Player::cand).
+    cand: bool }
 
 impl Tree {
     /// rm: mixed play in this search, in that mode (None: not mixed).
-    fn reset(&mut self, c: &Cfg, f: &mut Fast, g: &SGame, target: i32, noise: bool, rm: Option<u8>, dop: [i32; 4]) {
+    fn reset(&mut self, c: &Cfg, f: &mut Fast, g: &SGame, target: i32, noise: bool, rm: Option<u8>, dop: [i32; 4], cand: i32) {
         self.nodes.clear(); self.nodes.reserve(target as usize + 2);
         self.root = self.new_node(c, f, g.clone()); self.sims = 0; self.target = target; self.noise = noise; self.path.clear(); self.pending = -1;
         self.rm = rm.is_some() && c.rm_k > 0; self.mode = rm.unwrap_or(0);
         self.joint = if self.rm && (self.mode == 2 || self.mode == 3) { Some(HashMap::new()) } else { None };
         self.dor = None; self.dop = [if dop[0] > 0 { dop[0] } else { c.do_first }, if dop[1] > 0 { dop[1] } else { c.do_rounds }, match dop[2] { 1 => 1, 2 => 0, 3 => 2, _ => c.do_cross as i32 }, if dop[3] > 0 { dop[3] } else { c.do_fill }];
+        self.cand = match cand { 1 => false, 2 => true, _ => c.cand };
     }
     fn new_node(&mut self, c: &Cfg, f: &mut Fast, g: SGame) -> usize {
         let mut terminal = g.ended || g.next > c.cap; let mut value = 0.0f32;
@@ -278,7 +283,7 @@ impl Tree {
         }
         let l = nd.legal.len();
         let m: [Vec<f64>; 2] = [nd.w[0].iter().map(|&x| x as f64).collect(), nd.w[1].iter().map(|&x| -x as f64).collect()]; // (w[1] holds White's values)
-        let mx = sgo_engine::rm::root_mix(k, [&nd.nc[0], &nd.nc[1]], [&m[0], &m[1]], |a, b| j.get(&(a * l + b)).copied().unwrap_or((0, 0.0)));
+        let mx = sgo_engine::rm::root_mix(k, [&nd.nc[0], &nd.nc[1]], [&m[0], &m[1]], |a, b| j.get(&(a * l + b)).copied().unwrap_or((0, 0.0)), self.cand);
         if mx[0].is_empty() { return false; }
         pb[..na].fill(0.0); pw[..na].fill(0.0);
         for &(i, x) in &mx[0] { pb[nd.legal[i] as usize] = x as f32; }
@@ -467,7 +472,7 @@ impl GoTree {
 
 // ---------- players, games, the pool ----------
 #[derive(Clone, Copy, Default)]
-struct Player { kind: i32, net: i32, fs: i32, sims: i32, budget: i32, pr: Params, rm: i32, dop: [i32; 4] } // kind 0 net, 1 Monte Carlo; rm: mixed play (when Cfg::rm_k > 0): 0 not, 1 in Cfg::rm_mode, 10 + m in mode m
+struct Player { kind: i32, net: i32, fs: i32, sims: i32, budget: i32, pr: Params, rm: i32, dop: [i32; 4], cand: i32 } // kind 0 net, 1 Monte Carlo; rm: mixed play (when Cfg::rm_k > 0): 0 not, 1 in Cfg::rm_mode, 10 + m in mode m
 impl Player { fn rm_mode(&self, c: &Cfg) -> Option<u8> { match self.rm { 0 => None, x if x >= 10 => Some((x - 10).clamp(0, 4) as u8), _ => Some(c.rm_mode) } } }
 struct Sample { x: Vec<u8>, tf: f32, pb: Vec<f32>, pw: Vec<f32> }
 struct Slot {
@@ -536,8 +541,8 @@ impl Pool {
             else { let pp = player_of(self, s.game, Pool::mover_of(s)); let st = s.gs.clone(); s.gt.reset(c, &mut s.f, &st, pp.sims, false); }
             return;
         }
-        if self.mode == 0 { s.full = s.rng.next_u64() % 10000 < (self.p_full * 10000.0) as u64; let t = if s.full { self.sims_full } else { self.sims_fast }; let full = s.full; s.tree.reset(c, &mut s.f, &s.g, t, full, Some(c.rm_mode), [0, 0, 0, 0]); }
-        else { let pp = player_of(self, s.game, s.phase); s.tree.reset(c, &mut s.f, &s.g, pp.sims, false, pp.rm_mode(c), pp.dop); }
+        if self.mode == 0 { s.full = s.rng.next_u64() % 10000 < (self.p_full * 10000.0) as u64; let t = if s.full { self.sims_full } else { self.sims_fast }; let full = s.full; s.tree.reset(c, &mut s.f, &s.g, t, full, Some(c.rm_mode), [0, 0, 0, 0], 0); }
+        else { let pp = player_of(self, s.game, s.phase); s.tree.reset(c, &mut s.f, &s.g, pp.sims, false, pp.rm_mode(c), pp.dop, pp.cand); }
     }
     fn finish_game_go(&self, s: &mut Slot) {
         let c = &self.c; let md = s.f.go_margin_b(c.go(), &s.gs.g.p.k); let z = if md > 0.0 { 1.0f32 } else if md < 0.0 { -1.0 } else { 0.0 }; let n = c.nn;
@@ -750,8 +755,8 @@ fn new_pool(mode: i32, games: i32, slots: i32, seed: u64) -> Pool {
 pub extern "C" fn sz_config(n: i32, place: i32, orphan: i32, eyedef: i32, cap: i32) {
     let n = n as usize; let mut g = CFG.lock().unwrap();
     // as the C++: the game, the app's rules and the opening samples stay; the komi and the ko go back to SGo's
-    let (game, clause, deco, pass2, mate, me, mt, os, rk, rg, rr, df, dr, dc, dl) = match g.as_ref() { Some(c) => (c.game, c.clause, c.deco, c.pass2, c.mate, c.mate_every, c.mate_tree, c.open_sample, c.rm_k, c.rm_gamma, c.rm_mode, c.do_first, c.do_rounds, c.do_cross, c.do_fill), None => (0, false, false, false, false, 1, false, 0, 0, 0.2, 0, DO_FIRST, DO_ROUNDS, 0, 2) };
-    *g = Some(Cfg { n, nn: n * n, na: n * n + 1, place, orphan: orphan != 0, eyedef: eyedef != 0, cap, game, komi: 0.0, ko: false, clause, deco, pass2, mate, mate_every: me, mate_tree: mt, open_sample: os, rm_k: rk, rm_gamma: rg, rm_mode: rr, do_first: df, do_rounds: dr, do_cross: dc, do_fill: dl });
+    let (game, clause, deco, pass2, mate, me, mt, os, rk, rg, rr, df, dr, dc, dl, cd) = match g.as_ref() { Some(c) => (c.game, c.clause, c.deco, c.pass2, c.mate, c.mate_every, c.mate_tree, c.open_sample, c.rm_k, c.rm_gamma, c.rm_mode, c.do_first, c.do_rounds, c.do_cross, c.do_fill, c.cand), None => (0, false, false, false, false, 1, false, 0, 0, 0.2, 0, DO_FIRST, DO_ROUNDS, 0, 2, false) };
+    *g = Some(Cfg { n, nn: n * n, na: n * n + 1, place, orphan: orphan != 0, eyedef: eyedef != 0, cap, game, komi: 0.0, ko: false, clause, deco, pass2, mate, mate_every: me, mate_tree: mt, open_sample: os, rm_k: rk, rm_gamma: rg, rm_mode: rr, do_first: df, do_rounds: dr, do_cross: dc, do_fill: dl, cand: cd });
 }
 #[no_mangle]
 pub extern "C" fn sz_nplanes(fs: i32) -> i32 { nplanes(fs) as i32 }
@@ -777,7 +782,7 @@ pub unsafe extern "C" fn sz_swap_perm(perm: *mut i32) {
 pub extern "C" fn sz_selfplay(games: i32, slots: i32, seed: u64, sims_full: i32, sims_fast: i32, p_full: f32, cpuct: f32, fpu: f32, mix: f32) -> *mut Pool {
     let mut p = new_pool(0, games, slots, seed);
     p.sims_full = sims_full; p.sims_fast = sims_fast; p.p_full = p_full;
-    p.slf = Player { kind: 0, net: 0, fs: if p.c.game == 1 { 2 } else { 1 }, sims: 100, budget: 0, pr: Params { cpuct, fpu, mix }, rm: 1, dop: [0, 0, 0, 0] };
+    p.slf = Player { kind: 0, net: 0, fs: if p.c.game == 1 { 2 } else { 1 }, sims: 100, budget: 0, pr: Params { cpuct, fpu, mix }, rm: 1, dop: [0, 0, 0, 0], cand: 0 };
     if p.c.game == 1 { p.temp_half = 18.0; } // Go: the half-life in plies (9 moves a side, as in SGo)
     Box::into_raw(Box::new(p))
 }
@@ -787,8 +792,8 @@ pub extern "C" fn sz_selfplay(games: i32, slots: i32, seed: u64, sims_full: i32,
 pub extern "C" fn sz_arena(games: i32, slots: i32, seed: u64, ka: i32, net_a: i32, fs_a: i32, sims_a: i32, mix_a: f32, budget_a: i32,
                            kb: i32, net_b: i32, fs_b: i32, sims_b: i32, mix_b: f32, budget_b: i32, cpuct: f32, fpu: f32) -> *mut Pool {
     let mut p = new_pool(1, games, slots, seed);
-    p.pl[0] = Player { kind: ka, net: net_a, fs: fs_a, sims: sims_a, budget: budget_a, pr: Params { cpuct, fpu, mix: mix_a }, rm: 1, dop: [0, 0, 0, 0] };
-    p.pl[1] = Player { kind: kb, net: net_b, fs: fs_b, sims: sims_b, budget: budget_b, pr: Params { cpuct, fpu, mix: mix_b }, rm: 1, dop: [0, 0, 0, 0] };
+    p.pl[0] = Player { kind: ka, net: net_a, fs: fs_a, sims: sims_a, budget: budget_a, pr: Params { cpuct, fpu, mix: mix_a }, rm: 1, dop: [0, 0, 0, 0], cand: 0 };
+    p.pl[1] = Player { kind: kb, net: net_b, fs: fs_b, sims: sims_b, budget: budget_b, pr: Params { cpuct, fpu, mix: mix_b }, rm: 1, dop: [0, 0, 0, 0], cand: 0 };
     Box::into_raw(Box::new(p))
 }
 /// A match where one net plays mixed and the other not, or the two in different modes (a ladder of several lines): each
@@ -805,6 +810,9 @@ pub unsafe extern "C" fn sz_arena_do(p: *mut Pool, a: *const i32, b: *const i32)
     let p = &mut *p;
     for (pl, q) in [(0, a), (1, b)] { let q = std::slice::from_raw_parts(q, 4); p.pl[pl].dop = [q[0].clamp(0, 1000), q[1].max(0), q[2].clamp(0, 3), q[3].max(0)]; }
 }
+/// A match: each player's root table in mode 2, 1 by visits only, 2 also the replies it lacks (0: the rules', sz_set_cand).
+#[no_mangle]
+pub unsafe extern "C" fn sz_arena_cand(p: *mut Pool, a: i32, b: i32) { let p = &mut *p; p.pl[0].cand = a.clamp(0, 2); p.pl[1].cand = b.clamp(0, 2); }
 #[no_mangle]
 pub unsafe extern "C" fn sz_free(p: *mut Pool) { if !p.is_null() { drop(Box::from_raw(p)); } }
 #[no_mangle]
@@ -907,6 +915,9 @@ pub extern "C" fn sz_set_rm(k: i32, gamma: f32, mode: i32) { with_cfg(|c| { c.rm
 /// round, 2 the static table); fill: the static table's visits a pair (0: two).
 #[no_mangle]
 pub extern "C" fn sz_set_do(first_permille: i32, rounds: i32, cross: i32, fill: i32) { with_cfg(|c| { c.do_first = if first_permille > 0 { first_permille.min(1000) } else { DO_FIRST }; c.do_rounds = if rounds > 0 { rounds } else { DO_ROUNDS }; c.do_cross = cross.clamp(0, 2) as u8; c.do_fill = if fill > 0 { fill } else { 2 }; }); }
+/// Mode 2: the root's table also takes the replies it lacks (1), or holds the moves by visits only (0).
+#[no_mangle]
+pub extern "C" fn sz_set_cand(by_value: i32) { with_cfg(|c| c.cand = by_value != 0); }
 #[no_mangle]
 pub extern "C" fn sz_set_mate(on: i32) { with_cfg(|c| c.mate = on != 0 && c.game != 1); }
 #[no_mangle]
@@ -1005,7 +1016,7 @@ mod tests {
         sz_config(5, 4, 1, 1, 60); sz_set_rm(4, 0.2, 3); sz_set_mate(0);
         let c = cfg(); let mut f = c.fast(); let g = SGame::new(c.nn);
         let pr = Params { cpuct: 1.5, fpu: 0.2, mix: 0.0 }; let mut rng = Mt64::new(9);
-        let mut t = Tree::default(); t.reset(&c, &mut f, &g, 400, false, Some(3), [500, 4, 2, 0]); // (half of the simulations for four rounds)
+        let mut t = Tree::default(); t.reset(&c, &mut f, &g, 400, false, Some(3), [500, 4, 2, 0], 0); // (half of the simulations for four rounds)
         let lg = vec![0f32; 26]; let mut whos = Vec::new();
         while t.sims < t.target {
             if t.descend(&c, &mut f, &pr, &mut rng) {
@@ -1025,7 +1036,7 @@ mod tests {
             assert!((tot - 1.0).abs() < 1e-3 && even > 0.2 && even < 0.8, "a mix of both parities: even {even}, sum {tot}");
         }
         // the same with the rules' plan (seven eighths for the first pass, a round a player): three stages, and both parities
-        let mut t = Tree::default(); t.reset(&c, &mut f, &g, 400, false, Some(3), [0, 0, 1, 0]); // (and the other's candidates tried first)
+        let mut t = Tree::default(); t.reset(&c, &mut f, &g, 400, false, Some(3), [0, 0, 1, 0], 0); // (and the other's candidates tried first)
         let mut whos = Vec::new();
         while t.sims < t.target {
             if t.descend(&c, &mut f, &pr, &mut rng) {
@@ -1038,7 +1049,7 @@ mod tests {
         assert!(t.root_mix(4, 26, &mut pb, &mut pw));
         for pol in [&pb, &pw] { let even: f32 = (0..26).filter(|m| m % 2 == 0).map(|m| pol[m]).sum(); assert!(even > 0.2 && even < 0.8, "a mix of both parities: even {even}"); }
         // the static table: no rounds; both players' candidates in both lists, every pair visited twice at least
-        let mut t = Tree::default(); t.reset(&c, &mut f, &g, 400, false, Some(3), [0, 0, 3, 2]);
+        let mut t = Tree::default(); t.reset(&c, &mut f, &g, 400, false, Some(3), [0, 0, 3, 2], 0);
         let mut whos = Vec::new();
         while t.sims < t.target {
             if t.descend(&c, &mut f, &pr, &mut rng) {
@@ -1053,13 +1064,24 @@ mod tests {
           for &a in &d.cand[0] { for &b in &d.cand[1] { assert!(j.get(&(a * l + b)).map_or(0, |e| e.0) >= 2, "the pair ({a}, {b}) has its two visits"); } } }
         assert!(t.root_mix(4, 26, &mut pb, &mut pw));
         for pol in [&pb, &pw] { let even: f32 = (0..26).filter(|m| m % 2 == 0).map(|m| pol[m]).sum(); assert!(even > 0.2 && even < 0.8, "a mix of both parities: even {even}"); }
+        // mode 2 with the table taking the replies it lacks (Tree::cand): both parities
+        let mut t = Tree::default(); t.reset(&c, &mut f, &g, 400, false, Some(2), [0, 0, 0, 0], 2);
+        assert!(t.cand, "the player's own setting");
+        while t.sims < t.target {
+            if t.descend(&c, &mut f, &pr, &mut rng) {
+                let v = if t.pending as usize == t.root { 0.0 } else { let s = t.path[0]; let r = &t.nodes[t.root]; if (r.legal[s[1]] + r.legal[s[2]]) % 2 == 0 { 0.5 } else { -0.5 } };
+                t.expand(&c, &mut f, &lg, &lg, v, &pr, &mut rng);
+            }
+        }
+        assert!(t.root_mix(4, 26, &mut pb, &mut pw));
+        for pol in [&pb, &pw] { let even: f32 = (0..26).filter(|m| m % 2 == 0).map(|m| pol[m]).sum(); assert!(even > 0.2 && even < 0.8, "a mix of both parities: even {even}"); }
         sz_set_rm(0, 0.2, 0);
         // a match where A plays mixed and B does not (sz_arena_rm): the games finish
         sz_set_rm(4, 0.2, 0);
         let p = sz_arena(4, 4, 777, 0, 0, 1, 20, 0.0, 0, 0, 1, 1, 20, 0.0, 0, 1.5, 0.2);
         unsafe {
-            sz_arena_rm(p, 1, 0);
-            assert!((*p).pl[0].rm == 1 && (*p).pl[1].rm == 0);
+            sz_arena_rm(p, 1, 0); sz_arena_cand(p, 2, 1);
+            assert!((*p).pl[0].rm == 1 && (*p).pl[1].rm == 0 && (*p).pl[0].cand == 2 && (*p).pl[1].cand == 1);
             let na = 26; let mut rounds = 0;
             while sz_step(p) > 0 && rounds < 20000 {
                 rounds += 1;

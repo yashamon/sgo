@@ -168,6 +168,8 @@ pub struct Search {
     pub rm_k: usize,
     pub rm_gamma: f64,
     pub rm_mode: u8,
+    /// Mode 2: the root's table also takes the replies it lacks (crate::rm::root_mix, by_reply).
+    pub rm_cand: bool,
     /// Mode 3: the first pass's share of the simulations, in thousandths, and the number of rounds (DO_FIRST, DO_ROUNDS).
     pub do_first: i32,
     pub do_rounds: i32,
@@ -191,7 +193,7 @@ pub struct Search {
 
 impl Search {
     pub fn new(e: &mut Engine, g: &Game, place: i32, sims: i32, batch: usize) -> Search {
-        let mut s = Search { place, cpuct: 1.5, fpu: 0.2, nodes: Vec::new(), sims, batch, done: 0, force_c: -1, force_a: -1, rm_k: 0, rm_gamma: 0.2, rm_mode: 0, do_first: DO_FIRST, do_rounds: DO_ROUNDS, do_cross: 0, do_fill: 2, joint: HashMap::default(), dor: None,
+        let mut s = Search { place, cpuct: 1.5, fpu: 0.2, nodes: Vec::new(), sims, batch, done: 0, force_c: -1, force_a: -1, rm_k: 0, rm_gamma: 0.2, rm_mode: 0, rm_cand: false, do_first: DO_FIRST, do_rounds: DO_ROUNDS, do_cross: 0, do_fill: 2, joint: HashMap::default(), dor: None,
             leaves: Vec::new(), syms: Vec::new(), sym: sym_table(e.n), tmp: vec![0.0; e.nn] };
         s.new_node(e, g.clone());
         s
@@ -451,7 +453,7 @@ impl Search {
         if self.rm_k > 0 && self.rm_mode == 2 && r.ntot > 0 { // mixed play: the root's matrix game, solved
             let l = r.legal.len();
             let mw: Vec<f64> = r.w1.iter().map(|w| -w).collect(); // (w0 holds the sum of Black's values over the visits, w1 of White's)
-            let mx = crate::rm::root_mix(self.rm_k, [&r.n0, &r.n1], [&r.w0, &mw], |i, j| self.joint.get(&((i * l + j) as u32)).copied().unwrap_or((0, 0.0)));
+            let mx = crate::rm::root_mix(self.rm_k, [&r.n0, &r.n1], [&r.w0, &mw], |i, j| self.joint.get(&((i * l + j) as u32)).copied().unwrap_or((0, 0.0)), self.rm_cand);
             if !mx[0].is_empty() {
                 pol_b.fill(0.0); pol_w.fill(0.0);
                 for &(i, x) in &mx[0] { pol_b[r.legal[i] as usize] = x as f32; }

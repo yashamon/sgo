@@ -144,12 +144,45 @@ pub fn solve(a: &[f64], k0: usize, k1: usize, iters: usize) -> (Vec<f64>, Vec<f6
 /// A pair's mean is drawn towards a guess by M visits of it: the root's mean d plus what each of the two moves adds
 /// (their means drawn towards d the same way): few simulations leave many pairs untried. Returns per player
 /// (legal index, share).
-pub fn root_mix(k: usize, n: [&[i32]; 2], m: [&[f64]; 2], joint: impl Fn(usize, usize) -> (u32, f64)) -> [Vec<(usize, f64)>; 2] {
-    let (cb, cw) = (top_moves(n[0], k), top_moves(n[1], k));
-    if cb.is_empty() || cw.is_empty() { return [Vec::new(), Vec::new()]; }
-    let (x, y, _) = pair_game(&cb, &cw, n, m, joint);
-    [cb.iter().zip(x).map(|(&i, s)| (i, s)).collect(), cw.iter().zip(y).map(|(&j, s)| (j, s)).collect()]
+///
+/// `by_reply`: the table also takes the replies it lacks. The visits follow the net's prior as much as the values, so a
+/// move as good as the top one but less liked by the net can stay under a quarter of its visits: in a position that
+/// needs two moves mixed the table then holds one, and the other player's best reply to it is missing too, so the
+/// solved table is pure where it must not be. So once the table is solved, a move outside it that the search tried at
+/// least CAND_MIN times joins it when, by the pairs' means, it does better against the other player's mix than the
+/// table's value; each player's best such move joins, and the table is solved again, until no move does or a player
+/// has k. (A double oracle on the search's own numbers: no further simulations.)
+pub fn root_mix(k: usize, n: [&[i32]; 2], m: [&[f64]; 2], joint: impl Fn(usize, usize) -> (u32, f64), by_reply: bool) -> [Vec<(usize, f64)>; 2] {
+    let mut c = [top_moves(n[0], k), top_moves(n[1], k)];
+    if c[0].is_empty() || c[1].is_empty() { return [Vec::new(), Vec::new()]; }
+    let d = root_mean(n, m);
+    loop {
+        let (x, y, v) = pair_game(&c[0], &c[1], n, m, &joint);
+        let mut grew = false;
+        if by_reply {
+            let cell = |i: usize, j: usize| pair_mean(n, m, d, &joint, i, j);
+            let best = |p: usize| -> Option<usize> {
+                if c[p].len() >= k.max(1) { return None; }
+                let mut b: Option<(usize, f64)> = None;
+                for i in 0..n[p].len() {
+                    if n[p][i] < CAND_MIN || c[p].contains(&i) { continue; }
+                    // the move's value for its player against the other's mix, above the table's value
+                    let gain = if p == 0 { c[1].iter().zip(&y).map(|(&j, s)| s * cell(i, j)).sum::<f64>() - v }
+                               else { v - c[0].iter().zip(&x).map(|(&a, s)| s * cell(a, i)).sum::<f64>() };
+                    if gain > 0.0 && b.map_or(true, |(_, g)| gain > g) { b = Some((i, gain)); }
+                }
+                b.map(|(i, _)| i)
+            };
+            let (ab, aw) = (best(0), best(1));
+            if let Some(i) = ab { c[0].push(i); grew = true; }
+            if let Some(j) = aw { c[1].push(j); grew = true; }
+        }
+        if !grew { return [c[0].iter().zip(x).map(|(&i, s)| (i, s)).collect(), c[1].iter().zip(y).map(|(&j, s)| (j, s)).collect()]; }
+    }
 }
+
+/// Root solve's candidates by reply (root_mix): a move needs this many visits.
+pub const CAND_MIN: i32 = 4;
 
 /// A player's k most visited moves among those with at least a quarter of his top move's visits.
 pub fn top_moves(n: &[i32], k: usize) -> Vec<usize> {
@@ -158,19 +191,27 @@ pub fn top_moves(n: &[i32], k: usize) -> Vec<usize> {
     v.sort_by(|&a, &b| n[b].cmp(&n[a]).then(a.cmp(&b))); v.truncate(k.max(1)); v
 }
 
+/// How many visits of a guess a pair's mean, or a move's, is drawn towards (root_mix).
+const PAIR_M: f64 = 4.0;
+/// The root's mean value for Black.
+fn root_mean(n: [&[i32]; 2], m: [&[f64]; 2]) -> f64 {
+    let tot: i64 = n[0].iter().map(|&x| x as i64).sum();
+    m[0].iter().sum::<f64>() / tot.max(1) as f64
+}
+/// The mean value for Black of the pair (Black's i, White's j), drawn towards its guess (root_mix); d: root_mean.
+fn pair_mean(n: [&[i32]; 2], m: [&[f64]; 2], d: f64, joint: &impl Fn(usize, usize) -> (u32, f64), i: usize, j: usize) -> f64 {
+    let mean = |c: usize, i: usize| (m[c][i] + PAIR_M * d) / (n[c][i] as f64 + PAIR_M);
+    let g = (mean(0, i) + mean(1, j) - d).clamp(-1.0, 1.0);
+    let (nn, s) = joint(i, j);
+    (s + PAIR_M * g) / (nn as f64 + PAIR_M)
+}
+
 /// The matrix game of the root's joint moves among the candidates `cb` (Black's) and `cw` (White's), solved: the two
 /// mixes and the game's value for Black. A pair's mean is drawn towards a guess by M visits of it (root_mix).
 pub fn pair_game(cb: &[usize], cw: &[usize], n: [&[i32]; 2], m: [&[f64]; 2], joint: impl Fn(usize, usize) -> (u32, f64)) -> (Vec<f64>, Vec<f64>, f64) {
-    const M: f64 = 4.0;
-    let tot: i64 = n[0].iter().map(|&x| x as i64).sum();
-    let d = m[0].iter().sum::<f64>() / tot.max(1) as f64;
-    let mean = |c: usize, i: usize| (m[c][i] + M * d) / (n[c][i] as f64 + M);
+    let d = root_mean(n, m);
     let mut a = vec![0.0; cb.len() * cw.len()];
-    for (x, &i) in cb.iter().enumerate() { for (y, &j) in cw.iter().enumerate() {
-        let g = (mean(0, i) + mean(1, j) - d).clamp(-1.0, 1.0);
-        let (nn, s) = joint(i, j);
-        a[x * cw.len() + y] = (s + M * g) / (nn as f64 + M);
-    } }
+    for (x, &i) in cb.iter().enumerate() { for (y, &j) in cw.iter().enumerate() { a[x * cw.len() + y] = pair_mean(n, m, d, &joint, i, j); } }
     let (x, y) = solve(&a, cb.len(), cw.len(), 1000);
     let mut v = 0.0; for i in 0..cb.len() { for j in 0..cw.len() { v += x[i] * a[i * cw.len() + j] * y[j]; } }
     (x, y, v)
@@ -221,6 +262,25 @@ mod tests {
         assert!(x[1] > 0.99 && y[0] > 0.99, "{x:?} {y:?}");
     }
     /// A dominant move is played alone.
+    #[test]
+    fn a_reply_the_table_lacks_joins() {
+        // Matching pennies at the root, Black's values: the pair (0, 0) and (1, 1) at -0.9, the pairs (0, 1) and (1, 0)
+        // at -0.1. Black's moves: 0 with 60 visits, 1 with 40; White's: 0 with 90, 1 with 10 (under a quarter: by visits
+        // White plays 0 only, and then Black plays 1 only).
+        let n0 = [60, 40]; let n1 = [90, 10];
+        let jn = [[54u32, 6], [36, 4]]; let jv = [[-0.9, -0.1], [-0.1, -0.9]];
+        let joint = |i: usize, j: usize| (jn[i][j], jn[i][j] as f64 * jv[i][j]);
+        let w0: Vec<f64> = (0..2).map(|i| (0..2).map(|j| joint(i, j).1).sum()).collect();
+        let w1: Vec<f64> = (0..2).map(|j| (0..2).map(|i| joint(i, j).1).sum()).collect();
+        let [b, w] = super::root_mix(8, [&n0, &n1], [&w0, &w1], joint, false);
+        assert_eq!(w.len(), 1, "{w:?}"); assert!(b.iter().any(|&(i, s)| i == 1 && s > 0.95), "{b:?}");
+        let [b, w] = super::root_mix(8, [&n0, &n1], [&w0, &w1], joint, true);
+        assert_eq!(w.len(), 2, "{w:?}");
+        for (i, s) in b.iter().chain(&w) { assert!(*s > 0.1 && *s < 0.9, "{i} {s}: {b:?} {w:?}"); } // (both mix: the few visits of White's 1 leave its pairs drawn towards their guesses)
+        let [_, w] = super::root_mix(1, [&n0, &n1], [&w0, &w1], joint, true);
+        assert_eq!(w.len(), 1);
+    }
+
     #[test]
     fn a_dominant_move_is_pure() {
         let a: [&[f64]; 3] = [&[0.2, 0.3, 0.4], &[0.5, 0.6, 0.7], &[-0.1, 0.0, 0.1]];

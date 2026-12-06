@@ -260,6 +260,11 @@ pub extern "C" fn sgo_search_rm(h: i32, k: i32, gamma_milli: i32, mode: i32) {
 /// Mode 3: the first pass's share of the simulations in thousandths, the number of rounds, the other player's
 /// candidates (0 not, 1 tried first in a round, 2 the static table) and the static table's visits a pair
 /// (Search::do_first, do_rounds, do_cross, do_fill).
+/// Mode 2: the root's table also takes the replies it lacks (Search::rm_cand), 0 or 1.
+#[no_mangle]
+pub extern "C" fn sgo_search_cand(h: i32, by_value: i32) {
+    CTX.with(|c| { if let Some(Some(s)) = c.borrow_mut().searches.get_mut(h as usize) { s.1.rm_cand = by_value != 0; } })
+}
 #[no_mangle]
 pub extern "C" fn sgo_search_do(h: i32, first_permille: i32, rounds: i32, cross: i32, fill: i32) {
     CTX.with(|c| { if let Some(Some(s)) = c.borrow_mut().searches.get_mut(h as usize) { s.1.do_first = first_permille.clamp(1, 1000); s.1.do_rounds = rounds.max(1); s.1.do_cross = cross.clamp(0, 2) as u8; if fill > 0 { s.1.do_fill = fill; } } })

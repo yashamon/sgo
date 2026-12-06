@@ -483,6 +483,16 @@ away 0.09. The theory, the Nash bots and the references: [nash.md](nash.md).
   rounds). The candidates: each player's most visited moves (at most the `rm` setting: 8 in the Nash lines), those with
   at least a quarter of the top's visits.
   A pair's mean value is drawn towards a guess by 4 visits: the root's mean plus what each of its two moves adds.
+  With `Search::rm_cand` (`sgo_search_cand`; the trainer's `rm_cand`, a ladder rung's `@u`) the table also takes the
+  replies it lacks: once it is solved, a move outside it that the search tried four times or more joins it when, by the
+  pairs' means, it does better against the other player's mix than the table's value; each player's best such move
+  joins, and the table is solved again, up to `rm` moves. The visits follow the net's prior, so a move as good as the
+  top one can stay under a quarter of its visits, and in a position that needs two moves mixed the table holds one.
+  At the matching-pennies position (sgoz9s g30, 12 searches) the table was pure in 1 search at 400 simulations and 4 at
+  100; with the replies in 0 and 2, and the mix gave away 0.034 of value instead of 0.057 at 400. On 21 positions of
+  g60's games it changed the table in 40% of the searches and what the mix gives away not at all (-0.003 ± 0.012, plain
+  g30 and sgoz9s g30 alike). A first rule, a move's own mean against the top one's, fixed the case at 400 simulations
+  and none at 100: a move's mean is taken against the other player's visits, not his mix. Off by default.
 - 3: the double oracle at the root (McMahan, Gordon, Blum 2003): mode 2, then short rounds that look for a move the
   search visited too little. Seven eighths of the simulations as mode 2, whose matrix game gives each player's
   candidates and mix. Then a round a player (`Search::do_first`, `do_rounds`): at the root the other's move is drawn
