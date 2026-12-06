@@ -257,11 +257,12 @@ pub extern "C" fn sgo_search_begin(n: i32, place: i32, sims: i32, batch: i32, fo
 pub extern "C" fn sgo_search_rm(h: i32, k: i32, gamma_milli: i32, mode: i32) {
     CTX.with(|c| { if let Some(Some(s)) = c.borrow_mut().searches.get_mut(h as usize) { s.1.rm_k = k.max(0) as usize; s.1.rm_gamma = gamma_milli.clamp(0, 1000) as f64 / 1000.0; s.1.rm_mode = mode.clamp(0, 3) as u8; } })
 }
-/// Mode 3: the first pass's share of the simulations in thousandths, the number of rounds, and whether a round first
-/// tries the other player's candidates (Search::do_first, do_rounds, do_cross).
+/// Mode 3: the first pass's share of the simulations in thousandths, the number of rounds, the other player's
+/// candidates (0 not, 1 tried first in a round, 2 the static table) and the static table's visits a pair
+/// (Search::do_first, do_rounds, do_cross, do_fill).
 #[no_mangle]
-pub extern "C" fn sgo_search_do(h: i32, first_permille: i32, rounds: i32, cross: i32) {
-    CTX.with(|c| { if let Some(Some(s)) = c.borrow_mut().searches.get_mut(h as usize) { s.1.do_first = first_permille.clamp(1, 1000); s.1.do_rounds = rounds.max(1); s.1.do_cross = cross != 0; } })
+pub extern "C" fn sgo_search_do(h: i32, first_permille: i32, rounds: i32, cross: i32, fill: i32) {
+    CTX.with(|c| { if let Some(Some(s)) = c.borrow_mut().searches.get_mut(h as usize) { s.1.do_first = first_permille.clamp(1, 1000); s.1.do_rounds = rounds.max(1); s.1.do_cross = cross.clamp(0, 2) as u8; if fill > 0 { s.1.do_fill = fill; } } })
 }
 /// Mode 3: the moves the double oracle added to the candidates, Black's + 100 * White's.
 #[no_mangle]

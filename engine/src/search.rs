@@ -123,8 +123,11 @@ struct DoRoot {
     /// The round under way: whose best response (-1: the first pass); his moves' visits and summed values in it.
     who: i32, on: Vec<i32>, ow: Vec<f64>, ow2: Vec<f64>, // (ow2: the summed squares of the values)
     next_at: i32, round: i32, added: [u32; 2],
-    /// The round's moves to try first, DO_MIN times each (Search::do_cross: the other player's candidates).
+    /// The round's moves to try first, DO_MIN times each (Search::do_cross 1: the other player's candidates).
     force: Vec<usize>,
+    /// The static table (Search::do_cross 2; who == 2): each cell's visits, those on their way included (Black's
+    /// candidate x * |White's candidates| + White's y).
+    fcnt: Vec<u32>,
 }
 /// Mode 3: the first pass takes DO_FIRST thousandths of the simulations, and DO_ROUNDS rounds share the rest, Black's
 /// first (Search::do_first, do_rounds; half of the simulations for the rounds cost as much strength as half of the
@@ -168,10 +171,15 @@ pub struct Search {
     /// Mode 3: the first pass's share of the simulations, in thousandths, and the number of rounds (DO_FIRST, DO_ROUNDS).
     pub do_first: i32,
     pub do_rounds: i32,
-    /// Mode 3: a round first tries the other player's candidates that are not the player's own, DO_MIN times each: in
-    /// SGo a mix is needed where both players care about one point (a conflict there changes what is placed), so the
-    /// points the other wants are the first answers to test, whatever the player's own prior says of them.
-    pub do_cross: bool,
+    /// Mode 3, the other player's candidates. In SGo a mix is needed where both players care about one point (a
+    /// conflict there changes what is placed), so the points the other wants are the first answers to look at,
+    /// whatever the player's own prior says of them. 1: a round first tries those that are not the player's own, DO_MIN
+    /// times each, and the test of a response decides. 2, the static table: no rounds; after the first pass each
+    /// player's candidates are his own and the other's, every pair of the table is visited `do_fill` times at least
+    /// (a visit of a pair plays both moves and evaluates what follows), and the table is solved; the simulations left
+    /// go on with the search.
+    pub do_cross: u8,
+    pub do_fill: i32,
     /// Mode 2: the root's joint moves (Black's legal index * |legal| + White's): visits and the sum of Black's values.
     joint: HashMap<u32, (u32, f64), BuildHasherDefault<IdHasher>>,
     dor: Option<Box<DoRoot>>,
@@ -183,7 +191,7 @@ pub struct Search {
 
 impl Search {
     pub fn new(e: &mut Engine, g: &Game, place: i32, sims: i32, batch: usize) -> Search {
-        let mut s = Search { place, cpuct: 1.5, fpu: 0.2, nodes: Vec::new(), sims, batch, done: 0, force_c: -1, force_a: -1, rm_k: 0, rm_gamma: 0.2, rm_mode: 0, do_first: DO_FIRST, do_rounds: DO_ROUNDS, do_cross: false, joint: HashMap::default(), dor: None,
+        let mut s = Search { place, cpuct: 1.5, fpu: 0.2, nodes: Vec::new(), sims, batch, done: 0, force_c: -1, force_a: -1, rm_k: 0, rm_gamma: 0.2, rm_mode: 0, do_first: DO_FIRST, do_rounds: DO_ROUNDS, do_cross: 0, do_fill: 2, joint: HashMap::default(), dor: None,
             leaves: Vec::new(), syms: Vec::new(), sym: sym_table(e.n), tmp: vec![0.0; e.nn] };
         s.new_node(e, g.clone());
         s
@@ -219,7 +227,7 @@ impl Search {
     fn backup(&mut self, path: &[u32], v: f64) {
         if self.rm_k > 0 && self.rm_mode >= 2 && path.len() >= 3 { // (every path starts at the root)
             let l = self.nodes[0].legal.len() as u32; let e = self.joint.entry(path[1] * l + path[2]).or_insert((0, 0.0)); e.0 += 1; e.1 += v;
-            if let Some(d) = self.dor.as_mut() { if d.who >= 0 { let c = d.who as usize; let x = if c == 0 { v } else { -v }; let i = path[1 + c] as usize; d.ow[i] += 1.0 + x; d.ow2[i] += x * x; } }
+            if let Some(d) = self.dor.as_mut() { if d.who == 0 || d.who == 1 { let c = d.who as usize; let x = if c == 0 { v } else { -v }; let i = path[1 + c] as usize; d.ow[i] += 1.0 + x; d.ow2[i] += x * x; } }
         }
         for u in (0..path.len()).step_by(3) {
             let nd = &mut self.nodes[path[u] as usize]; nd.w0[path[u + 1] as usize] += 1.0 + v; nd.w1[path[u + 2] as usize] += 1.0 - v;
@@ -229,7 +237,12 @@ impl Search {
         }
     }
     fn undo(&mut self, path: &[u32]) {
-        if path.len() >= 3 { if let Some(d) = self.dor.as_mut() { if d.who >= 0 { let i = path[1 + d.who as usize] as usize; d.on[i] -= 1; d.ow[i] += 1.0; } } }
+        if path.len() >= 3 { if let Some(d) = self.dor.as_mut() {
+            if d.who == 0 || d.who == 1 { let i = path[1 + d.who as usize] as usize; d.on[i] -= 1; d.ow[i] += 1.0; }
+            else if d.who == 2 { // (the static table: the cell's visit did not happen)
+                if let (Some(x), Some(y)) = (d.cand[0].iter().position(|&i| i == path[1] as usize), d.cand[1].iter().position(|&j| j == path[2] as usize)) { let k = x * d.cand[1].len() + y; if d.fcnt[k] > 0 { d.fcnt[k] -= 1; } }
+            }
+        } }
         for u in (0..path.len()).step_by(3) {
             let nd = &mut self.nodes[path[u] as usize];
             let (a, b) = (path[u + 1] as usize, path[u + 2] as usize);
@@ -241,8 +254,15 @@ impl Search {
     /// response found joins its player's candidates if it passes the test (do_admit); the game is solved.
     fn do_close(&self, d: &mut DoRoot) {
         let r = &self.nodes[0];
-        if d.who < 0 { d.cand = [crate::rm::top_moves(&r.n0, self.rm_k), crate::rm::top_moves(&r.n1, self.rm_k)]; }
-        else {
+        if d.who < 0 {
+            d.cand = [crate::rm::top_moves(&r.n0, self.rm_k), crate::rm::top_moves(&r.n1, self.rm_k)];
+            if self.do_cross == 2 && !d.cand[0].is_empty() && !d.cand[1].is_empty() { // the static table: each player's candidates and the other's
+                let (b, w) = (d.cand[0].clone(), d.cand[1].clone());
+                for &j in &w { if !d.cand[0].contains(&j) { d.cand[0].push(j); d.added[0] += 1; } }
+                for &i in &b { if !d.cand[1].contains(&i) { d.cand[1].push(i); d.added[1] += 1; } }
+            }
+        }
+        else if d.who == 0 || d.who == 1 {
             let c = d.who as usize; let vc = if c == 0 { d.v } else { -d.v };
             let (mut best, mut bi) = (vc, None);
             for i in 0..d.on.len() {
@@ -262,15 +282,19 @@ impl Search {
         if self.rm_k == 0 || self.rm_mode != 3 || !self.nodes[0].expanded { return; }
         let mut d = match self.dor.take() { Some(d) => d, None => {
             let (first, round) = do_plan(self.sims, self.do_first, self.do_rounds);
-            Box::new(DoRoot { cand: [Vec::new(), Vec::new()], mix: [Vec::new(), Vec::new()], v: 0.0, who: -1, on: Vec::new(), ow: Vec::new(), ow2: Vec::new(), next_at: first, round, added: [0, 0], force: Vec::new() })
+            Box::new(DoRoot { cand: [Vec::new(), Vec::new()], mix: [Vec::new(), Vec::new()], v: 0.0, who: -1, on: Vec::new(), ow: Vec::new(), ow2: Vec::new(), next_at: first, round, added: [0, 0], force: Vec::new(), fcnt: Vec::new() })
         } };
-        if self.done >= d.next_at && self.done < self.sims {
+        if self.done >= d.next_at && self.done < self.sims && d.who != 2 {
             self.do_close(&mut d);
-            if !d.cand[0].is_empty() && !d.cand[1].is_empty() {
+            if self.do_cross == 2 && !d.cand[0].is_empty() && !d.cand[1].is_empty() { // the static table: its cells' visits so far
+                let l = self.nodes[0].legal.len();
+                d.fcnt = d.cand[0].iter().flat_map(|&i| d.cand[1].iter().map(move |&j| (i, j))).map(|(i, j)| self.joint.get(&((i * l + j) as u32)).map_or(0, |e| e.0)).collect();
+                d.who = 2; d.next_at = self.sims;
+            } else if !d.cand[0].is_empty() && !d.cand[1].is_empty() {
                 let l = self.nodes[0].legal.len();
                 d.who = if d.who < 0 { 0 } else { 1 - d.who }; d.on = vec![0; l]; d.ow = vec![0.0; l]; d.ow2 = vec![0.0; l]; d.next_at += d.round;
                 let (c, o) = (d.who as usize, 1 - d.who as usize);
-                d.force = if self.do_cross { d.cand[o].iter().copied().filter(|i| !d.cand[c].contains(i)).collect() } else { Vec::new() };
+                d.force = if self.do_cross == 1 { d.cand[o].iter().copied().filter(|i| !d.cand[c].contains(i)).collect() } else { Vec::new() };
             }
         }
         self.dor = Some(d);
@@ -297,6 +321,15 @@ impl Search {
         self.dor = Some(d);
         if c == 0 { (bi, jo) } else { (jo, bi) }
     }
+    /// The static table: the pair to visit next, the cell with the fewest visits among those under `do_fill` (None:
+    /// every cell has them, and the search goes on as usual). Returns (Black's legal index, White's).
+    fn do_fill_next(&mut self) -> Option<(usize, usize)> {
+        let fill = self.do_fill.max(0) as u32; let d = self.dor.as_mut()?;
+        let (k, &n) = d.fcnt.iter().enumerate().min_by_key(|&(_, &n)| n)?;
+        if n >= fill { return None; }
+        d.fcnt[k] += 1;
+        let kw = d.cand[1].len(); Some((d.cand[0][k / kw], d.cand[1][k % kw]))
+    }
     /// Mode 3: how many moves the rounds added to Black's and White's candidates.
     pub fn do_added(&self) -> (u32, u32) {
         match self.dor.as_ref() { Some(d0) => { let mut d = (**d0).clone(); if self.nodes[0].ntot > 0 { self.do_close(&mut d); } (d.added[0], d.added[1]) } None => (0, 0) }
@@ -322,7 +355,8 @@ impl Search {
                     if self.nodes[ni].pending { self.undo(&path); } else { self.nodes[ni].pending = true; self.leaves.push((ni, path)); }
                     break;
                 }
-                let (ib, iw) = if ni == 0 && self.dor.as_ref().is_some_and(|d| d.who >= 0) { let u = rng.unit(); self.do_select(u) } else if self.nodes[ni].rm.is_some() {
+                let dsel = if ni != 0 { None } else { match self.dor.as_ref().map(|d| d.who) { Some(2) => self.do_fill_next(), Some(w) if w >= 0 => { let u = rng.unit(); Some(self.do_select(u)) }, _ => None } };
+                let (ib, iw) = if let Some(p) = dsel { p } else if self.nodes[ni].rm.is_some() {
                     let force = if ni == 0 && self.force_c >= 0 { self.nodes[ni].legal.iter().position(|&a| a as i32 == self.force_a) } else { None };
                     let gamma = self.rm_gamma; let u = [rng.unit(), rng.unit()];
                     let rm = self.nodes[ni].rm.as_mut().unwrap();
@@ -425,7 +459,7 @@ impl Search {
             }
         }
         if self.rm_k > 0 && self.rm_mode == 3 && r.ntot > 0 { // mixed play: the double oracle's game, solved
-            let mut d = match self.dor.as_ref() { Some(d0) => (**d0).clone(), None => DoRoot { cand: [Vec::new(), Vec::new()], mix: [Vec::new(), Vec::new()], v: 0.0, who: -1, on: Vec::new(), ow: Vec::new(), ow2: Vec::new(), next_at: 0, round: 1, added: [0, 0], force: Vec::new() } };
+            let mut d = match self.dor.as_ref() { Some(d0) => (**d0).clone(), None => DoRoot { cand: [Vec::new(), Vec::new()], mix: [Vec::new(), Vec::new()], v: 0.0, who: -1, on: Vec::new(), ow: Vec::new(), ow2: Vec::new(), next_at: 0, round: 1, added: [0, 0], force: Vec::new(), fcnt: Vec::new() } };
             self.do_close(&mut d);
             if !d.cand[0].is_empty() && !d.cand[1].is_empty() {
                 pol_b.fill(0.0); pol_w.fill(0.0);
