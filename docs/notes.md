@@ -483,8 +483,9 @@ away 0.09. The theory, the Nash bots and the references: [nash.md](nash.md).
   rounds). The candidates: each player's most visited moves (at most the `rm` setting: 8 in the Nash lines), those with
   at least a quarter of the top's visits.
   A pair's mean value is drawn towards a guess by 4 visits: the root's mean plus what each of its two moves adds.
-- 3: the double oracle at the root (McMahan, Gordon, Blum 2003). Half the simulations as mode 2, whose matrix game
-  gives each player's candidates and mix. Then four rounds, one player at a time: at the root the other's move is drawn
+- 3: the double oracle at the root (McMahan, Gordon, Blum 2003): mode 2, then short rounds that look for a move the
+  search visited too little. Seven eighths of the simulations as mode 2, whose matrix game gives each player's
+  candidates and mix. Then a round a player (`Search::do_first`, `do_rounds`): at the root the other's move is drawn
   from his mix, and the player searches all his moves (PUCT on that round's statistics; an untried move counts as the
   game's value less the search's first-play reduction, so the round's visits gather on the moves that answer the mix).
   A move outside his candidates joins them on evidence: at least four visits in the round, and a mean value that is
@@ -492,8 +493,9 @@ away 0.09. The theory, the Nash bots and the references: [nash.md](nash.md).
   again. The first version admitted a move that beat the value by 0.03 on two visits: about one move a search, mostly
   by chance; against plain g30 playing its top move it scored 40% of 144 games at 400 simulations, and its mix gave
   up 0.014 ± 0.008 of value a move (31 positions, g60 the referee), where the solved game without the rounds (way 2)
-  gave up nothing. Half of the simulations go to the rounds: plain g30 at 200 simulations scores 38.5% of 96 games
-  against itself at 400. Not in the site's wasm.
+  gave up nothing. At first half of the simulations went to four rounds: that costs what half of the search costs
+  (plain g30 at 200 simulations scores 38.5% of 96 games against itself at 400; the second version with that plan
+  scored 50% of 96 against plain g30 at 400, where way 2 scored 62%). Not in the site's wasm.
 
 g60 with mixed play against g60 as it played (the most visited move), 100 simulations each, colors alternating:
 
@@ -504,7 +506,8 @@ g60 with mixed play against g60 as it played (the most visited move), 100 simula
 | 2 | 10.5 of 16 |
 
 At 100 simulations a pair of moves gets a few visits in modes 0 and 1: their values are noise, and the search loses
-depth. Mode 2 keeps the search, and lost nothing (10.5 of 16 is no proof of a gain).
+depth. Mode 2 keeps the search, and lost nothing. On 9×9 it wins: against the same net playing its most visited move, 96
+games each, plain g30 with mode 2 scored 62% at 400 simulations and 64% at 100, and g60 with mode 2 65% at 400.
 
 The site's net bots still play their most visited move. A bot plays mode 2 only when its agent asks for it
 (`opp.rm` in `src/server.js`; in a decided game, with |value| > 0.9, it takes the visits as before): the nets trained

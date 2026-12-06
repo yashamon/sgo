@@ -108,7 +108,8 @@ pub struct SearchResult {
     pub legal: Vec<u16>, pub n0: Vec<i32>, pub n1: Vec<i32>, pub w0: Vec<f64>, pub w1: Vec<f64>,
 }
 
-/// Mode 3, the double oracle at the root. The first pass is the decoupled PUCT; its most visited moves are each
+/// Mode 3, the double oracle at the root: the root solve of mode 2, then short rounds that look for a move the search
+/// visited too little. The first pass is the decoupled PUCT; its most visited moves are each
 /// player's candidates, and their matrix game is solved (as in mode 2). Then, in rounds, one player at a time looks for
 /// a best response: at the root the other's move is drawn from his current mix, and the player chooses by PUCT among
 /// ALL his moves, with statistics of this round alone (an untried move counts as the game's value less the first-play
@@ -123,10 +124,17 @@ struct DoRoot {
     who: i32, on: Vec<i32>, ow: Vec<f64>, ow2: Vec<f64>, // (ow2: the summed squares of the values)
     next_at: i32, round: i32, added: [u32; 2],
 }
-/// Mode 3: the rounds after the first pass (which takes half of the simulations). A response joins the candidates on
-/// at least DO_MIN visits in its round, when its mean value less DO_Z standard errors (the values' deviation taken as
-/// DO_SD at least) is above the game's value.
-pub const DO_ROUNDS: i32 = 4;
+/// Mode 3: the first pass takes DO_FIRST thousandths of the simulations, and DO_ROUNDS rounds share the rest, Black's
+/// first (Search::do_first, do_rounds; half of the simulations for the rounds cost as much strength as half of the
+/// search). A response joins the candidates on at least DO_MIN visits in its round, when its mean value less DO_Z
+/// standard errors (the values' deviation taken as DO_SD at least) is above the game's value.
+pub const DO_FIRST: i32 = 875;
+pub const DO_ROUNDS: i32 = 2;
+/// The simulations of the first pass and of each round, for `sims` simulations in all.
+pub fn do_plan(sims: i32, first_pm: i32, rounds: i32) -> (i32, i32) {
+    let first = ((sims as i64 * first_pm.clamp(1, 1000) as i64 / 1000) as i32).clamp(1, sims.max(1));
+    (first, ((sims - first) / rounds.max(1)).max(1))
+}
 pub const DO_MIN: i32 = 4;
 pub const DO_Z: f64 = 2.0;
 pub const DO_SD: f64 = 0.1;
@@ -155,6 +163,9 @@ pub struct Search {
     pub rm_k: usize,
     pub rm_gamma: f64,
     pub rm_mode: u8,
+    /// Mode 3: the first pass's share of the simulations, in thousandths, and the number of rounds (DO_FIRST, DO_ROUNDS).
+    pub do_first: i32,
+    pub do_rounds: i32,
     /// Mode 2: the root's joint moves (Black's legal index * |legal| + White's): visits and the sum of Black's values.
     joint: HashMap<u32, (u32, f64), BuildHasherDefault<IdHasher>>,
     dor: Option<Box<DoRoot>>,
@@ -166,7 +177,7 @@ pub struct Search {
 
 impl Search {
     pub fn new(e: &mut Engine, g: &Game, place: i32, sims: i32, batch: usize) -> Search {
-        let mut s = Search { place, cpuct: 1.5, fpu: 0.2, nodes: Vec::new(), sims, batch, done: 0, force_c: -1, force_a: -1, rm_k: 0, rm_gamma: 0.2, rm_mode: 0, joint: HashMap::default(), dor: None,
+        let mut s = Search { place, cpuct: 1.5, fpu: 0.2, nodes: Vec::new(), sims, batch, done: 0, force_c: -1, force_a: -1, rm_k: 0, rm_gamma: 0.2, rm_mode: 0, do_first: DO_FIRST, do_rounds: DO_ROUNDS, joint: HashMap::default(), dor: None,
             leaves: Vec::new(), syms: Vec::new(), sym: sym_table(e.n), tmp: vec![0.0; e.nn] };
         s.new_node(e, g.clone());
         s
@@ -244,8 +255,8 @@ impl Search {
     fn do_step(&mut self) {
         if self.rm_k == 0 || self.rm_mode != 3 || !self.nodes[0].expanded { return; }
         let mut d = match self.dor.take() { Some(d) => d, None => {
-            let first = (self.sims / 2).max(1);
-            Box::new(DoRoot { cand: [Vec::new(), Vec::new()], mix: [Vec::new(), Vec::new()], v: 0.0, who: -1, on: Vec::new(), ow: Vec::new(), ow2: Vec::new(), next_at: first, round: ((self.sims - first) / DO_ROUNDS).max(1), added: [0, 0] })
+            let (first, round) = do_plan(self.sims, self.do_first, self.do_rounds);
+            Box::new(DoRoot { cand: [Vec::new(), Vec::new()], mix: [Vec::new(), Vec::new()], v: 0.0, who: -1, on: Vec::new(), ow: Vec::new(), ow2: Vec::new(), next_at: first, round, added: [0, 0] })
         } };
         if self.done >= d.next_at && self.done < self.sims {
             self.do_close(&mut d);
@@ -472,7 +483,15 @@ pub fn exp(x: f64) -> f64 {
 
 #[cfg(test)]
 mod tests {
-    use super::do_admit;
+    use super::{do_admit, do_plan};
+    /// The double oracle's plan: most of the simulations for the first pass, the rest shared by the rounds.
+    #[test]
+    fn the_rounds_take_an_eighth() {
+        assert_eq!(do_plan(400, 875, 2), (350, 25));
+        assert_eq!(do_plan(100, 875, 2), (87, 6));
+        assert_eq!(do_plan(100, 500, 4), (50, 12));
+        assert_eq!(do_plan(1, 875, 2), (1, 1));
+    }
     /// The double oracle's test of a response: enough visits, and the mean above the game's value by two standard errors.
     #[test]
     fn a_response_joins_only_on_evidence() {
