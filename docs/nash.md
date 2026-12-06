@@ -66,6 +66,31 @@ g40 Nash, plays itself in the demo a first visit sees.
 Related work: Simultaneous AlphaZero [11] runs regret-matching search with learned values in Markov games. Albatross
 [12] learns a smooth best response logit equilibrium for simultaneous games.
 
+## A value with a guarantee (an experiment)
+
+The game's value V at a position is the value of its one-turn table: every pair of moves (Black's, White's), each
+worth V of the position after it, an ended game its result. This is Shapley's equation for stochastic games [13]; the
+value of a table moves by at most e when its entries move by at most e.
+
+- **Playing.** Let a net's value be within e of V at every position. A player who solves the one-turn table on the net
+  and plays its mix loses at most 2e a turn against any opponent: the mix keeps the table's value within e, and the
+  true table differs by at most e more. Over a game of T turns, at most 2eT.
+- **Learning.** Train the net's value at each position on the value of the position's one-turn table on the net
+  itself (value iteration [13]; with learning, minimax-Q [14]). If every position the game can reach is visited again
+  and again, the values become exact from the end of the game backwards: the turn limit makes the game finite. With a
+  net whose fit misses by at most d, the error is at most dT.
+- **What is not guaranteed.** The bound is over all positions, those only an exploiting opponent reaches included. A
+  net trained on self-play's positions has no such bound there; the known bounds carry a constant for how far the
+  opponent's positions lie from the trained ones [15].
+
+The game's result as the target trains the value of the way self-play plays, not the game's value, unless self-play
+mixes as it should. The search's mixes come from averages over visits, where no such bound holds [3, 4].
+
+The experiment: the line sgoz9t plays as sgoz9s (the search, the root's solved mix), and after each search whose
+position becomes a sample it solves the one-turn table on the net, exactly, by a double oracle (each player's best
+reply to the other's mix looked for among all his moves). The value target is the table's value, blended with the
+result at first. The one-turn table also plays, as a bot without search.
+
 ## How a Nash bot plays
 
 - 100 simulations a move, on the GPU when the browser has one.
@@ -114,5 +139,10 @@ So a Nash bot may play different moves in the same position. That is by design.
     [arXiv:2512.12486](https://arxiv.org/abs/2512.12486)
 12. Y. Mahlau, F. Schubert, B. Rosenhahn, *Mastering zero-shot interactions in cooperative and competitive
     simultaneous games*, ICML 2024. [arXiv:2402.03136](https://arxiv.org/abs/2402.03136)
+
+13. L. S. Shapley, *Stochastic games*, Proceedings of the National Academy of Sciences 39 (1953), 1095–1100.
+14. M. L. Littman, *Markov games as a framework for multi-agent reinforcement learning*, ICML 1994.
+15. J. Pérolat, B. Scherrer, B. Piot, O. Pietquin, *Approximate dynamic programming for two-player zero-sum Markov
+    games*, ICML 2015. [proceedings](https://proceedings.mlr.press/v37/perolat15.html)
 
 For the game itself: [*Simultaneous Go via objective quantum reduction*](https://yashamon.github.io/web2/papers/sgo.pdf).

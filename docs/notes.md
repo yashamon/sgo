@@ -547,3 +547,16 @@ from the mix once the visits' temperature is down to 0.5, so the openings vary a
 hold the first pass's, the mixes' and the best responses': the net learns the mix and the answers to it together. The
 trainer's mode 4 is the search as without mixed play, the move drawn from the root's visit shares (temperature 1): the
 plain nets' way to mix, for the ladders.
+
+The table's value as the value target (the trainer's `tv`, `sz_set_tv`; sgoz's config keys `tv` and `tv_gens`). The
+game's result trains the value of the way self-play plays; at a position that needs a mix that is not the game's value
+unless self-play mixes as it should. Shapley's value iteration trains the value itself: the target at a position is
+the value of its one-turn table, every pair of moves valued by the net at the position after it (mode 5's double
+oracle), whatever chooses the positions. On a finite game with every reachable position visited again and again, a
+value trained so converges to the game's value, position by position from the end; and a player who mixes by the
+one-turn table on a net within e of it loses at most 2e a turn ([nash.md](nash.md), "A value with a
+guarantee"). With `tv`
+on, self-play solves the table after each full search (the positions that become samples) and keeps its value with the
+sample (`zt`); the search, its policy targets and its moves stay as they were. The training blends: the value target
+is the result and the table's value, the table's weight rising from 0 to 1 over `tv_gens` generations (the net's
+first values are noise). The cost: about 380 net evaluations a table on 9×9, some 40% more self-play.
