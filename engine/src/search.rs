@@ -111,19 +111,32 @@ pub struct SearchResult {
 /// Mode 3, the double oracle at the root. The first pass is the decoupled PUCT; its most visited moves are each
 /// player's candidates, and their matrix game is solved (as in mode 2). Then, in rounds, one player at a time looks for
 /// a best response: at the root the other's move is drawn from his current mix, and the player chooses by PUCT among
-/// ALL his moves, with statistics of this round alone (an untried move counts as the game's value). A move outside his
-/// candidates that scores better against the mix than the game's value joins them, and the game is solved again.
+/// ALL his moves, with statistics of this round alone (an untried move counts as the game's value less the first-play
+/// reduction of the search, so that the round's visits gather on the moves that answer the mix well). A move outside
+/// his candidates joins them when the round shows that it beats the game's value: on at least DO_MIN visits, its mean
+/// less DO_Z standard errors is above the value (a bar of a few hundredths on two visits admitted about one move a
+/// search by chance, and each cost a little against an opponent who plays one move). The game is then solved again.
 #[derive(Clone)]
 struct DoRoot {
     cand: [Vec<usize>; 2], mix: [Vec<f64>; 2], v: f64,
     /// The round under way: whose best response (-1: the first pass); his moves' visits and summed values in it.
-    who: i32, on: Vec<i32>, ow: Vec<f64>,
+    who: i32, on: Vec<i32>, ow: Vec<f64>, ow2: Vec<f64>, // (ow2: the summed squares of the values)
     next_at: i32, round: i32, added: [u32; 2],
 }
-/// Mode 3: the rounds after the first pass (which takes half of the simulations); a response must beat the game's
-/// value by this much, on at least two visits, its mean drawn towards the game's value by two visits.
-const DO_ROUNDS: i32 = 4;
-const DO_EPS: f64 = 0.03;
+/// Mode 3: the rounds after the first pass (which takes half of the simulations). A response joins the candidates on
+/// at least DO_MIN visits in its round, when its mean value less DO_Z standard errors (the values' deviation taken as
+/// DO_SD at least) is above the game's value.
+pub const DO_ROUNDS: i32 = 4;
+pub const DO_MIN: i32 = 4;
+pub const DO_Z: f64 = 2.0;
+pub const DO_SD: f64 = 0.1;
+/// The test of a response: its visits n, the sum and the sum of squares of its values, the game's value (the player's).
+pub fn do_admit(n: i32, sum: f64, sum2: f64, vc: f64) -> Option<f64> {
+    if n < DO_MIN { return None; }
+    let nf = n as f64; let q = sum / nf; let sd = (sum2 / nf - q * q).max(0.0).sqrt().max(DO_SD);
+    let lcb = q - DO_Z * sd / nf.sqrt();
+    if lcb > vc { Some(lcb) } else { None }
+}
 
 pub struct Search {
     place: i32, cpuct: f64, fpu: f64, nodes: Vec<Node>,
@@ -189,7 +202,7 @@ impl Search {
     fn backup(&mut self, path: &[u32], v: f64) {
         if self.rm_k > 0 && self.rm_mode >= 2 && path.len() >= 3 { // (every path starts at the root)
             let l = self.nodes[0].legal.len() as u32; let e = self.joint.entry(path[1] * l + path[2]).or_insert((0, 0.0)); e.0 += 1; e.1 += v;
-            if let Some(d) = self.dor.as_mut() { if d.who >= 0 { let c = d.who as usize; d.ow[path[1 + c] as usize] += 1.0 + if c == 0 { v } else { -v }; } }
+            if let Some(d) = self.dor.as_mut() { if d.who >= 0 { let c = d.who as usize; let x = if c == 0 { v } else { -v }; let i = path[1 + c] as usize; d.ow[i] += 1.0 + x; d.ow2[i] += x * x; } }
         }
         for u in (0..path.len()).step_by(3) {
             let nd = &mut self.nodes[path[u] as usize]; nd.w0[path[u + 1] as usize] += 1.0 + v; nd.w1[path[u + 2] as usize] += 1.0 - v;
@@ -208,17 +221,16 @@ impl Search {
     }
     // ----- mode 3: the double oracle at the root -----
     /// The end of a stage: after the first pass the candidates are the most visited moves; after a round the best
-    /// response found joins its player's candidates if it beats the game's value; the game is solved.
+    /// response found joins its player's candidates if it passes the test (do_admit); the game is solved.
     fn do_close(&self, d: &mut DoRoot) {
         let r = &self.nodes[0];
         if d.who < 0 { d.cand = [crate::rm::top_moves(&r.n0, self.rm_k), crate::rm::top_moves(&r.n1, self.rm_k)]; }
         else {
             let c = d.who as usize; let vc = if c == 0 { d.v } else { -d.v };
-            let (mut best, mut bi) = (vc + DO_EPS, None);
+            let (mut best, mut bi) = (vc, None);
             for i in 0..d.on.len() {
-                if d.on[i] < 2 || d.cand[c].contains(&i) { continue; }
-                let q = (d.ow[i] + 2.0 * vc) / (d.on[i] as f64 + 2.0);
-                if q > best { best = q; bi = Some(i); }
+                if d.cand[c].contains(&i) { continue; }
+                if let Some(lcb) = do_admit(d.on[i], d.ow[i], d.ow2[i], vc) { if lcb > best { best = lcb; bi = Some(i); } }
             }
             if let Some(i) = bi { d.cand[c].push(i); d.added[c] += 1; }
         }
@@ -233,13 +245,13 @@ impl Search {
         if self.rm_k == 0 || self.rm_mode != 3 || !self.nodes[0].expanded { return; }
         let mut d = match self.dor.take() { Some(d) => d, None => {
             let first = (self.sims / 2).max(1);
-            Box::new(DoRoot { cand: [Vec::new(), Vec::new()], mix: [Vec::new(), Vec::new()], v: 0.0, who: -1, on: Vec::new(), ow: Vec::new(), next_at: first, round: ((self.sims - first) / DO_ROUNDS).max(1), added: [0, 0] })
+            Box::new(DoRoot { cand: [Vec::new(), Vec::new()], mix: [Vec::new(), Vec::new()], v: 0.0, who: -1, on: Vec::new(), ow: Vec::new(), ow2: Vec::new(), next_at: first, round: ((self.sims - first) / DO_ROUNDS).max(1), added: [0, 0] })
         } };
         if self.done >= d.next_at && self.done < self.sims {
             self.do_close(&mut d);
             if !d.cand[0].is_empty() && !d.cand[1].is_empty() {
                 let l = self.nodes[0].legal.len();
-                d.who = if d.who < 0 { 0 } else { 1 - d.who }; d.on = vec![0; l]; d.ow = vec![0.0; l]; d.next_at += d.round;
+                d.who = if d.who < 0 { 0 } else { 1 - d.who }; d.on = vec![0; l]; d.ow = vec![0.0; l]; d.ow2 = vec![0.0; l]; d.next_at += d.round;
             }
         }
         self.dor = Some(d);
@@ -253,9 +265,11 @@ impl Search {
         for (x, &li) in d.mix[o].iter().zip(&d.cand[o]) { acc += x; if u < acc { jo = li; break; } }
         let p = if c == 1 { &nd.p1 } else { &nd.p0 };
         let tot: i32 = d.on.iter().sum(); let sq = ((tot + 1) as f64).sqrt(); let vc = if c == 0 { d.v } else { -d.v };
+        let mut pexp = 0.0; for i in 0..nd.legal.len() { if d.on[i] != 0 { pexp += p[i] as f64; } }
+        let fpu = vc - self.fpu * pexp.sqrt();
         let (mut best, mut bi) = (-1e30f64, 0usize);
         for i in 0..nd.legal.len() {
-            let q = if d.on[i] != 0 { d.ow[i] / d.on[i] as f64 } else { vc };
+            let q = if d.on[i] != 0 { d.ow[i] / d.on[i] as f64 } else { fpu };
             let sc = q + self.cpuct * p[i] as f64 * sq / (1 + d.on[i]) as f64;
             if sc > best { best = sc; bi = i; }
         }
@@ -391,7 +405,7 @@ impl Search {
             }
         }
         if self.rm_k > 0 && self.rm_mode == 3 && r.ntot > 0 { // mixed play: the double oracle's game, solved
-            let mut d = match self.dor.as_ref() { Some(d0) => (**d0).clone(), None => DoRoot { cand: [Vec::new(), Vec::new()], mix: [Vec::new(), Vec::new()], v: 0.0, who: -1, on: Vec::new(), ow: Vec::new(), next_at: 0, round: 1, added: [0, 0] } };
+            let mut d = match self.dor.as_ref() { Some(d0) => (**d0).clone(), None => DoRoot { cand: [Vec::new(), Vec::new()], mix: [Vec::new(), Vec::new()], v: 0.0, who: -1, on: Vec::new(), ow: Vec::new(), ow2: Vec::new(), next_at: 0, round: 1, added: [0, 0] } };
             self.do_close(&mut d);
             if !d.cand[0].is_empty() && !d.cand[1].is_empty() {
                 pol_b.fill(0.0); pol_w.fill(0.0);
@@ -454,4 +468,20 @@ pub fn exp(x: f64) -> f64 {
     let y = 1.0 - ((lo - (x * c) / (2.0 - c)) - hi);
     let add = |y: f64, e: i32| f64::from_bits((((y.to_bits() >> 32) as u32).wrapping_add((e as u32) << 20) as u64) << 32 | (y.to_bits() & 0xffff_ffff));
     if k >= -1021 { if k == 1024 { return y * 2.0 * 8.98846567431158e307; } add(y, k) } else { add(y, k + 1000) * TWOM1000 }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::do_admit;
+    /// The double oracle's test of a response: enough visits, and the mean above the game's value by two standard errors.
+    #[test]
+    fn a_response_joins_only_on_evidence() {
+        let f = |xs: &[f64], vc: f64| do_admit(xs.len() as i32, xs.iter().sum(), xs.iter().map(|x| x * x).sum(), vc);
+        assert!(f(&[0.9, 0.9, 0.9], 0.0).is_none(), "three visits are too few, whatever they say");
+        assert!(f(&[0.2, 0.2, 0.2, 0.2], 0.0).is_some(), "four visits, 0.2 above: in (the deviation counts as 0.1 at least)");
+        assert!(f(&[0.05, 0.05, 0.05, 0.05], 0.0).is_none(), "0.05 above on four visits: not enough");
+        assert!(f(&[1.0, -0.6, 1.0, -0.6], 0.0).is_none(), "a mean of 0.2 above with values far apart: noise");
+        assert!(f(&[0.05; 64], 0.0).is_some(), "0.05 above on 64 steady visits: in");
+        assert!(f(&[-0.3, -0.3, -0.3, -0.3], -0.6).is_some(), "the value is the player's own: -0.3 beats -0.6");
+    }
 }

@@ -116,20 +116,20 @@ struct Node {
 /// Mixed play, mode 3: the double oracle at the root (the app's search.rs, mode 3). The first half of the simulations is
 /// the decoupled PUCT; its most visited moves are each player's candidates, and their matrix game is solved (mode 2's).
 /// Then DO_ROUNDS rounds, one player at a time: at the root the other's move is drawn from his current mix, and the
-/// player chooses by PUCT among ALL his moves on this round's statistics (an untried move counts as the game's value).
-/// A move outside his candidates that scores better than the game's value against that mix joins them, and the game is
-/// solved again. The root's visits then hold the PUCT's, the mixes' and the best responses' (the policy targets).
+/// player chooses by PUCT among ALL his moves on this round's statistics (an untried move counts as the game's value
+/// less the first-play reduction, noise or not: a round looks for an answer, it does not explore). A move outside his
+/// candidates joins them when it passes the engine's test (sgo_engine::search::do_admit: enough visits, its mean less
+/// two standard errors above the game's value), and the game is solved again. The root's visits then hold the PUCT's,
+/// the mixes' and the best responses' (the policy targets).
 #[derive(Clone)]
 struct DoRoot {
     cand: [Vec<usize>; 2], mix: [Vec<f64>; 2], v: f64,
     /// The round under way: whose best response (-1: the first pass); his moves' visits and summed values in it.
-    who: i32, on: Vec<i32>, ow: Vec<f64>,
+    who: i32, on: Vec<i32>, ow: Vec<f64>, ow2: Vec<f64>, // (ow2: the summed squares of the values)
     next_at: i32, round: i32,
 }
-const DO_ROUNDS: i32 = 4;
-/// A response must beat the game's value by this much, on at least two visits, its mean drawn towards the value by two.
-const DO_EPS: f64 = 0.03;
-impl DoRoot { fn new() -> DoRoot { DoRoot { cand: [Vec::new(), Vec::new()], mix: [Vec::new(), Vec::new()], v: 0.0, who: -1, on: Vec::new(), ow: Vec::new(), next_at: 0, round: 1 } } }
+use sgo_engine::search::{do_admit, DO_ROUNDS};
+impl DoRoot { fn new() -> DoRoot { DoRoot { cand: [Vec::new(), Vec::new()], mix: [Vec::new(), Vec::new()], v: 0.0, who: -1, on: Vec::new(), ow: Vec::new(), ow2: Vec::new(), next_at: 0, round: 1 } } }
 
 #[derive(Default)]
 struct Tree { nodes: Vec<Node>, root: usize, sims: i32, target: i32, noise: bool, path: Vec<[usize; 3]>, pending: i32,
@@ -201,7 +201,7 @@ impl Tree {
     fn backup(&mut self, v: f32) {
         if let (Some(j), Some(s)) = (self.joint.as_mut(), self.path.first()) { // (the path starts at the root)
             let e = j.entry(s[1] * self.nodes[s[0]].legal.len() + s[2]).or_insert((0, 0.0)); e.0 += 1; e.1 += v as f64;
-            if let Some(d) = self.dor.as_mut() { if d.who >= 0 { let c = d.who as usize; d.on[s[1 + c]] += 1; d.ow[s[1 + c]] += if c == 0 { v as f64 } else { -v as f64 }; } }
+            if let Some(d) = self.dor.as_mut() { if d.who >= 0 { let c = d.who as usize; let x = if c == 0 { v as f64 } else { -v as f64 }; d.on[s[1 + c]] += 1; d.ow[s[1 + c]] += x; d.ow2[s[1 + c]] += x * x; } }
         }
         for s in &self.path {
             let nd = &mut self.nodes[s[0]]; nd.nc[0][s[1]] += 1; nd.w[0][s[1]] += v; nd.nc[1][s[2]] += 1; nd.w[1][s[2]] -= v; nd.ntot += 1;
@@ -274,17 +274,16 @@ impl Tree {
     }
     // ----- mode 3: the double oracle at the root -----
     /// The end of a stage: after the first pass the candidates are the most visited moves; after a round the best
-    /// response found joins its player's candidates if it beats the game's value; the game is solved.
+    /// response found joins its player's candidates if it passes the test (do_admit); the game is solved.
     fn do_close(&self, k: usize, d: &mut DoRoot) {
         let r = &self.nodes[self.root];
         if d.who < 0 { d.cand = [sgo_engine::rm::top_moves(&r.nc[0], k), sgo_engine::rm::top_moves(&r.nc[1], k)]; }
         else {
             let c = d.who as usize; let vc = if c == 0 { d.v } else { -d.v };
-            let (mut best, mut bi) = (vc + DO_EPS, None);
+            let (mut best, mut bi) = (vc, None);
             for i in 0..d.on.len() {
-                if d.on[i] < 2 || d.cand[c].contains(&i) { continue; }
-                let q = (d.ow[i] + 2.0 * vc) / (d.on[i] as f64 + 2.0);
-                if q > best { best = q; bi = Some(i); }
+                if d.cand[c].contains(&i) { continue; }
+                if let Some(lcb) = do_admit(d.on[i], d.ow[i], d.ow2[i], vc) { if lcb > best { best = lcb; bi = Some(i); } }
             }
             if let Some(i) = bi { d.cand[c].push(i); }
         }
@@ -304,7 +303,7 @@ impl Tree {
             self.do_close(k, &mut d);
             if !d.cand[0].is_empty() && !d.cand[1].is_empty() {
                 let l = self.nodes[self.root].legal.len();
-                d.who = if d.who < 0 { 0 } else { 1 - d.who }; d.on = vec![0; l]; d.ow = vec![0.0; l];
+                d.who = if d.who < 0 { 0 } else { 1 - d.who }; d.on = vec![0; l]; d.ow = vec![0.0; l]; d.ow2 = vec![0.0; l];
             }
             d.next_at += d.round;
         }
@@ -318,9 +317,11 @@ impl Tree {
         let mut jo = d.cand[o][d.cand[o].len() - 1]; let mut acc = 0.0;
         for (x, &li) in d.mix[o].iter().zip(&d.cand[o]) { acc += x; if u < acc { jo = li; break; } }
         let tot: i32 = d.on.iter().sum(); let sq = ((tot + 1) as f64).sqrt(); let vc = if c == 0 { d.v } else { -d.v };
+        let mut pexp = 0.0; for i in 0..nd.legal.len() { if d.on[i] != 0 { pexp += nd.p[c][i] as f64; } }
+        let fpu = vc - pr.fpu as f64 * pexp.sqrt();
         let (mut best, mut bi) = (-1e30f64, 0usize);
         for i in 0..nd.legal.len() {
-            let q = if d.on[i] != 0 { d.ow[i] / d.on[i] as f64 } else { vc };
+            let q = if d.on[i] != 0 { d.ow[i] / d.on[i] as f64 } else { fpu };
             let sc = q + pr.cpuct as f64 * nd.p[c][i] as f64 * sq / (1 + d.on[i]) as f64;
             if sc > best { best = sc; bi = i; }
         }

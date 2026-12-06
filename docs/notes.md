@@ -486,8 +486,14 @@ away 0.09. The theory, the Nash bots and the references: [nash.md](nash.md).
 - 3: the double oracle at the root (McMahan, Gordon, Blum 2003). Half the simulations as mode 2, whose matrix game
   gives each player's candidates and mix. Then four rounds, one player at a time: at the root the other's move is drawn
   from his mix, and the player searches all his moves (PUCT on that round's statistics; an untried move counts as the
-  game's value). A move outside his candidates that beats the game's value by 0.03 joins them, and the game is solved
-  again. Not in the site's wasm.
+  game's value less the search's first-play reduction, so the round's visits gather on the moves that answer the mix).
+  A move outside his candidates joins them on evidence: at least four visits in the round, and a mean value that is
+  above the game's value by two standard errors (the values' deviation taken as 0.1 at least). The game is then solved
+  again. The first version admitted a move that beat the value by 0.03 on two visits: about one move a search, mostly
+  by chance; against plain g30 playing its top move it scored 40% of 144 games at 400 simulations, and its mix gave
+  up 0.014 ± 0.008 of value a move (31 positions, g60 the referee), where the solved game without the rounds (way 2)
+  gave up nothing. Half of the simulations go to the rounds: plain g30 at 200 simulations scores 38.5% of 96 games
+  against itself at 400. Not in the site's wasm.
 
 g60 with mixed play against g60 as it played (the most visited move), 100 simulations each, colors alternating:
 
