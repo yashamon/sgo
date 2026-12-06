@@ -502,6 +502,15 @@ away 0.09. The theory, the Nash bots and the references: [nash.md](nash.md).
   it costs no time. On 21 positions of g60's games the root's mix gave away no less (plain g30 with mode 2: +0.009 ±
   0.016 with 16 visits, +0.032 ± 0.011 with 64; sgoz9s g30: +0.041 ± 0.024 and +0.004 ± 0.010), but that referee
   values each pair by g60's plain search, the means. Off by default.
+- 5 (the trainer's matches only; `rm::TableDo`), the one-turn table: no search. Every pair of legal moves is valued by
+  the net at the position after it (an ended game by its result), and the table is solved exactly by a double oracle:
+  the candidates start as each player's move of highest prior; the candidates' game is solved, each player's best
+  reply to the other's mix is looked for among all his moves (which asks for the rows and columns of the mixes' moves),
+  and a reply that gains more than 0.01 joins. This is one turn of Shapley's backward induction on the net's values:
+  if the net is within e of the true values at every position, a player who plays this mix every turn loses at most
+  2e a turn to any opponent. On 21 positions of g60's games it valued 380 pairs a move (1251
+  at most), held 3 or 4 candidates a player, and its mix gave away no more than mode 2's after 400 simulations (plain
+  g30: -0.016 ± 0.032; sgoz9s g30: -0.081 ± 0.039; g60 the referee).
 - 3: the double oracle at the root (McMahan, Gordon, Blum 2003): mode 2, then short rounds that look for a move the
   search visited too little. Seven eighths of the simulations as mode 2, whose matrix game gives each player's
   candidates and mix. Then a round a player (`Search::do_first`, `do_rounds`): at the root the other's move is drawn

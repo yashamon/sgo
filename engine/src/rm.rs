@@ -194,6 +194,69 @@ pub fn node_value(k: usize, n: [&[i32]; 2], m: [&[f64]; 2], joint: impl Fn(usize
 /// The solved backups: a node's table is solved again when its visits have grown by a quarter since the last time.
 pub fn solve_due(ntot: i32, last: i32) -> bool { last == 0 || 4 * ntot as i64 >= 5 * last as i64 }
 
+/// The one-turn table, solved exactly by a double oracle (McMahan, Gordon, Blum 2003). The table: every pair of legal
+/// moves (Black's i, White's j), valued by an oracle (the net's value of the position after the pair; an ended game by
+/// its result). Each player's candidates start as given (his move of highest prior). The candidates' game is solved;
+/// then each player's best reply to the other's mix is looked for among ALL his moves, which asks for the value of
+/// every pair (move, a move of the other's mix); a reply that beats the game's value by more than TABLE_TOL joins the
+/// candidates, and the game is solved again. When neither player has such a reply the mixes are an equilibrium of the
+/// whole table (to the tolerance), though only the rows and columns of the mixes' moves were valued. This is one turn
+/// of Shapley's backward induction on the oracle: if the oracle is within e of the game's true values at every
+/// position, a player who plays this mix at every turn loses at most 2e a turn against any opponent.
+pub struct TableDo {
+    l: usize, cand: [Vec<usize>; 2], cell: Vec<f64>, queue: Vec<(usize, usize)>,
+    mix: [Vec<f64>; 2], v: f64, done: bool,
+    /// The pairs valued so far.
+    pub evals: u32,
+}
+/// A reply joins the candidates when it beats the game's value by more than this; a move of a mix counts when its
+/// share is above TABLE_EPS; at most TABLE_K candidates a player.
+pub const TABLE_TOL: f64 = 0.01;
+pub const TABLE_EPS: f64 = 0.002;
+pub const TABLE_K: usize = 16;
+impl TableDo {
+    /// `l` legal moves a player; `first`: each player's first candidates (legal indices, at least one each).
+    pub fn new(l: usize, first: [&[usize]; 2]) -> TableDo {
+        TableDo { l, cand: [first[0].to_vec(), first[1].to_vec()], cell: vec![f64::NAN; l * l], queue: Vec::new(), mix: [Vec::new(), Vec::new()], v: 0.0, done: l == 0 || first[0].is_empty() || first[1].is_empty(), evals: 0 }
+    }
+    /// The pair's value for Black.
+    pub fn put(&mut self, i: usize, j: usize, v: f64) { if self.cell[i * self.l + j].is_nan() { self.evals += 1; } self.cell[i * self.l + j] = v; }
+    fn need(&mut self, i: usize, j: usize) -> bool { if self.cell[i * self.l + j].is_nan() { self.queue.push((i, j)); true } else { false } }
+    /// The next pair to value (None: the table is solved).
+    pub fn next(&mut self) -> Option<(usize, usize)> {
+        loop {
+            while let Some((i, j)) = self.queue.pop() { if self.cell[i * self.l + j].is_nan() { return Some((i, j)); } }
+            if self.done { return None; }
+            // the candidates' game
+            let (k0, k1) = (self.cand[0].len(), self.cand[1].len()); let mut miss = false;
+            for x in 0..k0 { for y in 0..k1 { let (i, j) = (self.cand[0][x], self.cand[1][y]); miss |= self.need(i, j); } }
+            if miss { continue; }
+            let a: Vec<f64> = self.cand[0].iter().flat_map(|&i| self.cand[1].iter().map(move |&j| (i, j))).map(|(i, j)| self.cell[i * self.l + j]).collect();
+            let (x, y) = solve(&a, k0, k1, 2000);
+            let mut v = 0.0; for i in 0..k0 { for j in 0..k1 { v += x[i] * a[i * k1 + j] * y[j]; } }
+            self.mix = [x, y]; self.v = v;
+            // the best replies among all the moves: the rows of White's mix, the columns of Black's
+            for y in 0..k1 { if self.mix[1][y] > TABLE_EPS { let j = self.cand[1][y]; for i in 0..self.l { miss |= self.need(i, j); } } }
+            for x in 0..k0 { if self.mix[0][x] > TABLE_EPS { let i = self.cand[0][x]; for j in 0..self.l { miss |= self.need(i, j); } } }
+            if miss { continue; }
+            let (mut gb, mut ib, mut gw, mut jw) = (TABLE_TOL, None, TABLE_TOL, None);
+            if k0 < TABLE_K { for i in 0..self.l { if self.cand[0].contains(&i) { continue; }
+                let u: f64 = (0..k1).filter(|&y| self.mix[1][y] > TABLE_EPS).map(|y| self.mix[1][y] * self.cell[i * self.l + self.cand[1][y]]).sum::<f64>() / (0..k1).filter(|&y| self.mix[1][y] > TABLE_EPS).map(|y| self.mix[1][y]).sum::<f64>();
+                if u - v > gb { gb = u - v; ib = Some(i); } } }
+            if k1 < TABLE_K { for j in 0..self.l { if self.cand[1].contains(&j) { continue; }
+                let u: f64 = (0..k0).filter(|&x| self.mix[0][x] > TABLE_EPS).map(|x| self.mix[0][x] * self.cell[self.cand[0][x] * self.l + j]).sum::<f64>() / (0..k0).filter(|&x| self.mix[0][x] > TABLE_EPS).map(|x| self.mix[0][x]).sum::<f64>();
+                if v - u > gw { gw = v - u; jw = Some(j); } } }
+            if let Some(i) = ib { self.cand[0].push(i); }
+            if let Some(j) = jw { self.cand[1].push(j); }
+            if ib.is_none() && jw.is_none() { self.done = true; }
+        }
+    }
+    /// Player c's mix: (legal index, share), once solved (next() returned None).
+    pub fn mix(&self, c: usize) -> Vec<(usize, f64)> { self.cand[c].iter().zip(&self.mix[c]).map(|(&i, &s)| (i, s)).collect() }
+    /// The table's value for Black.
+    pub fn value(&self) -> f64 { self.v }
+}
+
 /// Root solve's candidates by reply (root_mix): a move needs this many visits.
 pub const CAND_MIN: i32 = 4;
 
@@ -292,6 +355,29 @@ mod tests {
         for (i, s) in b.iter().chain(&w) { assert!(*s > 0.1 && *s < 0.9, "{i} {s}: {b:?} {w:?}"); } // (both mix: the few visits of White's 1 leave its pairs drawn towards their guesses)
         let [_, w] = super::root_mix(1, [&n0, &n1], [&w0, &w1], joint, true);
         assert_eq!(w.len(), 1);
+    }
+
+    #[test]
+    fn the_table_s_double_oracle_finds_the_whole_table_s_value() {
+        // random tables of 20 moves a side: the double oracle's value is the whole table's, on a part of its pairs; and
+        // no move of either player beats the mixes by more than the tolerance
+        let mut r = Mt64::new(11); let l = 20; let mut asked = 0;
+        for t in 0..30 {
+            // (some with a saddle: a row of high values crossed by a column of low ones)
+            let mut a: Vec<f64> = (0..l * l).map(|_| 2.0 * u(&mut r) - 1.0).collect();
+            if t % 3 == 0 { for j in 0..l { a[3 * l + j] = 0.5 + 0.4 * u(&mut r); } for i in 0..l { a[i * l + 7] = -0.5 - 0.4 * u(&mut r); } a[3 * l + 7] = 0.0; }
+            let mut d = super::TableDo::new(l, [&[0], &[0]]);
+            while let Some((i, j)) = d.next() { d.put(i, j, a[i * l + j]); }
+            let (x, y) = solve(&a, l, l, 20000);
+            let mut v = 0.0; for i in 0..l { for j in 0..l { v += x[i] * a[i * l + j] * y[j]; } }
+            assert!((d.value() - v).abs() < 0.02, "table {t}: {} by the double oracle, {v} whole", d.value());
+            let (mb, mw) = (d.mix(0), d.mix(1));
+            let tol = if mb.len() < super::TABLE_K && mw.len() < super::TABLE_K { 0.02 } else { 0.08 }; // (a player at his limit of candidates may lack a reply)
+            for i in 0..l { let g: f64 = mw.iter().map(|&(j, s)| s * a[i * l + j]).sum(); assert!(g < d.value() + tol, "table {t}: Black's {i} beats the mix: {g} v {}", d.value()); }
+            for j in 0..l { let g: f64 = mb.iter().map(|&(i, s)| s * a[i * l + j]).sum(); assert!(g > d.value() - tol, "table {t}: White's {j} beats the mix: {g} v {}", d.value()); }
+            asked += d.evals;
+        }
+        assert!(asked < 30 * 400, "the pairs valued: {asked} of {}", 30 * 400);
     }
 
     #[test]
