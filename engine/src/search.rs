@@ -123,6 +123,8 @@ struct DoRoot {
     /// The round under way: whose best response (-1: the first pass); his moves' visits and summed values in it.
     who: i32, on: Vec<i32>, ow: Vec<f64>, ow2: Vec<f64>, // (ow2: the summed squares of the values)
     next_at: i32, round: i32, added: [u32; 2],
+    /// The round's moves to try first, DO_MIN times each (Search::do_cross: the other player's candidates).
+    force: Vec<usize>,
 }
 /// Mode 3: the first pass takes DO_FIRST thousandths of the simulations, and DO_ROUNDS rounds share the rest, Black's
 /// first (Search::do_first, do_rounds; half of the simulations for the rounds cost as much strength as half of the
@@ -166,6 +168,10 @@ pub struct Search {
     /// Mode 3: the first pass's share of the simulations, in thousandths, and the number of rounds (DO_FIRST, DO_ROUNDS).
     pub do_first: i32,
     pub do_rounds: i32,
+    /// Mode 3: a round first tries the other player's candidates that are not the player's own, DO_MIN times each: in
+    /// SGo a mix is needed where both players care about one point (a conflict there changes what is placed), so the
+    /// points the other wants are the first answers to test, whatever the player's own prior says of them.
+    pub do_cross: bool,
     /// Mode 2: the root's joint moves (Black's legal index * |legal| + White's): visits and the sum of Black's values.
     joint: HashMap<u32, (u32, f64), BuildHasherDefault<IdHasher>>,
     dor: Option<Box<DoRoot>>,
@@ -177,7 +183,7 @@ pub struct Search {
 
 impl Search {
     pub fn new(e: &mut Engine, g: &Game, place: i32, sims: i32, batch: usize) -> Search {
-        let mut s = Search { place, cpuct: 1.5, fpu: 0.2, nodes: Vec::new(), sims, batch, done: 0, force_c: -1, force_a: -1, rm_k: 0, rm_gamma: 0.2, rm_mode: 0, do_first: DO_FIRST, do_rounds: DO_ROUNDS, joint: HashMap::default(), dor: None,
+        let mut s = Search { place, cpuct: 1.5, fpu: 0.2, nodes: Vec::new(), sims, batch, done: 0, force_c: -1, force_a: -1, rm_k: 0, rm_gamma: 0.2, rm_mode: 0, do_first: DO_FIRST, do_rounds: DO_ROUNDS, do_cross: false, joint: HashMap::default(), dor: None,
             leaves: Vec::new(), syms: Vec::new(), sym: sym_table(e.n), tmp: vec![0.0; e.nn] };
         s.new_node(e, g.clone());
         s
@@ -256,13 +262,15 @@ impl Search {
         if self.rm_k == 0 || self.rm_mode != 3 || !self.nodes[0].expanded { return; }
         let mut d = match self.dor.take() { Some(d) => d, None => {
             let (first, round) = do_plan(self.sims, self.do_first, self.do_rounds);
-            Box::new(DoRoot { cand: [Vec::new(), Vec::new()], mix: [Vec::new(), Vec::new()], v: 0.0, who: -1, on: Vec::new(), ow: Vec::new(), ow2: Vec::new(), next_at: first, round, added: [0, 0] })
+            Box::new(DoRoot { cand: [Vec::new(), Vec::new()], mix: [Vec::new(), Vec::new()], v: 0.0, who: -1, on: Vec::new(), ow: Vec::new(), ow2: Vec::new(), next_at: first, round, added: [0, 0], force: Vec::new() })
         } };
         if self.done >= d.next_at && self.done < self.sims {
             self.do_close(&mut d);
             if !d.cand[0].is_empty() && !d.cand[1].is_empty() {
                 let l = self.nodes[0].legal.len();
                 d.who = if d.who < 0 { 0 } else { 1 - d.who }; d.on = vec![0; l]; d.ow = vec![0.0; l]; d.ow2 = vec![0.0; l]; d.next_at += d.round;
+                let (c, o) = (d.who as usize, 1 - d.who as usize);
+                d.force = if self.do_cross { d.cand[o].iter().copied().filter(|i| !d.cand[c].contains(i)).collect() } else { Vec::new() };
             }
         }
         self.dor = Some(d);
@@ -279,6 +287,7 @@ impl Search {
         let mut pexp = 0.0; for i in 0..nd.legal.len() { if d.on[i] != 0 { pexp += p[i] as f64; } }
         let fpu = vc - self.fpu * pexp.sqrt();
         let (mut best, mut bi) = (-1e30f64, 0usize);
+        if let Some(&i) = d.force.iter().find(|&&i| d.on[i] < DO_MIN) { best = 1e30; bi = i; } // (the other's candidates first)
         for i in 0..nd.legal.len() {
             let q = if d.on[i] != 0 { d.ow[i] / d.on[i] as f64 } else { fpu };
             let sc = q + self.cpuct * p[i] as f64 * sq / (1 + d.on[i]) as f64;
@@ -416,7 +425,7 @@ impl Search {
             }
         }
         if self.rm_k > 0 && self.rm_mode == 3 && r.ntot > 0 { // mixed play: the double oracle's game, solved
-            let mut d = match self.dor.as_ref() { Some(d0) => (**d0).clone(), None => DoRoot { cand: [Vec::new(), Vec::new()], mix: [Vec::new(), Vec::new()], v: 0.0, who: -1, on: Vec::new(), ow: Vec::new(), ow2: Vec::new(), next_at: 0, round: 1, added: [0, 0] } };
+            let mut d = match self.dor.as_ref() { Some(d0) => (**d0).clone(), None => DoRoot { cand: [Vec::new(), Vec::new()], mix: [Vec::new(), Vec::new()], v: 0.0, who: -1, on: Vec::new(), ow: Vec::new(), ow2: Vec::new(), next_at: 0, round: 1, added: [0, 0], force: Vec::new() } };
             self.do_close(&mut d);
             if !d.cand[0].is_empty() && !d.cand[1].is_empty() {
                 pol_b.fill(0.0); pol_w.fill(0.0);
