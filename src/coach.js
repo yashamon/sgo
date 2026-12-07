@@ -1,6 +1,6 @@
 // The coach of assisted mode, in its own worker: it never proposes a move during play.  For a move the player is
 // considering it reports the winning chance against the best move's (without naming it), the opponent's likely moves
-// this turn, and what the rules would do to each pair.  After a game it reviews every turn.  Its net (g60 on 9x9) runs here
+// this turn, and what the rules would do to each pair.  After a game it reviews every turn.  Its net (g60 of the 9×9 line, g60-9n, on 9x9) runs here
 // in WebAssembly, or on the page's GPU ('geval' messages, as the game server's).
 // The end-game judgment by the net: the position is played on to its end by the net with search, as its agents play
 // (a larger Search is this net with more search). Neither side passes while it has a move of the count (countMoves: the playout

@@ -11,8 +11,8 @@ bulletproof. Major remaining work: finish training the chain of neural-net Nash 
 **Play: <https://redstonego.org>**
 
 The game is from the paper [*Simultaneous Go via objective quantum reduction*](https://yashamon.github.io/web2/papers/sgo.pdf).[^rules]
-You play against self-play nets (on 9×9, 11×11 and 19×19), Nash nets that play mixed strategies (on 11×11), and the
-paper's Monte Carlo agents, or against a person online, casual or rated.
+You play against PNash bots (on 9×9, 11×11, 13×13 and 19×19), Nash nets that play mixed strategies (on 11×11), and
+the paper's Monte Carlo agents, or against a person online, casual or rated.
 
 The game runs in the browser: the rules engine, the nets and their search. The server connects the players, keeps the
 accounts and referees rated games. One source builds three forms: the website, an Android app that wraps it, and a
@@ -26,6 +26,12 @@ matching at every node, as Monte Carlo tree search for simultaneous moves does (
 Lisý and Winands 2013; Lisý, Kovařík, Lanctot and Bošanský 2013), learn the resulting mixes in self-play in the manner
 of AlphaZero, and draw their move from the mix. The theory, the details, what is measured, and the references:
 [docs/nash.md](docs/nash.md).
+
+The PNash (pseudo-Nash) bots are nets of plain self-play, each player playing his most visited move, with a double
+oracle at the root of the search in play: each player's most visited moves make a table of pairs, valued by the
+search; the table's game is solved for each player's mix, short rounds look for an answer to the other's mix that the
+table lacks (McMahan, Gordon and Blum 2003; Bošanský et al. 2013), and the move is drawn from the mix
+(`engine/src/search.rs`, `DoRoot`).
 
 ## Layout
 

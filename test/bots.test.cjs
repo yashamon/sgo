@@ -55,7 +55,7 @@ module.exports = {
     await newBot(p, { size: 5 }); await play(p, [12]); ok(!(await vis('#new-open')), 'the next game in progress: the board and the turns again');
   },
   'a new game against another bot while the first bot still chooses its first reply: the new bot plays, the old one\'s move never lands': async (t) => {
-    const p = await open(t); await newBot(p, { size: 9, bot: 'g60' });
+    const p = await open(t); await newBot(p, { size: 9, bot: 'g60 PNash' });
     await click(p, 40); await sleep(150); has(await msg(p), /waiting for g60/, 'g60 choosing');
     await newBot(p, { size: 9, bot: 'mc26' }); has(await msg(p), /^Turn 1/, 'a new game');
     await play(p, [40]); await play(p, [30]); await play(p, [50]); await sleep(4000);

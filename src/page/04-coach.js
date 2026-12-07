@@ -1,4 +1,4 @@
-  // ---------- assisted mode: the coach (coach.js in its own worker, net TOP9: g60) evaluates a move the player is
+  // ---------- assisted mode: the coach (coach.js in its own worker, net TOP9: g60 of the 9×9 line) evaluates a move the player is
   // considering, without proposing one; after a game it reviews every turn ----------
   var COACH_NET = TOP9, ASK_MAX = 2;
   var coach = { w: null, seq: 0, loaded: null, name: null, gpu: false };

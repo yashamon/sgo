@@ -1,9 +1,9 @@
-// The nets (needs web/nets/): a game against g60, the coach of assisted mode, the review and the analysis; a 19×19 net.
+// The nets (needs web/nets/): a game against g60 PNash, the coach of assisted mode, the review and the analysis; a 19×19 net.
 const { ok, has, until, sleep, open, msg, rows, click, free, play, newBot, sandbox, endGame, record } = require('./lib.cjs');
 module.exports = {
   'a turn against g60; the coach rates a move; review and analysis after the game': async (t) => {
     const p = await open(t);
-    await p.locator('#new-open').click(); await p.locator('#size-9').click(); await p.locator('#ladder button[data-id="g60"]').click();
+    await p.locator('#new-open').click(); await p.locator('#size-9').click(); await p.locator('#ladder button[data-id="g60 PNash"]').click();
     if ((await p.locator('#t-train').getAttribute('aria-pressed')) !== 'true') await p.locator('#t-train').click();
     await p.locator('#new').click(); await sleep(500);
     const i = await free(p, [40]); await click(p, i); has(await msg(p), /selected/, 'assisted mode selects first');
@@ -53,7 +53,7 @@ module.exports = {
   },
   'bots play from here on 9×9: g60 against itself by default (the top net without the GPU), a net turn after turn': async (t) => {
     const p = await open(t); await sandbox(p, 9);
-    ok((await p.locator('#sb-bot-b').inputValue()) === 'g60' && (await p.locator('#sb-bot-w').inputValue()) === 'g60', 'g60 for both');
+    ok((await p.locator('#sb-bot-b').inputValue()) === 'g60 PNash' && (await p.locator('#sb-bot-w').inputValue()) === 'g60 PNash', 'g60 PNash for both');
     await p.locator('#sb-bots').click();
     await until(async () => (await rows(p)) >= 2, 'two turns of g60 against itself', 240000);
     has(await p.locator('#turns .row').first().innerText(), /[A-T]\d+|pass/, 'its turns in the list');
@@ -83,7 +83,7 @@ module.exports = {
     await p.locator('#new-open').click(); await p.locator('#size-9').click();
     await until(async () => !/no fast GPU/.test(await p.locator('#search-hint').innerText()), 'the GPU is found: no warning on the search');
     has(await p.locator('#gpu-status').innerText(), /runs the nets, through WebGPU \(a test batch takes \d+ ms\)/, 'and New game says the GPU runs the nets');
-    await p.locator('#ladder button[data-id="g60"]').click(); if ((await p.locator('#t-train').getAttribute('aria-pressed')) !== 'true') await p.locator('#t-train').click();
+    await p.locator('#ladder button[data-id="g60 PNash"]').click(); if ((await p.locator('#t-train').getAttribute('aria-pressed')) !== 'true') await p.locator('#t-train').click();
     await p.locator('#new').click(); await sleep(300);
     // each turn: a point is selected, the coach is asked, and the move is played at once: the coach's search of that
     // question goes on while the bot thinks about the next turn
@@ -92,15 +92,15 @@ module.exports = {
     let g = await gpu(); ok(g.made === 2 && g.gone === 0, 'the opponent and the coach use the one net on the GPU (after the probe\'s), never taken from under either: ' + JSON.stringify(g));
     ok(!/GPU stopped/.test(await toast()), 'the GPU did not "stop"');
     // a second net is held beside it; a third takes the place of the one used longest ago, once its rounds are back
-    await endGame(p); await p.locator('#new-open').click(); await p.locator('#size-11').click(); await p.locator('#ladder button[data-id="g60"]').click(); await p.locator('#new').click(); await sleep(300);
+    await endGame(p); await p.locator('#new-open').click(); await p.locator('#size-11').click(); await p.locator('#ladder button[data-id="g60 PNash"]').click(); await p.locator('#new').click(); await sleep(300);
     await play(p, [60], 60000); g = await gpu(); ok(g.made === 3 && g.gone === 0, 'the 11×11 net beside it: ' + JSON.stringify(g));
-    await endGame(p); await p.locator('#new-open').click(); await p.locator('#size-19').click(); await p.locator('#ladder button[data-id="g4"]').click(); await p.locator('#new').click(); await sleep(300);
+    await endGame(p); await p.locator('#new-open').click(); await p.locator('#size-19').click(); await p.locator('#ladder button[data-id="g4 PNash"]').click(); await p.locator('#new').click(); await sleep(300);
     await play(p, [180], 60000); { const w = await p.evaluate(() => window.__gpu); ok(w.made.length >= 4 && w.made.length - w.gone.length === 2 && w.gone.includes(2), 'a third net (19×19; the size\'s click may start a game against another of its nets first): the GPU holds two, the 11×11 one given back: ' + JSON.stringify(w)); }
     await endGame(p); await p.locator('#new-open').click(); await p.locator('#size-9').click(); ok(!/no fast GPU/.test(await p.locator('#search-hint').innerText()) && !/GPU stopped/.test(await toast()), 'and the GPU is still in use');
   },
   'the search: 400 simulations for g60, in the bot\'s name, its record and after a reload; none for a Monte Carlo agent; without a GPU every choice, with a warning': async (t) => {
     const p = await open(t, { size: 9 });
-    await p.locator('#new-open').click(); await p.locator('#size-9').click(); await p.locator('#ladder button[data-id="g60"]').click();
+    await p.locator('#new-open').click(); await p.locator('#size-9').click(); await p.locator('#ladder button[data-id="g60 PNash"]').click();
     ok(await p.locator('#search-field').isVisible(), 'a net has the Search choice');
     await until(async () => /no WebGPU|no hardware GPU|too slow|could not be tried/.test(await p.locator('#gpu-status').innerText()), 'New game says the nets run on the processor, and why');
     ok(await p.locator('#searchseg button[data-sims="1600"]').isVisible() && await p.locator('#searchseg button[data-sims="400"]').isVisible(), 'without a GPU: 100, 400 and 1600');
@@ -109,10 +109,10 @@ module.exports = {
     has(await p.locator('#opp-detail').innerText(), /400-simulation search, .*unrated/, 'the bot\'s line names its search');
     has(await p.locator('#search-hint').innerText(), /At 400:/, 'and the hint its time');
     await p.locator('#new').click(); await sleep(300);
-    has(await p.locator('#pl-w').innerText(), /g60 \(400 sims\)/, 'the game is against g60 at 400');
+    has(await p.locator('#pl-w').innerText(), /g60 PNash \(400 sims\)/, 'the game is against g60 at 400');
     await play(p, [40], 120000);
-    has(await record(p), /White: g60s400\./, 'the record names it g60s400');
-    await p.reload(); await until(async () => /g60 \(400 sims\)/.test(await p.locator('#pl-w').innerText()), 'after a reload, the same bot');
+    has(await record(p), /White: g60PNashs400\./, 'the record names it g60PNashs400');
+    await p.reload(); await until(async () => /g60 PNash \(400 sims\)/.test(await p.locator('#pl-w').innerText()), 'after a reload, the same bot');
     await endGame(p); await p.locator('#new-open').click(); ok(await p.locator('#searchseg button[data-sims="400"]').getAttribute('aria-checked') === 'true', 'and the same choice');
     await p.locator('#ladder button[data-id="mc26"]').click(); ok(!(await p.locator('#search-field').isVisible()), 'a Monte Carlo agent has none');
   },
@@ -120,7 +120,7 @@ module.exports = {
     const p = await open(t, { size: 9 }); let asked = 0, full = 0; // (9×9 at first: the 11×11 net is not loaded yet)
     await p.route('**/nets/g60-11.q8.txt*', (r) => { asked++; return r.fulfill({ status: 404, body: 'not found' }); }); // (11×11: a net the page has not loaded yet; ?v=: the file's hash)
     p.on('request', (r) => { if (/\/nets\/g60-11\.txt(\?v=[0-9a-f]{12})?$/.test(r.url())) full++; });
-    await p.locator('#new-open').click(); await p.locator('#size-11').click(); await p.locator('#ladder button[data-id="g60"]').click(); await p.locator('#new').click();
+    await p.locator('#new-open').click(); await p.locator('#size-11').click(); await p.locator('#ladder button[data-id="g60 PNash"]').click(); await p.locator('#new').click();
     const i = await free(p, [40]); await click(p, i);
     await until(async () => (await rows(p)) === 1, 'the turn against the net', 120000);
     ok(asked >= 1 && full >= 1, 'the 8-bit file was asked for (' + asked + '), then the full one (' + full + ')');
@@ -138,37 +138,55 @@ module.exports = {
     const p = await open(t);
     await p.locator('#new-open').click(); await p.locator('#size-11').click();
     const ids = await p.locator('#ladder .rung').evaluateAll((bs) => bs.map((b) => b.getAttribute('data-id') + ':' + b.querySelector('.elo').textContent));
-    ok(ids[0] === 'g60:—' && ids.slice(1).every((x) => /^(g\d+ Nash|mc\d+|random):/.test(x)) && !ids.includes('mc3277:—'), 'the net, unrated, then the Nash nets and the Monte Carlo agents (' + ids.join(' ') + ')');
-    has(await p.locator('#size-hint').innerText(), /On 11×11 the opponents are the last net of the 11×11 line, the Nash nets \(trained on mixed play\) and the Monte Carlo agents, unrated/, 'the hint');
+    ok(ids[0] === 'g60 PNash:—' && ids.slice(1).every((x) => /^(g\d+ Nash|mc\d+|random):/.test(x)) && !ids.includes('mc3277:—'), 'the net, unrated, then the Nash nets and the Monte Carlo agents (' + ids.join(' ') + ')');
+    has(await p.locator('#size-hint').innerText(), /On 11×11 the opponents are the last net of the 11×11 line as a PNash bot, the Nash nets \(trained on mixed play\) and the Monte Carlo agents, unrated/, 'the hint');
     ok((await p.locator('#size-hint a[href="https://github.com/yashamon/sgo/blob/main/docs/nash.md"][target="_blank"]').innerText()) === 'Nash', 'Nash: a link to docs/nash.md');
-    await p.locator('#ladder button[data-id="g60"]').click(); has(await p.locator('#opp-detail').innerText(), /g60: self-play net of the 11×11 line, generation 60.*the paper’s rules to generation 54, then the game’s.*Unrated/, 'its description');
+    await p.locator('#ladder button[data-id="g60 PNash"]').click(); has(await p.locator('#opp-detail').innerText(), /g60 PNash: pseudo-Nash bot \(PNash\)\. Its net is generation 60 of the 11×11 line.*the paper’s rules to generation 54, then the game’s.*double oracle.*Unrated/, 'its description');
     await p.locator('#new').click(); await sleep(500);
     await play(p, [60], 240000); ok((await rows(p)) === 1, 'the net answered the first move');
   },
-  'the 9×9 opponents: g60, then the Monte Carlo agents, rated on the ladder under the game\'s rules': async (t) => {
+  'the 9×9 opponents: g60 PNash, unrated, then the Monte Carlo agents, rated on the ladder under the game\'s rules; g60 PNash draws its move from its double oracle\'s mix': async (t) => {
     const p = await open(t);
     await p.locator('#new-open').click(); await p.locator('#size-9').click();
     const ids = await p.locator('#ladder .rung').evaluateAll((bs) => bs.map((b) => b.getAttribute('data-id') + ':' + b.querySelector('.elo').textContent));
-    ok(/^(g60\+:— )?g60:\+3458 mc3277:\+690 mc205:\+456 mc26:0 random:—$/.test(ids.join(' ')), 'the list (' + ids.join(' ') + ')');
-    await p.locator('#ladder button[data-id="g60"]').click(); has(await p.locator('#opp-detail').innerText(), /g60: self-play net, generation 60\..*the paper’s rules to generation 56, then the game’s/, 'its description');
+    ok(ids.join(' ') === 'g60 PNash:— mc3277:+690 mc205:+456 mc26:0 random:—', 'the list (' + ids.join(' ') + ')');
+    has(await p.locator('#size-hint').innerText(), /The nets play 9×9, 11×11, 13×13 and 19×19, as PNash bots/, 'the hint');
+    await p.locator('#ladder button[data-id="g60 PNash"]').click(); has(await p.locator('#opp-detail').innerText(), /g60 PNash: pseudo-Nash bot \(PNash\)\. Its net is generation 60 of the 9×9 line.*from scratch on 9×9 on its own games under the game’s rules, each player playing his most visited move\. In play its search ends in a double oracle.*drawn from the mix.*Unrated/, 'its description');
+    has(await p.locator('#ladder button[data-id="g60 PNash"]').innerText(), /PNash net/, 'its kind');
+    await p.locator('#new').click(); await sleep(500);
+    await play(p, [40], 180000); await sleep(300);
+    ok(await p.evaluate(() => performance.getEntriesByType('resource').some((r) => /nets\/g60-9n/.test(r.name))), 'the net of the 9×9 line trained under the game\'s rules (g60-9n)');
+    const bl = await p.evaluate((k) => { const a = JSON.parse(localStorage.getItem(k) || '[]'); return a[0] && a[0].bl; }, 'sgo-arena-games-v1');
+    ok(Array.isArray(bl) && bl.length === 1 && / mix3 /.test(bl[0]), 'its move: the double oracle (mix3): ' + JSON.stringify(bl));
+  },
+  'a 13×13 game against g40 PNash of the 13×13 line, unrated, with the Monte Carlo agents below it; the net answers a move': async (t) => {
+    const p = await open(t);
+    await p.locator('#new-open').click(); await p.locator('#size-13').click();
+    const ids = await p.locator('#ladder .rung').evaluateAll((bs) => bs.map((b) => b.getAttribute('data-id') + ':' + b.querySelector('.elo').textContent));
+    ok(ids.join(' ') === 'g40 PNash:— mc819:— mc205:— mc26:— mc3:— random:—', 'the net, then the Monte Carlo agents, unrated (' + ids.join(' ') + ')');
+    has(await p.locator('#size-hint').innerText(), /On 13×13 the opponents are the last net of the 13×13 line as a PNash bot and the Monte Carlo agents, unrated/, 'the hint');
+    await p.locator('#ladder button[data-id="g40 PNash"]').click(); has(await p.locator('#opp-detail').innerText(), /g40 PNash: pseudo-Nash bot \(PNash\)\. Its net is generation 40 of the 13×13 line.*under the game’s rules.*Unrated/, 'its description');
+    await p.locator('#new').click(); await sleep(500);
+    await play(p, [84], 240000); ok((await rows(p)) === 1, 'the net answered the first move');
+    ok(await p.evaluate(() => performance.getEntriesByType('resource').some((r) => /nets\/g40-13/.test(r.name))), 'by the 13×13 net');
   },
   'a 19×19 game against a net of the 19×19 line: its nets every fourth generation, unrated, no Monte Carlo agent; the net answers a move': async (t) => {
     const p = await open(t);
     await p.locator('#new-open').click(); await p.locator('#size-19').click();
     const ids = await p.locator('#ladder .rung').evaluateAll((bs) => bs.map((b) => b.getAttribute('data-id') + ':' + b.querySelector('.elo').textContent));
-    ok(ids.join(' ') === 'g31:— g28:— g24:— g20:— g16:— g12:— g8:— g4:—', 'the nets of the line, unrated, and nothing else (' + ids.join(' ') + ')');
-    has(await p.locator('#size-hint').innerText(), /nets of the 19×19 line, every fourth generation/, 'the hint');
-    await p.locator('#ladder button[data-id="g4"]').click(); has(await p.locator('#opp-detail').innerText(), /g4: self-play net of the 19×19 line, generation 4.*Unrated/, 'its description');
+    ok(ids.join(' ') === 'g31 PNash:— g28 PNash:— g24 PNash:— g20 PNash:— g16 PNash:— g12 PNash:— g8 PNash:— g4 PNash:—', 'the nets of the line, unrated, and nothing else (' + ids.join(' ') + ')');
+    has(await p.locator('#size-hint').innerText(), /PNash bots of the 19×19 line, every fourth generation/, 'the hint');
+    await p.locator('#ladder button[data-id="g4 PNash"]').click(); has(await p.locator('#opp-detail').innerText(), /g4 PNash: pseudo-Nash bot \(PNash\)\. Its net is generation 4 of the 19×19 line.*under the paper’s rules.*Unrated/, 'its description');
     await p.locator('#new').click(); await sleep(500);
     await play(p, [180], 240000); ok((await rows(p)) === 1, 'the net answered the first move');
     ok(await p.evaluate(() => document.querySelectorAll('#stones circle.face').length) >= 2, 'both stones on the board');
     has(await msg(p), /Turn 2/, 'and the game goes on'); ok(!/stopped|could not/.test(await msg(p)), 'no error');
   },
-  'the Nash nets of 11×11: listed after g60, unrated, described as trained on mixed play; one answers a move': async (t) => {
+  'the Nash nets of 11×11: listed after g60 PNash, unrated, described as trained on mixed play; one answers a move': async (t) => {
     const p = await open(t);
     await p.locator('#new-open').click(); await p.locator('#size-11').click();
     const ids = await p.locator('#ladder .rung').evaluateAll((bs) => bs.map((b) => b.getAttribute('data-id') + ':' + b.querySelector('.elo').textContent));
-    ok(ids.slice(0, 9).join(',') === 'g60:—,g40 Nash:—,g36 Nash:—,g32 Nash:—,g28 Nash:—,g24 Nash:—,g20 Nash:—,g16 Nash:—,g12 Nash:—', 'g60, then the Nash nets, newest first (' + ids.join(',') + ')');
+    ok(ids.slice(0, 9).join(',') === 'g60 PNash:—,g40 Nash:—,g36 Nash:—,g32 Nash:—,g28 Nash:—,g24 Nash:—,g20 Nash:—,g16 Nash:—,g12 Nash:—', 'g60, then the Nash nets, newest first (' + ids.join(',') + ')');
     await p.locator('#ladder button[data-id="g24 Nash"]').click();
     has(await p.locator('#opp-detail').innerText(), /g24 Nash: self-play net of a 11×11 line.*generation 24.*From generation 10 it trained on mixed play.*drawn from its mix.*Unrated/, 'its description');
     has(await p.locator('#ladder button[data-id="g24 Nash"]').innerText(), /Nash net/, 'its kind: Nash net');
@@ -201,14 +219,14 @@ module.exports = {
   'a move made while the net is still downloading is kept, and played when the net has loaded': async (t) => {
     const p = await open(t, { size: 9 }); // (9×9 at first: the 11×11 net is not loaded yet)
     await p.route('**/nets/g60-11*', async (r) => { await sleep(2500); await r.continue(); }); // a slow download (11×11: a net the page has not loaded yet)
-    await p.locator('#new-open').click(); await p.locator('#size-11').click(); await p.locator('#ladder button[data-id="g60"]').click(); await p.locator('#new').click();
+    await p.locator('#new-open').click(); await p.locator('#size-11').click(); await p.locator('#ladder button[data-id="g60 PNash"]').click(); await p.locator('#new').click();
     await sleep(300); has(await p.locator('#ai-text').innerText().catch(() => '') + ' ' + await msg(p), /Loading g60/, 'the net is loading');
     const i = await free(p, [40]); await click(p, i);
     await until(async () => (await rows(p)) === 1, 'the turn, once the net has loaded', 120000);
   },
   'zen mode in assisted mode: a third small button asks the coach, and the answer shows on the right': async (t) => {
     const p = await open(t, { zen: true }); await p.setViewportSize({ width: 1600, height: 900 }); // room beside the board: the buttons are a column there
-    await p.locator('#new-open').click(); await p.locator('#size-9').click(); await p.locator('#ladder button[data-id="g60"]').click();
+    await p.locator('#new-open').click(); await p.locator('#size-9').click(); await p.locator('#ladder button[data-id="g60 PNash"]').click();
     if ((await p.locator('#t-train').getAttribute('aria-pressed')) !== 'true') await p.locator('#t-train').click();
     await p.locator('#new').click(); await sleep(500);
     const i = await free(p, [40]); await click(p, i);

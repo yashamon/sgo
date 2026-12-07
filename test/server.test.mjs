@@ -526,9 +526,9 @@ await test('the service worker: a new build drops the page of the build before, 
   const self = { addEventListener: (k, f) => { on[k] = f; }, skipWaiting: async () => {}, clients: { claim: async () => {} } };
   new Function('self', 'caches', 'location', 'URL', 'fetch', src)(self, caches, { origin: 'https://sgo.example' }, URL, async () => { throw new Error('offline'); });
   const served = JSON.parse(/var SERVED = (\[.*?\]);/.exec(src)[1]), ver = /var VERSION = '([0-9a-f]{12})'/.exec(src)[1];
-  ok(served.includes('/icons/icon-192.png') && served.some((f) => /^\/nets\/g60(\.q8)?\.txt\?v=[0-9a-f]{12}$/.test(f)) && served.every((f) => /^\/(nets|fonts|icons)\//.test(f)), 'the build names the files it serves: ' + served.length);
+  ok(served.includes('/icons/icon-192.png') && served.some((f) => /^\/nets\/g60-9n(\.q8)?\.txt\?v=[0-9a-f]{12}$/.test(f)) && served.every((f) => /^\/(nets|fonts|icons)\//.test(f)), 'the build names the files it serves: ' + served.length);
   await (await caches.open('sgo-page-000000000000')).put('/', 'old'); await (await caches.open('sgo-page-' + ver)).put('/', 'new'); await (await caches.open('another-cache')).put('/', 'x');
-  const files = await caches.open('sgo-files-v1'), g60 = served.find((f) => f.startsWith('/nets/g60.q8.txt?v=')); await files.put(g60, 'kept'); await files.put('/nets/g60.q8.txt?v=000000000000', 'an older g60'); await files.put('/icons/icon-192.png', 'kept'); await files.put('/nets/g7-gone.txt', 'old'); await files.put('/fonts/old.woff2', 'old');
+  const files = await caches.open('sgo-files-v1'), g60 = served.find((f) => f.startsWith('/nets/g60-9n.q8.txt?v=')); await files.put(g60, 'kept'); await files.put('/nets/g60-9n.q8.txt?v=000000000000', 'an older g60'); await files.put('/icons/icon-192.png', 'kept'); await files.put('/nets/g7-gone.txt', 'old'); await files.put('/fonts/old.woff2', 'old');
   on.activate({ waitUntil: (p) => waits.push(p) }); await Promise.all(waits);
   ok(!store.has('sgo-page-000000000000') && store.has('sgo-page-' + ver) && store.has('another-cache'), 'the page of the build before is gone; this build\'s stays');
   const left = (await files.keys()).map((r) => { const u = new URL(r.url); return u.pathname + u.search; }).sort().join(' ');
