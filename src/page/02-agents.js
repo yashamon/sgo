@@ -7,7 +7,7 @@
   // neighbour, the first four turns sampled, mc26 = 0; random is not placed). The nets that learned the paper's rules
   // only (g1-g48) are gone; a 9×9 line from scratch under the game's rules is in training. The rule letter stays in
   // games, records and messages: a record or game of another rule is refused.
-  var TOP9 = 'g60'; // the 9×9 net of the coach, the count's estimate and TOP9+ (GPU)
+  var TOP9 = 'g60'; // the 9×9 net of the coach and of the count's estimate
   var AGENTS = {
     D: [
       { id: 'g60', kind: 'net', net: 'g60', gen: 60, elo: 3458, tune: 56 },
@@ -17,9 +17,24 @@
       { id: 'random', kind: 'mc', budget: 0, elo: null } // not placed: it won 1 of 96 games against mc26
     ]
   };
-  function setPrefsFor(rule, size, opp) { // the setup follows the game on view
-    var p = st.prefs; p.size = size; p.rule = 'D'; p.opp = findAgent('D', opp, size).id;
+  function setPrefsFor(rule, size, opp) { // the setup follows the game on view (its bot, and a net's search)
+    var p = st.prefs, a = findAgent('D', opp, size); p.size = size; p.rule = 'D'; p.opp = a.base || a.id; if (a.kind === 'net') p.sims = fitSims(a.sims || 100, size);
   }
+  // ---------- the search: a net bot's simulations a move, the Search choice of New game (st.prefs.sims). 100 is the
+  // ladder's; more is stronger by an amount not measured, slower, and unrated. A choice other than 100 is part of the
+  // bot's name, "g60 (400 sims)", so that a saved game, the games list and "Play from here" keep it. The choices follow
+  // the GPU: on the processor 1600 would take about half a minute a move, and 400 on 13×13 and 19×19 as long ----------
+  var SEARCH = [100, 400, 1600], SIMS_RE = /^(.+) \((\d+) sims\)$/, searched = {};
+  function searchOffered(size) { return GPU.ok || GPU.early ? SEARCH : (size || 9) <= 11 ? [100, 400] : [100]; }
+  function fitSims(s, size) { var o = searchOffered(size), f = o[0]; o.forEach(function (x) { if (x <= s) f = x; }); return f; } // the most offered not above s
+  function simsName(id, sims) { return sims && sims !== 100 ? id + ' (' + sims + ' sims)' : id; }
+  function withSims(a, sims, size) { // net a searching sims simulations a move: one object per name and board side, as findAgent's are
+    if (sims === (a.sims || 100)) return a;
+    var key = a.id + '|' + sims + '|' + (size || 9);
+    return searched[key] || (searched[key] = Object.assign({}, a, { id: simsName(a.id, sims), base: a.id, sims: sims, elo: null }));
+  }
+  function prefOpp(p) { var a = findAgent(p.rule, p.opp, p.size); return a.kind === 'net' ? withSims(a, fitSims(p.sims || 100, p.size), p.size).id : a.id; } // the bot of the choices
+  function simsPlayed(a, size) { return GPU.ok ? a.sims || 100 : Math.min(a.sims || 100, searchOffered(size).slice(-1)[0]); } // (a game of 1600 resumed where there is no GPU: what the processor allows)
   // off 9×9 nothing is rated. A side with a line of nets of its own (NETS, below) has those; the others have the Monte
   // Carlo agents, up to a budget the side allows
   var MC_ALL = [{ id: 'mc3277', kind: 'mc', budget: 3277 }, { id: 'mc819', kind: 'mc', budget: 819 }, { id: 'mc205', kind: 'mc', budget: 205 },
@@ -47,10 +62,12 @@
   }
   function netSides() { var s = [9].concat(Object.keys(NETS).map(Number)).map(function (n) { return n + '×' + n; }); return s.slice(0, -1).join(', ') + ' and ' + s[s.length - 1]; } // '9×9, 11×11 and 19×19'
   function findAgent(rule, id, size) {
-    var list = agentsFor(rule, size), i;
+    var m = SIMS_RE.exec(id || ''), list, i;
+    if (m) { var b = findAgent(rule, m[1], size); return b.id === m[1] && b.kind === 'net' ? withSims(b, +m[2], size) : b; } // a net with a search of its own
+    if (id === TOP9 + '+' && (size || 9) === 9) return withSims(findAgent(rule, TOP9, 9), 800, 9); // (g60+, offered with a GPU before the Search choice: g60 at 800 simulations)
+    list = agentsFor(rule, size);
     for (i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
-    for (i = 0; i < list.length; i++) if (!list[i].deep) return list[i]; // an opponent no longer offered: the top one at the ladder's search (g60, not g60+)
-    return list[0];
+    return list[0]; // an opponent no longer offered: the top one
   }
   function kindOf(a) { if (a.kind === 'net') return a.nash ? 'Nash net' : 'self-play net'; return a.budget ? 'Monte Carlo' : 'random mover'; }
   function timeOf(a, size) {
@@ -63,9 +80,8 @@
     return sec < 0.3 ? 'instant' : sec < 1 ? 'under a second a move' : 'about ' + Math.max(1, Math.round(sec)) + ' s a move';
   }
   function describeAgent(rule, a, size) {
-    if (a.kind === 'net' && a.deep)
-      return a.id + ': ' + a.net + ' with ' + a.sims + ' simulations a move instead of 100. Unrated: more search makes it stronger than ' + a.net + ', by an amount not measured. ' +
-        'Offered because this browser runs the net on the GPU (' + timeOf(a) + ').';
+    if (a.kind === 'net' && a.base)
+      return describeAgent(rule, findAgent(rule, a.base, size), size).replace(/\b100-simulation search, [^.]*\./, a.sims + '-simulation search, ' + timeOf(a, size) + ': stronger than at 100, by an amount not measured, and unrated.');
     if (a.kind === 'net' && a.nash)
       return a.id + ': self-play net of a ' + a.line + '×' + a.line + ' line trained from scratch under the game’s rules, generation ' + a.gen + '. From generation ' + NASH_FROM[a.line] +
         ' it trained on mixed play: both players move at once, so the best play is often a mix of moves. In its search each player picks his moves by regret matching, and the net learns the mixes. ' +

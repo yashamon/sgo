@@ -141,7 +141,7 @@
   }
   function isStaged() {
     var g = st.game, p = st.prefs; if (!g || !g.live || g.ended || g.online || g.self || g.puzzle) return false;
-    return g.rule !== p.rule || g.size !== p.size || g.agent.id !== findAgent(p.rule, p.opp, p.size).id || g.userColor !== S.B ||
+    return g.rule !== p.rule || g.size !== p.size || g.agent.id !== prefOpp(p) || g.userColor !== S.B ||
       (g.clk ? g.clk.key : 'none') !== p.clock;
   }
   function renderSetup() {
@@ -153,13 +153,18 @@
     $('opp-sub').textContent = p.size !== 9 ? 'unrated on ' + p.size + '×' + p.size : 'ladder Elo, mc26 = 0';
     var list = agentsFor(p.rule, p.size), top = Math.max.apply(null, [1600].concat(list.map(function (a) { return a.elo || 0; }))); // the bar of the top agent fills its track
     list.forEach(function (a) {
-      var sel = a.id === p.opp, now = g && g.live && !g.online && !g.ended && g.rule === p.rule && g.size === p.size && g.agent.id === a.id && !sel;
+      var sel = a.id === p.opp, now = g && g.live && !g.online && !g.ended && g.rule === p.rule && g.size === p.size && (g.agent.base || g.agent.id) === a.id && !sel;
       html += '<li><button type="button" class="rung ' + a.kind + '" role="radio" aria-checked="' + sel + '" data-id="' + a.id + '">' +
         '<span class="name">' + a.id + '</span><span class="kind">' + kindOf(a) + (now ? '<em class="tag">playing</em>' : '') + '</span>' +
-        '<span class="eb"><span style="width:' + (100 * (a.deep ? top : a.elo || 0) / top).toFixed(1) + '%"></span></span><span class="elo">' + (a.elo ? '+' + a.elo : a.elo === 0 ? '0' : '—') + '</span></button></li>';
+        '<span class="eb"><span style="width:' + (100 * (a.elo || 0) / top).toFixed(1) + '%"></span></span><span class="elo">' + (a.elo ? '+' + a.elo : a.elo === 0 ? '0' : '—') + '</span></button></li>';
     });
     $('ladder').innerHTML = html;
-    $('opp-detail').textContent = describeAgent(p.rule, findAgent(p.rule, p.opp, p.size), p.size);
+    var oa = findAgent(p.rule, prefOpp(p), p.size), offered = searchOffered(p.size);
+    $('opp-detail').textContent = describeAgent(p.rule, oa, p.size);
+    // the search of a net bot: the choices this browser allows (searchOffered), the one chosen, its time a move
+    Array.prototype.forEach.call($('searchseg').querySelectorAll('[data-sims]'), function (b) { var s = +b.getAttribute('data-sims'); b.hidden = offered.indexOf(s) < 0; b.setAttribute('aria-checked', String(s === (oa.sims || 100))); });
+    $('search-hint').textContent = 'Simulations a move: how many positions the bot’s search evaluates before it moves. 100 is the ladder’s setting; more is stronger, slower and unrated. ' +
+      (offered.length < SEARCH.length ? 'Without a fast GPU (WebGPU) ' + offered.slice(-1)[0] + ' at most. ' : '') + 'At ' + (oa.sims || 100) + ': ' + timeOf(oa, p.size) + '.';
     Array.prototype.forEach.call($('clockseg').querySelectorAll('[data-clock]'), function (b) { b.setAttribute('aria-checked', String(b.getAttribute('data-clock') === p.clock)); });
     $('t-train').setAttribute('aria-pressed', String(!!p.train)); $('t-train').textContent = p.train ? 'On' : 'Off';
     $('train-hint').textContent = p.size !== 9 ? 'Assisted mode is 9×9 only.'
@@ -174,7 +179,7 @@
     Array.prototype.forEach.call($('pmseg').querySelectorAll('[data-pm]'), function (b) { b.setAttribute('aria-checked', String(b.getAttribute('data-pm') === st.pm)); });
     $('pm-field').hidden = !person; $('join-field').hidden = !join; $('open-field').hidden = !join;
     $('size-field').hidden = join; $('clock-field').hidden = join; $('go-row').hidden = join;
-    $('bot-field').hidden = person; $('train-field').hidden = person; $('about-opps').hidden = person;
+    $('bot-field').hidden = person; $('train-field').hidden = person; $('about-opps').hidden = person; $('search-field').hidden = person || findAgent(p.rule, p.opp, p.size).kind !== 'net';
     $('new').hidden = person; $('on-create').hidden = !person || find; $('on-seek').hidden = !find;
     // rated games: on the website, signed in, with a clock, under rule D
     var acctOn = !!(HOST && HOST.account.signedIn()), canRate = acctOn && p.clock !== 'none';
@@ -196,7 +201,7 @@
   function render() { if (!st.game) return; drawCurrent(); drawHover(); renderPanels(); }
 
   function recordText() {
-    var g = st.game, on = oppName(g).replace(/[^A-Za-z0-9]+/g, '') || 'opponent';
+    var g = st.game, on = (!g.online && !g.label && g.agent.base ? g.agent.base + 's' + g.agent.sims : oppName(g)).replace(/[^A-Za-z0-9]+/g, '') || 'opponent'; // (a net with a search of its own: g60s400, read back by loadRecord)
     var b = g.userColor === S.B ? 'you' : on, w = g.userColor === S.W ? 'you' : on;
     if (g.watch) { b = watchSide(g, S.B).replace(/[^A-Za-z0-9]+/g, '') || 'Black'; w = watchSide(g, S.W).replace(/[^A-Za-z0-9]+/g, '') || 'White'; }
     var lines = ['SGo ' + g.size + 'x' + g.size + (g.cm >= 3 ? ', with checkmate, decoherence and two pseudo passes to end' : g.cm >= 2 ? ', with checkmate and decoherence' : g.cm ? ', with checkmate' : '') + '. Black: ' + b + '. White: ' + w + '. Turn, Black, White:'];

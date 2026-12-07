@@ -18,7 +18,7 @@
     startGame(g.rule, g.agent.id, S.B, g.history.slice(0, k), null, g.size, { self: true, from: from, resumes: (g.resumes || []).filter(function (r) { return r <= k; }), cm: g.cm });
     toast('Sandbox: you play both sides. Play from here continues the game against ' + from.opp + '.');
   }
-  function resumeOpp(g) { return g.from ? g.from.opp : findAgent(g.rule, st.prefs.size === g.size ? st.prefs.opp : null, g.size).id; }
+  function resumeOpp(g) { return g.from ? g.from.opp : findAgent(g.rule, st.prefs.size === g.size ? prefOpp(st.prefs) : null, g.size).id; }
   function resumeOK(g) { return !!g && g.self && g.live && !g.init && !g.ended && !g.scoring && st.rv === null && !st.animating && !botsOn(g); }
   function sandboxResume() {
     var g = st.game; if (!resumeOK(g)) return;
@@ -191,7 +191,7 @@
 
   // ---------- bots play from here: in a sandbox two bots, one for each color, play on from the position, a turn at a
   // time (the game server plays both: 'new' with bots, then 'next' for each turn once the last one is shown). By
-  // default the top bot of the board side plays both colors (the first of its list: g60+ when the GPU allows it).
+  // default the top bot of the board side plays both colors (the first of its list).
   // Their turns are turns of the sandbox (undo takes them back). They stop at the end of the game by its rules
   // (checkmate, two pseudo passes in a row, a full board), or with Stop bots, Undo, Redo, Back to this turn ----------
   var BOT_PAUSE = 400, botPick = {}; // BOT_PAUSE: ms between a turn shown and the next asked for; botPick: the bots chosen, by board side (this visit)
@@ -204,7 +204,7 @@
   function botsStartOK(g) { return !!g && g.self && g.live && !overLive() && !g.ended && !g.scoring && st.rv === null && !st.animating && !botsOn(g); }
   function botSpec(a) { // what the game server needs to play agent a
     if (a.kind !== 'net') return Promise.resolve({ kind: 'mc', budget: a.budget });
-    return netBytes(a.net).then(function (bytes) { return { kind: 'net', name: a.net, bytes: bytes, sims: a.deep && !GPU.ok ? 100 : a.sims || 100, gpu: GPU.ok, rm: a.rm || false }; }); // (rm: a Nash net's mixed play)
+    return netBytes(a.net).then(function (bytes) { return { kind: 'net', name: a.net, bytes: bytes, sims: a.sims || 100, gpu: GPU.ok, rm: a.rm || false }; }); // (rm: a Nash net's mixed play)
   }
   function botsStart() {
     var g = st.game; if (!botsStartOK(g)) return;

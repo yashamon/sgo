@@ -129,7 +129,7 @@ Every player is Black on its own board, against a bot and against a person. The 
 no color is chosen, and the two boards of an online game are mirror images in the colors.
 
 At the count the site marks the stones it judges dead, and the players may change the marks. On 9×9 the net g60
-judges, alone. It plays the position out up to fifty times: twice with search, as g60+ plays, and 48
+judges, alone. It plays the position out up to fifty times: twice with search, and 48
 times by its policy (fewer on an emptier board where there is no GPU; a count late in a game has them all). Neither
 side passes while it has a move, and a group is marked dead where its points went to the other side in at least 98%
 of the playouts. On the other boards, and where the net cannot be loaded or has no answer within forty seconds,

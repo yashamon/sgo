@@ -1,5 +1,5 @@
 // The nets (needs web/nets/): a game against g60, the coach of assisted mode, the review and the analysis; a 19×19 net.
-const { ok, has, until, sleep, open, msg, rows, click, free, play, newBot, sandbox, endGame } = require('./lib.cjs');
+const { ok, has, until, sleep, open, msg, rows, click, free, play, newBot, sandbox, endGame, record } = require('./lib.cjs');
 module.exports = {
   'a turn against g60; the coach rates a move; review and analysis after the game': async (t) => {
     const p = await open(t);
@@ -81,7 +81,7 @@ module.exports = {
     } });
     const gpu = () => p.evaluate(() => ({ made: window.__gpu.made.length, gone: window.__gpu.gone.filter((id) => id > 0).length })), toast = () => p.locator('#toast').innerText().catch(() => '');
     await p.locator('#new-open').click(); await p.locator('#size-9').click();
-    await until(async () => (await p.locator('#ladder button[data-id="g60+"]').count()) === 1, 'the GPU is found: g60+ is offered');
+    await until(async () => p.locator('#searchseg button[data-sims="1600"]').isVisible(), 'the GPU is found: a search of 1600 is offered');
     await p.locator('#ladder button[data-id="g60"]').click(); if ((await p.locator('#t-train').getAttribute('aria-pressed')) !== 'true') await p.locator('#t-train').click();
     await p.locator('#new').click(); await sleep(300);
     // each turn: a point is selected, the coach is asked, and the move is played at once: the coach's search of that
@@ -95,7 +95,23 @@ module.exports = {
     await play(p, [60], 60000); g = await gpu(); ok(g.made === 3 && g.gone === 0, 'the 11×11 net beside it: ' + JSON.stringify(g));
     await endGame(p); await p.locator('#new-open').click(); await p.locator('#size-19').click(); await p.locator('#ladder button[data-id="g4"]').click(); await p.locator('#new').click(); await sleep(300);
     await play(p, [180], 60000); { const w = await p.evaluate(() => window.__gpu); ok(w.made.length >= 4 && w.made.length - w.gone.length === 2 && w.gone.includes(2), 'a third net (19×19; the size\'s click may start a game against another of its nets first): the GPU holds two, the 11×11 one given back: ' + JSON.stringify(w)); }
-    await endGame(p); await p.locator('#new-open').click(); await p.locator('#size-9').click(); ok((await p.locator('#ladder button[data-id="g60+"]').count()) === 1 && !/GPU stopped/.test(await toast()), 'and the GPU is still in use');
+    await endGame(p); await p.locator('#new-open').click(); await p.locator('#size-9').click(); ok((await p.locator('#searchseg button[data-sims="1600"]').isVisible()) && !/GPU stopped/.test(await toast()), 'and the GPU is still in use');
+  },
+  'the search: 400 simulations for g60, in the bot\'s name, its record and after a reload; none for a Monte Carlo agent; 1600 only with a GPU': async (t) => {
+    const p = await open(t, { size: 9 });
+    await p.locator('#new-open').click(); await p.locator('#size-9').click(); await p.locator('#ladder button[data-id="g60"]').click();
+    ok(await p.locator('#search-field').isVisible(), 'a net has the Search choice');
+    ok(!(await p.locator('#searchseg button[data-sims="1600"]').isVisible()) && await p.locator('#searchseg button[data-sims="400"]').isVisible(), 'without a GPU: 100 and 400');
+    await p.locator('#searchseg button[data-sims="400"]').click();
+    has(await p.locator('#opp-detail').innerText(), /400-simulation search, .*unrated/, 'the bot\'s line names its search');
+    has(await p.locator('#search-hint').innerText(), /At 400:/, 'and the hint its time');
+    await p.locator('#new').click(); await sleep(300);
+    has(await p.locator('#pl-w').innerText(), /g60 \(400 sims\)/, 'the game is against g60 at 400');
+    await play(p, [40], 120000);
+    has(await record(p), /White: g60s400\./, 'the record names it g60s400');
+    await p.reload(); await until(async () => /g60 \(400 sims\)/.test(await p.locator('#pl-w').innerText()), 'after a reload, the same bot');
+    await endGame(p); await p.locator('#new-open').click(); ok(await p.locator('#searchseg button[data-sims="400"]').getAttribute('aria-checked') === 'true', 'and the same choice');
+    await p.locator('#ladder button[data-id="mc26"]').click(); ok(!(await p.locator('#search-field').isVisible()), 'a Monte Carlo agent has none');
   },
   'a net whose 8-bit file is missing is read from the full file': async (t) => {
     const p = await open(t, { size: 9 }); let asked = 0, full = 0; // (9×9 at first: the 11×11 net is not loaded yet)

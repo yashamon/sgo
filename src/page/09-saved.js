@@ -209,7 +209,8 @@
     var rule = 'D', size = p.size || st.prefs.size; // the paper's rules (the code's rule D): records name no rule, or rule D
     var userColor = p.white === 'you' ? S.W : p.black === 'you' ? S.B : S.B;
     var name = userColor === S.B ? p.white : p.black, known = agentsFor(rule, size).some(function (a) { return a.id === name; });
-    var opp = known ? name : findAgent(rule, st.prefs.opp, size).id;
+    var ms = !known && /^(.+)s(\d+)$/.exec(name || ''), base = ms && findAgent(rule, ms[1], size); // a net with a search of its own: g60s400 (recordName)
+    var opp = known ? name : base && base.id === ms[1] && base.kind === 'net' ? withSims(base, +ms[2], size).id : findAgent(rule, prefOpp(st.prefs), size).id;
     var prev = st.game; setSize(size);
     var r = replay(rule, p.hist, p.resumes, undefined, p.cm);
     if (r.bad >= 0) { if (prev) setSize(prev.size); return 'Turn ' + (r.bad + 1) + ': ' + r.why + '.'; }

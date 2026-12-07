@@ -67,7 +67,7 @@
   // watched was left). Such a game keeps the whole page: zen mode begins only in a game the user started or resumed.
   function startFromPrefs(auto) {
     var p = st.prefs;
-    startGame(p.rule, p.opp, prefColor(), [], null, p.size, { clock: { key: p.clock }, auto: auto === true });
+    startGame(p.rule, prefOpp(p), prefColor(), [], null, p.size, { clock: { key: p.clock }, auto: auto === true });
   }
   // the sandbox of Training: self play. The user chooses Black's move, then White's; the turn is played here, with no
   // opponent. The AI assist (the analysis of 04-coach.js) shows the coach's moves for the side being chosen.
@@ -84,7 +84,7 @@
     var g = st.game, k = st.rv === null ? g.records.length : st.rv;
     if (g.self && g.live) { sandboxBack(k); return; } // in the sandbox: back to that turn, the later ones kept for redo
     if (onlineBusy()) return; // (an online game in progress is not left for a bot: the button is not offered there)
-    var oppId = findAgent(g.rule, st.prefs.rule === g.rule && st.prefs.size === g.size ? st.prefs.opp : g.agent.id, g.size).id;
+    var oppId = findAgent(g.rule, st.prefs.rule === g.rule && st.prefs.size === g.size ? prefOpp(st.prefs) : g.agent.id, g.size).id;
     setPrefsFor(g.rule, g.size, oppId);
     startGame(g.rule, oppId, g.userColor, g.history.slice(0, k), null, g.size, { resumes: (g.resumes || []).filter(function (r) { return r <= k; }), clock: { key: st.prefs.clock }, cm: g.cm, disp: g.disp != null && g.disp <= k ? g.disp : null });
   }
@@ -93,6 +93,7 @@
     if (ch.rule && ch.rule !== p.rule) { p.rule = ch.rule; p.opp = findAgent(p.rule, p.opp, p.size).id; }
     if (ch.size && ch.size !== p.size) { p.size = ch.size; p.opp = findAgent(p.rule, p.opp, p.size).id; }
     if (ch.opp) p.opp = ch.opp;
+    if (ch.sims) p.sims = ch.sims;
     if (ch.clock) p.clock = ch.clock;
     if (g && (!g.live || (g.online && !g.ended))) { save(); renderSetup(); renderReplay(); renderOnline(); return; } // a loaded record or an online game stays on view
     if (!g || g.ended || (g.history.length === 0 && st.committed === null)) startFromPrefs();

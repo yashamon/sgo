@@ -456,6 +456,7 @@
       if (e.target.closest('.on-link') && net.g) { copyText(inviteLink(net.g.code), 'Invite link copied'); return; }
       if (e.target.closest('.on-here')) { net.away = null; if (!netResume()) net.msg = 'That game is over or no longer saved in this browser.'; renderOnline(); } }); });
     $('clockseg').addEventListener('click', function (e) { var b = e.target.closest('[data-clock]'); if (b) choose({ clock: b.getAttribute('data-clock') }); });
+    $('searchseg').addEventListener('click', function (e) { var b = e.target.closest('[data-sims]'); if (b) choose({ sims: +b.getAttribute('data-sims') }); });
     setInterval(tickClock, 200);
     $('ladder').addEventListener('click', function (e) { var b = e.target.closest('.rung'); if (b) choose({ opp: b.getAttribute('data-id') }); });
     // replay

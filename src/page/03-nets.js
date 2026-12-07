@@ -52,22 +52,18 @@
   }
 
   // ---------- the GPU (WebGPU, zgpu.js): a probe at start times a batch of 8 positions on a net of zeros; a GPU that
-  // takes at most GPU_MS for it plays the nets (the game server sends its leaves here), and TOP9+ (g60+) joins the ladder ----------
-  var GPU = { ok: false, ms: 0, probe: null, nets: {}, uses: 0 }, GPU_MS = window.ZGPU_TEST_MS || 80; // ZGPU_TEST_MS: tests only
+  // takes at most GPU_MS for it plays the nets (the game server sends its leaves here), and the Search choice offers 1600 ----------
+  var GPU = { ok: false, early: false, ms: 0, probe: null, nets: {}, uses: 0 }, GPU_MS = window.ZGPU_TEST_MS || 80; // ZGPU_TEST_MS: tests only; early: an earlier visit's word, until the probe
   var GPU_KEY = 'sgo-gpu-v1', GPU_DAYS = 7; // the timing is kept in this browser for a week: a later visit skips the probe
-  var DEEP = { id: TOP9 + '+', kind: 'net', net: TOP9, gen: +TOP9.slice(1), elo: null, sims: 800, deep: true };
   function gpuSeen() { // the timing kept by an earlier visit, while it holds (null: none)
     var seen = null; try { seen = JSON.parse(localStorage.getItem(GPU_KEY) || 'null'); } catch (e) {}
     return seen && seen.ua === navigator.userAgent && typeof seen.ms === 'number' && Date.now() - seen.at < GPU_DAYS * 86400000 && !window.ZGPU_TEST_MS ? seen : null;
   }
-  // TOP9+ in the ladder or not. At start it is put there on the word of an earlier visit (gpuEarly), so that a game
-  // against it, or the choice of it, comes back as it was; the probe then confirms or takes it out
-  function deepSet(on) {
-    if ((AGENTS.D[0] === DEEP) === on) return false;
-    if (on) AGENTS.D.unshift(DEEP); else { AGENTS.D.shift(); if (st.prefs.opp === DEEP.id) st.prefs.opp = AGENTS.D[0].id; }
-    return true;
-  }
-  function gpuEarly() { var seen = gpuSeen(); if (seen && seen.ok && typeof ZGpu !== 'undefined' && navigator.gpu) { GPU.ms = seen.ms; deepSet(true); } }
+  // The Search choice follows the GPU (searchOffered, 02-agents.js). At start the GPU is taken on the word of an earlier
+  // visit (gpuEarly), so that a choice of 1600 comes back as it was; the probe then confirms it, or the choice falls to
+  // what the processor allows (searchFit)
+  function searchFit() { var p = st.prefs, s = fitSims(p.sims || 100, p.size); if (s === p.sims) return false; p.sims = s; return true; }
+  function gpuEarly() { var seen = gpuSeen(); if (seen && seen.ok && typeof ZGpu !== 'undefined' && navigator.gpu) { GPU.ms = seen.ms; GPU.early = true; } }
   function gpuProbe() {
     if (GPU.probe) return GPU.probe;
     var seen = gpuSeen();
@@ -84,7 +80,7 @@
           return GPU.ms <= GPU_MS; }, function (e) { z.destroy(); throw e; }); // (the probe's device is given back either way)
       });
     }).then(function (ok) { return !!ok; }, function () { return false; }).then(function (ok) {
-      var was = GPU.ok; GPU.ok = ok; if (deepSet(ok) || was !== ok) renderSetup(); // (the ladder's lines name the GPU's speed)
+      var was = GPU.ok; GPU.ok = ok; GPU.early = false; if (searchFit() || was !== ok) renderSetup(); // (the choices and their times follow the GPU)
       return ok;
     });
     return GPU.probe;

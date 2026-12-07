@@ -33,7 +33,7 @@
     return dead.sort(function (a, b) { return a - b; });
   }
   // The estimate of the dead stones: then(dead, by, give). On 9x9 under rule D the net TOP9 (g60) judges (the coach's
-  // worker, coach.js): it plays the position out up to fifty times, twice with search, as TOP9+ plays (at up to an
+  // worker, coach.js): it plays the position out up to fifty times, twice with search (at up to an
   // eighth of a second a turn on this device), and 48 times by its policy alone (fewer on an emptier board where
   // there is no GPU: a count late in a game has them all). A group is marked dead where its points
   // went to the other side in at least 98% of these playouts (SURE: the mean owner at 0.96 or beyond). In them no
