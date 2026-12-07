@@ -31,7 +31,7 @@
       var bytes = r[0];
       if (st.game !== g || !g.live) return;
       g.loading = null; if (g.ended || g.scoring) { render(); return; } // the game ended, or is being counted, while the net came: nobody to play (play resumed sends the game again)
-      go({ kind: 'net', name: a.net, bytes: bytes, sims: simsPlayed(a, g.size), gpu: GPU.ok, rm: a.rm || false }); // (rm: a Nash net's mixed play)
+      go({ kind: 'net', name: a.net, bytes: bytes, sims: a.sims || 100, gpu: GPU.ok, rm: a.rm || false }); // (rm: a Nash net's mixed play)
       if (st.committed !== null) send({ type: 'move', id: g.id, move: st.committed }); // a move played while the net loaded: the server had no game to take it
       render();
     }, function (e) {
@@ -42,7 +42,7 @@
   function onServer(m) {
     if (m.type === 'geval') { gpuEval(m); return; }
     if (m.type === 'judged') { onJudged(m); return; }
-    if (m.type === 'gpufail') { GPU.ok = false; gpuDropAll(); coach.loaded = null; try { localStorage.removeItem(GPU_KEY); } catch (e) {} searchFit(); toast('The GPU stopped; the nets play on the CPU.'); renderSetup(); return; } // (the coach loads its net again, on the CPU)
+    if (m.type === 'gpufail') { GPU.ok = false; GPU.state = 'failed'; gpuDropAll(); coach.loaded = null; try { localStorage.removeItem(GPU_KEY); } catch (e) {} toast('The GPU stopped; the nets play on the CPU.'); renderSetup(); return; } // (the coach loads its net again, on the CPU)
     var g = st.game; if (!g || !g.live || g.online || m.id !== g.id) return;
     if (m.type === 'botlog') { (g.botlog = g.botlog || []).push(m.line); if (g.botlog.length > 600) g.botlog.shift(); return; } // the log of the net's moves (server.js netMove), kept in the game's record
     if (g.bots) { botsMsg(g, m); return; } // (the bots of a sandbox: 08s-sandbox.js)

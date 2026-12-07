@@ -81,7 +81,8 @@ module.exports = {
     } });
     const gpu = () => p.evaluate(() => ({ made: window.__gpu.made.length, gone: window.__gpu.gone.filter((id) => id > 0).length })), toast = () => p.locator('#toast').innerText().catch(() => '');
     await p.locator('#new-open').click(); await p.locator('#size-9').click();
-    await until(async () => p.locator('#searchseg button[data-sims="1600"]').isVisible(), 'the GPU is found: a search of 1600 is offered');
+    await until(async () => !/no fast GPU/.test(await p.locator('#search-hint').innerText()), 'the GPU is found: no warning on the search');
+    has(await p.locator('#gpu-status').innerText(), /runs the nets, through WebGPU \(a test batch takes \d+ ms\)/, 'and New game says the GPU runs the nets');
     await p.locator('#ladder button[data-id="g60"]').click(); if ((await p.locator('#t-train').getAttribute('aria-pressed')) !== 'true') await p.locator('#t-train').click();
     await p.locator('#new').click(); await sleep(300);
     // each turn: a point is selected, the coach is asked, and the move is played at once: the coach's search of that
@@ -95,13 +96,15 @@ module.exports = {
     await play(p, [60], 60000); g = await gpu(); ok(g.made === 3 && g.gone === 0, 'the 11×11 net beside it: ' + JSON.stringify(g));
     await endGame(p); await p.locator('#new-open').click(); await p.locator('#size-19').click(); await p.locator('#ladder button[data-id="g4"]').click(); await p.locator('#new').click(); await sleep(300);
     await play(p, [180], 60000); { const w = await p.evaluate(() => window.__gpu); ok(w.made.length >= 4 && w.made.length - w.gone.length === 2 && w.gone.includes(2), 'a third net (19×19; the size\'s click may start a game against another of its nets first): the GPU holds two, the 11×11 one given back: ' + JSON.stringify(w)); }
-    await endGame(p); await p.locator('#new-open').click(); await p.locator('#size-9').click(); ok((await p.locator('#searchseg button[data-sims="1600"]').isVisible()) && !/GPU stopped/.test(await toast()), 'and the GPU is still in use');
+    await endGame(p); await p.locator('#new-open').click(); await p.locator('#size-9').click(); ok(!/no fast GPU/.test(await p.locator('#search-hint').innerText()) && !/GPU stopped/.test(await toast()), 'and the GPU is still in use');
   },
-  'the search: 400 simulations for g60, in the bot\'s name, its record and after a reload; none for a Monte Carlo agent; 1600 only with a GPU': async (t) => {
+  'the search: 400 simulations for g60, in the bot\'s name, its record and after a reload; none for a Monte Carlo agent; without a GPU every choice, with a warning': async (t) => {
     const p = await open(t, { size: 9 });
     await p.locator('#new-open').click(); await p.locator('#size-9').click(); await p.locator('#ladder button[data-id="g60"]').click();
     ok(await p.locator('#search-field').isVisible(), 'a net has the Search choice');
-    ok(!(await p.locator('#searchseg button[data-sims="1600"]').isVisible()) && await p.locator('#searchseg button[data-sims="400"]').isVisible(), 'without a GPU: 100 and 400');
+    await until(async () => /no WebGPU|no hardware GPU|too slow|could not be tried/.test(await p.locator('#gpu-status').innerText()), 'New game says the nets run on the processor, and why');
+    ok(await p.locator('#searchseg button[data-sims="1600"]').isVisible() && await p.locator('#searchseg button[data-sims="400"]').isVisible(), 'without a GPU: 100, 400 and 1600');
+    has(await p.locator('#search-hint').innerText(), /no fast GPU.*may be very slow/, 'with a warning');
     await p.locator('#searchseg button[data-sims="400"]').click();
     has(await p.locator('#opp-detail').innerText(), /400-simulation search, .*unrated/, 'the bot\'s line names its search');
     has(await p.locator('#search-hint').innerText(), /At 400:/, 'and the hint its time');

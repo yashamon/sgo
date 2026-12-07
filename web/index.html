@@ -1005,6 +1005,7 @@ body.zen .firedpop { position: static; border: 0; padding: 0; box-shadow: none; 
 <dialog id="newdlg" class="sheet newdlg" aria-labelledby="newdlg-title">
   <div class="sheet-head"><h2 id="newdlg-title">New game</h2><button type="button" id="newdlg-close" class="btn">Close</button></div>
   <div class="sheet-body setup">
+    <p class="hint" id="gpu-status"></p>
     <div class="field">
       <span class="label" id="vs-label">Opponent</span>
       <div class="seg" id="vsseg" role="radiogroup" aria-labelledby="vs-label">
@@ -1077,7 +1078,7 @@ body.zen .firedpop { position: static; border: 0; padding: 0; box-shadow: none; 
     </div>
     <div class="newgame" id="go-row"><button type="button" id="new" class="btn primary">Start game</button><button type="button" id="on-seek" class="btn primary" hidden disabled>Find opponent</button><button type="button" id="on-create" class="btn primary" hidden disabled>Create game</button></div>
     <p class="hint" id="on-status2" aria-live="polite" hidden></p>
-    <details class="about" id="about-opps"><summary>About the opponents</summary><p class="note">The Elo values come from a depth ladder on 9×9, played under the game’s rules: each agent played its neighbor on the ladder 96 games and the one after 32, the first four turns of a game drawn at random from the search, fit by Bradley–Terry, with mc26 at 0, as in the paper. The random mover won 1 of 96 games against mc26 in the paper’s ladder, too few to place it. g60 is generation 60 of one self-play line: a residual net of 10 blocks and 128 channels with global pooling, trained from scratch on a GPU, under the paper’s rules to generation 56, then under the game’s. Its rating comes through the earlier generations of the line, rungs of the same ladder. A line trained from scratch under the game’s rules is on its way; its generations will fill the ladder between the paper’s Monte Carlo agents and g60. The top of the ladder is far beyond them, so read the large numbers as rough: the gaps are measured between neighbours only, and the browser’s search, which evaluates several positions at a time, may play a little weaker than the ladder’s. The nets run the same 100-simulation search as on the ladder. Search asks for more, unrated: 400, or 1600 when this browser has a fast GPU (WebGPU), which the nets then run on. On a board seen earlier in the game they draw their move from the search visits instead of taking the most visited one. On 11×11 g60 of the 11×11 line plays, with the Monte Carlo agents, unrated; on 19×19 the nets of the 19×19 line, every fourth generation and the last, unrated; on the other boards the Monte Carlo agents, unrated.</p></details>
+    <details class="about" id="about-opps"><summary>About the opponents</summary><p class="note">The Elo values come from a depth ladder on 9×9, played under the game’s rules: each agent played its neighbor on the ladder 96 games and the one after 32, the first four turns of a game drawn at random from the search, fit by Bradley–Terry, with mc26 at 0, as in the paper. The random mover won 1 of 96 games against mc26 in the paper’s ladder, too few to place it. g60 is generation 60 of one self-play line: a residual net of 10 blocks and 128 channels with global pooling, trained from scratch on a GPU, under the paper’s rules to generation 56, then under the game’s. Its rating comes through the earlier generations of the line, rungs of the same ladder. A line trained from scratch under the game’s rules is on its way; its generations will fill the ladder between the paper’s Monte Carlo agents and g60. The top of the ladder is far beyond them, so read the large numbers as rough: the gaps are measured between neighbours only, and the browser’s search, which evaluates several positions at a time, may play a little weaker than the ladder’s. The nets run the same 100-simulation search as on the ladder; Search asks for more, 400 or 1600 simulations, unrated. When this browser has a fast GPU (WebGPU) the nets run on it; without one the larger searches may be very slow. On a board seen earlier in the game they draw their move from the search visits instead of taking the most visited one. On 11×11 g60 of the 11×11 line plays, with the Monte Carlo agents, unrated; on 19×19 the nets of the 19×19 line, every fourth generation and the last, unrated; on the other boards the Monte Carlo agents, unrated.</p></details>
   </div>
 </dialog>
 <dialog id="optdlg" class="sheet newdlg" aria-labelledby="optdlg-title">
@@ -2484,23 +2485,21 @@ function sgoMain() {
     ]
   };
   function setPrefsFor(rule, size, opp) { // the setup follows the game on view (its bot, and a net's search)
-    var p = st.prefs, a = findAgent('D', opp, size); p.size = size; p.rule = 'D'; p.opp = a.base || a.id; if (a.kind === 'net') p.sims = fitSims(a.sims || 100, size);
+    var p = st.prefs, a = findAgent('D', opp, size); p.size = size; p.rule = 'D'; p.opp = a.base || a.id; if (a.kind === 'net') p.sims = fitSims(a.sims || 100);
   }
   // ---------- the search: a net bot's simulations a move, the Search choice of New game (st.prefs.sims). 100 is the
   // ladder's; more is stronger by an amount not measured, slower, and unrated. A choice other than 100 is part of the
-  // bot's name, "g60 (400 sims)", so that a saved game, the games list and "Play from here" keep it. The choices follow
-  // the GPU: on the processor 1600 would take about half a minute a move, and 400 on 13×13 and 19×19 as long ----------
+  // bot's name, "g60 (400 sims)", so that a saved game, the games list and "Play from here" keep it. Every choice is
+  // offered everywhere; without a GPU the hint says that the larger ones may be very slow (timeOf gives the time) ----------
   var SEARCH = [100, 400, 1600], SIMS_RE = /^(.+) \((\d+) sims\)$/, searched = {};
-  function searchOffered(size) { return GPU.ok || GPU.early ? SEARCH : (size || 9) <= 11 ? [100, 400] : [100]; }
-  function fitSims(s, size) { var o = searchOffered(size), f = o[0]; o.forEach(function (x) { if (x <= s) f = x; }); return f; } // the most offered not above s
+  function fitSims(s) { var f = SEARCH[0]; SEARCH.forEach(function (x) { if (x <= s) f = x; }); return f; } // the largest choice not above s
   function simsName(id, sims) { return sims && sims !== 100 ? id + ' (' + sims + ' sims)' : id; }
   function withSims(a, sims, size) { // net a searching sims simulations a move: one object per name and board side, as findAgent's are
     if (sims === (a.sims || 100)) return a;
     var key = a.id + '|' + sims + '|' + (size || 9);
     return searched[key] || (searched[key] = Object.assign({}, a, { id: simsName(a.id, sims), base: a.id, sims: sims, elo: null }));
   }
-  function prefOpp(p) { var a = findAgent(p.rule, p.opp, p.size); return a.kind === 'net' ? withSims(a, fitSims(p.sims || 100, p.size), p.size).id : a.id; } // the bot of the choices
-  function simsPlayed(a, size) { return GPU.ok ? a.sims || 100 : Math.min(a.sims || 100, searchOffered(size).slice(-1)[0]); } // (a game of 1600 resumed where there is no GPU: what the processor allows)
+  function prefOpp(p) { var a = findAgent(p.rule, p.opp, p.size); return a.kind === 'net' ? withSims(a, fitSims(p.sims || 100), p.size).id : a.id; } // the bot of the choices
   // off 9×9 nothing is rated. A side with a line of nets of its own (NETS, below) has those; the others have the Monte
   // Carlo agents, up to a budget the side allows
   var MC_ALL = [{ id: 'mc3277', kind: 'mc', budget: 3277 }, { id: 'mc819', kind: 'mc', budget: 819 }, { id: 'mc205', kind: 'mc', budget: 205 },
@@ -2540,8 +2539,8 @@ function sgoMain() {
     var pts = (size || 9) * (size || 9) / 81; // the net's work grows with the points of the board (GPU.ms is a 9×9 batch)
     if (a.kind === 'net' && GPU.ok) { var gs = 1.3 * (a.sims || 100) / 8 * GPU.ms * pts / 1000 + 0.1 * (a.sims || 100) / 100; // rounds of 8 leaves, and the tree's own work
       return (gs < 1 ? 'under a second' : 'about ' + Math.round(gs) + ' s') + ' a move on this GPU'; }
-    if (a.kind === 'net' && pts > 2) return 'about five seconds a move, less with more processor cores'; // 19×19: about 6 s on one core
-    if (a.kind === 'net') return (a.sims || 100) > 200 ? 'several seconds a move' : 'a second or two a move';
+    if (a.kind === 'net') { var cs = 1.5 * (a.sims || 100) / 100 * pts; // the processor: about 1.5 s for 100 simulations on 9×9, 6 s on 19×19, on one core
+      return cs < 2.5 ? 'a second or two a move' : 'about ' + (cs < 60 ? Math.round(cs) + ' s' : Math.round(cs / 60) + ' min') + ' a move on the processor, less with more cores'; }
     var sec = 5 * a.budget * (PLAYOUT_MS[size || 9] || 1) / 1000;
     return sec < 0.3 ? 'instant' : sec < 1 ? 'under a second a move' : 'about ' + Math.max(1, Math.round(sec)) + ' s a move';
   }
@@ -2618,23 +2617,33 @@ function sgoMain() {
   }
 
   // ---------- the GPU (WebGPU, zgpu.js): a probe at start times a batch of 8 positions on a net of zeros; a GPU that
-  // takes at most GPU_MS for it plays the nets (the game server sends its leaves here), and the Search choice offers 1600 ----------
-  var GPU = { ok: false, early: false, ms: 0, probe: null, nets: {}, uses: 0 }, GPU_MS = window.ZGPU_TEST_MS || 80; // ZGPU_TEST_MS: tests only; early: an earlier visit's word, until the probe
+  // takes at most GPU_MS for it plays the nets (the game server sends its leaves here) ----------
+  var GPU = { ok: false, ms: 0, probe: null, nets: {}, uses: 0, state: 'checking', name: '' }, GPU_MS = window.ZGPU_TEST_MS || 80; // ZGPU_TEST_MS: tests only
+  // what New game says of the GPU (gpuStatus). WebGPU tells whether the browser has it (navigator.gpu), whether it
+  // offers a hardware GPU (an adapter, not a software fallback) and, coarsely, which one (its vendor and architecture;
+  // browsers hide the exact model); not how fast it is, which the probe times. state: checking, none (no WebGPU),
+  // noadapter (WebGPU without a hardware GPU), slow (over GPU_MS), ok, error (the probe failed), failed (stopped in play)
   var GPU_KEY = 'sgo-gpu-v1', GPU_DAYS = 7; // the timing is kept in this browser for a week: a later visit skips the probe
   function gpuSeen() { // the timing kept by an earlier visit, while it holds (null: none)
     var seen = null; try { seen = JSON.parse(localStorage.getItem(GPU_KEY) || 'null'); } catch (e) {}
     return seen && seen.ua === navigator.userAgent && typeof seen.ms === 'number' && Date.now() - seen.at < GPU_DAYS * 86400000 && !window.ZGPU_TEST_MS ? seen : null;
   }
-  // The Search choice follows the GPU (searchOffered, 02-agents.js). At start the GPU is taken on the word of an earlier
-  // visit (gpuEarly), so that a choice of 1600 comes back as it was; the probe then confirms it, or the choice falls to
-  // what the processor allows (searchFit)
-  function searchFit() { var p = st.prefs, s = fitSims(p.sims || 100, p.size); if (s === p.sims) return false; p.sims = s; return true; }
-  function gpuEarly() { var seen = gpuSeen(); if (seen && seen.ok && typeof ZGpu !== 'undefined' && navigator.gpu) { GPU.ms = seen.ms; GPU.early = true; } }
+  function gpuStatus() {
+    var who = GPU.name ? 'The GPU (' + GPU.name + ')' : 'The GPU', ms = Math.round(GPU.ms);
+    return { checking: 'Checking this browser’s GPU…', none: 'This browser has no WebGPU: the nets run on the processor.',
+      noadapter: 'WebGPU offers no hardware GPU here: the nets run on the processor.', error: 'The GPU could not be tried: the nets run on the processor.',
+      failed: 'The GPU stopped during play: the nets run on the processor.',
+      slow: who + ' is too slow for the nets (a test batch took ' + ms + ' ms, over ' + GPU_MS + '): they run on the processor.',
+      ok: who + ' runs the nets, through WebGPU (a test batch takes ' + ms + ' ms).' }[GPU.state] || '';
+  }
+  // the timing of an earlier visit, for the times a move the setup shows until the probe has its own
+  function gpuEarly() { var seen = gpuSeen(); if (seen && seen.ok && typeof ZGpu !== 'undefined' && navigator.gpu) GPU.ms = seen.ms; }
   function gpuProbe() {
     if (GPU.probe) return GPU.probe;
     var seen = gpuSeen();
     GPU.probe = (typeof ZGpu === 'undefined' ? Promise.resolve(null) : ZGpu.adapter()).then(function (a) {
-      if (!a) return false;
+      if (!a) { GPU.state = typeof navigator !== 'undefined' && navigator.gpu ? 'noadapter' : 'none'; return false; }
+      var info = a.info || {}; GPU.name = [info.vendor, info.architecture, info.description].filter(function (s) { return typeof s === 'string' && s; }).join(' ').slice(0, 80);
       if (seen) { GPU.ms = seen.ms; return !!seen.ok; }
       var zn = new Uint8Array(32 + 2 * 3149253); new Int32Array(zn.buffer, 0, 8).set([22, 128, 10, 3, 32, 32, 128, 0]);
       return ZGpu.create(zn, 16).then(function (z) {
@@ -2645,8 +2654,8 @@ function sgoMain() {
           try { localStorage.setItem(GPU_KEY, JSON.stringify({ ok: GPU.ms <= GPU_MS, ms: GPU.ms, ua: navigator.userAgent, at: Date.now() })); } catch (e) {}
           return GPU.ms <= GPU_MS; }, function (e) { z.destroy(); throw e; }); // (the probe's device is given back either way)
       });
-    }).then(function (ok) { return !!ok; }, function () { return false; }).then(function (ok) {
-      var was = GPU.ok; GPU.ok = ok; GPU.early = false; if (searchFit() || was !== ok) renderSetup(); // (the choices and their times follow the GPU)
+    }).then(function (ok) { return !!ok; }, function () { GPU.state = 'error'; return false; }).then(function (ok) {
+      GPU.ok = ok; if (GPU.state === 'checking') GPU.state = ok ? 'ok' : 'slow'; renderSetup(); // (the GPU's line, the Search hint and the times a move follow it)
       return ok;
     });
     return GPU.probe;
@@ -3186,7 +3195,7 @@ function sgoMain() {
       var bytes = r[0];
       if (st.game !== g || !g.live) return;
       g.loading = null; if (g.ended || g.scoring) { render(); return; } // the game ended, or is being counted, while the net came: nobody to play (play resumed sends the game again)
-      go({ kind: 'net', name: a.net, bytes: bytes, sims: simsPlayed(a, g.size), gpu: GPU.ok, rm: a.rm || false }); // (rm: a Nash net's mixed play)
+      go({ kind: 'net', name: a.net, bytes: bytes, sims: a.sims || 100, gpu: GPU.ok, rm: a.rm || false }); // (rm: a Nash net's mixed play)
       if (st.committed !== null) send({ type: 'move', id: g.id, move: st.committed }); // a move played while the net loaded: the server had no game to take it
       render();
     }, function (e) {
@@ -3197,7 +3206,7 @@ function sgoMain() {
   function onServer(m) {
     if (m.type === 'geval') { gpuEval(m); return; }
     if (m.type === 'judged') { onJudged(m); return; }
-    if (m.type === 'gpufail') { GPU.ok = false; gpuDropAll(); coach.loaded = null; try { localStorage.removeItem(GPU_KEY); } catch (e) {} searchFit(); toast('The GPU stopped; the nets play on the CPU.'); renderSetup(); return; } // (the coach loads its net again, on the CPU)
+    if (m.type === 'gpufail') { GPU.ok = false; GPU.state = 'failed'; gpuDropAll(); coach.loaded = null; try { localStorage.removeItem(GPU_KEY); } catch (e) {} toast('The GPU stopped; the nets play on the CPU.'); renderSetup(); return; } // (the coach loads its net again, on the CPU)
     var g = st.game; if (!g || !g.live || g.online || m.id !== g.id) return;
     if (m.type === 'botlog') { (g.botlog = g.botlog || []).push(m.line); if (g.botlog.length > 600) g.botlog.shift(); return; } // the log of the net's moves (server.js netMove), kept in the game's record
     if (g.bots) { botsMsg(g, m); return; } // (the bots of a sandbox: 08s-sandbox.js)
@@ -4345,12 +4354,13 @@ function sgoMain() {
         '<span class="eb"><span style="width:' + (100 * (a.elo || 0) / top).toFixed(1) + '%"></span></span><span class="elo">' + (a.elo ? '+' + a.elo : a.elo === 0 ? '0' : '—') + '</span></button></li>';
     });
     $('ladder').innerHTML = html;
-    var oa = findAgent(p.rule, prefOpp(p), p.size), offered = searchOffered(p.size);
+    $('gpu-status').textContent = gpuStatus();
+    var oa = findAgent(p.rule, prefOpp(p), p.size);
     $('opp-detail').textContent = describeAgent(p.rule, oa, p.size);
-    // the search of a net bot: the choices this browser allows (searchOffered), the one chosen, its time a move
-    Array.prototype.forEach.call($('searchseg').querySelectorAll('[data-sims]'), function (b) { var s = +b.getAttribute('data-sims'); b.hidden = offered.indexOf(s) < 0; b.setAttribute('aria-checked', String(s === (oa.sims || 100))); });
+    // the search of a net bot: the one chosen, and its time a move (without a GPU the larger choices may be very slow)
+    Array.prototype.forEach.call($('searchseg').querySelectorAll('[data-sims]'), function (b) { b.setAttribute('aria-checked', String(+b.getAttribute('data-sims') === (oa.sims || 100))); });
     $('search-hint').textContent = 'Simulations a move: how many positions the bot’s search evaluates before it moves. 100 is the ladder’s setting; more is stronger, slower and unrated. ' +
-      (offered.length < SEARCH.length ? 'Without a fast GPU (WebGPU) ' + offered.slice(-1)[0] + ' at most. ' : '') + 'At ' + (oa.sims || 100) + ': ' + timeOf(oa, p.size) + '.';
+      (GPU.ok ? '' : 'This browser has no fast GPU (WebGPU) for the nets, so the search runs on the processor: 400 and 1600 may be very slow. ') + 'At ' + (oa.sims || 100) + ': ' + timeOf(oa, p.size) + '.';
     Array.prototype.forEach.call($('clockseg').querySelectorAll('[data-clock]'), function (b) { b.setAttribute('aria-checked', String(b.getAttribute('data-clock') === p.clock)); });
     $('t-train').setAttribute('aria-pressed', String(!!p.train)); $('t-train').textContent = p.train ? 'On' : 'Off';
     $('train-hint').textContent = p.size !== 9 ? 'Assisted mode is 9×9 only.'
@@ -6012,9 +6022,9 @@ function sgoMain() {
     st.prefs.color = 'black';
     if (CLOCKS.indexOf(st.prefs.clock) < 0) st.prefs.clock = 'none';
     if (!st.prefs.puz || typeof st.prefs.puz !== 'object' || Array.isArray(st.prefs.puz)) st.prefs.puz = {}; // the puzzles solved, by their names
-    gpuEarly(); // (before the search is checked: 1600 simulations only with a GPU)
-    { var a0 = findAgent(st.prefs.rule, st.prefs.opp, st.prefs.size); st.prefs.opp = a0.base || a0.id; // (g60+, the old choice: g60 at 800 simulations)
-      st.prefs.sims = fitSims(a0.base ? a0.sims : typeof st.prefs.sims === 'number' ? st.prefs.sims : 100, st.prefs.size); }
+    gpuEarly();
+    { var a0 = findAgent(st.prefs.rule, st.prefs.opp, st.prefs.size); st.prefs.opp = a0.base || a0.id; // (g60+, the old choice: g60 at 800 simulations, here 400)
+      st.prefs.sims = fitSims(a0.base ? a0.sims : typeof st.prefs.sims === 'number' ? st.prefs.sims : 100); }
     wire(); connect();
     var c = (hot && hot.game) || (saved && saved.game), ok = false;
     // (what storage holds is read as text someone else may have written: each field is checked, and a game that

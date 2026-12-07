@@ -159,12 +159,13 @@
         '<span class="eb"><span style="width:' + (100 * (a.elo || 0) / top).toFixed(1) + '%"></span></span><span class="elo">' + (a.elo ? '+' + a.elo : a.elo === 0 ? '0' : '—') + '</span></button></li>';
     });
     $('ladder').innerHTML = html;
-    var oa = findAgent(p.rule, prefOpp(p), p.size), offered = searchOffered(p.size);
+    $('gpu-status').textContent = gpuStatus();
+    var oa = findAgent(p.rule, prefOpp(p), p.size);
     $('opp-detail').textContent = describeAgent(p.rule, oa, p.size);
-    // the search of a net bot: the choices this browser allows (searchOffered), the one chosen, its time a move
-    Array.prototype.forEach.call($('searchseg').querySelectorAll('[data-sims]'), function (b) { var s = +b.getAttribute('data-sims'); b.hidden = offered.indexOf(s) < 0; b.setAttribute('aria-checked', String(s === (oa.sims || 100))); });
+    // the search of a net bot: the one chosen, and its time a move (without a GPU the larger choices may be very slow)
+    Array.prototype.forEach.call($('searchseg').querySelectorAll('[data-sims]'), function (b) { b.setAttribute('aria-checked', String(+b.getAttribute('data-sims') === (oa.sims || 100))); });
     $('search-hint').textContent = 'Simulations a move: how many positions the bot’s search evaluates before it moves. 100 is the ladder’s setting; more is stronger, slower and unrated. ' +
-      (offered.length < SEARCH.length ? 'Without a fast GPU (WebGPU) ' + offered.slice(-1)[0] + ' at most. ' : '') + 'At ' + (oa.sims || 100) + ': ' + timeOf(oa, p.size) + '.';
+      (GPU.ok ? '' : 'This browser has no fast GPU (WebGPU) for the nets, so the search runs on the processor: 400 and 1600 may be very slow. ') + 'At ' + (oa.sims || 100) + ': ' + timeOf(oa, p.size) + '.';
     Array.prototype.forEach.call($('clockseg').querySelectorAll('[data-clock]'), function (b) { b.setAttribute('aria-checked', String(b.getAttribute('data-clock') === p.clock)); });
     $('t-train').setAttribute('aria-pressed', String(!!p.train)); $('t-train').textContent = p.train ? 'On' : 'Off';
     $('train-hint').textContent = p.size !== 9 ? 'Assisted mode is 9×9 only.'

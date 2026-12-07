@@ -14,9 +14,9 @@
     st.prefs.color = 'black';
     if (CLOCKS.indexOf(st.prefs.clock) < 0) st.prefs.clock = 'none';
     if (!st.prefs.puz || typeof st.prefs.puz !== 'object' || Array.isArray(st.prefs.puz)) st.prefs.puz = {}; // the puzzles solved, by their names
-    gpuEarly(); // (before the search is checked: 1600 simulations only with a GPU)
-    { var a0 = findAgent(st.prefs.rule, st.prefs.opp, st.prefs.size); st.prefs.opp = a0.base || a0.id; // (g60+, the old choice: g60 at 800 simulations)
-      st.prefs.sims = fitSims(a0.base ? a0.sims : typeof st.prefs.sims === 'number' ? st.prefs.sims : 100, st.prefs.size); }
+    gpuEarly();
+    { var a0 = findAgent(st.prefs.rule, st.prefs.opp, st.prefs.size); st.prefs.opp = a0.base || a0.id; // (g60+, the old choice: g60 at 800 simulations, here 400)
+      st.prefs.sims = fitSims(a0.base ? a0.sims : typeof st.prefs.sims === 'number' ? st.prefs.sims : 100); }
     wire(); connect();
     var c = (hot && hot.game) || (saved && saved.game), ok = false;
     // (what storage holds is read as text someone else may have written: each field is checked, and a game that

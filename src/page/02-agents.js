@@ -18,23 +18,21 @@
     ]
   };
   function setPrefsFor(rule, size, opp) { // the setup follows the game on view (its bot, and a net's search)
-    var p = st.prefs, a = findAgent('D', opp, size); p.size = size; p.rule = 'D'; p.opp = a.base || a.id; if (a.kind === 'net') p.sims = fitSims(a.sims || 100, size);
+    var p = st.prefs, a = findAgent('D', opp, size); p.size = size; p.rule = 'D'; p.opp = a.base || a.id; if (a.kind === 'net') p.sims = fitSims(a.sims || 100);
   }
   // ---------- the search: a net bot's simulations a move, the Search choice of New game (st.prefs.sims). 100 is the
   // ladder's; more is stronger by an amount not measured, slower, and unrated. A choice other than 100 is part of the
-  // bot's name, "g60 (400 sims)", so that a saved game, the games list and "Play from here" keep it. The choices follow
-  // the GPU: on the processor 1600 would take about half a minute a move, and 400 on 13×13 and 19×19 as long ----------
+  // bot's name, "g60 (400 sims)", so that a saved game, the games list and "Play from here" keep it. Every choice is
+  // offered everywhere; without a GPU the hint says that the larger ones may be very slow (timeOf gives the time) ----------
   var SEARCH = [100, 400, 1600], SIMS_RE = /^(.+) \((\d+) sims\)$/, searched = {};
-  function searchOffered(size) { return GPU.ok || GPU.early ? SEARCH : (size || 9) <= 11 ? [100, 400] : [100]; }
-  function fitSims(s, size) { var o = searchOffered(size), f = o[0]; o.forEach(function (x) { if (x <= s) f = x; }); return f; } // the most offered not above s
+  function fitSims(s) { var f = SEARCH[0]; SEARCH.forEach(function (x) { if (x <= s) f = x; }); return f; } // the largest choice not above s
   function simsName(id, sims) { return sims && sims !== 100 ? id + ' (' + sims + ' sims)' : id; }
   function withSims(a, sims, size) { // net a searching sims simulations a move: one object per name and board side, as findAgent's are
     if (sims === (a.sims || 100)) return a;
     var key = a.id + '|' + sims + '|' + (size || 9);
     return searched[key] || (searched[key] = Object.assign({}, a, { id: simsName(a.id, sims), base: a.id, sims: sims, elo: null }));
   }
-  function prefOpp(p) { var a = findAgent(p.rule, p.opp, p.size); return a.kind === 'net' ? withSims(a, fitSims(p.sims || 100, p.size), p.size).id : a.id; } // the bot of the choices
-  function simsPlayed(a, size) { return GPU.ok ? a.sims || 100 : Math.min(a.sims || 100, searchOffered(size).slice(-1)[0]); } // (a game of 1600 resumed where there is no GPU: what the processor allows)
+  function prefOpp(p) { var a = findAgent(p.rule, p.opp, p.size); return a.kind === 'net' ? withSims(a, fitSims(p.sims || 100), p.size).id : a.id; } // the bot of the choices
   // off 9×9 nothing is rated. A side with a line of nets of its own (NETS, below) has those; the others have the Monte
   // Carlo agents, up to a budget the side allows
   var MC_ALL = [{ id: 'mc3277', kind: 'mc', budget: 3277 }, { id: 'mc819', kind: 'mc', budget: 819 }, { id: 'mc205', kind: 'mc', budget: 205 },
@@ -74,8 +72,8 @@
     var pts = (size || 9) * (size || 9) / 81; // the net's work grows with the points of the board (GPU.ms is a 9×9 batch)
     if (a.kind === 'net' && GPU.ok) { var gs = 1.3 * (a.sims || 100) / 8 * GPU.ms * pts / 1000 + 0.1 * (a.sims || 100) / 100; // rounds of 8 leaves, and the tree's own work
       return (gs < 1 ? 'under a second' : 'about ' + Math.round(gs) + ' s') + ' a move on this GPU'; }
-    if (a.kind === 'net' && pts > 2) return 'about five seconds a move, less with more processor cores'; // 19×19: about 6 s on one core
-    if (a.kind === 'net') return (a.sims || 100) > 200 ? 'several seconds a move' : 'a second or two a move';
+    if (a.kind === 'net') { var cs = 1.5 * (a.sims || 100) / 100 * pts; // the processor: about 1.5 s for 100 simulations on 9×9, 6 s on 19×19, on one core
+      return cs < 2.5 ? 'a second or two a move' : 'about ' + (cs < 60 ? Math.round(cs) + ' s' : Math.round(cs / 60) + ' min') + ' a move on the processor, less with more cores'; }
     var sec = 5 * a.budget * (PLAYOUT_MS[size || 9] || 1) / 1000;
     return sec < 0.3 ? 'instant' : sec < 1 ? 'under a second a move' : 'about ' + Math.max(1, Math.round(sec)) + ' s a move';
   }

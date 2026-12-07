@@ -52,23 +52,33 @@
   }
 
   // ---------- the GPU (WebGPU, zgpu.js): a probe at start times a batch of 8 positions on a net of zeros; a GPU that
-  // takes at most GPU_MS for it plays the nets (the game server sends its leaves here), and the Search choice offers 1600 ----------
-  var GPU = { ok: false, early: false, ms: 0, probe: null, nets: {}, uses: 0 }, GPU_MS = window.ZGPU_TEST_MS || 80; // ZGPU_TEST_MS: tests only; early: an earlier visit's word, until the probe
+  // takes at most GPU_MS for it plays the nets (the game server sends its leaves here) ----------
+  var GPU = { ok: false, ms: 0, probe: null, nets: {}, uses: 0, state: 'checking', name: '' }, GPU_MS = window.ZGPU_TEST_MS || 80; // ZGPU_TEST_MS: tests only
+  // what New game says of the GPU (gpuStatus). WebGPU tells whether the browser has it (navigator.gpu), whether it
+  // offers a hardware GPU (an adapter, not a software fallback) and, coarsely, which one (its vendor and architecture;
+  // browsers hide the exact model); not how fast it is, which the probe times. state: checking, none (no WebGPU),
+  // noadapter (WebGPU without a hardware GPU), slow (over GPU_MS), ok, error (the probe failed), failed (stopped in play)
   var GPU_KEY = 'sgo-gpu-v1', GPU_DAYS = 7; // the timing is kept in this browser for a week: a later visit skips the probe
   function gpuSeen() { // the timing kept by an earlier visit, while it holds (null: none)
     var seen = null; try { seen = JSON.parse(localStorage.getItem(GPU_KEY) || 'null'); } catch (e) {}
     return seen && seen.ua === navigator.userAgent && typeof seen.ms === 'number' && Date.now() - seen.at < GPU_DAYS * 86400000 && !window.ZGPU_TEST_MS ? seen : null;
   }
-  // The Search choice follows the GPU (searchOffered, 02-agents.js). At start the GPU is taken on the word of an earlier
-  // visit (gpuEarly), so that a choice of 1600 comes back as it was; the probe then confirms it, or the choice falls to
-  // what the processor allows (searchFit)
-  function searchFit() { var p = st.prefs, s = fitSims(p.sims || 100, p.size); if (s === p.sims) return false; p.sims = s; return true; }
-  function gpuEarly() { var seen = gpuSeen(); if (seen && seen.ok && typeof ZGpu !== 'undefined' && navigator.gpu) { GPU.ms = seen.ms; GPU.early = true; } }
+  function gpuStatus() {
+    var who = GPU.name ? 'The GPU (' + GPU.name + ')' : 'The GPU', ms = Math.round(GPU.ms);
+    return { checking: 'Checking this browser’s GPU…', none: 'This browser has no WebGPU: the nets run on the processor.',
+      noadapter: 'WebGPU offers no hardware GPU here: the nets run on the processor.', error: 'The GPU could not be tried: the nets run on the processor.',
+      failed: 'The GPU stopped during play: the nets run on the processor.',
+      slow: who + ' is too slow for the nets (a test batch took ' + ms + ' ms, over ' + GPU_MS + '): they run on the processor.',
+      ok: who + ' runs the nets, through WebGPU (a test batch takes ' + ms + ' ms).' }[GPU.state] || '';
+  }
+  // the timing of an earlier visit, for the times a move the setup shows until the probe has its own
+  function gpuEarly() { var seen = gpuSeen(); if (seen && seen.ok && typeof ZGpu !== 'undefined' && navigator.gpu) GPU.ms = seen.ms; }
   function gpuProbe() {
     if (GPU.probe) return GPU.probe;
     var seen = gpuSeen();
     GPU.probe = (typeof ZGpu === 'undefined' ? Promise.resolve(null) : ZGpu.adapter()).then(function (a) {
-      if (!a) return false;
+      if (!a) { GPU.state = typeof navigator !== 'undefined' && navigator.gpu ? 'noadapter' : 'none'; return false; }
+      var info = a.info || {}; GPU.name = [info.vendor, info.architecture, info.description].filter(function (s) { return typeof s === 'string' && s; }).join(' ').slice(0, 80);
       if (seen) { GPU.ms = seen.ms; return !!seen.ok; }
       var zn = new Uint8Array(32 + 2 * 3149253); new Int32Array(zn.buffer, 0, 8).set([22, 128, 10, 3, 32, 32, 128, 0]);
       return ZGpu.create(zn, 16).then(function (z) {
@@ -79,8 +89,8 @@
           try { localStorage.setItem(GPU_KEY, JSON.stringify({ ok: GPU.ms <= GPU_MS, ms: GPU.ms, ua: navigator.userAgent, at: Date.now() })); } catch (e) {}
           return GPU.ms <= GPU_MS; }, function (e) { z.destroy(); throw e; }); // (the probe's device is given back either way)
       });
-    }).then(function (ok) { return !!ok; }, function () { return false; }).then(function (ok) {
-      var was = GPU.ok; GPU.ok = ok; GPU.early = false; if (searchFit() || was !== ok) renderSetup(); // (the choices and their times follow the GPU)
+    }).then(function (ok) { return !!ok; }, function () { GPU.state = 'error'; return false; }).then(function (ok) {
+      GPU.ok = ok; if (GPU.state === 'checking') GPU.state = ok ? 'ok' : 'slow'; renderSetup(); // (the GPU's line, the Search hint and the times a move follow it)
       return ok;
     });
     return GPU.probe;
