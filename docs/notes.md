@@ -560,3 +560,10 @@ on, self-play solves the table after each full search (the positions that become
 sample (`zt`); the search, its policy targets and its moves stay as they were. The training blends: the value target
 is the result and the table's value, the table's weight rising from 0 to 1 over `tv_gens` generations (the net's
 first values are noise). The cost: about 380 net evaluations a table on 9×9, some 40% more self-play.
+
+A best response (the trainer's mode 2, `sz_set_br`; sgoz's config key `br_opp`): a line whose self-play is a match
+against a fixed bot. The learner (A) searches as self-play does (full searches on a share of its moves, with the root's
+noise; no mixed play), keeps a sample of each full search and draws its move from its visits at self-play's
+temperature; the opponent (B) plays as it was set (its net, its simulations, its mode). What the learner wins in the
+end measures how much the fixed bot gives away to an opponent trained to beat it: the step of PSRO (Lanctot et al.
+2017) that adds a best response to the population, whose solved table of matches is the next mix.

@@ -613,8 +613,14 @@ impl Pool {
             return;
         }
         if self.mode == 0 { s.full = s.rng.next_u64() % 10000 < (self.p_full * 10000.0) as u64; let t = if s.full { self.sims_full } else { self.sims_fast }; let full = s.full; s.tree.reset(c, &mut s.f, &s.g, t, full, Some(c.rm_mode), [0, 0, 0, 0], 0, 0); }
+        else if self.mode == 2 && self.learner(s) { // the best response's learner: self-play's searches (full or fast, the root's noise when full), no mixed play
+            s.full = s.rng.next_u64() % 10000 < (self.p_full * 10000.0) as u64; let t = if s.full { self.sims_full } else { self.sims_fast }; let full = s.full;
+            s.tree.reset(c, &mut s.f, &s.g, t, full, None, [0, 0, 0, 0], 0, 1);
+        }
         else { let pp = player_of(self, s.game, s.phase); s.tree.reset(c, &mut s.f, &s.g, pp.sims, false, pp.rm_mode(c), pp.dop, pp.cand, pp.solve); }
     }
+    /// Mode 2 (the best response): is the player of the current phase the learner (A, net 0)?
+    fn learner(&self, s: &Slot) -> bool { (s.phase == 0) == a_black_of(self, s.game) }
     fn finish_game_go(&self, s: &mut Slot) {
         let c = &self.c; let md = s.f.go_margin_b(c.go(), &s.gs.g.p.k); let z = if md > 0.0 { 1.0f32 } else if md < 0.0 { -1.0 } else { 0.0 }; let n = c.nn;
         let ab = a_black_of(self, s.game);
@@ -638,13 +644,14 @@ impl Pool {
         let m = s.f.margin(&fin); let z = if m > 0 { 1.0f32 } else if m < 0 { -1.0 } else { 0.0 };
         let ab = a_black_of(self, s.game);
         let mut o = self.out.lock().unwrap();
-        if s.mate != 0 { o.mates[if s.mate == B { 0 } else { 1 }] += 1; if self.mode == 1 { o.mate_nets[if (s.mate == B) == ab { 0 } else { 1 }] += 1; } }
-        if self.mode == 0 {
+        if s.mate != 0 { o.mates[if s.mate == B { 0 } else { 1 }] += 1; if self.mode >= 1 { o.mate_nets[if (s.mate == B) == ab { 0 } else { 1 }] += 1; } }
+        if self.mode == 0 || self.mode == 2 { // (mode 2: the learner's samples, and the result below)
             let mut own = vec![0f32; n]; ownership(&self.geo, &fin, &mut own);
             for r in s.recs.drain(..) {
                 o.x.extend_from_slice(&r.x); o.tf.push(r.tf); o.pb.extend_from_slice(&r.pb); o.pw.extend_from_slice(&r.pw);
                 o.z.push(z); o.margin.push(m as f32); o.own.extend_from_slice(&own); o.zt.push(r.vt); o.n += 1;
             }
+            if self.mode == 2 { o.res.extend_from_slice(&[s.game, m, ab as i32, s.g.next - 1]); }
         } else {
             o.res.extend_from_slice(&[s.game, m, ab as i32, s.g.next - 1]);
             o.moves.extend_from_slice(&[s.game, if s.mate == B { 1 } else if s.mate == W { 2 } else { 0 }, (s.turns.len() / 2) as i32]); o.moves.extend_from_slice(&s.turns);
@@ -693,6 +700,14 @@ impl Pool {
             s.mb = sample_t(&pb, na, t, &mut s.rng); s.mw = sample_t(&pw, na, t, &mut s.rng);
             if s.full && c.tv { s.tv = true; let g = s.g.clone(); s.tree.reset(c, &mut s.f, &g, 0, false, Some(5), [0, 0, 0, 0], 0, 1); return; } // (the table next; the turn after it)
             self.play_turn(s);
+        } else if self.mode == 2 && self.learner(s) { // the learner: its sample (both players' visit shares from its search), its move from its visits at self-play's temperature
+            if s.full {
+                let (cc, n) = (nplanes(1), c.nn); let mut x = vec![0f32; cc * n]; features(c, &self.geo, &s.g, 1, &mut x);
+                for q in 0..n { x[21 * n + q] = 0.0; }
+                s.recs.push(Sample { x: x.iter().map(|&v| if v > 0.5 { 1u8 } else { 0 }).collect(), tf: s.g.next as f32 / c.cap as f32, pb: pb[..na].to_vec(), pw: pw[..na].to_vec(), vt: f32::NAN });
+            }
+            let pol = if s.phase == 0 { &pb } else { &pw }; let m = sample_t(pol, na, temperature(self, s.g.next), &mut s.rng);
+            if s.phase == 0 { s.mb = m; s.phase = 1; self.arena_move(s); } else { s.mw = m; self.play_turn(s); }
         } else {
             let repeat = s.seen.contains(&kinds_hash(&s.g.p.k, c.nn)); // a display seen before in this game: sample from the visits (breaks loops)
             let open = s.g.next <= c.open_sample; // the opening of a varied ladder game
@@ -1007,6 +1022,12 @@ pub extern "C" fn sz_set_tv(on: i32) { with_cfg(|c| c.tv = on != 0); }
 /// The samples' table values (Cfg::tv; NaN where none), sz_samples of them: call before sz_take_samples, which clears them.
 #[no_mangle]
 pub unsafe extern "C" fn sz_take_zt(p: *mut Pool, zt: *mut f32) { let p = &*p; let o = p.out.lock().unwrap(); std::ptr::copy_nonoverlapping(o.zt.as_ptr(), zt, o.zt.len()); }
+/// A match made a best response's self-play (mode 2): A (net 0) is the learner, B the fixed opponent as set (sz_arena_rm
+/// and the others). The learner searches as self-play does (sims_full on a share p_full of its moves, with the root's
+/// noise, sims_fast on the others; no mixed play), keeps a sample of each full search (its visit shares of both
+/// players; the game's result) and draws its move from its visits at self-play's temperature; the results are kept too.
+#[no_mangle]
+pub unsafe extern "C" fn sz_set_br(p: *mut Pool, sims_full: i32, sims_fast: i32, p_full: f32) { let p = &mut *p; p.mode = 2; p.sims_full = sims_full; p.sims_fast = sims_fast; p.p_full = p_full; }
 #[no_mangle]
 pub extern "C" fn sz_set_mate(on: i32) { with_cfg(|c| c.mate = on != 0 && c.game != 1); }
 #[no_mangle]
@@ -1256,6 +1277,24 @@ mod tests {
                     let lg = vec![0f32; k * 2 * na]; let v = vec![0f32; k]; sz_feed(p, net, lg.as_ptr(), v.as_ptr()); }
             }
             assert_eq!(sz_finished(p), 2, "the table's games finish");
+            sz_free(p);
+        }
+        // a best response's self-play (mode 2): A learns against B (the root solve); every full search of A's is a sample
+        // (p_full 1: all of them, about half of the turns' searches), and the results are kept
+        let p = sz_arena(6, 3, 780, 0, 0, 1, 20, 0.0, 0, 0, 1, 1, 20, 0.0, 0, 1.5, 0.2);
+        unsafe {
+            sz_arena_rm(p, 0, 12); sz_set_br(p, 30, 10, 1.0);
+            let na = 26; let mut rounds = 0; let mut asked = [0usize; 2];
+            while sz_step(p) > 0 && rounds < 200000 {
+                rounds += 1;
+                for net in 0..2 { let k = sz_pending(p, net) as usize; if k == 0 { continue; } asked[net as usize] += k;
+                    let lg = vec![0f32; k * 2 * na]; let v = vec![0f32; k]; sz_feed(p, net, lg.as_ptr(), v.as_ptr()); }
+            }
+            assert_eq!(sz_finished(p), 6, "the games finish");
+            let mut res = vec![0i32; 24]; assert_eq!(sz_results(p, res.as_mut_ptr()), 6, "the results");
+            let n = sz_samples(p) as usize; let turns: i32 = (0..6).map(|i| res[4 * i + 3]).sum();
+            assert!(n as i32 == turns, "one sample a turn, A's search: {n} samples, {turns} turns");
+            assert!(asked[0] > 0 && asked[1] > 0, "both nets asked: {asked:?}");
             sz_free(p);
         }
         sz_set_rm(0, 0.2, 0);
