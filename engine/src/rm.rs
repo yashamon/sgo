@@ -293,6 +293,17 @@ pub fn pair_game(cb: &[usize], cw: &[usize], n: [&[i32]; 2], m: [&[f64]; 2], joi
     (x, y, v)
 }
 
+/// Each move's value for Black against the other player's mix, in pair_game's matrix game (the pairs' means as there;
+/// x: Black's mix over `cb`, y: White's over `cw`): for every Black move i (all of n[0]'s), the sum of y_b M(i, cw[b]);
+/// for every White move j, the sum of x_a M(cb[a], j). Returns (Black's moves', White's moves'). A move inside the
+/// support of an exact solution's mix scores the game's value; one outside it scores no better for its player.
+pub fn against_mix(cb: &[usize], cw: &[usize], x: &[f64], y: &[f64], n: [&[i32]; 2], m: [&[f64]; 2], joint: impl Fn(usize, usize) -> (u32, f64)) -> (Vec<f64>, Vec<f64>) {
+    let d = root_mean(n, m);
+    let rows = (0..n[0].len()).map(|i| cw.iter().zip(y).map(|(&j, &yj)| yj * pair_mean(n, m, d, &joint, i, j)).sum()).collect();
+    let cols = (0..n[1].len()).map(|j| cb.iter().zip(x).map(|(&i, &xi)| xi * pair_mean(n, m, d, &joint, i, j)).sum()).collect();
+    (rows, cols)
+}
+
 #[cfg(test)]
 mod tests {
     use super::{solve, RmNode};
@@ -310,6 +321,21 @@ mod tests {
         let mut x = vec![0.0; a.len()]; for (li, s) in nd.mix(0) { x[li] = s; }
         let mut y = vec![0.0; a[0].len()]; for (li, s) in nd.mix(1) { y[li] = s; }
         (x, y)
+    }
+    /// Against the other's mix: a White move in the support of his mix scores the game's value, one outside it more for
+    /// Black (matching pennies with a third White move that loses to Black's half and half).
+    #[test]
+    fn a_move_off_the_support_scores_worse_against_the_mix() {
+        let a = [[0.2, -0.2, 0.4], [-0.2, 0.2, 0.1]];
+        let joint = |i: usize, j: usize| (100000u32, a[i][j] * 100000.0);
+        let n0 = [300000i32, 300000]; let n1 = [200000i32, 200000, 200000];
+        let m0: Vec<f64> = (0..2).map(|i| (0..3).map(|j| a[i][j] * 100000.0).sum()).collect();
+        let m1: Vec<f64> = (0..3).map(|j| (0..2).map(|i| a[i][j] * 100000.0).sum()).collect();
+        let (x, y, v) = super::pair_game(&[0, 1], &[0, 1, 2], [&n0, &n1], [&m0, &m1], joint);
+        let (rows, cols) = super::against_mix(&[0, 1], &[0, 1, 2], &x, &y, [&n0, &n1], [&m0, &m1], joint);
+        assert!(v.abs() < 0.01 && y[2] < 0.01, "{x:?} {y:?} {v}");
+        assert!((cols[0] - v).abs() < 0.01 && (cols[1] - v).abs() < 0.01 && (cols[2] - 0.25).abs() < 0.01, "{cols:?}");
+        assert!((rows[0] - v).abs() < 0.01 && (rows[1] - v).abs() < 0.01, "{rows:?}");
     }
     /// Matching pennies: the only equilibrium is half and half for both, whatever the priors say.
     #[test]

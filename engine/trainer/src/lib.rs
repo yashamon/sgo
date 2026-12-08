@@ -153,6 +153,20 @@ struct DoRoot {
     fcnt: Vec<u32>,
 }
 use sgo_engine::search::{do_admit, do_plan, DO_FIRST, DO_MIN, DO_ROUNDS};
+/// A double oracle's table, for its player's opponent's move (SGOZ_PROBE): the searching player (0 Black), the root's
+/// moves, the opponent's candidates and their shares in his mix, each of the opponent's moves' value for Black against
+/// the player's own mix (sgo_engine::rm::against_mix), and the game's value for Black.
+struct Probe { me: usize, legal: Vec<i16>, cand: Vec<usize>, w: Vec<f64>, pay: Vec<f64>, v: f64 }
+/// The file of the probes: the environment's SGOZ_PROBE when it names one, a line a turn of a player in mode 3
+/// (Pool::probe_turn); opened again when the name changes.
+static PROBE: Mutex<Option<(String, std::fs::File)>> = Mutex::new(None);
+fn probing() -> bool { std::env::var_os("SGOZ_PROBE").map_or(false, |p| !p.is_empty()) }
+fn probe_write(line: &str) {
+    let Ok(path) = std::env::var("SGOZ_PROBE") else { return }; if path.is_empty() { return; }
+    let Ok(mut g) = PROBE.lock() else { return };
+    if g.as_ref().map_or(true, |(p, _)| *p != path) { *g = std::fs::OpenOptions::new().create(true).append(true).open(&path).ok().map(|f| (path.clone(), f)); }
+    if let Some((_, f)) = g.as_mut() { use std::io::Write; let _ = f.write_all(line.as_bytes()); }
+}
 impl DoRoot { fn new() -> DoRoot { DoRoot { cand: [Vec::new(), Vec::new()], mix: [Vec::new(), Vec::new()], v: 0.0, who: -1, on: Vec::new(), ow: Vec::new(), ow2: Vec::new(), next_at: 0, round: 1, force: Vec::new(), fcnt: Vec::new() } } }
 
 #[derive(Default)]
@@ -359,6 +373,20 @@ impl Tree {
         for &(i, y) in &mx[1] { pw[nd.legal[i] as usize] = y as f32; }
         true
     }
+    /// Mode 3: the table after the last round, for the opponent's move (Probe); me: the searching player.
+    fn probe(&self, k: usize, me: usize) -> Option<Probe> {
+        if !(self.rm && self.mode == 3) { return None; }
+        let (Some(j), nd) = (self.joint.as_ref(), &self.nodes[self.root]) else { return None };
+        if nd.ntot == 0 { return None; }
+        let mut d = match self.dor.as_ref() { Some(d) => (**d).clone(), None => DoRoot::new() };
+        self.do_close(k, &mut d);
+        if d.cand[0].is_empty() || d.cand[1].is_empty() { return None; }
+        let l = nd.legal.len();
+        let m: [Vec<f64>; 2] = [nd.w[0].iter().map(|&x| x as f64).collect(), nd.w[1].iter().map(|&x| -x as f64).collect()]; // (as root_mix)
+        let (rows, cols) = sgo_engine::rm::against_mix(&d.cand[0], &d.cand[1], &d.mix[0], &d.mix[1], [&nd.nc[0], &nd.nc[1]], [&m[0], &m[1]], |a, b| j.get(&(a * l + b)).copied().unwrap_or((0, 0.0)));
+        let o = 1 - me;
+        Some(Probe { me, legal: nd.legal.clone(), cand: d.cand[o].clone(), w: d.mix[o].clone(), pay: if me == 0 { cols } else { rows }, v: d.v })
+    }
     // ----- mode 3: the double oracle at the root -----
     /// The end of a stage: after the first pass the candidates are the most visited moves; after a round the best
     /// response found joins its player's candidates if it passes the test (do_admit); the game is solved.
@@ -541,8 +569,12 @@ impl GoTree {
 
 // ---------- players, games, the pool ----------
 #[derive(Clone, Copy, Default)]
-struct Player { kind: i32, net: i32, fs: i32, sims: i32, budget: i32, pr: Params, rm: i32, dop: [i32; 4], cand: i32, solve: i32 } // solve: the solved backups (0 the rules', 1 off, more: the threshold) // kind 0 net, 1 Monte Carlo; rm: mixed play (when Cfg::rm_k > 0): 0 not, 1 in Cfg::rm_mode, 10 + m in mode m
-impl Player { fn rm_mode(&self, c: &Cfg) -> Option<u8> { match self.rm { 0 => None, x if x >= 10 => Some((x - 10).clamp(0, 5) as u8), _ => Some(c.rm_mode) } } }
+struct Player { kind: i32, net: i32, fs: i32, sims: i32, budget: i32, pr: Params, rm: i32, dop: [i32; 4], cand: i32, solve: i32 } // solve: the solved backups (0 the rules', 1 off, more: the threshold) // kind 0 net, 1 Monte Carlo; rm: mixed play (when Cfg::rm_k > 0): 0 not, 1 in Cfg::rm_mode, 10 + m in mode m, 20 + m in mode m with the mix's top move played (pure)
+impl Player {
+    fn rm_mode(&self, c: &Cfg) -> Option<u8> { match self.rm { 0 => None, x if x >= 20 => Some((x - 20).clamp(0, 5) as u8), x if x >= 10 => Some((x - 10).clamp(0, 5) as u8), _ => Some(c.rm_mode) } }
+    /// The mix's top move, not one drawn from it (rm 20 + m).
+    fn pure(&self) -> bool { self.rm >= 20 }
+}
 struct Sample { x: Vec<u8>, tf: f32, pb: Vec<f32>, pw: Vec<f32>, vt: f32 } // vt: the table's value (Cfg::tv; NaN: none)
 struct Slot {
     active: bool, game: i32, g: SGame, tree: Tree, phase: i32, // self-play: 0 search; arena: 0 Black's search, 1 White's
@@ -554,6 +586,7 @@ struct Slot {
     gs: GState, gt: GoTree, hist: HashSet<u64>, // Go: the game, its tree, the positions so far (superko)
     f: Fast,
     turns: Vec<i32>, // arena, SGo: the game's turns, Black's move and White's (-1 the pass)
+    probe: [Option<Probe>; 2], // arena with SGOZ_PROBE: each player's double oracle table of the turn under way (Tree::probe)
 }
 #[derive(Default)]
 struct Out {
@@ -712,9 +745,28 @@ impl Pool {
             let repeat = s.seen.contains(&kinds_hash(&s.g.p.k, c.nn)); // a display seen before in this game: sample from the visits (breaks loops)
             let open = s.g.next <= c.open_sample; // the opening of a varied ladder game
             s.tree.root_mix(c.rm_k, na, &mut pb, &mut pw);
+            if probing() { if s.phase == 0 { s.probe = [None, None]; } s.probe[s.phase as usize] = s.tree.probe(c.rm_k, s.phase as usize); }
             let pol = if s.phase == 0 { &pb } else { &pw };
-            let m = if repeat || open || s.tree.rm { sample_t(pol, na, 1.0, &mut s.rng) } else { argmax_pol(pol, na, &mut s.rng) }; // (mixed play: from the mix)
-            if s.phase == 0 { s.mb = m; s.phase = 1; self.arena_move(s); } else { s.mw = m; self.play_turn(s); }
+            let pure = player_of(self, s.game, s.phase).pure(); // (mixed play: from the mix, or its top move)
+            let m = if repeat || open || (s.tree.rm && !pure) { sample_t(pol, na, 1.0, &mut s.rng) } else { argmax_pol(pol, na, &mut s.rng) };
+            if s.phase == 0 { s.mb = m; s.phase = 1; self.arena_move(s); } else { s.mw = m; self.probe_turn(s, open); self.play_turn(s); }
+        }
+    }
+    /// SGOZ_PROBE: for each player whose search was a double oracle, his opponent's move this turn against his table,
+    /// a line: the game, the turn, the player (0 Black), the case (1 the move is in the support of the opponent's mix in
+    /// the table, 2 in the table but outside the support, 3 not in the table), its share, the player's gain (the move's
+    /// value against his mix less the game's value, his side's; values in -1..1), the game's value for Black, the
+    /// opening (its moves drawn from the visits), and the player's net in the match (0 A, the ladder's first rung; 1 B).
+    fn probe_turn(&self, s: &mut Slot, open: bool) {
+        for ph in 0..2 {
+            let Some(p) = s.probe[ph].take() else { continue };
+            let m = if ph == 0 { s.mw } else { s.mb };
+            let Some(j) = p.legal.iter().position(|&a| a as i32 == m) else { continue };
+            let (case, w) = match p.cand.iter().position(|&i| i == j) { Some(x) if p.w[x] > 0.01 => (1, p.w[x]), Some(x) => (2, p.w[x]), None => (3, 0.0) };
+            let gain = if p.me == 0 { p.pay[j] - p.v } else { p.v - p.pay[j] };
+            let who = if (p.me == 0) == a_black_of(self, s.game) { 0 } else { 1 };
+            let line = format!("{} {} {} {} {:.3} {:.4} {:.4} {} {}\n", s.game, s.g.next, p.me, case, w, gain, p.v, open as u8, who);
+            probe_write(&line);
         }
     }
     /// Arena: the player of the current phase moves: a net starts its search, a Monte Carlo agent moves at once.
@@ -829,7 +881,7 @@ fn new_slot(c: &Cfg) -> Slot {
     Slot {
         active: false, game: -1, g: SGame::new(c.nn), tree: Tree::default(), phase: 0, mb: -1, mw: -1, full: false, recs: Vec::new(), seen: HashSet::new(), tv: false,
         mate: 0, mate_k: [0; MAXC], rng: Mt64::new(1), qc: 0, peak: 0, peak_inner: 0,
-        gs: GState::new(c.nn), gt: GoTree::default(), hist: HashSet::new(), f: c.fast(), turns: Vec::new(),
+        gs: GState::new(c.nn), gt: GoTree::default(), hist: HashSet::new(), f: c.fast(), turns: Vec::new(), probe: [None, None],
     }
 }
 fn new_pool(mode: i32, games: i32, slots: i32, seed: u64) -> Pool {
@@ -1297,6 +1349,35 @@ mod tests {
             assert!(asked[0] > 0 && asked[1] > 0, "both nets asked: {asked:?}");
             sz_free(p);
         }
+        // the probe (SGOZ_PROBE): the double oracle (mode 3) against the top of the same table (rm 23) and against the most
+        // visited move; a line for each turn of each double oracle player: its opponent's move against its table
+        for (ra, rb, both) in [(13, 23, true), (13, 0, false)] {
+            let path = std::env::temp_dir().join(format!("sgoz_probe_{}_{rb}.txt", std::process::id()));
+            let _ = std::fs::remove_file(&path); std::env::set_var("SGOZ_PROBE", &path);
+            let p = sz_arena(3, 3, 781, 0, 0, 1, 40, 0.0, 0, 0, 1, 1, 40, 0.0, 0, 1.5, 0.2);
+            unsafe {
+                sz_arena_rm(p, ra, rb);
+                assert!((*p).pl[1].pure() == both && (*p).pl[1].rm_mode(&cfg()) == if both { Some(3) } else { None });
+                let na = 26; let mut rounds = 0;
+                while sz_step(p) > 0 && rounds < 200000 {
+                    rounds += 1;
+                    for net in 0..2 { let k = sz_pending(p, net) as usize; if k == 0 { continue; }
+                        let lg = vec![0f32; k * 2 * na]; let v = vec![0f32; k]; sz_feed(p, net, lg.as_ptr(), v.as_ptr()); }
+                }
+                assert_eq!(sz_finished(p), 3, "the games finish");
+                let mut res = vec![0i32; 12]; sz_results(p, res.as_mut_ptr()); let turns: i32 = (0..3).map(|i| res[4 * i + 3]).sum();
+                let text = std::fs::read_to_string(&path).unwrap_or_default();
+                let lines: Vec<Vec<f64>> = text.lines().map(|l| l.split(' ').map(|x| x.parse::<f64>().unwrap()).collect()).collect();
+                // (net A plays Black in some games and White in others: a player's index is its color)
+                assert_eq!(lines.len() as i32, if both { 2 * turns } else { turns }, "a line a turn and a double oracle player ({} lines, {turns} turns)", lines.len());
+                assert!(lines.iter().all(|l| l.len() == 9 && (1.0..=3.0).contains(&l[3]) && l[5].abs() <= 2.0 && l[6].abs() <= 1.0), "the lines: {text}");
+                assert!(lines.iter().all(|l| l[3] != 1.0 || l[4] > 0.01), "a move in the support has its share");
+                assert!(lines.iter().all(|l| l[8] == 0.0 || both), "only A, the double oracle, against the most visited move");
+                sz_free(p);
+            }
+            let _ = std::fs::remove_file(&path);
+        }
+        std::env::remove_var("SGOZ_PROBE");
         sz_set_rm(0, 0.2, 0);
     }
 }
