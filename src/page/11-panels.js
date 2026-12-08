@@ -147,10 +147,8 @@
   function renderSetup() {
     var p = st.prefs, g = st.game, html = '';
     SIZES.forEach(function (n) { $('size-' + n).setAttribute('aria-checked', String(p.size === n)); });
-    // (the hint is the page's own text; "Nash" links to the page that explains the Nash bots)
     var sz = p.size + '×' + p.size;
-    $('size-hint').innerHTML = esc(p.size === 9 ? 'The nets play ' + netSides() + ', as PNash bots: a self-play net with a double oracle at its search’s root.' : (p.size === 19 ? 'On 19×19 the opponents are the PNash bots of the 19×19 line, every fourth generation and the last, unrated.' : NETS[p.size] ? 'On ' + sz + ' the opponents are the last net of the ' + sz + ' line as a PNash bot' + (NETS[p.size].some(function (a) { return a.nash; }) ? ', the \u0001 nets (trained on mixed play)' : '') + ' and the Monte Carlo agents, unrated.' : 'Off ' + netSides() + ' the opponents are the Monte Carlo agents, unrated.') + ' Turn cap ' + SGO.make(p.size).CAP + '.')
-      .replace('\u0001', '<a href="' + NASH_DOC + '" target="_blank" rel="noopener">Nash</a>');
+    $('size-hint').innerHTML = esc(p.size === 9 ? 'The nets play ' + netSides() + ', as PNash bots: a self-play net with a double oracle at its search’s root.' : (p.size === 19 ? 'On 19×19 the opponents are the PNash bots of the 19×19 line, every fourth generation and the last, unrated.' : NETS[p.size] ? 'On ' + sz + ' the opponents are the last net of the ' + sz + ' line as a PNash bot and the Monte Carlo agents, unrated.' : 'Off ' + netSides() + ' the opponents are the Monte Carlo agents, unrated.') + ' Turn cap ' + SGO.make(p.size).CAP + '.');
     $('opp-sub').textContent = p.size !== 9 ? 'unrated on ' + p.size + '×' + p.size : 'ladder Elo, mc26 = 0';
     var list = agentsFor(p.rule, p.size), top = Math.max.apply(null, [1600].concat(list.map(function (a) { return a.elo || 0; }))); // the bar of the top agent fills its track
     list.forEach(function (a) {

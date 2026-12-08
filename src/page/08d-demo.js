@@ -1,11 +1,11 @@
   // ---------- the demo: a visitor with nothing to resume sees a game played on the board, not a still one, on 11×11
-  // (DEMO_SIZE) whatever the board of New game. On a desktop the latest Nash net plays itself (DEMO_BOT: mixed play,
-  // as the bots of the sandbox, from the empty board), and a fixed game of it against itself is shown while its file
+  // (DEMO_SIZE) whatever the board of New game. On a desktop the 11×11 PNash bot plays itself (DEMO_BOT: its move drawn
+  // from its double oracle's mix, as in the sandbox, from the empty board), and a fixed game of it against itself is shown while its file
   // downloads; on a phone or a tablet the fixed game alone. A game over, another follows. The first click on the board
   // ends the demo: the visitor's own game, an empty board of New game's size. Nothing of it is saved. (window.SGO_DEMO:
   // false, no demo; 'fixed' or 'live' forces one: the tests) ----------
-  var DEMO_SIZE = 11, DEMO_BOT = 'g40 Nash';
-  var DEMO11 = 'C3 C9,J3 B3,C4 C2,J9 B2,D3 C6,B4 D2,E3 F3,E2 E2,F5 F4,E4 H2,G5 J2,G4 K3,J4 F10,D9 K2,D8 C8,D10 C7,C10 C10,E8 D11,F8 H9,J10 G3,J8 D5,G2 E5,H3 G1,F2 F2,F1 D4,H1 A4,K4 H8,H10 H10,J7 H7,F6 H6,J6 J6,K7 F7,E7 E6,C5 G9,D6 K5,L4 K10,K9 K9,L8 H5,J11 H4,G3 J5,G11 L3,E10 G10,K11 L10,L7 F11,E11 E11,L5 B11,L6 A5,F9 J1,E6 D7,G7 B5,G6 C11,G8 B10,H11 H11,K6 G1'; // g40 Nash against itself under the game's rules, as the site plays it (100 simulations, mixed play): Black checkmates by 17 on turn 54
+  var DEMO_SIZE = 11, DEMO_BOT = 'g40 PNash';
+  var DEMO11 = 'J3 J3,H2 K4,K2 K2,H4 H4,C3 C9,F3 B6,D10 D4,C4 D3,C2 D5,D2 D2,C10 C5,B4 B4,B10 D9,B9 E9,E10 E10,B8 F9,K9 J8,K8 J9,K7 J7,K10 J10,K6 J6,F5 B7,K5 K5,C8 F4,G4 G4,E4 F2,G3 E3,F6 K11,L4 C1,L3 B5,B2 B1,G2 G9,A2 F1,A4 E1,C7 A5,F11 J5,L6 J4,E6 K3,L5 L2,L1 L10,L2 K1,D7 D6,E7 A7,G1 J11,E5 E2,C6 G6,A8 G5,G7 A3,F7 G8,H7 H6,L9 H8,A1 G11,B3 F10,D1 E11,A6 C1,B1 L8,J2 J2,J1 L7,H1 H1,D11 F2,E3 F1,E2 D3'; // g40 PNash against itself under the game's rules, as the site plays it (100 simulations, the double oracle's mix): Black checkmates by 3 on turn 62
   var DEMO_STEP = window.SGO_DEMO_STEP || 1500, DEMO_REST = window.SGO_DEMO_REST || 8000; // ms: a turn of the fixed game; the pause before the next game (shorter in the tests)
   function demoMode() { // 'live', 'fixed', or '' for none
     var w = window.SGO_DEMO; if (w === false) return ''; if (w === 'fixed' || w === 'live') return w;

@@ -725,7 +725,7 @@ body.zen .firedpop { position: static; border: 0; padding: 0; box-shadow: none; 
     </div>
     <div class="newgame" id="go-row"><button type="button" id="new" class="btn primary">Start game</button><button type="button" id="on-seek" class="btn primary" hidden disabled>Find opponent</button><button type="button" id="on-create" class="btn primary" hidden disabled>Create game</button></div>
     <p class="hint" id="on-status2" aria-live="polite" hidden></p>
-    <details class="about" id="about-opps"><summary>About the opponents</summary><p class="note">The nets play as PNash (pseudo-Nash) bots. Each is a residual net of 10 blocks and 128 channels with global pooling, trained from scratch on a GPU by plain self-play: each player plays his most visited move. In play its search ends in a double oracle: each player’s most visited moves make a table of pairs, valued by the search; the table’s game is solved for each player’s mix, short rounds look for an answer to the other’s mix that the table lacks, and the move is drawn from the mix. On 9×9 g60 PNash plays, generation 60 of a line trained under the game’s rules; on 11×11 g60 of the 11×11 line (the paper’s rules to generation 54, then the game’s), with the Nash nets, trained on mixed play; on 13×13 g40 of the 13×13 line, under the game’s rules; on 19×19 the nets of the 19×19 line, every fourth generation and the last, under the paper’s rules; on the other boards the Monte Carlo agents. The PNash bots are unrated: there is no ladder of them yet. The Elo values of the Monte Carlo agents come from a depth ladder on 9×9, played under the game’s rules: each agent played its neighbor on the ladder 96 games and the one after 32, the first four turns of a game drawn at random from the search, fit by Bradley–Terry, with mc26 at 0, as in the paper. The random mover won 1 of 96 games against mc26 in the paper’s ladder, too few to place it. The nets run a 100-simulation search; Search asks for more, 400 or 1600 simulations. When this browser has a fast GPU (WebGPU) the nets run on it; without one the larger searches may be very slow. Off 9×9 nothing is rated.</p></details>
+    <details class="about" id="about-opps"><summary>About the opponents</summary><p class="note">The nets play as PNash (pseudo-Nash) bots. Each is a residual net of 10 blocks and 128 channels with global pooling, trained from scratch on a GPU by plain self-play: each player plays his most visited move. In play its search ends in a double oracle: each player’s most visited moves make a table of pairs, valued by the search; the table’s game is solved for each player’s mix, short rounds look for an answer to the other’s mix that the table lacks, and the move is drawn from the mix. On 9×9 g60 PNash plays, generation 60 of a line trained under the game’s rules; on 11×11 g40 PNash and on 13×13 g40 PNash, of lines trained under the game’s rules; on 19×19 the nets of the 19×19 line, every fourth generation and the last, under the paper’s rules; on the other boards the Monte Carlo agents. The PNash bots are unrated: there is no ladder of them yet. The Elo values of the Monte Carlo agents come from a depth ladder on 9×9, played under the game’s rules: each agent played its neighbor on the ladder 96 games and the one after 32, the first four turns of a game drawn at random from the search, fit by Bradley–Terry, with mc26 at 0, as in the paper. The random mover won 1 of 96 games against mc26 in the paper’s ladder, too few to place it. The nets run a 100-simulation search; Search asks for more, 400 or 1600 simulations. When this browser has a fast GPU (WebGPU) the nets run on it; without one the larger searches may be very slow. Off 9×9 nothing is rated.</p></details>
   </div>
 </dialog>
 <dialog id="optdlg" class="sheet newdlg" aria-labelledby="optdlg-title">
@@ -1828,7 +1828,7 @@ function makeServer(ROOT, post) {
   var SIMS0 = 100; // the nets' simulations per move, as in the ladder, unless the agent names its own (opp.sims)
   // mixed play for a net whose agent asks for it (opp.rm = { k, gamma, mode }, Search::rm_mode; mode 2: the search as
   // without it, the move drawn from the solution of the matrix game of its root's pairs of moves, engine/src/rm.rs
-  // root_mix). For the nets trained with mixed play (marked Nash, once there are some); the others play their most
+  // root_mix; mode 3: the double oracle at the root, the PNash bots of src/page/02-agents.js); the others play their most
   // visited move
   function mixedOf(opp) { return opp && opp.rm && opp.rm.k > 0 ? opp.rm : null; }
   // the move is drawn from the mix without its shares under MIX_FLOOR: at 100 simulations those are the search's noise
@@ -2156,21 +2156,16 @@ function sgoMain() {
     { id: 'mc26', kind: 'mc', budget: 26 }, { id: 'mc3', kind: 'mc', budget: 3 }, { id: 'random', kind: 'mc', budget: 0 }];
   var MAXBUDGET = { 5: 3277, 7: 3277, 11: 819, 13: 819, 19: 205 }, PLAYOUT_MS = { 5: 0.07, 7: 0.2, 9: 0.5, 11: 0.9, 13: 1.6, 19: 6.3 };
   // the sides with nets of their own lines (the same net, trained from scratch on that side by the 9×9 recipe), unrated:
-  // there is no ladder of them yet. Their nets play as PNash (line). 11×11: g60 of the 11×11 line (the paper's rules to
-  // g54, then the game's), the Nash nets, and the Monte Carlo agents. 13×13: g40 of the 13×13 line (the game's rules
-  // from scratch) and the Monte Carlo agents. 19×19: every fourth generation and the last (the paper's rules; a 19×19
-  // line under the game's rules is in training), and no Monte Carlo agent: on 19×19 they take seconds a move and play
-  // far weaker. The net files are named by generation and side, and n for a line trained from scratch under the game's
-  // rules where the side has an older line (nets/g31-19.txt, nets/g60-9n.txt); the ids are the generations, within the
-  // side's list. RULES_FROM: the generation from which a line learned the game's rules (0: from scratch)
+  // there is no ladder of them yet. Their nets play as PNash (line). 11×11: g40 of the 11×11 line trained from scratch
+  // under the game's rules (sgoz11p) and the Monte Carlo agents. 13×13: g40 of the 13×13 line (the game's rules from
+  // scratch) and the Monte Carlo agents. 19×19: every fourth generation and the last (the paper's rules; a 19×19 line
+  // under the game's rules is in training), and no Monte Carlo agent: on 19×19 they take seconds a move and play far
+  // weaker. The net files are named by generation and side, with the letter of the line where the side had an older
+  // one (nets/g31-19.txt; nets/g60-9n.txt, sgoz9n; nets/g40-11p.txt, sgoz11p); the ids are the generations, within the
+  // side's list. RULES_FROM: the generation from which a line learned the game's rules (0: from scratch). (The Nash
+  // nets of 11×11, sgoz11n, trained with regret matching in self-play, are gone: docs/nash.md)
   function line(side, gens, suf) { return gens.map(function (k) { return { id: 'g' + k + ' PNash', kind: 'net', net: 'g' + k + '-' + side + (suf || ''), gen: k, elo: null, line: side, pnash: true, rm: PNASH_RM }; }); }
-  // Nash nets: a line trained from scratch under the game's rules (sgoz11n), with mixed play from generation NASH_FROM:
-  // in self-play both players choose by regret matching at every node of the search, and the net learns their mixes.
-  // They play as they trained: regret matching in their search, the move drawn from the root's mix (src/server.js,
-  // engine/src/rm.rs). The net files: nets/g24-11n.txt
-  var NASH_FROM = { 11: 10 }, NASH_DOC = 'https://github.com/yashamon/sgo/blob/main/docs/nash.md'; // (what they are, with the references)
-  function nash(side, gens) { return gens.map(function (k) { return { id: 'g' + k + ' Nash', kind: 'net', net: 'g' + k + '-' + side + 'n', gen: k, elo: null, line: side, nash: true, rm: { k: 8, gamma: 0.2, mode: 0 } }; }); }
-  var NETS = { 11: line(11, [60]).concat(nash(11, [40, 36, 32, 28, 24, 20, 16, 12])), 13: line(13, [40]), 19: line(19, [31, 28, 24, 20, 16, 12, 8, 4]) }, RULES_FROM = { 9: 0, 11: 55, 13: 0 };
+  var NETS = { 11: line(11, [40], 'p'), 13: line(13, [40]), 19: line(19, [31, 28, 24, 20, 16, 12, 8, 4]) }, RULES_FROM = { 9: 0, 11: 0, 13: 0 };
   function mcFor(size) { return MC_ALL.filter(function (a) { return a.budget <= (MAXBUDGET[size] || 205); }); }
   function agentsFor(rule, size) {
     if ((size || 9) === 9) return AGENTS.D;
@@ -2195,7 +2190,7 @@ function sgoMain() {
     for (i = 0; i < list.length; i++) if (idKey(list[i].id) === key + 'pnash') return list[i]; // (a record of before PNash: g60)
     return null;
   }
-  function kindOf(a) { if (a.kind === 'net') return a.pnash ? 'PNash net' : a.nash ? 'Nash net' : 'self-play net'; return a.budget ? 'Monte Carlo' : 'random mover'; }
+  function kindOf(a) { if (a.kind === 'net') return a.pnash ? 'PNash net' : 'self-play net'; return a.budget ? 'Monte Carlo' : 'random mover'; }
   function timeOf(a, size) {
     var pts = (size || 9) * (size || 9) / 81; // the net's work grows with the points of the board (GPU.ms is a 9×9 batch)
     if (a.kind === 'net' && GPU.ok) { var gs = 1.3 * (a.sims || 100) / 8 * GPU.ms * pts / 1000 + 0.1 * (a.sims || 100) / 100; // rounds of 8 leaves, and the tree's own work
@@ -2208,10 +2203,6 @@ function sgoMain() {
   function describeAgent(rule, a, size) {
     if (a.kind === 'net' && a.base)
       return describeAgent(rule, findAgent(rule, a.base, size), size).replace(/\b100-simulation search, [^.]*\./, a.sims + '-simulation search, ' + timeOf(a, size) + ': stronger than at 100, by an amount not measured, and unrated.');
-    if (a.kind === 'net' && a.nash)
-      return a.id + ': self-play net of a ' + a.line + '×' + a.line + ' line trained from scratch under the game’s rules, generation ' + a.gen + '. From generation ' + NASH_FROM[a.line] +
-        ' it trained on mixed play: both players move at once, so the best play is often a mix of moves. In its search each player picks his moves by regret matching, and the net learns the mixes. ' +
-        'It plays the same way: its move is drawn from its mix, so it does not always play the same move in the same position. Unrated. ' + (a.sims || 100) + '-simulation search, ' + timeOf(a, size) + '. Its first game downloads the net (' + (HOST ? 3 : 6) + ' MB).';
     if (a.kind === 'net' && a.pnash) {
       var side = a.line + '×' + a.line, from = RULES_FROM[a.line];
       return a.id + ': pseudo-Nash bot (PNash). Its net is generation ' + a.gen + ' of the ' + side + ' line: a residual net of 10 blocks and 128 channels, trained from scratch on ' + side + ' on its own games' +
@@ -2718,7 +2709,7 @@ function sgoMain() {
   // rv: null = the live view; k = the replay view, the display after turn k (0 = the empty board).
   // the keys of zen mode's buttons, as the options hold them (comboOf): what the page starts with, and their names
   var KEYS = { kRules: 'Alt+W', kAsk: 'Alt+A', kSand: 'Alt+B' }, KEY_NAMES = { kRules: 'What the rules did', kAsk: 'Ask coach', kSand: 'Sandbox' };
-  var st = { prefs: { rule: 'D', opp: 'g60 PNash', sims: 100, color: 'black', size: 11, stamps: false, area: false, train: false, rated: false, cyan: false, oneclick: true, anim: false, sound: false, banner: true, zen: false, kRules: 'Alt+W', kAsk: 'Alt+A', kSand: 'Alt+B', clock: 'none', pv: 3, puz: {} }, game: null, zen: false, zenRules: false, firedOpen: false, firedKey: '', vs: 'bot', pm: 'find', seq: 0, askLeft: 2, coach: null, review: null,
+  var st = { prefs: { rule: 'D', opp: 'g40 PNash', sims: 100, color: 'black', size: 11, stamps: false, area: false, train: false, rated: false, cyan: false, oneclick: true, anim: false, sound: false, banner: true, zen: false, kRules: 'Alt+W', kAsk: 'Alt+A', kSand: 'Alt+B', clock: 'none', pv: 3, puz: {} }, game: null, zen: false, zenRules: false, firedOpen: false, firedKey: '', vs: 'bot', pm: 'find', seq: 0, askLeft: 2, coach: null, review: null,
     sel: -1, committed: null, aiReady: false, aiFrac: 0, animating: false, cursor: 40, kbd: false, hover: -1, rv: null, anim: 0 };
   var EMPTY_VIEW = { k: new Array(N).fill(0), s: new Array(N).fill(0), next: 1, ended: false };
   function loadSaved() { try { var raw = localStorage.getItem(KEY); return raw ? JSON.parse(raw) : null; } catch (e) { return null; } }
@@ -2856,7 +2847,7 @@ function sgoMain() {
       var bytes = r[0];
       if (st.game !== g || !g.live) return;
       g.loading = null; if (g.ended || g.scoring) { render(); return; } // the game ended, or is being counted, while the net came: nobody to play (play resumed sends the game again)
-      go({ kind: 'net', name: a.net, bytes: bytes, sims: a.sims || 100, gpu: GPU.ok, rm: a.rm || false }); // (rm: a Nash net's mixed play)
+      go({ kind: 'net', name: a.net, bytes: bytes, sims: a.sims || 100, gpu: GPU.ok, rm: a.rm || false }); // (rm: a PNash bot's mixed play)
       if (st.committed !== null) send({ type: 'move', id: g.id, move: st.committed }); // a move played while the net loaded: the server had no game to take it
       render();
     }, function (e) {
@@ -3072,13 +3063,13 @@ function sgoMain() {
   }
 
   // ---------- the demo: a visitor with nothing to resume sees a game played on the board, not a still one, on 11×11
-  // (DEMO_SIZE) whatever the board of New game. On a desktop the latest Nash net plays itself (DEMO_BOT: mixed play,
-  // as the bots of the sandbox, from the empty board), and a fixed game of it against itself is shown while its file
+  // (DEMO_SIZE) whatever the board of New game. On a desktop the 11×11 PNash bot plays itself (DEMO_BOT: its move drawn
+  // from its double oracle's mix, as in the sandbox, from the empty board), and a fixed game of it against itself is shown while its file
   // downloads; on a phone or a tablet the fixed game alone. A game over, another follows. The first click on the board
   // ends the demo: the visitor's own game, an empty board of New game's size. Nothing of it is saved. (window.SGO_DEMO:
   // false, no demo; 'fixed' or 'live' forces one: the tests) ----------
-  var DEMO_SIZE = 11, DEMO_BOT = 'g40 Nash';
-  var DEMO11 = 'C3 C9,J3 B3,C4 C2,J9 B2,D3 C6,B4 D2,E3 F3,E2 E2,F5 F4,E4 H2,G5 J2,G4 K3,J4 F10,D9 K2,D8 C8,D10 C7,C10 C10,E8 D11,F8 H9,J10 G3,J8 D5,G2 E5,H3 G1,F2 F2,F1 D4,H1 A4,K4 H8,H10 H10,J7 H7,F6 H6,J6 J6,K7 F7,E7 E6,C5 G9,D6 K5,L4 K10,K9 K9,L8 H5,J11 H4,G3 J5,G11 L3,E10 G10,K11 L10,L7 F11,E11 E11,L5 B11,L6 A5,F9 J1,E6 D7,G7 B5,G6 C11,G8 B10,H11 H11,K6 G1'; // g40 Nash against itself under the game's rules, as the site plays it (100 simulations, mixed play): Black checkmates by 17 on turn 54
+  var DEMO_SIZE = 11, DEMO_BOT = 'g40 PNash';
+  var DEMO11 = 'J3 J3,H2 K4,K2 K2,H4 H4,C3 C9,F3 B6,D10 D4,C4 D3,C2 D5,D2 D2,C10 C5,B4 B4,B10 D9,B9 E9,E10 E10,B8 F9,K9 J8,K8 J9,K7 J7,K10 J10,K6 J6,F5 B7,K5 K5,C8 F4,G4 G4,E4 F2,G3 E3,F6 K11,L4 C1,L3 B5,B2 B1,G2 G9,A2 F1,A4 E1,C7 A5,F11 J5,L6 J4,E6 K3,L5 L2,L1 L10,L2 K1,D7 D6,E7 A7,G1 J11,E5 E2,C6 G6,A8 G5,G7 A3,F7 G8,H7 H6,L9 H8,A1 G11,B3 F10,D1 E11,A6 C1,B1 L8,J2 J2,J1 L7,H1 H1,D11 F2,E3 F1,E2 D3'; // g40 PNash against itself under the game's rules, as the site plays it (100 simulations, the double oracle's mix): Black checkmates by 3 on turn 62
   var DEMO_STEP = window.SGO_DEMO_STEP || 1500, DEMO_REST = window.SGO_DEMO_REST || 8000; // ms: a turn of the fixed game; the pause before the next game (shorter in the tests)
   function demoMode() { // 'live', 'fixed', or '' for none
     var w = window.SGO_DEMO; if (w === false) return ''; if (w === 'fixed' || w === 'live') return w;
@@ -3480,7 +3471,7 @@ function sgoMain() {
   function botsStartOK(g) { return !!g && g.self && g.live && !overLive() && !g.ended && !g.scoring && st.rv === null && !st.animating && !botsOn(g); }
   function botSpec(a) { // what the game server needs to play agent a
     if (a.kind !== 'net') return Promise.resolve({ kind: 'mc', budget: a.budget });
-    return netBytes(a.net).then(function (bytes) { return { kind: 'net', name: a.net, bytes: bytes, sims: a.sims || 100, gpu: GPU.ok, rm: a.rm || false }; }); // (rm: a Nash net's mixed play)
+    return netBytes(a.net).then(function (bytes) { return { kind: 'net', name: a.net, bytes: bytes, sims: a.sims || 100, gpu: GPU.ok, rm: a.rm || false }; }); // (rm: a PNash bot's mixed play)
   }
   function botsStart() {
     var g = st.game; if (!botsStartOK(g)) return;
@@ -4003,10 +3994,8 @@ function sgoMain() {
   function renderSetup() {
     var p = st.prefs, g = st.game, html = '';
     SIZES.forEach(function (n) { $('size-' + n).setAttribute('aria-checked', String(p.size === n)); });
-    // (the hint is the page's own text; "Nash" links to the page that explains the Nash bots)
     var sz = p.size + '×' + p.size;
-    $('size-hint').innerHTML = esc(p.size === 9 ? 'The nets play ' + netSides() + ', as PNash bots: a self-play net with a double oracle at its search’s root.' : (p.size === 19 ? 'On 19×19 the opponents are the PNash bots of the 19×19 line, every fourth generation and the last, unrated.' : NETS[p.size] ? 'On ' + sz + ' the opponents are the last net of the ' + sz + ' line as a PNash bot' + (NETS[p.size].some(function (a) { return a.nash; }) ? ', the \u0001 nets (trained on mixed play)' : '') + ' and the Monte Carlo agents, unrated.' : 'Off ' + netSides() + ' the opponents are the Monte Carlo agents, unrated.') + ' Turn cap ' + SGO.make(p.size).CAP + '.')
-      .replace('\u0001', '<a href="' + NASH_DOC + '" target="_blank" rel="noopener">Nash</a>');
+    $('size-hint').innerHTML = esc(p.size === 9 ? 'The nets play ' + netSides() + ', as PNash bots: a self-play net with a double oracle at its search’s root.' : (p.size === 19 ? 'On 19×19 the opponents are the PNash bots of the 19×19 line, every fourth generation and the last, unrated.' : NETS[p.size] ? 'On ' + sz + ' the opponents are the last net of the ' + sz + ' line as a PNash bot and the Monte Carlo agents, unrated.' : 'Off ' + netSides() + ' the opponents are the Monte Carlo agents, unrated.') + ' Turn cap ' + SGO.make(p.size).CAP + '.');
     $('opp-sub').textContent = p.size !== 9 ? 'unrated on ' + p.size + '×' + p.size : 'ladder Elo, mc26 = 0';
     var list = agentsFor(p.rule, p.size), top = Math.max.apply(null, [1600].concat(list.map(function (a) { return a.elo || 0; }))); // the bar of the top agent fills its track
     list.forEach(function (a) {

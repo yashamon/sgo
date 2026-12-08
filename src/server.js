@@ -49,7 +49,7 @@ function makeServer(ROOT, post) {
   var SIMS0 = 100; // the nets' simulations per move, as in the ladder, unless the agent names its own (opp.sims)
   // mixed play for a net whose agent asks for it (opp.rm = { k, gamma, mode }, Search::rm_mode; mode 2: the search as
   // without it, the move drawn from the solution of the matrix game of its root's pairs of moves, engine/src/rm.rs
-  // root_mix). For the nets trained with mixed play (marked Nash, once there are some); the others play their most
+  // root_mix; mode 3: the double oracle at the root, the PNash bots of src/page/02-agents.js); the others play their most
   // visited move
   function mixedOf(opp) { return opp && opp.rm && opp.rm.k > 0 ? opp.rm : null; }
   // the move is drawn from the mix without its shares under MIX_FLOOR: at 100 simulations those are the search's noise

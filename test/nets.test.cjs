@@ -36,7 +36,7 @@ module.exports = {
     await p.locator('#anabtn').click();
     await load('SGo 11x11, with checkmate, decoherence and two double passes to end. Black: you. White: g60.\n1 F6 D4\n2 E6 D5');
     await p.locator('#anabtn').click(); await until(async () => /winning chance \d+%/.test(await p.locator('#ana').innerText()), 'the analysis of an 11×11 game', 240000);
-    ok(await p.evaluate(() => performance.getEntriesByType('resource').some((r) => /g60-11/.test(r.name))), 'by the 11×11 net');
+    ok(await p.evaluate(() => performance.getEntriesByType('resource').some((r) => /g40-11p/.test(r.name))), 'by the 11×11 net');
   },
   'training on 9×9: AI assist shows the coach\'s moves for the side being chosen, turn after turn': async (t) => {
     const p = await open(t); await sandbox(p, 9);
@@ -92,7 +92,7 @@ module.exports = {
     let g = await gpu(); ok(g.made === 2 && g.gone === 0, 'the opponent and the coach use the one net on the GPU (after the probe\'s), never taken from under either: ' + JSON.stringify(g));
     ok(!/GPU stopped/.test(await toast()), 'the GPU did not "stop"');
     // a second net is held beside it; a third takes the place of the one used longest ago, once its rounds are back
-    await endGame(p); await p.locator('#new-open').click(); await p.locator('#size-11').click(); await p.locator('#ladder button[data-id="g60 PNash"]').click(); await p.locator('#new').click(); await sleep(300);
+    await endGame(p); await p.locator('#new-open').click(); await p.locator('#size-11').click(); await p.locator('#ladder button[data-id="g40 PNash"]').click(); await p.locator('#new').click(); await sleep(300);
     await play(p, [60], 60000); g = await gpu(); ok(g.made === 3 && g.gone === 0, 'the 11×11 net beside it: ' + JSON.stringify(g));
     await endGame(p); await p.locator('#new-open').click(); await p.locator('#size-19').click(); await p.locator('#ladder button[data-id="g4 PNash"]').click(); await p.locator('#new').click(); await sleep(300);
     await play(p, [180], 60000); { const w = await p.evaluate(() => window.__gpu); ok(w.made.length >= 4 && w.made.length - w.gone.length === 2 && w.gone.includes(2), 'a third net (19×19; the size\'s click may start a game against another of its nets first): the GPU holds two, the 11×11 one given back: ' + JSON.stringify(w)); }
@@ -118,9 +118,9 @@ module.exports = {
   },
   'a net whose 8-bit file is missing is read from the full file': async (t) => {
     const p = await open(t, { size: 9 }); let asked = 0, full = 0; // (9×9 at first: the 11×11 net is not loaded yet)
-    await p.route('**/nets/g60-11.q8.txt*', (r) => { asked++; return r.fulfill({ status: 404, body: 'not found' }); }); // (11×11: a net the page has not loaded yet; ?v=: the file's hash)
-    p.on('request', (r) => { if (/\/nets\/g60-11\.txt(\?v=[0-9a-f]{12})?$/.test(r.url())) full++; });
-    await p.locator('#new-open').click(); await p.locator('#size-11').click(); await p.locator('#ladder button[data-id="g60 PNash"]').click(); await p.locator('#new').click();
+    await p.route('**/nets/g40-11p.q8.txt*', (r) => { asked++; return r.fulfill({ status: 404, body: 'not found' }); }); // (11×11: a net the page has not loaded yet; ?v=: the file's hash)
+    p.on('request', (r) => { if (/\/nets\/g40-11p\.txt(\?v=[0-9a-f]{12})?$/.test(r.url())) full++; });
+    await p.locator('#new-open').click(); await p.locator('#size-11').click(); await p.locator('#ladder button[data-id="g40 PNash"]').click(); await p.locator('#new').click();
     const i = await free(p, [40]); await click(p, i);
     await until(async () => (await rows(p)) === 1, 'the turn against the net', 120000);
     ok(asked >= 1 && full >= 1, 'the 8-bit file was asked for (' + asked + '), then the full one (' + full + ')');
@@ -134,16 +134,16 @@ module.exports = {
     ok(await p.evaluate(() => !!window.SGO_STANDALONE), 'the page came back with the site\'s script');
     await newBot(p, { size: 5, bot: 'mc26' }); const r0 = await rows(p); await click(p, 12); await until(async () => (await rows(p)) > r0, 'a turn against a bot, offline');
   },
-  'an 11×11 game against g60 of the 11×11 line, unrated, with the Nash nets and the Monte Carlo agents below it; the net answers a move': async (t) => {
+  'an 11×11 game against g40 PNash of the 11×11 line, unrated, with the Monte Carlo agents below it; the net answers a move': async (t) => {
     const p = await open(t);
     await p.locator('#new-open').click(); await p.locator('#size-11').click();
     const ids = await p.locator('#ladder .rung').evaluateAll((bs) => bs.map((b) => b.getAttribute('data-id') + ':' + b.querySelector('.elo').textContent));
-    ok(ids[0] === 'g60 PNash:—' && ids.slice(1).every((x) => /^(g\d+ Nash|mc\d+|random):/.test(x)) && !ids.includes('mc3277:—'), 'the net, unrated, then the Nash nets and the Monte Carlo agents (' + ids.join(' ') + ')');
-    has(await p.locator('#size-hint').innerText(), /On 11×11 the opponents are the last net of the 11×11 line as a PNash bot, the Nash nets \(trained on mixed play\) and the Monte Carlo agents, unrated/, 'the hint');
-    ok((await p.locator('#size-hint a[href="https://github.com/yashamon/sgo/blob/main/docs/nash.md"][target="_blank"]').innerText()) === 'Nash', 'Nash: a link to docs/nash.md');
-    await p.locator('#ladder button[data-id="g60 PNash"]').click(); has(await p.locator('#opp-detail').innerText(), /g60 PNash: pseudo-Nash bot \(PNash\)\. Its net is generation 60 of the 11×11 line.*the paper’s rules to generation 54, then the game’s.*double oracle.*Unrated/, 'its description');
+    ok(ids.join(' ') === 'g40 PNash:— mc819:— mc205:— mc26:— mc3:— random:—', 'the net, unrated, then the Monte Carlo agents (' + ids.join(' ') + ')');
+    has(await p.locator('#size-hint').innerText(), /On 11×11 the opponents are the last net of the 11×11 line as a PNash bot and the Monte Carlo agents, unrated/, 'the hint');
+    await p.locator('#ladder button[data-id="g40 PNash"]').click(); has(await p.locator('#opp-detail').innerText(), /g40 PNash: pseudo-Nash bot \(PNash\)\. Its net is generation 40 of the 11×11 line.*from scratch on 11×11 on its own games under the game’s rules.*double oracle.*Unrated/, 'its description');
     await p.locator('#new').click(); await sleep(500);
     await play(p, [60], 240000); ok((await rows(p)) === 1, 'the net answered the first move');
+    ok(await p.evaluate(() => performance.getEntriesByType('resource').some((r) => /nets\/g40-11p/.test(r.name))), 'by the net of sgoz11p (g40-11p)');
   },
   'the 9×9 opponents: g60 PNash, unrated, then the Monte Carlo agents, rated on the ladder under the game\'s rules; g60 PNash draws its move from its double oracle\'s mix': async (t) => {
     const p = await open(t);
@@ -182,45 +182,33 @@ module.exports = {
     ok(await p.evaluate(() => document.querySelectorAll('#stones circle.face').length) >= 2, 'both stones on the board');
     has(await msg(p), /Turn 2/, 'and the game goes on'); ok(!/stopped|could not/.test(await msg(p)), 'no error');
   },
-  'the Nash nets of 11×11: listed after g60 PNash, unrated, described as trained on mixed play; one answers a move': async (t) => {
-    const p = await open(t);
-    await p.locator('#new-open').click(); await p.locator('#size-11').click();
-    const ids = await p.locator('#ladder .rung').evaluateAll((bs) => bs.map((b) => b.getAttribute('data-id') + ':' + b.querySelector('.elo').textContent));
-    ok(ids.slice(0, 9).join(',') === 'g60 PNash:—,g40 Nash:—,g36 Nash:—,g32 Nash:—,g28 Nash:—,g24 Nash:—,g20 Nash:—,g16 Nash:—,g12 Nash:—', 'g60, then the Nash nets, newest first (' + ids.join(',') + ')');
-    await p.locator('#ladder button[data-id="g24 Nash"]').click();
-    has(await p.locator('#opp-detail').innerText(), /g24 Nash: self-play net of a 11×11 line.*generation 24.*From generation 10 it trained on mixed play.*drawn from its mix.*Unrated/, 'its description');
-    has(await p.locator('#ladder button[data-id="g24 Nash"]').innerText(), /Nash net/, 'its kind: Nash net');
-    await p.locator('#new').click(); await sleep(500);
-    await play(p, [60], 180000); ok((await rows(p)) === 1, 'the net answered the first move');
-    ok(!/stopped|could not/.test(await msg(p)), 'no error');
-  },
   'the log of the moves of a net: the numbers of each move, kept in the record of the game (bl); no draw under the floor of 5%': async (t) => {
     const p = await open(t);
-    await p.locator('#new-open').click(); await p.locator('#size-11').click(); await p.locator('#ladder button[data-id="g24 Nash"]').click(); await p.locator('#new').click(); await sleep(500);
+    await p.locator('#new-open').click(); await p.locator('#size-11').click(); await p.locator('#ladder button[data-id="g40 PNash"]').click(); await p.locator('#new').click(); await sleep(500);
     await play(p, [60], 180000); await play(p, [38], 180000); await sleep(300);
     const bl = await p.evaluate((k) => { const a = JSON.parse(localStorage.getItem(k) || '[]'); return a[0] && a[0].bl; }, 'sgo-arena-games-v1');
     ok(Array.isArray(bl) && bl.length === 2, 'two lines (' + JSON.stringify(bl) + ')');
-    ok(bl.every((l, i) => new RegExp('^t' + (i + 1) + ' W (gpu|cpu) s\\d+ v-?\\d\\.\\d\\d mix0 pass\\d\\.\\d{3}/\\d\\.\\d{3} \\S* (drawn|repeat|answers-pass|decided-\\w+) (pass|[A-L]\\d+)$').test(l)), 'each: turn, color, GPU or CPU, simulations, value, mixed, the pass, the top moves, why, the move');
+    ok(bl.every((l, i) => new RegExp('^t' + (i + 1) + ' W (gpu|cpu) s\\d+ v-?\\d\\.\\d\\d mix3 pass\\d\\.\\d{3}/\\d\\.\\d{3} \\S* (drawn|repeat|answers-pass|decided-\\w+) (pass|[A-L]\\d+)$').test(l)), 'each: turn, color, GPU or CPU, simulations, value, mixed, the pass, the top moves, why, the move');
     ok(bl.every((l) => { const f = l.split(' '), mv = f[f.length - 1], why = f[f.length - 2], top = f[f.length - 3].split(',').filter(Boolean).map((q) => q.split(':'));
       if (why !== 'drawn') return true; const e = top.find((q) => q[0] === mv);
       return e ? +e[1] >= 0.05 : top.length === 5 && top.every((q) => +q[1] >= 0.05); }), 'a move drawn from the mix has a share of 5% at least (the floor)');
   },
   'a net that gives no numbers (NaN weights) is said to have stopped; its move is not made a pass': async (t) => {
-    const p = await open(t), fs = require('fs'), path = require('path');
-    const zn = Buffer.from(fs.readFileSync(path.join(__dirname, '..', 'web', 'nets', 'g24-11n.txt'), 'utf8'), 'base64');
+    const p = await open(t, { size: 9 }), fs = require('fs'), path = require('path'); // (9×9 at first: the 11×11 net is not loaded yet)
+    const zn = Buffer.from(fs.readFileSync(path.join(__dirname, '..', 'web', 'nets', 'g40-11p.txt'), 'utf8'), 'base64');
     for (let i = 32; i + 1 < zn.length; i += 2) { zn[i] = 0x00; zn[i + 1] = 0x7e; } // every weight a NaN (half precision)
     const body = zn.toString('base64');
-    await p.route('**/nets/g24-11n*', (r) => r.fulfill({ status: 200, contentType: 'text/plain', body }));
-    await p.locator('#new-open').click(); await p.locator('#size-11').click(); await p.locator('#ladder button[data-id="g24 Nash"]').click(); await p.locator('#new').click(); await sleep(500);
+    await p.route('**/nets/g40-11p*', (r) => r.fulfill({ status: 200, contentType: 'text/plain', body }));
+    await p.locator('#new-open').click(); await p.locator('#size-11').click(); await p.locator('#ladder button[data-id="g40 PNash"]').click(); await p.locator('#new').click(); await sleep(500);
     const i = await free(p, [60]); await click(p, i);
     await until(async () => /stopped: the net gave no numbers/.test(await p.locator('body').innerText()), 'the bot said it stopped', 120000);
     ok((await rows(p)) === 0, 'no turn played (no silent pass)');
   },
   'a move made while the net is still downloading is kept, and played when the net has loaded': async (t) => {
     const p = await open(t, { size: 9 }); // (9×9 at first: the 11×11 net is not loaded yet)
-    await p.route('**/nets/g60-11*', async (r) => { await sleep(2500); await r.continue(); }); // a slow download (11×11: a net the page has not loaded yet)
-    await p.locator('#new-open').click(); await p.locator('#size-11').click(); await p.locator('#ladder button[data-id="g60 PNash"]').click(); await p.locator('#new').click();
-    await sleep(300); has(await p.locator('#ai-text').innerText().catch(() => '') + ' ' + await msg(p), /Loading g60/, 'the net is loading');
+    await p.route('**/nets/g40-11p*', async (r) => { await sleep(2500); await r.continue(); }); // a slow download (11×11: a net the page has not loaded yet)
+    await p.locator('#new-open').click(); await p.locator('#size-11').click(); await p.locator('#ladder button[data-id="g40 PNash"]').click(); await p.locator('#new').click();
+    await sleep(300); has(await p.locator('#ai-text').innerText().catch(() => '') + ' ' + await msg(p), /Loading g40/, 'the net is loading');
     const i = await free(p, [40]); await click(p, i);
     await until(async () => (await rows(p)) === 1, 'the turn, once the net has loaded', 120000);
   },

@@ -6,32 +6,28 @@ Simultaneous Go: both players choose a move at the same moment, and the stones l
 still loose. The rules engine, on the other hand, is specified in
 [Lean](https://yashamon.github.io/web2/papers/sgoleanformalization/), and the Rust engine is tested against Lean's
 runnable rules: the turn, the alive sets, the checkmates ([docs/checkmate.md](docs/checkmate.md)). It should be
-bulletproof. Major remaining work: finish training the chain of neural-net Nash bots on all board sizes.
+bulletproof. Major remaining work: the 19×19 line under the game's rules is in training.
 
 **Play: <https://redstonego.org>**
 
 The game is from the paper [*Simultaneous Go via objective quantum reduction*](https://yashamon.github.io/web2/papers/sgo.pdf).[^rules]
-You play against PNash bots (on 9×9, 11×11, 13×13 and 19×19), Nash nets that play mixed strategies (on 11×11), and
-the paper's Monte Carlo agents, or against a person online, casual or rated.
+You play against PNash bots (on 9×9, 11×11, 13×13 and 19×19) and the paper's Monte Carlo agents, or against a person
+online, casual or rated.
 
 The game runs in the browser: the rules engine, the nets and their search. The server connects the players, keeps the
 accounts and referees rated games. One source builds three forms: the website, an Android app that wraps it, and a
 claude.ai artifact.
 
-## Nash bots
+## PNash bots
 
 Both players move at once, so each turn is a matrix game, and the best play is often a mix of moves (von Neumann's
-minimax theorem). A bot that always plays its most visited move can be read. The Nash bots search with regret
-matching at every node, as Monte Carlo tree search for simultaneous moves does (Hart and Mas-Colell 2000; Lanctot,
-Lisý and Winands 2013; Lisý, Kovařík, Lanctot and Bošanský 2013), learn the resulting mixes in self-play in the manner
-of AlphaZero, and draw their move from the mix. The theory, the details, what is measured, and the references:
-[docs/nash.md](docs/nash.md).
-
-The PNash (pseudo-Nash) bots are nets of plain self-play, each player playing his most visited move, with a double
-oracle at the root of the search in play: each player's most visited moves make a table of pairs, valued by the
-search; the table's game is solved for each player's mix, short rounds look for an answer to the other's mix that the
-table lacks (McMahan, Gordon and Blum 2003; Bošanský et al. 2013), and the move is drawn from the mix
-(`engine/src/search.rs`, `DoRoot`).
+minimax theorem). A bot that always plays its most visited move can be read. The PNash (pseudo-Nash) bots are nets of
+plain self-play, each player playing his most visited move, with a double oracle at the root of the search in play:
+each player's most visited moves make a table of pairs, valued by the search; the table's game is solved for each
+player's mix, short rounds look for an answer to the other's mix that the table lacks (McMahan, Gordon and Blum 2003;
+Bošanský et al. 2013), and the move is drawn from the mix (`engine/src/search.rs`, `DoRoot`). Against the same net
+playing its most visited move, at 100 simulations, they score 60% on 9×9, 64% on 11×11 and 69% on 13×13. An earlier
+line trained with regret matching at every node of the search, the Nash nets: [docs/nash.md](docs/nash.md).
 
 ## Layout
 
@@ -75,7 +71,7 @@ This needs a Cloudflare account, and `npx wrangler login` once. The address is s
 
 [docs/notes.md](docs/notes.md) has the details: online play, the count, accounts and rated games, the clock, the engine
 and its tests, and the measurements. [docs/checkmate.md](docs/checkmate.md): checkmate, its count and its proof in
-Lean. [docs/nash.md](docs/nash.md): the Nash bots.
+Lean. [docs/nash.md](docs/nash.md): the Nash nets, an earlier line of bots.
 
 ## Support
 
