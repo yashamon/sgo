@@ -52,8 +52,8 @@
     var g = st.game, a = g.agent, wn = (g.watch && g.watch.names) || (botsOn(g) ? g.bots.ids : g.demo ? g.demoIds : null); // (a sandbox where bots play, the demo: their names)
     var opp = g.online || g.label ? esc(oppName(g)) + '<span class="elo">' + (g.online || g.label ? 'online' : '') + '</span>'
       : g.puzzle ? 'White<span class="elo">' + (g.puzzle.P.forced ? (g.puzzle.P.kind === 'live' ? 'attacks' : 'defends') : 'passes') + '</span>' : a.id + '<span class="elo">' + (a.elo ? '+' + a.elo : a.elo === 0 ? '0' : '—') + '</span>';
-    $('pl-b').innerHTML = stoneIcon(1) + (wn ? esc(wn[0]) : g.userColor === S.B ? 'You' : opp) + '<span class="clk" id="clk-b" title="Time left" hidden></span>';
-    $('pl-w').innerHTML = stoneIcon(2) + (wn ? esc(wn[1]) : g.userColor === S.W || g.self ? 'You' : opp) + '<span class="clk" id="clk-w" title="Time left" hidden></span>';
+    $('pl-b').innerHTML = stoneIcon(1) + (wn ? esc(wn[0]) : g.userColor === S.B ? 'You' : opp) + '<span class="clk" id="clk-b" hidden></span>';
+    $('pl-w').innerHTML = stoneIcon(2) + (wn ? esc(wn[1]) : g.userColor === S.W || g.self ? 'You' : opp) + '<span class="clk" id="clk-w" hidden></span>';
     $('pl-b').className = 'pl' + (!wn && g.userColor === S.B ? ' you' : '');
     $('pl-w').className = 'pl' + (!wn && (g.userColor === S.W || g.self) ? ' you' : '');
     renderClocks();

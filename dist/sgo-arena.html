@@ -2724,17 +2724,18 @@ function sgoMain() {
   // left at the start of the turn (op null: no opponent's clock, a game from before the bots had one), ts: when the turn
   // started (0: not running yet), mine, theirs:
   // the time left after this turn's move (null: not played yet), held: 0 while a count or the end of the game holds both clocks (null: running),
-  // blind: this page slept or was off the network during the turn, so its measure of the opponent's time is not used }
+  // blind: this page slept or was off the network during the turn, so its measure of the opponent's time is not used,
+  // vm: my time as shown once my move is played, until the turn is revealed (null: none yet) }
   var CLOCKS = ['none', '3+5', '5+5', '10+10', '20+15'], GRACE = 3000; // GRACE: what the network may add to an opponent's time
   function newClock(key, two) { // two: the opponent's clock too
     var m = /^(\d{1,3})\+(\d{1,3})$/.exec(key || ''); if (!m || !(+m[1] > 0)) return null;
     var base = +m[1] * 60000; return { key: key, base: base, inc: +m[2] * 1000, my: base, op: two ? base : null, ts: 0, mine: null, theirs: null, held: null };
   }
-  function clockStart(c) { c.ts = Date.now(); c.mine = null; c.theirs = null; c.held = null; c.blind = false; }
+  function clockStart(c) { c.ts = Date.now(); c.mine = null; c.theirs = null; c.held = null; c.blind = false; c.vm = null; }
   function clockUsed(c) { return !c.ts ? 0 : c.held !== null ? c.held : Date.now() - c.ts; }
   function clockMine(c) { return c.mine !== null ? c.mine : c.my - clockUsed(c); }
   function clockTheirs(c) { return c.op === null ? null : c.theirs !== null ? c.theirs : c.op - clockUsed(c); }
-  function clockMove(c) { if (c.ts && c.mine === null) c.mine = Math.max(0, c.my - clockUsed(c)); } // my move is played: my clock stops
+  function clockMove(c) { if (c.ts && c.mine === null) c.mine = Math.max(0, c.my - clockUsed(c)); if (c.ts && c.vm == null && c.mine !== null) c.vm = c.mine; } // my move is played: my clock stops (vm: as this page measured it)
   function clockTurn(c) { // the turn is resolved: the increments, and the next turn starts
     if (!c.ts) return;
     c.my = Math.max(0, clockMine(c)) + c.inc; if (c.op !== null) c.op = Math.max(0, clockTheirs(c)) + c.inc;
@@ -2743,7 +2744,7 @@ function sgoMain() {
   function clockHold(c) { // a count begins, or the game ends: both clocks are banked as they stand
     if (!c.ts || c.held !== null) return;
     c.hb = { my: c.my, op: c.op }; // the banks at the start of the turn (the server's stamps may correct the hold: netStamps)
-    c.my = Math.max(0, clockMine(c)); if (c.op !== null) c.op = Math.max(0, clockTheirs(c)); c.mine = null; c.theirs = null; c.held = 0;
+    c.my = Math.max(0, clockMine(c)); if (c.op !== null) c.op = Math.max(0, clockTheirs(c)); c.mine = null; c.theirs = null; c.held = 0; c.vm = null;
   }
   function clockGo(c) { if (c.held !== null) { c.ts = Date.now(); c.held = null; c.hb = null; } } // play resumes: the turn is timed afresh
   function clockText(ms) {
@@ -2754,26 +2755,45 @@ function sgoMain() {
   function renderClocks() {
     var g = realGame(), c = g && g.clk, eb = $('clk-b'), ew = $('clk-w'); if (!eb || !ew) return;
     var mine = g.userColor === S.B ? eb : ew, theirs = g.userColor === S.B ? ew : eb;
-    function put(el, ms, moved, base) {
-      var t = c && ms !== null ? clockText(ms) : ''; if (el.textContent !== t) el.textContent = t;
+    function put(el, ms, moved, base, kind) {
+      var t = c && ms !== null ? clockText(ms) : ''; if (el.textContent !== t) el.textContent = t; if (el.getAttribute('data-clk') !== kind) el.setAttribute('data-clk', kind);
       el.hidden = !t; el.className = base + (t && ms < 20000 ? ' low' : '') + (t && c.ts && c.held === null && !moved && g.live && !g.ended ? ' run' : '');
     }
-    var a = c ? clockMine(c) : null, am = c && c.mine !== null, b = c ? clockTheirs(c) : null, bm = c && c.theirs !== null;
-    put(mine, a, am, 'clk'); put(theirs, b, bm, 'clk');
+    // what the clocks show while a turn is played: mine stops at my move, at the figure this page measured; the
+    // opponent's stays at its figure from the start of the turn, so it tells nothing of when its move is played. When
+    // the turn is revealed (clockTurn), a count holds the clocks or the game ends, both show the game's own figures (online:
+    // by the server's stamps). The flags go by the game's figures (clockMine, clockTheirs). A spectator sees both run
+    var turn = !!(c && c.ts && c.held === null && g.live && !g.ended && !g.watch);
+    var a = c ? (turn && c.vm != null ? c.vm : clockMine(c)) : null, am = c && c.mine !== null;
+    var b = c ? (turn && c.op !== null ? c.op : clockTheirs(c)) : null, bm = c && (turn || c.theirs !== null);
+    var km = g.watch ? 'x' : 'my', ko = g.watch ? 'x' : 'op'; // (the popup of each: clockPop)
+    put(mine, a, am, 'clk', km); put(theirs, b, bm, 'clk', ko);
     // zen mode's own clocks, large, beside the board (fitZen places them): the opponent's above the user's, each with
     // its player's name and color at its right
     var zc = $('zenclock'), zm = $('zc-my'), zo = $('zc-op'), nm = $('zn-my'), no = $('zn-op'), kb = g.userColor === S.B, w = g.watch;
     var shape = function () { return zc.hidden + '|' + zc.className + '|' + zm.textContent.length + '|' + zo.textContent.length + '|' + nm.textContent + '|' + no.textContent; }, was = shape(); // (a longer figure is a wider clock)
-    put(zm, a, am, 'zc'); put(zo, b, bm, 'zc'); // (the two of the same size)
+    put(zm, a, am, 'zc', km); put(zo, b, bm, 'zc', ko); // (the two of the same size)
     var sn = w && w.short || ['Black', 'White'], my = w ? sn[kb ? 0 : 1] : 'You', op = w ? sn[kb ? 1 : 0] : g.self ? 'You' : oppName(g);
     if (nm.textContent !== my) nm.textContent = my; if (no.textContent !== op) no.textContent = op;
     nm.className = 'zn ' + (kb ? 'kb' : 'kw'); no.className = 'zn ' + (kb ? 'kw' : 'kb');
     // the same beside the board, a game in progress outside zen mode (body.focus, a wide window)
-    put($('fc-myt'), a, am, 'zc'); put($('fc-opt'), b, bm, 'zc');
+    put($('fc-myt'), a, am, 'zc', km); put($('fc-opt'), b, bm, 'zc', ko);
     var fm = $('fn-my'), fo = $('fn-op'); if (fm.textContent !== my) fm.textContent = my; if (fo.textContent !== op) fo.textContent = op;
     fm.className = nm.className; fo.className = no.className;
     zc.hidden = zm.hidden && zo.hidden; zc.className = 'zenclock' + (zc.className.indexOf(' span') >= 0 ? ' span' : '');
     if (st.zen && was !== shape()) fitZen();
+  }
+  // what a clock says on a mouse hover or a tap (14-input): [its name, lines..., a last line in small print]; kind: 'my',
+  // 'op', or 'x' (a spectator's clock)
+  function clockPop(kind) {
+    var g = realGame(), c = g && g.clk; if (!c) return null;
+    var m = c.base / 60000, s = c.inc / 1000, inc = m + (m === 1 ? ' minute' : ' minutes') + ' for the game, plus ' + s + (s === 1 ? ' second' : ' seconds') + ' after every turn.';
+    var start = g.online || g.watch ? 'The clocks start when the opponent joins.' : 'The clocks start after the first turn.', out = 'A player out of time loses.';
+    if (kind === 'x') return ['Clock ' + c.key, inc, 'Each clock runs from the start of a turn until its player seals a move.', out, start];
+    if (kind === 'op') return [oppName(g) + '’s clock ' + c.key, inc, 'It shows their time at the start of the turn. It stays still while they choose.',
+      'When the moves are revealed, it shows the time they used.'].concat(g.online ? [] : ['The bot keeps to a share of its time.']).concat([out, start]);
+    return ['Your clock ' + c.key, inc, 'It runs from the start of a turn until you play your move. Then it stops.'].concat(g.online
+      ? ['When the moves are revealed, it shows the game’s figure, by the server’s clock. Normally that is the same.'] : []).concat([out, start]);
   }
   // a game lost on time ('time') or given up ('resign'): g.tloser is the losing color. Online the loss or the claim
   // is published by the caller's fields (net.g.tl, net.g.tw, net.g.rs)
@@ -3897,8 +3917,8 @@ function sgoMain() {
     var g = st.game, a = g.agent, wn = (g.watch && g.watch.names) || (botsOn(g) ? g.bots.ids : g.demo ? g.demoIds : null); // (a sandbox where bots play, the demo: their names)
     var opp = g.online || g.label ? esc(oppName(g)) + '<span class="elo">' + (g.online || g.label ? 'online' : '') + '</span>'
       : g.puzzle ? 'White<span class="elo">' + (g.puzzle.P.forced ? (g.puzzle.P.kind === 'live' ? 'attacks' : 'defends') : 'passes') + '</span>' : a.id + '<span class="elo">' + (a.elo ? '+' + a.elo : a.elo === 0 ? '0' : '—') + '</span>';
-    $('pl-b').innerHTML = stoneIcon(1) + (wn ? esc(wn[0]) : g.userColor === S.B ? 'You' : opp) + '<span class="clk" id="clk-b" title="Time left" hidden></span>';
-    $('pl-w').innerHTML = stoneIcon(2) + (wn ? esc(wn[1]) : g.userColor === S.W || g.self ? 'You' : opp) + '<span class="clk" id="clk-w" title="Time left" hidden></span>';
+    $('pl-b').innerHTML = stoneIcon(1) + (wn ? esc(wn[0]) : g.userColor === S.B ? 'You' : opp) + '<span class="clk" id="clk-b" hidden></span>';
+    $('pl-w').innerHTML = stoneIcon(2) + (wn ? esc(wn[1]) : g.userColor === S.W || g.self ? 'You' : opp) + '<span class="clk" id="clk-w" hidden></span>';
     $('pl-b').className = 'pl' + (!wn && g.userColor === S.B ? ' you' : '');
     $('pl-w').className = 'pl' + (!wn && (g.userColor === S.W || g.self) ? ' you' : '');
     renderClocks();
@@ -5472,19 +5492,20 @@ function sgoMain() {
       var hide = function () { if (pop) pop.hidden = true; };
       window.addEventListener('scroll', hide, true); window.addEventListener('resize', hide);
     })();
-    (function () { // the word PNash (in the list of bots; PNASH_POP): what it means pops up on a mouse hover, after a short wait, on
-      // keyboard focus, or on a tap; a tap elsewhere closes it
+    (function () { // the word PNash (in the list of bots; PNASH_POP) and the clocks (clockPop): what they mean pops up on a mouse
+      // hover, after a short wait, on keyboard focus, or on a tap; a tap elsewhere closes it
       var pop = null, tm = 0, at = null;
       function shut() { clearTimeout(tm); tm = 0; at = null; if (pop) pop.hidden = true; }
       function show(el) {
         if (!pop) { pop = document.createElement('div'); pop.className = 'rulepop pnpop'; pop.setAttribute('role', 'tooltip'); }
-        pop.innerHTML = '<p class="term">' + esc(PNASH_POP[0]) + '</p>' + PNASH_POP.slice(1, -1).map(function (t) { return '<p>' + esc(t) + '</p>'; }).join('') + '<p class="popfoot">' + esc(PNASH_POP[PNASH_POP.length - 1]) + '</p>';
+        var L = el.matches('.pn') ? PNASH_POP : clockPop(el.getAttribute('data-clk')); if (!L) return;
+        pop.innerHTML = '<p class="term">' + esc(L[0]) + '</p>' + L.slice(1, -1).map(function (t) { return '<p>' + esc(t) + '</p>'; }).join('') + '<p class="popfoot">' + esc(L[L.length - 1]) + '</p>';
         (el.closest('dialog') || document.body).appendChild(pop); pop.hidden = false; at = el;
         var b = el.getBoundingClientRect(), w = pop.offsetWidth, hh = pop.offsetHeight, x = Math.max(12, Math.min(b.left, window.innerWidth - w - 12));
         var y = b.bottom + 6; if (y + hh > window.innerHeight - 8 && b.top - hh - 6 > 8) y = b.top - hh - 6;
         pop.style.left = x + 'px'; pop.style.top = y + 'px';
       }
-      var word = function (e) { return e.target && e.target.closest ? e.target.closest('.pn') : null; };
+      var word = function (e) { return e.target && e.target.closest ? e.target.closest('.pn, [data-clk]') : null; };
       document.addEventListener('pointerover', function (e) { var el = word(e); if (!el || e.pointerType !== 'mouse' || el === at) return; shut(); at = el; tm = setTimeout(function () { tm = 0; var on = false; try { on = el.matches(':hover'); } catch (x) {} if (at === el && on) show(el); }, 220); });
       document.addEventListener('pointerout', function (e) { var el = word(e); if (el && e.pointerType === 'mouse' && !(e.relatedTarget && el.contains(e.relatedTarget))) shut(); });
       document.addEventListener('focusin', function (e) { var el = word(e), v = false; if (!el) return; try { v = el.matches(':focus-visible'); } catch (x) {} if (v) { shut(); show(el); } });

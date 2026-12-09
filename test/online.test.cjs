@@ -1,5 +1,5 @@
 // Online play between two browsers on the local game server.
-const { ok, has, until, sleep, open, msg, rows, board, click, pair, turn, record, banks } = require('./lib.cjs');
+const { ok, has, until, sleep, open, msg, rows, board, click, pair, turn, record, banks, clockOf } = require('./lib.cjs');
 const kinds = async (p) => { const o = { 1: 0, 2: 0, 3: 0 }; for (const k of Object.values((await board(p)).occ)) o[k]++; return o; };
 const st = (p) => p.locator('#on-status').innerText();
 // Find opponent with the given board and clock
@@ -171,11 +171,17 @@ module.exports = {
     await until(async () => /resigned: you win/.test(await msg(H)) && /you resigned/.test(await msg(G)), 'the resignation on both pages');
     const S = await open(t, { path: '?join=zzzzzz' }); await until(async () => /No game/.test(await S.locator('#on-status').innerText()), 'the answer to a dead link', 20000);
   },
-  'the clock by the server\'s stamps: both pages hold the same times, whatever a page\'s own clock says': async (t) => {
+  'the clock by the server\'s stamps: both pages hold the same times, whatever a page\'s own clock says; the opponent\'s clock shows still until the turn is revealed': async (t) => {
     const H = await open(t, { clock: true }), G = await open(t, { clock: true }); await pair(H, G, { clock: '3+5' });
     await sleep(1500); const r0 = await rows(H); await click(H, 20); await sleep(400);
-    await G.clock.fastForward(30000); await sleep(1200); await click(G, 60); // the guest's own clock is now 30 s ahead
+    { const hm = await clockOf(H, '#clk-b'), ho = await clockOf(H, '#clk-w'), go = await clockOf(G, '#clk-w'); // (each page shows its player as Black)
+      ok(!hm.run && /^2:5\d$/.test(hm.text), 'the host\'s clock stopped at its move: ' + hm.text); ok(!ho.run && ho.text === '3:00', 'the guest\'s on the host\'s page: still, at 3:00');
+      ok(!go.run && go.text === '3:00', 'the host\'s on the guest\'s page: still at 3:00, though the host has played: ' + JSON.stringify(go)); }
+    await G.clock.fastForward(30000); await sleep(1200);
+    { const gm = await clockOf(G, '#clk-b'); ok(gm.run && /^2:2\d$/.test(gm.text), 'the guest\'s own clock, by its own measure, 30 s ahead: ' + gm.text); }
+    await click(G, 60); // the guest's own clock is now 30 s ahead
     await until(async () => (await rows(H)) > r0 && (await rows(G)) > r0, 'turn 1'); await sleep(700);
+    { const ho = await clockOf(H, '#fc-opt'); ok(!ho.run && /^3:0\d$/.test(ho.text), 'after the reveal, the guest\'s clock on the host\'s page: the time it used, by the server\'s stamps, and the increment: ' + ho.text); }
     let h = await banks(H), g = await banks(G); ok(h.server && g.server, 'the server\'s stamps are in use');
     ok(h.my === g.op && h.op === g.my, 'the same times on both pages after turn 1 (' + JSON.stringify(h) + ' ' + JSON.stringify(g) + ')');
     ok(g.my > 180000 - 12000 + 5000, 'the guest paid the real seconds, not its own clock\'s thirty');
@@ -202,7 +208,9 @@ module.exports = {
     const H = await open(t), G = await open(t, { clock: true }); await pair(H, G, { clock: '3+5' });
     await click(H, 20); await sleep(300);
     await G.clock.pauseAt(new Date(Date.now() + 500)); // the guest's page stops counting its own time
-    await until(async () => (await H.locator('#clk-w').innerText()) === '0:00.0', 'the guest\'s time to run out on the host\'s page', 200000);
+    let out = null; await until(async () => { out = await H.evaluate(() => { try { const r = JSON.parse(localStorage.getItem('sgo-arena-online-v1')); return r && r.clk && r.sv && r.sv.t0 && r.clk.ts ? r.clk.ts + r.clk.op : null; } catch (e) { return null; } }); return out !== null; }, 'the start of the turn by the server\'s stamps, on the host\'s page');
+    await sleep(Math.max(0, out - Date.now())); // the guest's time runs out (the host's page shows the guest's clock still, as at the start of the turn)
+    ok((await H.locator('#clk-w').innerText()) === '3:00', 'the guest\'s clock on the host\'s page: still 3:00');
     await sleep(1700); await click(G, 60); // sealed about two seconds late: after the second of tolerance, before the host's claim at three
     await until(async () => /you win on time/.test(await msg(H)), 'the host\'s win by the late seal', 20000);
     await until(async () => /wins on time/.test(await msg(G)), 'the guest\'s page agrees', 20000);

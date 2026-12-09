@@ -342,19 +342,20 @@
       var hide = function () { if (pop) pop.hidden = true; };
       window.addEventListener('scroll', hide, true); window.addEventListener('resize', hide);
     })();
-    (function () { // the word PNash (in the list of bots; PNASH_POP): what it means pops up on a mouse hover, after a short wait, on
-      // keyboard focus, or on a tap; a tap elsewhere closes it
+    (function () { // the word PNash (in the list of bots; PNASH_POP) and the clocks (clockPop): what they mean pops up on a mouse
+      // hover, after a short wait, on keyboard focus, or on a tap; a tap elsewhere closes it
       var pop = null, tm = 0, at = null;
       function shut() { clearTimeout(tm); tm = 0; at = null; if (pop) pop.hidden = true; }
       function show(el) {
         if (!pop) { pop = document.createElement('div'); pop.className = 'rulepop pnpop'; pop.setAttribute('role', 'tooltip'); }
-        pop.innerHTML = '<p class="term">' + esc(PNASH_POP[0]) + '</p>' + PNASH_POP.slice(1, -1).map(function (t) { return '<p>' + esc(t) + '</p>'; }).join('') + '<p class="popfoot">' + esc(PNASH_POP[PNASH_POP.length - 1]) + '</p>';
+        var L = el.matches('.pn') ? PNASH_POP : clockPop(el.getAttribute('data-clk')); if (!L) return;
+        pop.innerHTML = '<p class="term">' + esc(L[0]) + '</p>' + L.slice(1, -1).map(function (t) { return '<p>' + esc(t) + '</p>'; }).join('') + '<p class="popfoot">' + esc(L[L.length - 1]) + '</p>';
         (el.closest('dialog') || document.body).appendChild(pop); pop.hidden = false; at = el;
         var b = el.getBoundingClientRect(), w = pop.offsetWidth, hh = pop.offsetHeight, x = Math.max(12, Math.min(b.left, window.innerWidth - w - 12));
         var y = b.bottom + 6; if (y + hh > window.innerHeight - 8 && b.top - hh - 6 > 8) y = b.top - hh - 6;
         pop.style.left = x + 'px'; pop.style.top = y + 'px';
       }
-      var word = function (e) { return e.target && e.target.closest ? e.target.closest('.pn') : null; };
+      var word = function (e) { return e.target && e.target.closest ? e.target.closest('.pn, [data-clk]') : null; };
       document.addEventListener('pointerover', function (e) { var el = word(e); if (!el || e.pointerType !== 'mouse' || el === at) return; shut(); at = el; tm = setTimeout(function () { tm = 0; var on = false; try { on = el.matches(':hover'); } catch (x) {} if (at === el && on) show(el); }, 220); });
       document.addEventListener('pointerout', function (e) { var el = word(e); if (el && e.pointerType === 'mouse' && !(e.relatedTarget && el.contains(e.relatedTarget))) shut(); });
       document.addEventListener('focusin', function (e) { var el = word(e), v = false; if (!el) return; try { v = el.matches(':focus-visible'); } catch (x) {} if (v) { shut(); show(el); } });

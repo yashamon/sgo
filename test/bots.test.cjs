@@ -68,16 +68,22 @@ module.exports = {
     await p.locator('#resign').click(); await until(async () => /you resigned/.test(await msg(p)), 'the resignation');
     has(await record(p), /Result: W\+resign\.$/, 'the record'); has((await p.locator('#glist').innerText()).split('\n')[0], /^Resigned/, 'the saved game');
   },
-  'the clock: starts after the first turn, adds the increment, holds in a count, and flags; the bot has one too, which stops when it has chosen': async (t) => {
+  'the clock: starts after the first turn, adds the increment, holds in a count, and flags; the bot has one too, shown still until the turn is revealed; each explains itself on a hover': async (t) => {
     const p = await open(t, { clock: true }); await newBot(p, { size: 5, clock: '3+5' });
     // the clocks are in the players' row until a turn is played, then beside the board (a game in progress)
     const clockOf = async (p, id) => { const f = { '#clk-b': '#fc-myt', '#clk-w': '#fc-opt' }[id]; return (await L.clockOf(p, f)) || L.clockOf(p, id); };
     let c = await clockOf(p, '#clk-b'); ok(c && c.text === '3:00' && !c.run, 'a full clock, not running, before the first turn');
     c = await clockOf(p, '#clk-w'); ok(c && c.text === '3:00' && !c.run, 'and the bot\'s');
     await play(p, [12]); c = await clockOf(p, '#clk-b'); ok(c.run, 'the clock runs after the first turn');
-    await until(async () => { const w = await clockOf(p, '#clk-w'); return w && !w.run && /^(3:0\d|2:5\d)$/.test(w.text); }, 'the bot\'s clock stops once it has chosen, having used little');
-    await sleep(2200); has((await clockOf(p, '#clk-b')).text, /^2:5[5-8]$/, 'two seconds gone');
+    c = await clockOf(p, '#clk-w'); ok(c.text === '3:00' && !c.run, 'the bot\'s clock: its time at the start of the turn, still');
+    await until(async () => /has chosen/.test(await p.locator('#ai-text').innerText()), 'the bot has chosen');
+    await sleep(2200); has((await clockOf(p, '#clk-b')).text, /^2:5[5-8]$/, 'two seconds gone'); c = await clockOf(p, '#clk-w'); ok(c.text === '3:00' && !c.run, 'the bot\'s clock still as it was');
+    { const pop = p.locator('.pnpop'), hov = async (id, re, what) => { await p.mouse.move(5, 5); await p.locator(id).hover(); await until(async () => pop.isVisible(), 'a popup over ' + id, 5000); has(await pop.innerText(), re, what); };
+      await hov('#fc-opt', /’s clock 3\+5[\s\S]*3 minutes for the game, plus 5 seconds after every turn[\s\S]*stays still while they choose[\s\S]*time they used[\s\S]*share of its time/, 'the bot\'s clock explains itself');
+      await hov('#fc-myt', /^Your clock 3\+5[\s\S]*until you play your move[\s\S]*out of time loses/, 'and mine');
+      await p.mouse.move(5, 5); await until(async () => !(await pop.isVisible()), 'gone when the pointer leaves', 5000); }
     await play(p, [7]); has((await clockOf(p, '#clk-b')).text, /^3:0[0-3]$/, 'the increment');
+    c = await clockOf(p, '#clk-w'); has(c.text, /^3:0[2-5]$/, 'the bot\'s clock after the reveal: the little it used, and the increment'); ok(!c.run, 'and still again');
     await p.locator('#endbtn').click(); await until(async () => /Click a group/.test(await p.locator('#sc-body').innerText()), 'the count', 60000);
     const a = (await clockOf(p, '#clk-b')).text; await sleep(2000); ok((await clockOf(p, '#clk-b')).text === a, 'the clock holds during the count');
     await p.locator('#sc-resume').click(); await until(async () => /click a point/.test(await msg(p)), 'play resumed');
