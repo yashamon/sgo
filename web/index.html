@@ -22,7 +22,7 @@
 <meta name="apple-mobile-web-app-title" content="SGo">
 <style>:root{box-sizing:border-box}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
 <script>
-var SGO_NET_V = {"g12-19.q8.txt": "691514c8ce81", "g12-19.txt": "e4758917cfde", "g16-19.q8.txt": "5776fc5b2cdb", "g16-19.txt": "ab3ad4638102", "g20-19.q8.txt": "78b7d76f8a78", "g20-19.txt": "3cf60ff2635c", "g24-19.q8.txt": "b39c0b7c0faa", "g24-19.txt": "ccb7e3e7369a", "g28-19.q8.txt": "e0b3936f32c9", "g28-19.txt": "d1f19d191ce5", "g31-19.q8.txt": "3c7dd02fb5d1", "g31-19.txt": "63f90630ec9a", "g4-19.q8.txt": "0947e6d89e97", "g4-19.txt": "c394abc5f678", "g40-11p.q8.txt": "654ef4b858b5", "g40-11p.txt": "7784e1715de1", "g40-13.q8.txt": "51782f00e820", "g40-13.txt": "94158f062b0a", "g60-9n.q8.txt": "d102787dc1d7", "g60-9n.txt": "a0dd42534784", "g8-19.q8.txt": "c90dbc3be74b", "g8-19.txt": "5d70649885e2"};
+var SGO_NET_V = {"g12-11p.q8.txt": "4013d9af196a", "g12-13.q8.txt": "fd8847e14453", "g12-19.q8.txt": "691514c8ce81", "g12-19.txt": "e4758917cfde", "g12-9n.q8.txt": "aeb1a460bd93", "g16-11p.q8.txt": "ae3051926913", "g16-13.q8.txt": "18c8612e9a5f", "g16-19.q8.txt": "5776fc5b2cdb", "g16-19.txt": "ab3ad4638102", "g16-9n.q8.txt": "44a8198ce0b3", "g20-11p.q8.txt": "432fdc161cc6", "g20-13.q8.txt": "ab5404482d32", "g20-19.q8.txt": "78b7d76f8a78", "g20-19.txt": "3cf60ff2635c", "g20-9n.q8.txt": "4ff8c0f4a17d", "g24-11p.q8.txt": "1b9a1f486999", "g24-13.q8.txt": "c13bff660eb0", "g24-19.q8.txt": "b39c0b7c0faa", "g24-19.txt": "ccb7e3e7369a", "g24-9n.q8.txt": "d0d9e0d0c478", "g28-11p.q8.txt": "f53811c46dcd", "g28-13.q8.txt": "f6d7a704addd", "g28-19.q8.txt": "e0b3936f32c9", "g28-19.txt": "d1f19d191ce5", "g28-9n.q8.txt": "8ad2cb7ee1fd", "g31-19.q8.txt": "3c7dd02fb5d1", "g31-19.txt": "63f90630ec9a", "g32-11p.q8.txt": "02cf78218cad", "g32-13.q8.txt": "be4f0940d129", "g32-9n.q8.txt": "c559f2bdcbee", "g36-11p.q8.txt": "401b1ef675e3", "g36-13.q8.txt": "8932f9dd7802", "g36-9n.q8.txt": "edad8c07796a", "g4-11p.q8.txt": "df67bc433f68", "g4-13.q8.txt": "f4ffd5fce60d", "g4-19.q8.txt": "0947e6d89e97", "g4-19.txt": "c394abc5f678", "g4-9n.q8.txt": "3a88f3143527", "g40-11p.q8.txt": "654ef4b858b5", "g40-11p.txt": "7784e1715de1", "g40-13.q8.txt": "51782f00e820", "g40-13.txt": "94158f062b0a", "g40-9n.q8.txt": "1ef9689e76e0", "g44-9n.q8.txt": "eae3f782963a", "g48-9n.q8.txt": "44aaf5b37a37", "g52-9n.q8.txt": "f6b744378af8", "g56-9n.q8.txt": "438d981e09bb", "g60-9n.q8.txt": "d102787dc1d7", "g60-9n.txt": "a0dd42534784", "g8-11p.q8.txt": "bbac2af32a7b", "g8-13.q8.txt": "9e61a7641ea0", "g8-19.q8.txt": "c90dbc3be74b", "g8-19.txt": "5d70649885e2", "g8-9n.q8.txt": "f4de767afb85"};
 // A QR code of a short text, as an SVG picture (the standalone site: the one-time link that gives another device a
 // passkey is shown as a code to scan). Byte mode, error correction level M, versions 1 to 6 (up to 106 bytes), the
 // mask with the lowest penalty. After the layout of ISO/IEC 18004 as in Nayuki's reference generator.
@@ -585,11 +585,13 @@ body.zen #fired, body.zen #coach { position: fixed; top: var(--zx-top, auto); bo
 @media (max-width: 380px) { #clockseg button { padding: 6px 6px; } }
 .hint { margin: 0; color: var(--muted); font-size: 13px; max-width: 52ch; }
 .ladder { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; }
-.rung { appearance: none; width: 100%; display: grid; grid-template-columns: 4.6em minmax(0, 1fr) 62px 3.4em; align-items: center; gap: 10px; padding: 5px 8px; border: 1px solid transparent; border-radius: 7px; background: none; text-align: left; cursor: pointer; }
+.rung { appearance: none; width: 100%; display: grid; grid-template-columns: 6.6em minmax(0, 1fr) 62px 3.4em; align-items: center; gap: 10px; padding: 5px 8px; border: 1px solid transparent; border-radius: 7px; background: none; text-align: left; cursor: pointer; }
 .rung:hover { background: var(--hover); }
 .rung[aria-checked="true"] { background: var(--surface); border-color: var(--line); }
 .rung[aria-checked="true"] .name { color: var(--accent); }
-.rung .name { font-family: var(--font-mono); font-weight: 600; font-size: 14px; }
+.rung .name { font-family: var(--font-mono); font-weight: 600; font-size: 14px; white-space: nowrap; }
+.ladder.unrated .rung { grid-template-columns: 6.6em minmax(0, 1fr); } /* (no agent of the list rated: no Elo column) */
+.ladder.unrated .eb, .ladder.unrated .elo { display: none; }
 .rung .kind { color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rung .tag { font-style: normal; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); margin-left: .5em; }
 .rung .eb { height: 6px; border-radius: 3px; background: var(--track); overflow: hidden; }
@@ -649,6 +651,8 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .rref { appearance: none; border: 0; background: none; padding: 0; margin: 0; font: inherit; color: var(--accent); cursor: pointer; text-decoration: underline dotted; text-underline-offset: 2px; }
 .rulepop { position: fixed; z-index: 60; width: max-content; max-width: min(400px, calc(100vw - 24px)); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 10px 30px -12px var(--shadow); padding: 10px 12px; font: 400 13px/1.45 var(--font-body); color: var(--fg); pointer-events: none; }
 .rulepop p { margin: 0; }
+.pnpop p + p { margin-top: 6px; }
+.pn { border-bottom: 1px dotted currentColor; cursor: help; }
 .rulepop .sec { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
 .rulepop .lead { color: var(--muted); margin-bottom: 6px; }
 .rulepop b { font-family: var(--font-mono); font-weight: 600; margin-right: .55em; color: var(--accent); }
@@ -1078,7 +1082,7 @@ body.zen .firedpop { position: static; border: 0; padding: 0; box-shadow: none; 
     </div>
     <div class="newgame" id="go-row"><button type="button" id="new" class="btn primary">Start game</button><button type="button" id="on-seek" class="btn primary" hidden disabled>Find opponent</button><button type="button" id="on-create" class="btn primary" hidden disabled>Create game</button></div>
     <p class="hint" id="on-status2" aria-live="polite" hidden></p>
-    <details class="about" id="about-opps"><summary>About the opponents</summary><p class="note">The nets play as PNash (pseudo-Nash) bots. Each is a residual net of 10 blocks and 128 channels with global pooling, trained from scratch on a GPU by plain self-play: each player plays his most visited move. In play its search ends in a double oracle: each player’s most visited moves make a table of pairs, valued by the search; the table’s game is solved for each player’s mix, short rounds look for an answer to the other’s mix that the table lacks, and the move is drawn from the mix. On 9×9 g60 PNash plays, generation 60 of a line trained under the game’s rules; on 11×11 g40 PNash and on 13×13 g40 PNash, of lines trained under the game’s rules; on 19×19 the nets of the 19×19 line, every fourth generation and the last, under the paper’s rules; on the other boards the Monte Carlo agents. The PNash bots are unrated: there is no ladder of them yet. The Elo values of the Monte Carlo agents come from a depth ladder on 9×9, played under the game’s rules: each agent played its neighbor on the ladder 96 games and the one after 32, the first four turns of a game drawn at random from the search, fit by Bradley–Terry, with mc26 at 0, as in the paper. The random mover won 1 of 96 games against mc26 in the paper’s ladder, too few to place it. The nets run a 100-simulation search; Search asks for more, 400 or 1600 simulations. When this browser has a fast GPU (WebGPU) the nets run on it; without one the larger searches may be very slow. Off 9×9 nothing is rated.</p></details>
+    <details class="about" id="about-opps"><summary>About the opponents</summary><p class="note">On 9×9, 11×11, 13×13 and 19×19 the opponents are <span class="pn" tabindex="0">PNash</span> bots: every fourth generation of the board’s net, and the last. On 5×5 and 7×7 they are the paper’s Monte Carlo agents and a random mover. No opponent is rated yet. The nets run a 100-simulation search; Search asks for more, 400 or 1600 simulations. When this browser has a fast GPU (WebGPU) the nets run on it; without one the larger searches may be very slow.</p></details>
   </div>
 </dialog>
 <dialog id="optdlg" class="sheet newdlg" aria-labelledby="optdlg-title">
@@ -2480,12 +2484,7 @@ function sgoMain() {
   var TOP9 = 'g60-9n', TOP9_NAME = 'g60'; // the 9×9 net of the coach and of the count's estimate (g60 PNash's), and its name in the count's text
   var PNASH_RM = { k: 8, gamma: 0.2, mode: 3 }; // (k: each player's candidates, the most visited moves; gamma: not used by mode 3)
   var AGENTS = {
-    D: line(9, [60], 'n').concat([
-      { id: 'mc3277', kind: 'mc', budget: 3277, elo: 690 },
-      { id: 'mc205', kind: 'mc', budget: 205, elo: 456 },
-      { id: 'mc26', kind: 'mc', budget: 26, elo: 0 },
-      { id: 'random', kind: 'mc', budget: 0, elo: null } // not placed: it won 1 of 96 games against mc26
-    ])
+    D: line(9, [60, 56, 52, 48, 44, 40, 36, 32, 28, 24, 20, 16, 12, 8, 4], 'n') // (every fourth generation and the last; no Monte Carlo agent where there are PNash bots)
   };
   function setPrefsFor(rule, size, opp) { // the setup follows the game on view (its bot, and a net's search)
     var p = st.prefs, a = findAgent('D', opp, size); p.size = size; p.rule = 'D'; p.opp = a.base || a.id; if (a.kind === 'net') p.sims = fitSims(a.sims || 100);
@@ -2509,20 +2508,19 @@ function sgoMain() {
     { id: 'mc26', kind: 'mc', budget: 26 }, { id: 'mc3', kind: 'mc', budget: 3 }, { id: 'random', kind: 'mc', budget: 0 }];
   var MAXBUDGET = { 5: 3277, 7: 3277, 11: 819, 13: 819, 19: 205 }, PLAYOUT_MS = { 5: 0.07, 7: 0.2, 9: 0.5, 11: 0.9, 13: 1.6, 19: 6.3 };
   // the sides with nets of their own lines (the same net, trained from scratch on that side by the 9×9 recipe), unrated:
-  // there is no ladder of them yet. Their nets play as PNash (line). 11×11: g40 of the 11×11 line trained from scratch
-  // under the game's rules (sgoz11p) and the Monte Carlo agents. 13×13: g40 of the 13×13 line (the game's rules from
-  // scratch) and the Monte Carlo agents. 19×19: every fourth generation and the last (the paper's rules; a 19×19 line
-  // under the game's rules is in training), and no Monte Carlo agent: on 19×19 they take seconds a move and play far
-  // weaker. The net files are named by generation and side, with the letter of the line where the side had an older
+  // there is no ladder of them yet. Their nets play as PNash (line), every fourth generation and the last, and no Monte
+  // Carlo agent plays where they do. 11×11: the line trained from scratch under the game's rules (sgoz11p), to g40.
+  // 13×13: the same (sgoz13d), to g40. 19×19: the paper's rules, to g31 (a 19×19 line under the game's rules is in
+  // training). Only the 8-bit files of the nets are needed (nets/g36-11p.q8.txt; tools/build.py). The net files are named by generation and side, with the letter of the line where the side had an older
   // one (nets/g31-19.txt; nets/g60-9n.txt, sgoz9n; nets/g40-11p.txt, sgoz11p); the ids are the generations, within the
-  // side's list. RULES_FROM: the generation from which a line learned the game's rules (0: from scratch). (The Nash
+  // side's list. (The Nash
   // nets of 11×11, sgoz11n, trained with regret matching in self-play, are gone: docs/nash.md)
   function line(side, gens, suf) { return gens.map(function (k) { return { id: 'g' + k + ' PNash', kind: 'net', net: 'g' + k + '-' + side + (suf || ''), gen: k, elo: null, line: side, pnash: true, rm: PNASH_RM }; }); }
-  var NETS = { 11: line(11, [40], 'p'), 13: line(13, [40]), 19: line(19, [31, 28, 24, 20, 16, 12, 8, 4]) }, RULES_FROM = { 9: 0, 11: 0, 13: 0 };
+  var NETS = { 11: line(11, [40, 36, 32, 28, 24, 20, 16, 12, 8, 4], 'p'), 13: line(13, [40, 36, 32, 28, 24, 20, 16, 12, 8, 4]), 19: line(19, [31, 28, 24, 20, 16, 12, 8, 4]) };
   function mcFor(size) { return MC_ALL.filter(function (a) { return a.budget <= (MAXBUDGET[size] || 205); }); }
   function agentsFor(rule, size) {
     if ((size || 9) === 9) return AGENTS.D;
-    if (NETS[size]) return size === 19 ? NETS[size] : NETS[size].concat(mcFor(size));
+    if (NETS[size]) return NETS[size];
     return mcFor(size);
   }
   function netSides() { var s = [9].concat(Object.keys(NETS).map(Number)).map(function (n) { return n + '×' + n; }); return s.slice(0, -1).join(', ') + ' and ' + s[s.length - 1]; } // '9×9, 11×11 and 19×19'
@@ -2553,16 +2551,18 @@ function sgoMain() {
     var sec = 5 * a.budget * (PLAYOUT_MS[size || 9] || 1) / 1000;
     return sec < 0.3 ? 'instant' : sec < 1 ? 'under a second a move' : 'about ' + Math.max(1, Math.round(sec)) + ' s a move';
   }
+  // what PNash means: the popup over the word (14-input.js), wherever the page writes it as <span class="pn">
+  var PNASH_POP = ['PNash: pseudo-Nash', 'A self-play net with a mixing search on top.',
+    'The net has 10 residual blocks of 128 channels. Each board has its own, trained from scratch by playing itself: on 9×9, 11×11 and 13×13 under the game’s rules, on 19×19 under the paper’s.',
+    'Each turn the bot searches, then takes each player’s most promising moves. It values every pair of them and solves that small game for a mix of moves. It draws its move from the mix, so its play varies.',
+    'Against the same net always playing its most visited move, it scores about 60 to 70%.'];
+  function pnWord(html) { return html.replace(/\bPNash\b/, '<span class="pn" tabindex="0">PNash</span>'); } // (the first PNash of escaped words)
   function describeAgent(rule, a, size) {
     if (a.kind === 'net' && a.base)
       return describeAgent(rule, findAgent(rule, a.base, size), size).replace(/\b100-simulation search, [^.]*\./, a.sims + '-simulation search, ' + timeOf(a, size) + ': stronger than at 100, by an amount not measured, and unrated.');
-    if (a.kind === 'net' && a.pnash) {
-      var side = a.line + '×' + a.line, from = RULES_FROM[a.line];
-      return a.id + ': pseudo-Nash bot (PNash). Its net is generation ' + a.gen + ' of the ' + side + ' line: a residual net of 10 blocks and 128 channels, trained from scratch on ' + side + ' on its own games' +
-        (from === 0 ? ' under the game’s rules' : from ? ', under the paper’s rules to generation ' + (from - 1) + ', then the game’s' : ', under the paper’s rules') + ', each player playing his most visited move. ' +
-        'In play its search ends in a double oracle: each player’s most visited moves make a table of pairs, valued by the search; the table’s game is solved for each player’s mix, short rounds look for an answer to the other’s mix that the table lacks, and the move is drawn from the mix. So it does not always play the same move in the same position. ' +
-        'Unrated: there is no ladder of the PNash bots yet. ' + (a.sims || 100) + '-simulation search, ' + timeOf(a, size) + '. Its first game downloads the net (' + (HOST ? 3 : 6) + ' MB).';
-    }
+    if (a.kind === 'net' && a.pnash) // (what PNash is: the popup over the word, PNASH_POP; the README's "PNash bots")
+      return a.id + ': the ' + a.line + '×' + a.line + ' net, generation ' + a.gen + '. Its move is drawn from a mix, so its play varies. Unrated: there is no ladder of these bots yet. ' +
+        (a.sims || 100) + '-simulation search, ' + timeOf(a, size) + '. Its first game downloads the net (3 MB).';
     if (!a.budget) return 'random: a random move that is not suicide and does not fill its own eye.' + (rule === 'D' && (size || 9) === 9 ? ' Unrated: it won 1 of 96 ladder games against mc26.' : '');
     return a.id + ': the paper’s Monte Carlo agent. 5 candidate moves, ' + a.budget + ' random playouts each, ' + timeOf(a, size) + '.' +
       ((size || 9) !== 9 ? ' Unrated on ' + size + '×' + size + ': the Elo values come from 9×9 tournaments.' : '');
@@ -2586,7 +2586,7 @@ function sgoMain() {
   function netText(name) {
     function get(file) { var v = typeof SGO_NET_V === 'object' && SGO_NET_V && SGO_NET_V[file]; // (the website: the file by the hash of its content, tools/build.py)
       return fetch('nets/' + file + (v ? '?v=' + v : '')).then(function (r) { if (!r.ok) { var e = new Error('HTTP ' + r.status); e.status = r.status; throw e; } return r.arrayBuffer(); }); }
-    if (!HOST || q8Missing[name]) return get(name + '.txt');
+    if (q8Missing[name]) return get(name + '.txt'); // (the 8-bit file first, on the site and in the artifact; the older generations have only it)
     return get(name + '.q8.txt').then(null, function (e) { if (e && e.status === 404) q8Missing[name] = true; return get(name + '.txt'); }); // (a failed download is tried again next time; only a file that is not there is given up)
   }
   var decoderUrl = null; // the decoder's script, made once
@@ -3062,7 +3062,7 @@ function sgoMain() {
   // rv: null = the live view; k = the replay view, the display after turn k (0 = the empty board).
   // the keys of zen mode's buttons, as the options hold them (comboOf): what the page starts with, and their names
   var KEYS = { kRules: 'Alt+W', kAsk: 'Alt+A', kSand: 'Alt+B' }, KEY_NAMES = { kRules: 'What the rules did', kAsk: 'Ask coach', kSand: 'Sandbox' };
-  var st = { prefs: { rule: 'D', opp: 'g40 PNash', sims: 100, color: 'black', size: 11, stamps: false, area: false, train: false, rated: false, cyan: false, oneclick: true, anim: false, sound: false, banner: true, zen: false, kRules: 'Alt+W', kAsk: 'Alt+A', kSand: 'Alt+B', clock: 'none', pv: 3, puz: {} }, game: null, zen: false, zenRules: false, firedOpen: false, firedKey: '', vs: 'bot', pm: 'find', seq: 0, askLeft: 2, coach: null, review: null,
+  var st = { prefs: { rule: 'D', opp: '', sims: 100, color: 'black', size: 11, stamps: false, area: false, train: false, rated: false, cyan: false, oneclick: true, anim: false, sound: false, banner: true, zen: false, kRules: 'Alt+W', kAsk: 'Alt+A', kSand: 'Alt+B', clock: 'none', pv: 3, puz: {} }, game: null, zen: false, zenRules: false, firedOpen: false, firedKey: '', vs: 'bot', pm: 'find', seq: 0, askLeft: 2, coach: null, review: null,
     sel: -1, committed: null, aiReady: false, aiFrac: 0, animating: false, cursor: 40, kbd: false, hover: -1, rv: null, anim: 0 };
   var EMPTY_VIEW = { k: new Array(N).fill(0), s: new Array(N).fill(0), next: 1, ended: false };
   function loadSaved() { try { var raw = localStorage.getItem(KEY); return raw ? JSON.parse(raw) : null; } catch (e) { return null; } }
@@ -3364,7 +3364,7 @@ function sgoMain() {
   function choose(ch) {
     var p = st.prefs, g = realGame();
     if (ch.rule && ch.rule !== p.rule) { p.rule = ch.rule; p.opp = findAgent(p.rule, p.opp, p.size).id; }
-    if (ch.size && ch.size !== p.size) { p.size = ch.size; p.opp = findAgent(p.rule, p.opp, p.size).id; }
+    if (ch.size && ch.size !== p.size) { var from = findAgent(p.rule, p.opp, p.size); p.size = ch.size; p.opp = from.pnash ? agentsFor(p.rule, p.size)[0].id : findAgent(p.rule, p.opp, p.size).id; } // (a PNash bot: the new board's top one)
     if (ch.opp) p.opp = ch.opp;
     if (ch.sims) p.sims = ch.sims;
     if (ch.clock) p.clock = ch.clock;
@@ -3649,7 +3649,7 @@ function sgoMain() {
   }
   function sandboxSize() { // a plain sandbox on another board: an empty one (the board becomes the one chosen in New game too)
     var g = st.game, n = +$('sb-size').value; if (!g || !g.self || g.from || st.real || g.init || n === g.size || botsOn(g)) return;
-    var p = st.prefs; p.size = n; p.opp = findAgent(p.rule, p.opp, n).id;
+    var p = st.prefs, from = findAgent(p.rule, p.opp, p.size); p.size = n; p.opp = from.pnash ? agentsFor(p.rule, n)[0].id : findAgent(p.rule, p.opp, n).id; // (a PNash bot: the new board's top one)
     startGame(p.rule, p.opp, S.B, [], null, n, { self: true });
   }
   // (st.penHold: Black's pass held by the drawing of white stones)
@@ -4348,19 +4348,19 @@ function sgoMain() {
     var p = st.prefs, g = st.game, html = '';
     SIZES.forEach(function (n) { $('size-' + n).setAttribute('aria-checked', String(p.size === n)); });
     var sz = p.size + '×' + p.size;
-    $('size-hint').innerHTML = esc(p.size === 9 ? 'The nets play ' + netSides() + ', as PNash bots: a self-play net with a double oracle at its search’s root.' : (p.size === 19 ? 'On 19×19 the opponents are the PNash bots of the 19×19 line, every fourth generation and the last, unrated.' : NETS[p.size] ? 'On ' + sz + ' the opponents are the last net of the ' + sz + ' line as a PNash bot and the Monte Carlo agents, unrated.' : 'Off ' + netSides() + ' the opponents are the Monte Carlo agents, unrated.') + ' Turn cap ' + SGO.make(p.size).CAP + '.');
-    $('opp-sub').textContent = p.size !== 9 ? 'unrated on ' + p.size + '×' + p.size : 'ladder Elo, mc26 = 0';
+    $('size-hint').innerHTML = pnWord(esc((p.size === 9 || NETS[p.size] ? 'On ' + sz + ' the opponents are PNash bots: the ' + sz + ' net, every fourth generation and the last.' : 'Off ' + netSides() + ' the opponents are the Monte Carlo agents.') + ' Turn cap ' + SGO.make(p.size).CAP + '.'));
+    $('opp-sub').textContent = 'unrated';
     var list = agentsFor(p.rule, p.size), top = Math.max.apply(null, [1600].concat(list.map(function (a) { return a.elo || 0; }))); // the bar of the top agent fills its track
     list.forEach(function (a) {
       var sel = a.id === p.opp, now = g && g.live && !g.online && !g.ended && g.rule === p.rule && g.size === p.size && (g.agent.base || g.agent.id) === a.id && !sel;
       html += '<li><button type="button" class="rung ' + a.kind + '" role="radio" aria-checked="' + sel + '" data-id="' + a.id + '">' +
-        '<span class="name">' + a.id + '</span><span class="kind">' + kindOf(a) + (now ? '<em class="tag">playing</em>' : '') + '</span>' +
+        '<span class="name">' + a.id + '</span><span class="kind">' + kindOf(a).replace(/^PNash/, '<span class="pn">PNash</span>') + (now ? '<em class="tag">playing</em>' : '') + '</span>' +
         '<span class="eb"><span style="width:' + (100 * (a.elo || 0) / top).toFixed(1) + '%"></span></span><span class="elo">' + (a.elo ? '+' + a.elo : a.elo === 0 ? '0' : '—') + '</span></button></li>';
     });
-    $('ladder').innerHTML = html;
+    $('ladder').innerHTML = html; $('ladder').classList.toggle('unrated', !list.some(function (a) { return typeof a.elo === 'number'; })); // (no Elo column when none is rated)
     $('gpu-status').textContent = gpuStatus();
     var oa = findAgent(p.rule, prefOpp(p), p.size);
-    $('opp-detail').textContent = describeAgent(p.rule, oa, p.size);
+    $('opp-detail').innerHTML = pnWord(esc(describeAgent(p.rule, oa, p.size))); // (the page's own words, escaped; PNash with its popup)
     // the search of a net bot: the one chosen, and its time a move (without a GPU the larger choices may be very slow)
     Array.prototype.forEach.call($('searchseg').querySelectorAll('[data-sims]'), function (b) { b.setAttribute('aria-checked', String(+b.getAttribute('data-sims') === (oa.sims || 100))); });
     $('search-hint').textContent = 'Simulations a move: how many positions the bot’s search evaluates before it moves. 100 is the ladder’s setting; more is stronger, slower and unrated. ' +
@@ -5827,6 +5827,27 @@ function sgoMain() {
       document.addEventListener('focusout', function (e) { if (term(e)) shut(); });
       document.addEventListener('click', function (e) { var el = term(e); shut(); if (el) { e.preventDefault(); openSheet(glossRule(el.getAttribute('data-gl'))); } }, true);
       document.addEventListener('keydown', function (e) { var el = term(e); if (el && e.key === 'Enter') { e.preventDefault(); shut(); openSheet(glossRule(el.getAttribute('data-gl'))); } });
+      var hide = function () { if (pop) pop.hidden = true; };
+      window.addEventListener('scroll', hide, true); window.addEventListener('resize', hide);
+    })();
+    (function () { // the word PNash (pnWord, PNASH_POP): what it means pops up on a mouse hover, after a short wait, on
+      // keyboard focus, or on a tap; a tap elsewhere closes it
+      var pop = null, tm = 0, at = null;
+      function shut() { clearTimeout(tm); tm = 0; at = null; if (pop) pop.hidden = true; }
+      function show(el) {
+        if (!pop) { pop = document.createElement('div'); pop.className = 'rulepop pnpop'; pop.setAttribute('role', 'tooltip'); }
+        pop.innerHTML = '<p class="term">' + esc(PNASH_POP[0]) + '</p>' + PNASH_POP.slice(1, -1).map(function (t) { return '<p>' + esc(t) + '</p>'; }).join('') + '<p class="popfoot">' + esc(PNASH_POP[PNASH_POP.length - 1]) + '</p>';
+        (el.closest('dialog') || document.body).appendChild(pop); pop.hidden = false; at = el;
+        var b = el.getBoundingClientRect(), w = pop.offsetWidth, hh = pop.offsetHeight, x = Math.max(12, Math.min(b.left, window.innerWidth - w - 12));
+        var y = b.bottom + 6; if (y + hh > window.innerHeight - 8 && b.top - hh - 6 > 8) y = b.top - hh - 6;
+        pop.style.left = x + 'px'; pop.style.top = y + 'px';
+      }
+      var word = function (e) { return e.target && e.target.closest ? e.target.closest('.pn') : null; };
+      document.addEventListener('pointerover', function (e) { var el = word(e); if (!el || e.pointerType !== 'mouse' || el === at) return; shut(); at = el; tm = setTimeout(function () { tm = 0; var on = false; try { on = el.matches(':hover'); } catch (x) {} if (at === el && on) show(el); }, 220); });
+      document.addEventListener('pointerout', function (e) { var el = word(e); if (el && e.pointerType === 'mouse' && !(e.relatedTarget && el.contains(e.relatedTarget))) shut(); });
+      document.addEventListener('focusin', function (e) { var el = word(e), v = false; if (!el) return; try { v = el.matches(':focus-visible'); } catch (x) {} if (v) { shut(); show(el); } });
+      document.addEventListener('focusout', function (e) { if (word(e)) shut(); });
+      document.addEventListener('pointerup', function (e) { if (e.pointerType === 'mouse') return; var el = word(e); if (el && !(pop && !pop.hidden && at === el)) { shut(); show(el); } else shut(); }, true); // (a tap: the touch has no hover)
       var hide = function () { if (pop) pop.hidden = true; };
       window.addEventListener('scroll', hide, true); window.addEventListener('resize', hide);
     })();
