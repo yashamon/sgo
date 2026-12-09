@@ -44,7 +44,8 @@ pub const PASS: i32 = -1;
 #[inline]
 pub fn opp(k: i8) -> i8 { if k == B { W } else if k == W { B } else { R } }
 
-/// The turn cap by board side.
+/// The turn cap by board side: the trainer's games end there, and the engine's own playouts look this far ahead. The
+/// game itself has none.
 pub fn cap_of(n: usize) -> i32 {
     match n { 5 => 60, 7 => 120, 9 => 200, 11 => 250, 13 => 300, 19 => 500, _ => (2 * n * n) as i32 }
 }
@@ -468,8 +469,10 @@ impl Engine {
         self.bk = kb;
     }
     /// One turn with the printed end rules: a double pass (with PASS2: the second turn in a row that is a double pass or
-    /// changes nothing); the display unchanged after two consecutive turns; a full board; the cap. With `want_log` the
-    /// record of what the rules did is returned.
+    /// changes nothing); the display unchanged after two consecutive turns; a full board. The game has no turn cap: a
+    /// game ends when the players end it (or by checkmate, or a clock); the cap (cap_of) is the trainer's, whose games
+    /// end there (fast.rs), and a horizon of the engine's own playouts. With `want_log` the record of what the rules did
+    /// is returned.
     pub fn turn(&mut self, g: &mut Game, m0: i32, m1: i32, place: i32, want_log: bool) -> Option<Vec<Ev>> {
         self.bk.copy_from_slice(&g.k); self.bs.copy_from_slice(&g.s);
         self.log = if want_log { Some(Vec::new()) } else { None };
@@ -487,7 +490,7 @@ impl Engine {
         // passes: the turns in a row that were double passes (with PASS2: or changed nothing, a pseudo pass)
         g.passes = if both_pass || (pass2 && same) { g.passes + 1 } else { 0 };
         let pass_end = if pass2 { g.passes >= 2 } else { both_pass };
-        if pass_end || g.streak >= 2 || full || g.next > self.cap { g.ended = true; }
+        if pass_end || g.streak >= 2 || full { g.ended = true; }
         if g.ended { if let Some(l) = self.log.as_mut() { l.push(Ev::End { why: if pass_end { 0 } else if g.streak >= 2 { 1 } else if full { 2 } else { 3 } }); } }
         self.log.take()
     }

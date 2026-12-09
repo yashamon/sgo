@@ -114,7 +114,7 @@ pub extern "C" fn sgo_mate_check(n: i32, place: i32) -> i32 {
         let (nn, side) = (e.nn, e.n);
         let mut f = c.fasts[side].take().unwrap_or_else(|| Fast::new(side, place, false)); f.place = place;
         let g = SGame { p: Pos::from_display(&f.g, &c.k[..nn], &c.s[..nn]), next: c.hdr[0], prev_hash: !0u64, ended: c.hdr[2] != 0, ko_b: -1, ko_w: -1, passes: c.hdr[3] };
-        let by = match f.mate_check(crate::rules::cap_of(side), &g) {
+        let by = match f.mate_check(i32::MAX / 4, &g) { // (the game has no turn cap: the count plays on as far as it needs)
             Some((by, r)) => { c.int[0] = r.margin; c.k2[..nn].copy_from_slice(&r.k[..nn]); by as i32 }
             None => 0,
         };

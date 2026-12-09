@@ -25,6 +25,7 @@ fn lockstep(n: usize, place: i32, games: usize, seed: u32) -> (usize, usize) {
                 let a = pick(&mut rng); let b = if rng.below(5) == 0 { a } else { pick(&mut rng) }; (a, b)
             };
             e.turn(&mut g, m0, m1, place, false);
+            if g.next > cap { g.ended = true; } // (the trainer's games end at the cap; the game itself has none)
             f.sgo_turn(cap, &mut h, m0, m1);
             turns += 1;
             for i in 0..n * n {

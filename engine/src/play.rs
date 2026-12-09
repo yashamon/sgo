@@ -66,7 +66,8 @@ impl Engine {
     /// The game played to its end by random policy moves, from a copy of g: the final area margin.
     pub fn playout(&mut self, g: &Game, place: i32, rng: &mut Rng) -> i32 {
         let mut h = self.scratch(g);
-        while !h.ended {
+        let lim = if g.next <= self.cap { self.cap } else { g.next + self.cap }; // (a playout's horizon: the cap, or as many turns again past it)
+        while !h.ended && h.next <= lim {
             let m0 = self.random_move(&h.k, B, rng);
             let m1 = self.random_move(&h.k, W, rng);
             self.turn(&mut h, m0, m1, place, false);
@@ -82,8 +83,9 @@ impl Engine {
         let mut terr = vec![0i8; self.nn];
         for _ in 0..count {
             let mut h = self.scratch(g);
-            h.ended = h.next > self.cap; h.streak = 0; h.passes = 0;
-            while !h.ended {
+            let lim = if g.next <= self.cap { self.cap } else { g.next + self.cap }; // (a playout's horizon: the cap, or as many turns again past it)
+            h.ended = h.next > lim; h.streak = 0; h.passes = 0;
+            while !h.ended && h.next <= lim {
                 let m0 = self.random_move(&h.k, B, rng);
                 let m1 = self.random_move(&h.k, W, rng);
                 self.turn(&mut h, m0, m1, place, false);

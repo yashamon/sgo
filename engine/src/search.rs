@@ -43,7 +43,7 @@ pub fn features_of<'a>(n: usize, nbrs: impl Fn(usize) -> &'a [i16], k: &[i8], s:
         }
     }
     for v in x[..NF * n].iter_mut() { *v = 0.0; }
-    let tf = (t as f64 / cap as f64) as f32;
+    let tf = (t as f64 / cap as f64).min(1.0) as f32; // (the nets learned it up to the cap, where the trainer's games end)
     for p in 0..n {
         let kind = k[p];
         if kind == 0 { x[3 * n + p] = 1.0; }
@@ -206,7 +206,7 @@ impl Search {
         s
     }
     fn new_node(&mut self, e: &mut Engine, g: Game) -> usize {
-        let terminal = g.ended || g.next > e.cap;
+        let terminal = g.ended; // (no turn cap in the game: only the trainer's games end there)
         let mut value = 0.0;
         if terminal { let m = e.margin(&g.k); value = if m > 0 { 1.0 } else if m < 0 { -1.0 } else { 0.0 }; }
         self.nodes.push(Node { g, terminal, expanded: false, pending: false, value, legal: Vec::new(), p0: Vec::new(), p1: Vec::new(),
