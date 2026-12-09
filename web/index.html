@@ -1220,15 +1220,14 @@ body.zen .firedpop { position: static; border: 0; padding: 0; box-shadow: none; 
     <h3>2 · Placing the stones</h3>
     <p class="rl" id="r-2.1"><b>2.1</b> If the players do not choose the same point, each chosen stone is placed. A pass places nothing.</p>
     <div class="ex" data-ex="e21"></div>
-    <p class="rl" id="r-2.2"><b>2.2</b> If both choose the same point, this is a conflict. One stone is placed there, by the following conditions in decreasing priority: the suicide clause, 2.2a, 2.2b and 2.2c. The suicide clause: if a stone of one color there would leave its own group with no liberty and take the last liberty of no group of the other color, and a stone of the other color would not, the stone of the other color is placed.</p>
-    <div class="ex" data-ex="e22s"></div>
+    <p class="rl" id="r-2.2"><b>2.2</b> If both choose the same point, this is a conflict. One stone is placed there, by the following conditions in decreasing priority: 2.2a, 2.2b and 2.2c.</p>
     <p class="rl sub" id="r-2.2a"><b>2.2a</b> A trapping conflict gives a q-stone. A conflict is trapping when a black stone there would take the last liberty of a white group, or a white stone there the last liberty of a black group.</p>
     <div class="ex" data-ex="e22a"></div>
     <p class="rl sub" id="r-2.2b"><b>2.2b</b> If the point is next to a black stone, and to no white stone and no q-stone, a black stone is placed. Likewise with black and white swapped.</p>
     <div class="ex" data-ex="e22b"></div>
     <p class="rl sub" id="r-2.2c"><b>2.2c</b> Otherwise a q-stone is placed. This covers a point next to both colors, a point next to a q-stone, and a point next to no stone.</p>
     <div class="ex" data-ex="e22c"></div>
-    <p class="rl" id="r-2.3"><b>2.3</b> A q-stone is a stone, so its point is a liberty for no group. Only black and white groups are captured (rule 4), so a q-stone is never removed directly. But it can be converted to black or white: by a capture next to it (5.2), or by stones of one color around it (5.5). Converted, it is captured as any stone of its new color. From then on it is an ordinary stone.</p>
+    <p class="rl" id="r-2.3"><b>2.3</b> A q-stone is a stone, so its point is a liberty for no group. Only black and white groups are captured (rule 4), so a q-stone is never removed directly. But it can be converted to black or white: at a conflict where a stone of one color would be a suicide (4.5a), by a capture next to it (5.2), or by stones of one color around it (5.5). Converted, it is captured as any stone of its new color. From then on it is an ordinary stone.</p>
 
     <h3>3 · Trapped</h3>
     <p class="rl" id="r-3.1"><b>3.1</b> As in Go, the stones of one color fall into groups: two stones are in the same group when a path of neighboring stones of that color joins them. The q-stones fall into q-groups in the same way. A liberty of a group is an empty point next to it. A group or q-group with no liberty is trapped, and so is each of its stones.</p>
@@ -1236,7 +1235,7 @@ body.zen .firedpop { position: static; border: 0; padding: 0; box-shadow: none; 
     <p class="rl" id="r-3.3"><b>3.3</b> A black stone is trapped by White when it is trapped. A q-stone is trapped by White when it would be trapped if it alone were a black stone, with the same stamp. Swap the colors for trapped by Black. The same with “on turn t” throughout defines trapped by White on turn t. A q-stone can be trapped by White, by Black, by both or by neither.</p>
 
     <h3>4 · Captures</h3>
-    <p id="r-4"><span class="rlead">A white group is captured on this turn when 4.1 and 4.2 both hold, and at least one of 4.3, 4.4 and 4.5b holds. For a black group swap the colors.</span> “This turn” is the turn being resolved; later stages read it as earlier turns (5.4). 4.3 is the plain capture. 4.4 takes a group left standing earlier. 4.5a says what a suicide is; it is no condition of its own. 4.5b is the suicidal capture.</p>
+    <p id="r-4"><span class="rlead">A white group is captured on this turn when 4.1 and 4.2 both hold, and at least one of 4.3, 4.4 and 4.5b holds. For a black group swap the colors.</span> “This turn” is the turn being resolved; later stages read it as earlier turns (5.4). 4.3 is the plain capture. 4.4 takes a group left standing earlier. 4.5a is the suicide: it acts first, at a conflict, before any capture. 4.5b is the suicidal capture.</p>
     <p class="rl" id="r-4.1"><b>4.1</b> The group is trapped.</p>
     <p class="rl" id="r-4.2"><b>4.2</b> If a q-stone next to the group is also next to another trapped group, the other group is white too.</p>
     <div class="ex" data-ex="e42"></div>
@@ -1246,8 +1245,9 @@ body.zen .firedpop { position: static; border: 0; padding: 0; box-shadow: none; 
     <div class="ex" data-ex="estand"></div>
     <p class="rl" id="r-4.4"><b>4.4</b> No black stone or q-stone next to the group is trapped by White. Unlike 4.3, this names no turn. It takes a group left without liberties on an earlier turn or stage, once no stone next to it blocks the capture.</p>
     <div class="ex" data-ex="e44" data-rule="D"></div>
-    <p class="rl" id="r-4.5a"><b>4.5a</b> Suicide. A stone of one color at an empty point is a suicide when it would take the last liberty of no group of the other color, and its group, with it, would have no liberty. A suicide may be played. Its group is then trapped on this turn, and 4.3 captures it, as in Go, unless a stone next to it blocks the capture. In a conflict the clause of 2.2 comes first.</p>
+    <p class="rl" id="r-4.5a"><b>4.5a</b> Suicide. A stone of one color at an empty point is a suicide when it would take the last liberty of no group of the other color, and its group, with it, would have no liberty. A suicide may be played. Its group is then trapped on this turn, and 4.3 captures it, as in Go, unless a stone next to it blocks the capture. At a conflict, read on the board as it was before the turn: if a stone of one color at the point would be a suicide, and a stone of the other color would not, the stone placed there becomes a stone of the other color. This comes first, before any capture of the turn.</p>
     <div class="ex" data-ex="e45a"></div>
+    <div class="ex" data-ex="e22s"></div>
     <p class="rl" id="r-4.5b"><b>4.5b</b> Suicidal capture. The group is trapped on this turn, and none of its stones has this turn’s stamp. If a stone next to it is trapped on this turn, the group or q-group of that stone holds a stone with this turn’s stamp that is not a q-stone. As in Go, a black stone placed where it has no liberty captures this way. It takes the last liberty of the white group, so it is no suicide. It is trapped on this turn itself, so 4.3 fails, and 4.5b decides.</p>
     <div class="ex" data-ex="e45"></div>
     <p class="note">A q-stone can block a capture too. Next to a trapped group, it can make 4.2, 4.3 or 4.4 fail. When it is trapped on this turn, 4.5b fails as well: its q-group holds q-stones only. The diagram below and the one under 4.2 show this. Options can draw such a q-stone cyan.</p>
@@ -4466,7 +4466,7 @@ function sgoMain() {
       if (e.e === 'conflict') {
         var at = coordN(e.i, n);
         if (e.why === 'trap') out.push({ r: '2.2a', t: 'Both played ' + at + '. A black or a white stone there would take the last liberty of a group of the other color, so a q-stone is placed.' });
-        else if (e.why === 'clause') out.push({ r: '2.2', t: 'Both played ' + at + '. A ' + CL[3 - e.k] + ' stone there would leave its own group with no liberty and take the last liberty of no ' + CL[e.k] + ' group; a ' + CL[e.k] + ' stone would not. By the suicide clause, a ' + CL[e.k] + ' stone is placed.' });
+        else if (e.why === 'clause') out.push({ r: '4.5a', t: 'Both played ' + at + '. A ' + CL[3 - e.k] + ' stone there would be a suicide, and a ' + CL[e.k] + ' stone would not, so the stone there is ' + CL[e.k] + '.' });
         else if (e.why === 'one') out.push({ r: '2.2b', t: 'Both played ' + at + '. It is next to ' + CL[e.k] + ' stones, and to no ' + CL[3 - e.k] + ' stone or q-stone, so a ' + CL[e.k] + ' stone is placed.' });
         else out.push({ r: '2.2c', t: 'Both played ' + at + '. It is next to ' + (e.why === 'q' ? 'a q-stone' : e.why === 'both' ? 'stones of both colors' : 'no stone') + ', so a q-stone is placed.' });
       } else if (e.e === 'cap') {
@@ -4511,9 +4511,9 @@ function sgoMain() {
     { k: 'trapped', f: 'trapped', at: 'r-3.1', d: 'A group or q-group with no liberty is trapped, and so is each of its stones.' },
     { k: 'trapconf', f: 'trapping conflicts?', at: 'r-2.2a', d: 'A conflict at a point where a black stone would take the last liberty of a white group, or a white stone the last liberty of a black group. It gives a q-stone.' },
     { k: 'pseudo', f: 'pseudo pass(?:es)?', at: 'r-6.3', d: 'A turn after which the board, stamps included, is as it was; a double pass is one too. Two in a row open the count.' },
-    { k: 'conflict', f: 'conflicts?', at: 'r-2.2', d: 'Both players choose the same point. One stone is placed there, by the suicide clause, 2.2a, 2.2b and 2.2c in decreasing priority.' },
+    { k: 'conflict', f: 'conflicts?', at: 'r-2.2', d: 'Both players choose the same point. One stone is placed there, by 2.2a, 2.2b and 2.2c in decreasing priority; 4.5a may then give it a color.' },
     { k: 'suicap', f: 'suicidal capture', at: 'r-4.5b', d: 'A capture by 4.5b. As in Go, a stone placed where it has no liberty captures this way: it is trapped on this turn too, and its group holds a stone of this turn.' },
-    { k: 'suicide', f: 'suicides?', at: 'r-4.5a', d: 'A stone that would take the last liberty of no group of the other color, while its own group, with it, would have no liberty. It may be played; 4.3 then captures its group, unless a stone next to it blocks the capture.' },
+    { k: 'suicide', f: 'suicides?', at: 'r-4.5a', d: 'A stone that would take the last liberty of no group of the other color, while its own group, with it, would have no liberty. It may be played; 4.3 then captures its group, unless a stone next to it blocks the capture. At a conflict, the stone placed there takes the color that would not be a suicide (4.5a).' },
     { k: 'qgroup', f: 'q-groups?', at: 'r-3.1', d: 'q-stones joined by a path of neighboring q-stones.' },
     { k: 'qstone', f: 'q-stones?', at: 'r-1.4', d: 'A kind of quantum stone, thought of as simultaneously black and white. It appears only when both players choose the same point (2.2). It is drawn red.' },
     { k: 'group', f: 'groups?', at: 'r-3.1', d: 'Stones of one color joined by a path of neighboring stones of that color.' },

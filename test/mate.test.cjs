@@ -30,14 +30,14 @@ module.exports = {
     ok(!(await p.locator('#fired').isVisible()) || !/Checkmate/.test(await p.locator('#fired-list').innerText()), 'an old record: no checkmate in the banner');
     ok(!/checkmate/.test(await msg(p)), 'nor in the message');
   },
-  'the suicide clause (rule 2.2): both choose White\'s last eye; Black\'s stone is placed and captures': async (t) => {
+  'the suicide clause (rule 4.5a): both choose White\'s last eye; Black\'s stone is placed and captures': async (t) => {
     const p = await open(t); await sandbox(p, 5);
     async function turn(b, w) { const r = await rows(p); await click(p, pt(5, b)); if (w === 'pass') await p.locator('#pass').click(); else await click(p, pt(5, w)); await until(async () => (await rows(p)) === r + 1, 'the turn ' + b + ' ' + w); }
     await turn('A3', 'A2'); await turn('B3', 'B2'); await turn('C2', 'B1'); await turn('C1', 'pass');
     await turn('A1', 'A1');
     const b = (await board(p)).occ;
     ok(b[pt(5, 'A1')] === '1' && !(pt(5, 'A2') in b) && !(pt(5, 'B2') in b) && !(pt(5, 'B1') in b), 'a black stone on A1, White\'s three stones captured: ' + JSON.stringify(b));
-    has(await p.locator('#fired-list').innerText(), /2\.2[\s\S]*Both played A1\. A white stone there would leave its own group with no liberty and take the last liberty of no black group[\s\S]*suicide clause, a black stone is placed/, 'the banner names the clause');
+    has(await p.locator('#fired-list').innerText(), /4\.5a[\s\S]*Both played A1\. A white stone there would be a suicide, and a black stone would not, so the stone there is black/, 'the banner names the clause');
     const rec = await record(p);
     await p.locator('#loadbtn').click(); await p.locator('#loadtext').fill(rec.replace(', with checkmate, decoherence and two pseudo passes to end', '')); await p.locator('#loadgo').click();
     await until(async () => /Loaded record/.test(await msg(p)), 'the record without the site\'s rules');
@@ -47,7 +47,7 @@ module.exports = {
     const p = await open(t); await p.locator('#rules-open').click(); await until(async () => p.locator('#r-4\\.5b').isVisible(), 'the rules sheet');
     const n = await p.locator('#sheet-body .gl').count(); ok(n > 100, 'many terms are linked: ' + n);
     ok(await p.locator('#r-4\\.5b .gl[data-gl="qgroup"]').count() >= 1, 'q-group in 4.5b');
-    ok(await p.locator('#r-2\\.2 .gl[data-gl="suicide"]').count() >= 1 && (await p.locator('#r-4\\.5a .gl[data-gl="suicide"]').count()) === 0, 'suicide: linked in 2.2, defined in 4.5a');
+    ok(await p.locator('#r-2\\.3 .gl[data-gl="suicide"]').count() >= 1 && (await p.locator('#r-4\\.5a .gl[data-gl="suicide"]').count()) === 0, 'suicide: linked in 2.3, defined in 4.5a');
     ok((await p.locator('#r-3\\.1 .gl[data-gl="group"], #r-3\\.1 .gl[data-gl="qgroup"], #r-3\\.1 .gl[data-gl="liberty"]').count()) === 0, 'no link where 3.1 defines group, q-group, liberty');
     ok((await p.locator('#r-6\\.2 .gl[data-gl="region"]').count()) === 0 && (await p.locator('#r-6\\.4 .gl[data-gl="region"]').count()) === 0, 'region: not in 6.2, which defines it, nor in 6.4, which speaks of zones');
     const q = p.locator('#r-4\\.5b .gl[data-gl="qgroup"]').first(); await q.hover();
@@ -62,7 +62,7 @@ module.exports = {
   'the rules sheet: 2.2a\'s example is an atari: both play C4, the last liberty of C3; the q-stone takes C3 and turns black. The blocking q-stone has its own example under the note after 4.5b': async (t) => {
     const p = await open(t); await p.locator('#rules-open').click(); await until(async () => p.locator('#r-2\\.2a').isVisible(), 'the rules sheet');
     has(await p.locator('#r-2\\.2a').innerText(), /^2\.2a A trapping conflict gives a q-stone\. A conflict is trapping when/, 'the rule');
-    has(await p.locator('#r-2\\.2').innerText(), /in decreasing priority: the suicide clause, 2\.2a, 2\.2b and 2\.2c\. The suicide clause: /, '2.2 names the order');
+    has(await p.locator('#r-2\\.2').innerText(), /in decreasing priority: 2\.2a, 2\.2b and 2\.2c\.$/, '2.2 names the order'); has(await p.locator('#r-4\\.5a').innerText(), /At a conflict, read on the board as it was before the turn: if a stone of one color at the point would be a suicide, and a stone of the other color would not, the stone placed there becomes a stone of the other color\. This comes first, before any capture of the turn\.$/, '4.5a carries the clause');
     for (const [key, re] of [['e22a', /2\.2a[\s\S]*Both played C4\.[\s\S]*q-stone is placed[\s\S]*White C3 captured[\s\S]*C4 turns black/], ['eqblock', /2\.2a[\s\S]*Both played E1\.[\s\S]*q-stone is placed/]]) {
       const ex = p.locator('.ex[data-ex="' + key + '"]'), b = ex.locator('.exboard'); await b.scrollIntoViewIfNeeded(); await b.click();
       await until(async () => /Click the board to play it again/.test(await ex.locator('.exmove').innerText()), 'the turn of ' + key + ' has played', 5000);
@@ -74,10 +74,10 @@ module.exports = {
     const ex = p.locator('.ex[data-ex="e22s"]'), b = ex.locator('.exboard');
     await b.scrollIntoViewIfNeeded(); const w0 = (await b.boundingBox()).width;
     await b.click(); await until(async () => p.locator('#exzoom').isVisible(), 'the example enlarged');
-    has(await p.locator('#exzoom-title').innerText(), /^Rule 2\.2, example$/, 'its title names the rule');
+    has(await p.locator('#exzoom-title').innerText(), /^Rule 4\.5a, example$/, 'its title names the rule');
     const w1 = (await ex.locator('.mini').boundingBox()).width; ok(w1 > 1.8 * w0, 'the board is larger: ' + w0 + ' -> ' + w1);
     await until(async () => /Click the board to play it again/.test(await ex.locator('.exmove').innerText()), 'the turn has played', 5000);
-    has(await ex.locator('.fired-list').innerText(), /2\.2[\s\S]*Both played A1\. A white stone there would leave its own group with no liberty[\s\S]*a black stone is placed[\s\S]*4\.5b[\s\S]*White (A2|B1) captured by a suicidal capture[\s\S]*White (B1|A2) captured/, 'the clause places a black stone; both white stones come off');
+    has(await ex.locator('.fired-list').innerText(), /4\.5a[\s\S]*Both played A1\. A white stone there would be a suicide, and a black stone would not, so the stone there is black[\s\S]*4\.5b[\s\S]*White (A2|B1) captured by a suicidal capture[\s\S]*White (B1|A2) captured/, 'the clause places a black stone; both white stones come off');
     await p.keyboard.press('Escape'); await until(async () => !(await p.locator('#exzoom').isVisible()), 'Esc closes the enlarged example');
     ok(await p.locator('#sheet').evaluate((d) => d.open), 'and not the sheet');
     ok(await p.locator('#sheet-body > .ex[data-ex="e22s"], #sheet-body .ex[data-ex="e22s"]:not(.zoomed)').count() === 1 && (await p.locator('.ex-ph').count()) === 0, 'the example is back in its place');

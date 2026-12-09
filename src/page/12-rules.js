@@ -9,7 +9,7 @@
       if (e.e === 'conflict') {
         var at = coordN(e.i, n);
         if (e.why === 'trap') out.push({ r: '2.2a', t: 'Both played ' + at + '. A black or a white stone there would take the last liberty of a group of the other color, so a q-stone is placed.' });
-        else if (e.why === 'clause') out.push({ r: '2.2', t: 'Both played ' + at + '. A ' + CL[3 - e.k] + ' stone there would leave its own group with no liberty and take the last liberty of no ' + CL[e.k] + ' group; a ' + CL[e.k] + ' stone would not. By the suicide clause, a ' + CL[e.k] + ' stone is placed.' });
+        else if (e.why === 'clause') out.push({ r: '4.5a', t: 'Both played ' + at + '. A ' + CL[3 - e.k] + ' stone there would be a suicide, and a ' + CL[e.k] + ' stone would not, so the stone there is ' + CL[e.k] + '.' });
         else if (e.why === 'one') out.push({ r: '2.2b', t: 'Both played ' + at + '. It is next to ' + CL[e.k] + ' stones, and to no ' + CL[3 - e.k] + ' stone or q-stone, so a ' + CL[e.k] + ' stone is placed.' });
         else out.push({ r: '2.2c', t: 'Both played ' + at + '. It is next to ' + (e.why === 'q' ? 'a q-stone' : e.why === 'both' ? 'stones of both colors' : 'no stone') + ', so a q-stone is placed.' });
       } else if (e.e === 'cap') {
@@ -54,9 +54,9 @@
     { k: 'trapped', f: 'trapped', at: 'r-3.1', d: 'A group or q-group with no liberty is trapped, and so is each of its stones.' },
     { k: 'trapconf', f: 'trapping conflicts?', at: 'r-2.2a', d: 'A conflict at a point where a black stone would take the last liberty of a white group, or a white stone the last liberty of a black group. It gives a q-stone.' },
     { k: 'pseudo', f: 'pseudo pass(?:es)?', at: 'r-6.3', d: 'A turn after which the board, stamps included, is as it was; a double pass is one too. Two in a row open the count.' },
-    { k: 'conflict', f: 'conflicts?', at: 'r-2.2', d: 'Both players choose the same point. One stone is placed there, by the suicide clause, 2.2a, 2.2b and 2.2c in decreasing priority.' },
+    { k: 'conflict', f: 'conflicts?', at: 'r-2.2', d: 'Both players choose the same point. One stone is placed there, by 2.2a, 2.2b and 2.2c in decreasing priority; 4.5a may then give it a color.' },
     { k: 'suicap', f: 'suicidal capture', at: 'r-4.5b', d: 'A capture by 4.5b. As in Go, a stone placed where it has no liberty captures this way: it is trapped on this turn too, and its group holds a stone of this turn.' },
-    { k: 'suicide', f: 'suicides?', at: 'r-4.5a', d: 'A stone that would take the last liberty of no group of the other color, while its own group, with it, would have no liberty. It may be played; 4.3 then captures its group, unless a stone next to it blocks the capture.' },
+    { k: 'suicide', f: 'suicides?', at: 'r-4.5a', d: 'A stone that would take the last liberty of no group of the other color, while its own group, with it, would have no liberty. It may be played; 4.3 then captures its group, unless a stone next to it blocks the capture. At a conflict, the stone placed there takes the color that would not be a suicide (4.5a).' },
     { k: 'qgroup', f: 'q-groups?', at: 'r-3.1', d: 'q-stones joined by a path of neighboring q-stones.' },
     { k: 'qstone', f: 'q-stones?', at: 'r-1.4', d: 'A kind of quantum stone, thought of as simultaneously black and white. It appears only when both players choose the same point (2.2). It is drawn red.' },
     { k: 'group', f: 'groups?', at: 'r-3.1', d: 'Stones of one color joined by a path of neighboring stones of that color.' },

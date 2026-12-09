@@ -101,8 +101,8 @@ AGPL-3.0 (see `LICENSE`). Whoever runs a changed version of the site or of its s
 source. `src/qr.js` keeps the MIT notice of Project Nayuki's QR Code generator.
 
 [^rules]: The game's rules add four rules to the paper's, to make the resolution more intuitive and to end games
-    sooner. The suicide clause (rule 2.2 of the rules sheet): when both players choose a point where one player's
-    stone would be a suicide and the other's would not, the other's stone is placed. Decoherence (rule 5.5): at the end
+    sooner. The suicide clause (rule 4.5a of the rules sheet): when both players choose a point where one player's
+    stone would be a suicide and the other's would not, the stone there becomes the other's, before any capture. Decoherence (rule 5.5): at the end
     of a turn, a q-group without liberties next to stones of one color only, none of them without liberties, takes that
     color. The ending (rule 6.3): both players passing opens the count only on the second turn in a row. Checkmate
     (rule 6.4): after every turn each player's count is made, harsh on him; a count that wins ends the game. The count
