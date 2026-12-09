@@ -42,7 +42,7 @@
     if (G && w.hp) { w.gp = G.presence; w.gs = G.st || {}; w.gby = G.by || w.gby; w.gn = watchWho(G, w.hp.size); }
     w.here = [!!H, !!G];
     if (!w.hp || !w.gp) { renderOnline(); return; } // not both heard yet
-    var hp = w.hp, gp = w.gp, rule = hp.rule, size = hp.size, cm = hp.cm === 2 || hp.cm === 3 ? hp.cm : 1; // (the level of the site's rules the game is played with)
+    var hp = w.hp, gp = w.gp, rule = hp.rule, size = hp.size, cm = hp.cm >= 2 && hp.cm <= 4 ? hp.cm : 1; // (the level of the site's rules the game is played with)
     w.short = ref ? [ref.name[0], ref.name[1]] : [w.hn[0], w.gn[0]];
     w.names = ref ? [ref.name[0] + ' (' + rtShow(ref.rt[0][0], ref.rt[0][1]) + ')', ref.name[1] + ' (' + rtShow(ref.rt[1][0], ref.rt[1][1]) + ')'] : [w.hn[1], w.gn[1]];
     var K = Math.min(hp.ms.length, gp.ms.length) >> 1, hist = [], i;

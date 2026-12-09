@@ -100,8 +100,9 @@ SGo is free and has no ads. You can support its development through PayPal, in [
 AGPL-3.0 (see `LICENSE`). Whoever runs a changed version of the site or of its server for others must offer them its
 source. `src/qr.js` keeps the MIT notice of Project Nayuki's QR Code generator.
 
-[^rules]: The game's rules add four rules to the paper's, to make the resolution more intuitive and to end games
-    sooner. The suicide clause (rule 4.5a of the rules sheet): when both players choose a point where one player's
+[^rules]: The game's rules change the paper's in five ways, to make the resolution more intuitive and to end games
+    sooner. The captures (rule 4 of the rules sheet): the paper's Condition 2 is dropped, and a q-stone next to removed groups of both
+    colors stays a q-stone (rule 5.2). The suicide clause (rule 4.4a): when both players choose a point where one player's
     stone would be a suicide and the other's would not, the stone there becomes the other's, before any capture. Decoherence (rule 5.5): at the end
     of a turn, a q-group without liberties next to stones of one color only, none of them without liberties, takes that
     color. The ending (rule 6.3): both players passing opens the count only on the second turn in a row. Checkmate

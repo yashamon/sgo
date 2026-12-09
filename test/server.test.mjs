@@ -224,7 +224,7 @@ await test('referee: turns, the clock, a count both agree to', async () => {
 });
 await test('referee: checkmate ends a rated game, by the count (rule 6.4)', async () => {
   const ref = fresh(), pl = players(ref);
-  ok(ref.cm === 3, 'a new rated game has the site\'s rules: checkmate, the clause of 2.2, the decoherence of 5.5, the ending of 6.3');
+  ok(ref.cm === 4, 'a new rated game has the site\'s rules: checkmate, the clause of 2.2, the decoherence of 5.5, the ending of 6.3, the simplified captures of rule 4');
   const black = [10, 11, 12, 13, 14, 5, 6, 7, 8, 9, 1]; let t = 2000; // Black builds three rows with two eyes, White passes
   for (const m of black) { ok(!ref.result, 'no end before turn ' + (ref.k + 1)); await pl.turn(m, -1, t += 2000); }
   ok(ref.result && ref.result.why === 'mate' && ref.result.w === 0 && ref.result.margin === 5 && ref.k === 11,
@@ -345,7 +345,7 @@ await test('room: a rated game from pairing to the new ratings; a casual game ha
   const h = conn('sgo-abc123'), g = conn('sgo-abc123'), say = (c, m) => handle(c, JSON.stringify(m), () => set, env);
   await say(h, { t: 'a', a: A.token }); await say(g, { t: 'a', a: B.token });
   ok(h.att.acct.name === 'Ann' && h.att.name === 'Ann' && g.att.acct.uid === B.me.uid, 'the connections carry the accounts');
-  const P = [{ v: 1, role: 'host', code: 'abc123', ms: '', ck: null, rv: null, ep: 0, sc: null, rule: 'D', cm: 3, size: 5, tc: '3+5', pair: null }, { v: 1, role: 'guest', code: 'abc123', ms: '', ck: null, rv: null, ep: 0, sc: null }];
+  const P = [{ v: 1, role: 'host', code: 'abc123', ms: '', ck: null, rv: null, ep: 0, sc: null, rule: 'D', cm: 4, size: 5, tc: '3+5', pair: null }, { v: 1, role: 'guest', code: 'abc123', ms: '', ck: null, rv: null, ep: 0, sc: null }];
   await say(g, { t: 'p', p: P[1] }); await say(h, { t: 'p', p: Object.assign(P[0], { pair: g.att.peer }) });
   ok(ref === null, 'not rated unless the host says so');
   await say(h, { t: 'p', p: Object.assign(P[0], { rt: 1 }) });
@@ -378,7 +378,8 @@ await test('room: a player of a rated game keeps its account on its connection; 
   const P = [{ v: 1, role: 'host', code: 'abc123', ms: '', ck: null, rv: null, ep: 0, sc: null, rule: 'D', cm: 2, size: 5, tc: '3+5', pair: null, rt: 1 }, { v: 1, role: 'guest', code: 'abc123', ms: '', ck: null, rv: null, ep: 0, sc: null, rt: 1 }];
   await say(g, { t: 'p', p: P[1] }); await say(h, { t: 'p', p: Object.assign(P[0], { pair: g.att.peer }) });
   ok(ref === null, 'a host page of older rules (cm 2): no referee, the game is not rated');
-  await say(h, { t: 'p', p: Object.assign(P[0], { cm: 3 }) }); ok(ref && ref.cm === 3, 'the game\'s rules: the referee takes it');
+  await say(h, { t: 'p', p: Object.assign(P[0], { cm: 3 }) }); ok(ref === null, 'nor of level 3, before the simplified captures');
+  await say(h, { t: 'p', p: Object.assign(P[0], { cm: 4 }) }); ok(ref && ref.cm === 4, 'the game\'s rules: the referee takes it');
   await say(g, { t: 'a', a: null }); ok(g.att.acct && g.att.acct.uid === B.me.uid, 'the guest cannot sign out its connection while the game is on');
   const pl = players(ref); pl.P[0] = P[0]; pl.P[1] = P[1];
   const mv = async (i, f) => { f(); await say(i ? g : h, { t: 'p', p: pl.P[i] }); };
@@ -466,25 +467,35 @@ await test('accounts: the list of games in progress holds no more than LIVE.max;
 });
 
 // ---------- the engine's module, called as a page with a mistake in it would call it ----------
-await test('the pages\' turn (server.js playTurn) plays the site\'s rules of the game\'s level: the decoherence (5.5) from level 2, the ending by two double passes (6.3) at level 3', async () => {
+await test('the pages\' turn (server.js playTurn) plays the site\'s rules of the game\'s level: the decoherence (5.5) from level 2, the ending by two double passes (6.3) from level 3, the simplified captures (rule 4) at level 4', async () => {
   const SRV = new Function(fs.readFileSync(path.join(HERE, '..', 'src', 'server.js'), 'utf8') + '\nreturn { playTurn: playTurn, placeOf: placeOf };')();
   const S5 = E.make(5), at = (s) => (s === 'pass' ? -1 : (+s.slice(1) - 1) * 5 + 'ABCDE'.indexOf(s[0])), C3 = at('C3');
   const turns = [['C3', 'C3'], ['B3', 'E5'], ['D3', 'A5'], ['C2', 'E1'], ['C4', 'pass']]; // (the example of 5.5)
-  for (const cm of [1, 2, 3]) {
+  for (const cm of [1, 2, 3, 4]) {
     const g = S5.newGame(), h = S5.newGame();
     for (const [b, w] of turns) { SRV.playTurn(S5, g, at(b), at(w), SRV.placeOf('D'), cm); S5.turn(h, at(b), at(w), SRV.placeOf('D', cm)); }
     ok(g.k.join() === h.k.join(), 'level ' + cm + ': the board of the engine at that level');
     ok(g.k[C3] === (cm >= 2 ? 1 : 3), 'level ' + cm + ': the q-stone C3 ' + (cm >= 2 ? 'turns black' : 'stays a q-stone'));
   }
-  for (const cm of [2, 3]) {
+  for (const cm of [2, 3, 4]) {
     const g = S5.newGame(); SRV.playTurn(S5, g, at('C3'), at('D2'), SRV.placeOf('D'), cm);
     const r1 = SRV.playTurn(S5, g, -1, -1, SRV.placeOf('D'), cm);
     if (cm === 2) { ok(r1.reason === 'pass' && g.ended, 'level 2: one double pass ends the game'); continue; }
-    ok(r1.reason === '' && !g.ended && g.passes === 1, 'level 3: one double pass does not');
+    ok(r1.reason === '' && !g.ended && g.passes === 1, 'level ' + cm + ': one double pass does not');
     const r2 = SRV.playTurn(S5, g, at('A1'), -1, SRV.placeOf('D'), cm); ok(!g.ended && g.passes === 0, 'a stone between');
     SRV.playTurn(S5, g, -1, -1, SRV.placeOf('D'), cm); const r3 = SRV.playTurn(S5, g, -1, -1, SRV.placeOf('D'), cm);
-    ok(r2.reason === '' && r3.reason === 'pass' && g.ended, 'level 3: two double passes in a row end it: ' + r3.reason);
+    ok(r2.reason === '' && r3.reason === 'pass' && g.ended, 'level ' + cm + ': two double passes in a row end it: ' + r3.reason);
   }
+  // a game of 9x9 (Yasha's, 2026-12-08): at turn 42 White's G8 H8 J8 G9 are trapped by Black's H9, next to the q-stone H7,
+  // which also touches Black's trapped J7 J6 J5 J4 (its J6 the q-stone of turn 40). At level 3 Condition 2 holds both
+  // groups; at level 4 White's group is captured (4.2), H7 turns black (5.2), and J6 is black at the decoherence
+  const S9 = E.make(9), at9 = (s) => (+s.slice(1) - 1) * 9 + 'ABCDEFGHJ'.indexOf(s[0]);
+  const rec = 'G3 C4,G7 E3,C7 D7,H5 D8,C8 D6,C6 C6,B5 B5,F8 F5,H4 G4,G5 F3,F4 F4,G2 G2,B7 E4,G4 G4,B3 A6,B4 H2,H3 H3,E5 F2,F6 G1,D2 D5,F5 H8,H7 H7,E1 A7,C3 D3,C9 C9,A4 A8,B9 D9,A5 G8,F7 E7,F9 F9,B2 J8,E2 J6,H6 C1,B1 C2,D1 F1,C2 G9,J4 E6,J5 D4,J7 J3,J6 J6,J9 E9,H9 G3'.split(',').map((t) => t.split(' ').map(at9));
+  const end = {};
+  for (const cm of [3, 4]) { const g = S9.newGame(); for (const [b, w] of rec) SRV.playTurn(S9, g, b, w, SRV.placeOf('D'), cm); end[cm] = g; }
+  const kinds = (g, l) => l.split(' ').map((s) => g.k[at9(s)]).join('');
+  ok(kinds(end[3], 'G8 H8 J8 G9 H7 J6') === '222233', 'level 3: White\'s G8 H8 J8 G9 stand, H7 and J6 are q-stones: ' + kinds(end[3], 'G8 H8 J8 G9 H7 J6'));
+  ok(kinds(end[4], 'G8 H8 J8 G9 H7 J6 H9') === '0000111', 'level 4: White\'s G8 H8 J8 G9 are captured, H7 and J6 are black: ' + kinds(end[4], 'G8 H8 J8 G9 H7 J6 H9'));
 });
 await test('a bot with a clock keeps to a share of its time: a Monte Carlo agent far too slow for it stops early, with the best so far', async () => {
   const SRV = new Function('ZS', fs.readFileSync(path.join(HERE, '..', 'src', 'server.js'), 'utf8') + '\nreturn { makeServer: makeServer };')(ENG.ZS);

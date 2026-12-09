@@ -37,6 +37,11 @@ pub const PASS2: i32 = 128;
 /// SgoFrozen.frozen_run, mate_safe_frz); so does a cluster in another zone that is not clean, held by one chain of the
 /// defender (Lean SgoCluster.cluster_run, mate_safe_clu). Read by the count only.
 pub const FROZEN: i32 = 256;
+/// The flag of the game's capture rule (rule 4 of the game's rules sheet; not the paper's): Condition 2 is not read,
+/// and a q-stone next to captured components of both colors stays a q-stone (5.2); next to captured white components only
+/// it turns black, next to captured black components only white. Lean SgoSimp (the rule, its color symmetry, its
+/// fixpoint), and every checkmate theorem of SgoLife … SgoCount, proved under it.
+pub const NOC2: i32 = 512;
 /// A pass, as a move of a turn. (The page's `PASS` is another thing: the pass's index, n * n, in a policy array.)
 pub const PASS: i32 = -1;
 
@@ -79,6 +84,8 @@ pub enum WhyNot {
 pub enum Ev {
     Conflict { i: i32, k: i8, why: ConflictWhy },
     Cap { st: i32, t: i32, c: i8, cells: Vec<i16>, how: i32 },
+    /// A q-stone took the color `k` at stage `st` (0: the decoherence); `k` is R when it stayed a q-stone, next to
+    /// captured components of both colors (NOC2).
     Q { st: i32, i: i32, k: i8 },
     Stand { c: i8, cells: Vec<i16>, why: WhyNot },
     Left { c: i8, cells: Vec<i16> },
@@ -120,6 +127,7 @@ pub struct Engine {
     pub(crate) emp: Vec<i16>,
     pub(crate) pool: Vec<Game>,
     extra_route: bool,
+    noc2: bool,
     why: i32,
     logstage: i32,
     log: Option<Vec<Ev>>,
@@ -146,7 +154,7 @@ impl Engine {
             comp: (0..6).map(|_| Comp::new(nn)).collect(),
             stack: vec![0; nn], adj: vec![0; nn], seenadj: vec![0; nn], capb: vec![0; nn], capw: vec![0; nn],
             seen: vec![0; nn], seen2: vec![0; nn], bk: vec![0; nn], bs: vec![0; nn], mseen: vec![0; nn], mst: vec![0; nn],
-            emp: vec![0; nn], pool: Vec::new(), extra_route: false, why: 0, logstage: 0, log: None,
+            emp: vec![0; nn], pool: Vec::new(), extra_route: false, noc2: false, why: 0, logstage: 0, log: None,
         }
     }
     pub fn new_game(&self) -> Game { Game::new(self.nn) }
@@ -217,8 +225,9 @@ impl Engine {
         let on_turn = self.trapped_on_turn(k, s, CA, t);
         if !on_turn && !(self.extra_route && self.no_lib(k, CA)) { return false; }
         let sz = self.comp[CA].sz;
-        // (2) a q-stone next to C next to another component without liberties: that component has C's color
-        for u in 0..sz {
+        // (2) a q-stone next to C next to another component without liberties: that component has C's color (not read
+        // under NOC2)
+        for u in 0..(if self.noc2 { 0 } else { sz }) {
             let p = self.comp[CA].cells[u] as usize;
             for a in 0..self.nbc[p] as usize {
                 let r = self.nb0[p * 4 + a] as usize;
@@ -286,8 +295,9 @@ impl Engine {
             if k[q] == R {
                 let (mut aw, mut ab) = (false, false);
                 for a in 0..self.nbc[q] as usize { let r = self.nb0[q * 4 + a] as usize; if self.capw[r] != 0 { aw = true; } if self.capb[r] != 0 { ab = true; } }
-                if aw { k[q] = B; } else if ab { k[q] = W; }
-                if (aw || ab) && self.log.is_some() { let ev = Ev::Q { st: self.logstage, i: q as i32, k: k[q] }; self.log.as_mut().unwrap().push(ev); }
+                // (under NOC2 a q-stone next to captured components of both colors stays a q-stone)
+                if aw && !(self.noc2 && ab) { k[q] = B; } else if ab && !(self.noc2 && aw) { k[q] = W; }
+                if (aw || ab) && self.log.is_some() { let ev = Ev::Q { st: self.logstage, i: q as i32, k: k[q] }; self.log.as_mut().unwrap().push(ev); } // (k: R, it stayed a q-stone)
             }
         }
         true
@@ -347,6 +357,7 @@ impl Engine {
     /// The stage recursion: the capture fixpoint at descending turns, stopping when a stage changes nothing.
     pub fn resolve_turn(&mut self, k: &mut [i8], s: &mut [i16], t: i32, m0: i32, m1: i32, place: i32) {
         self.extra_route = (place & ORPHAN) != 0;
+        self.noc2 = (place & NOC2) != 0;
         self.place_joint(k, s, t, m0, m1, place);
         let mut st = t;
         while st >= 1 { self.logstage = t - st + 1; if !self.cap_fix(k, s, st) { break; } st -= 1; }
@@ -396,7 +407,7 @@ impl Engine {
     /// Why the component in scratch CF, trapped on turn t, stands.
     fn why_not(&mut self, k: &mut [i8], s: &[i16], c: i8, t: i32) -> WhyNot {
         let sz = self.comp[CF].sz;
-        for u in 0..sz {
+        for u in 0..(if self.noc2 { 0 } else { sz }) {
             let p = self.comp[CF].cells[u] as usize;
             for a in 0..self.nbc[p] as usize {
                 let r = self.nb0[p * 4 + a] as usize;

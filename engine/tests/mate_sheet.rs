@@ -6,10 +6,10 @@
 //! position where the engine finds a checkmate, by either player (Black's taken with the colors exchanged).
 use sgo_engine::fast::{Fast, SGame};
 use sgo_engine::mt::Mt64;
-use sgo_engine::rules::{cap_of, B, CLAUSE, DECO, ORPHAN, PASS2, W};
+use sgo_engine::rules::{cap_of, B, CLAUSE, DECO, NOC2, ORPHAN, PASS2, W};
 
-/// The site's rules without the frozen zones and clusters of the count.
-const PLACE: i32 = 4 | ORPHAN | CLAUSE | DECO | PASS2;
+/// The game's rules without the frozen zones and clusters of the count.
+const PLACE: i32 = 4 | ORPHAN | CLAUSE | DECO | PASS2 | NOC2;
 
 fn kinds_str(k: &[i8], nn: usize, swap: bool) -> String {
     k[..nn].iter().map(|&x| match (x, swap) { (1, false) | (2, true) => 'b', (2, false) | (1, true) => 'w', (3, _) => 'r', _ => '.' }).collect()

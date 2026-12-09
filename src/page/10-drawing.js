@@ -32,7 +32,7 @@
       for (i = 0; i < N; i++) if (own[i]) area += '<rect class="terr k' + own[i] + '" x="' + fx(X(i) - tw / 2) + '" y="' + fx(Y(i) - tw / 2) + '" width="' + tw + '" height="' + tw + '" rx="1.5"/>';
     }
     var flip = {}; (fx_.flip || []).forEach(function (f) { flip[f[0]] = 1; });
-    var cy = st.prefs.cyan ? blockedQ(NS, k) : {}, nCy = 0;
+    var cy = st.prefs.cyan ? blockedQ(NS, k, !(st.game && st.game.cm >= 4)) : {}, nCy = 0; // (Condition 2 of the paper, in a game before the simplified captures)
     for (i = 0; i < N; i++) {
       var kk = k[i]; if (!kk) continue;
       html += stone(i, kk, (fx_.fresh && s[i] === fx_.fresh ? 'pop' : (flip[i] ? 'flip' : '')) + (deadAt[i] ? ' dead' : ''), cy[i]); if (cy[i]) nCy++;

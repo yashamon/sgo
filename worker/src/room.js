@@ -20,7 +20,7 @@
 export const LIMITS = { lobby: 400, game: 8, watch: 60, msg: 2400, burst: 30, perSec: 8 }; // game: the players' connections of a room; watch: its spectators
 export const ROOM_RE = /^(lobby|sgo-[0-9a-z]{6})$/;
 export const STAMPED = ['ck', 'rv', 'pair', 'ep'];
-import { newRef, step, tick, deadline, present, view, validClock, KEEP_MS } from './referee.js';
+import { newRef, step, tick, deadline, present, view, validClock, KEEP_MS, CM } from './referee.js';
 import { RATING, POOLS } from './accounts.js';
 
 export function cleanName(n) {
@@ -114,7 +114,7 @@ async function referee(me, conns, env, now) {
   // pages make a new code for every game), so there is at most one rated game per room
   if (!ref) {
     const fresh = (c, role) => c && c.att.acct && c.att.p && c.att.p.role === role && c.att.p.rt === 1 && c.att.p.code === env.code && c.att.p.ms === '';
-    const H = list.find((c) => fresh(c, 'host') && typeof c.att.p.pair === 'string' && c.att.p.rule === 'D' && c.att.p.cm === 3 && POOLS.indexOf(c.att.p.size) >= 0 && validClock(c.att.p.tc)); // (cm: the game's rules, the referee's: a page of older rules plays unrated)
+    const H = list.find((c) => fresh(c, 'host') && typeof c.att.p.pair === 'string' && c.att.p.rule === 'D' && c.att.p.cm === CM && POOLS.indexOf(c.att.p.size) >= 0 && validClock(c.att.p.tc)); // (cm: the game's rules, the referee's: a page of older rules plays unrated)
     const G = H && list.find((c) => c.att.peer === H.att.p.pair);
     if (H && fresh(G, 'guest') && G.att.acct.uid !== H.att.acct.uid) {
       const hp = H.att.p, rt = (x) => (x.rt && x.rt[hp.size]) || [RATING.r, RATING.rd];

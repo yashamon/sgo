@@ -35,17 +35,15 @@ module.exports = {
   'an intermediate puzzle: White defends at the same moment; a wrong first move fails at once; the key move and the main line solve it': async (t) => {
     const p = await open(t), i = 13; await puzzle(p, i);
     has(await p.locator('#puz-head').textContent(), /^Puzzle 14 of \d+ · A shared point/, 'the first intermediate puzzle');
-    has(await p.locator('#pl-w').innerText(), /White\s*defends/, 'White defends'); has(await msg(p), /Puzzle 14 · 3 turns left/, 'turns, not moves');
-    has(await box(p), /White defends[\s\S]*Capture the marked group in three turns/, 'the task');
+    has(await p.locator('#pl-w').innerText(), /White\s*defends/, 'White defends'); has(await msg(p), /Puzzle 14 · 2 turns left/, 'turns, not moves');
+    has(await box(p), /White defends[\s\S]*Capture the marked group in two turns/, 'the task');
     await click(p, pt(7, 'C7')); await until(async () => /Not solved/.test(await box(p)), 'a wrong first move fails at once');
     has(await box(p), /White’s defense holds now/, 'why'); ok((await rows(p)) === 1, 'after one turn');
-    await p.locator('#puz-retry').click(); await until(async () => /3 turns left/.test(await msg(p)), 'again');
+    await p.locator('#puz-retry').click(); await until(async () => /2 turns left/.test(await msg(p)), 'again');
     await click(p, pt(7, 'A6')); await until(async () => (await rows(p)) === 1, 'turn 1');
-    has(await p.locator('#turns .row').first().innerText(), /A6[\s\S]*A6/, 'White played A6 too: a conflict');
-    ok((await board(p)).occ[pt(7, 'A6')] === '3', 'a q-stone at A6');
-    await click(p, pt(7, 'C7')); await until(async () => (await rows(p)) === 2, 'turn 2');
-    await click(p, pt(7, 'A7')); await until(async () => /Solved/.test(await box(p)), 'solved in three turns');
-    ok(!(pt(7, 'D5') in (await board(p)).occ), 'the group is gone'); has(await box(p), /Main line: A6\/A6, C7\/B7, A7\/A7/, 'the explanation');
+    has(await p.locator('#turns .row').first().innerText(), /A6[\s\S]*A7/, 'White answers A7');
+    await click(p, pt(7, 'C7')); await until(async () => /Solved/.test(await box(p)), 'solved in two turns');
+    ok(!(pt(7, 'D5') in (await board(p)).occ), 'the group is gone'); has(await box(p), /Main line: A6\/A7, C7\/C7/, 'the explanation');
     await p.locator('#puz-all').click();
     has(await p.locator('#puz-list').innerText(), /BEGINNER · WHITE PASSES[\s\S]*INTERMEDIATE · WHITE ANSWERS/i, 'the two levels in the list');
   },

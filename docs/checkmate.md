@@ -89,7 +89,7 @@ After every turn the game makes the count twice, once with each player as the at
 4. **Open zones go to the defender**, whole.
 
    **Frozen zones count as they stand.** A zone is frozen when it holds no empty point, no group in it can be captured,
-   on this turn or on any turn the stages read later (Conditions 3, 4 and 5 of rule 4), and no q-group in it can
+   on this turn or on any turn the stages read later (4.2, 4.3 and 4.4b), and no q-group in it can
    decohere. Each stone there counts for its owner; a q-stone counts for neither. Such a zone arises when a player has
    filled his own area, and his stones stand only by the trapped stones and q-stones among them. The defender cannot
    play there, and nothing there can change: the rules read the zone, the points next to it, and whether the groups
@@ -147,8 +147,8 @@ Go, sealed off by the attacker's alive stones. There safe and alive are the same
 ## In Lean
 
 The proofs are part of sgolean, the Lean 4 formalization of SGo, from its release 1.7 (frozen zones and clusters,
-`SgoFrozen.lean` and `SgoCluster.lean`: release 1.8; the count runnable, `SgoCount.lean`: since 1.8, not yet in a
-release)
+`SgoFrozen.lean` and `SgoCluster.lean`: release 1.8; the count runnable, `SgoCount.lean`, and the game's capture rule
+of rule 4, `SgoSimp.lean`: since 1.8, not yet in a release)
 ([its page](https://yashamon.github.io/web2/papers/sgoleanformalization/); its section
 [The game's rules: checkmate](https://yashamon.github.io/web2/papers/sgoleanformalization/#the-games-rules-checkmate)
 maps every file). They use only Lean's standard axioms
@@ -163,6 +163,7 @@ is the attacker and Black the defender.
 | Safe is alive, in a clean zone sealed by the attacker's alive stones | `SgoSafeZ.zsafe_alive`, `SgoDeco.zsafe_alive_app` | `SgoSafeZ.lean`, `SgoDeco.lean` |
 | **The theorem**: a stone the defender could keep lies in an open zone | `SgoDeco.noRobZ_app`, on `SgoMateZ.noRobZ` and `SgoMate.noRobQ_run` | `SgoDeco.lean`, `SgoMateZ.lean`, `SgoMateQ.lean` |
 | **The areas**: the count bounds both areas; a checkmate takes no win the defender could secure | `SgoScore.score_app`, `SgoScore.mate_safe` | `SgoScore.lean` |
+| The game's capture rule (rule 4): it treats both colors alike, its rounds end, and without q-stones it is the paper's | `SgoSimp.resolveTurnS_swapD`, `SgoSimp.capFixS_fix`, `SgoSimp.resolveTurnS_classical` | `SgoSimp.lean` |
 | The game's turn, runnable: the suicide clause and decoherence | `SgoSite.resolveTurnSite`, `SgoSite.siteBlackRun_eq`, `SgoSite.siteWhiteRun_eq` | `SgoSite.lean` |
 | The largest alive set, computed as the engine computes it | `SgoAliveG.aliveG_max`, `SgoAliveG.aliveG_alive` | `SgoAliveG.lean` |
 | Frozen zones: such a zone never changes while the defender plays alone; with them the count still bounds both areas | `SgoFrozen.frozen_run`, `SgoFrozen.score_frz`, `SgoFrozen.mate_safe_frz` | `SgoFrozen.lean` |

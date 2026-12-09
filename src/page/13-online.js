@@ -199,7 +199,7 @@
   function netResume() {
     var raw = null; try { raw = JSON.parse(localStorage.getItem(NKEY) || 'null'); } catch (e) {}
     if (!raw || !CODE_RE.test(raw.code) || raw.rule !== 'D' || SIZES.indexOf(raw.size) < 0 || Date.now() - (raw.at || 0) > 3 * 86400000) { try { localStorage.removeItem(NKEY); } catch (e) {} return false; } // (not kept: the page would connect for it on every load)
-    var g = { code: raw.code, role: raw.role, rule: raw.rule, size: raw.size, cm: raw.cm === 2 || raw.cm === 3 ? raw.cm : 1, myColor: raw.myColor, myMoves: raw.myMoves || [], oppMoves: raw.oppMoves || [], ck: raw.ck || null, rv: raw.rv || null,
+    var g = { code: raw.code, role: raw.role, rule: raw.rule, size: raw.size, cm: raw.cm >= 2 && raw.cm <= 4 ? raw.cm : 1, myColor: raw.myColor, myMoves: raw.myMoves || [], oppMoves: raw.oppMoves || [], ck: raw.ck || null, rv: raw.rv || null,
       oppCk: raw.oppCk || {}, oppPeer: null, oppBy: raw.oppBy || null, sid: raw.sid || newId(), created: raw.created || Date.now(), resumed: true,
       ep: Number.isInteger(raw.ep) ? raw.ep : 0, resumes: Array.isArray(raw.resumes) ? raw.resumes : [], sc: null,
       clk: raw.clk && typeof raw.clk.key === 'string' && typeof raw.clk.my === 'number' && typeof raw.clk.op === 'number' && typeof raw.clk.ts === 'number' ? raw.clk : null, sv: raw.sv && typeof raw.sv === 'object' ? raw.sv : null, quick: !!raw.quick, rated: !!raw.rated };
@@ -252,7 +252,7 @@
         if (op) g.sawHost = true; else if (g.sawHost) { seekSkip(g.code); netLeave(); seekStep(); renderOnline(); return; }
         if (op && !(me && hp.pair === me.peer)) op = null;
       }
-      if (op && !g.rule) { g.rule = hp.rule; g.size = hp.size; g.cm = hp.cm === 2 || hp.cm === 3 ? hp.cm : 1; g.myColor = S.B; g.rated = !!hp.rt; net.msg = ''; g.clk = newClock(hp.tc, true); if (g.clk) clockStart(g.clk); if (net.seek) { net.seek = null; attention('Opponent found'); } onlineGame(g, []); netSave(); netPublish(); closeNew(); } // the host's game: its rule, size and clock; each player is Black on its own board (hc is for older pages)
+      if (op && !g.rule) { g.rule = hp.rule; g.size = hp.size; g.cm = hp.cm >= 2 && hp.cm <= 4 ? hp.cm : 1; g.myColor = S.B; g.rated = !!hp.rt; net.msg = ''; g.clk = newClock(hp.tc, true); if (g.clk) clockStart(g.clk); if (net.seek) { net.seek = null; attention('Opponent found'); } onlineGame(g, []); netSave(); netPublish(); closeNew(); } // the host's game: its rule, size and clock; each player is Black on its own board (hc is for older pages)
       if (op) { g.oppPeer = op.peer; g.oppBy = op.by || g.oppBy; }
     }
     net.op = op ? op.presence : null; net.oppHere = !!op;

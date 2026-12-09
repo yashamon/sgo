@@ -7,7 +7,7 @@
 //! turn against the plain display rules (`rules`) by `tests/fast.rs`.
 
 use crate::mt::Mt64;
-use crate::rules::{opp, Engine, B, DECO, EMPTY, ORPHAN, PASS2, R, W};
+use crate::rules::{opp, Engine, B, DECO, EMPTY, NOC2, ORPHAN, PASS2, R, W};
 use std::collections::HashSet;
 
 pub const MAXC: usize = 361;
@@ -228,6 +228,7 @@ impl Fast {
     }
     #[inline]
     fn orphan(&self) -> bool { (self.place & ORPHAN) != 0 }
+    fn noc2(&self) -> bool { (self.place & NOC2) != 0 }
     #[inline]
     fn fresh(&mut self) -> i16 { self.mark += 1; self.mark as i16 }
 
@@ -288,8 +289,9 @@ impl Fast {
               for &q in self.g.nbrs(s) { let q = q as usize; if p.k[q] != EMPTY && self.seen[q] != m0 && self.seen[q] != m1 { self.seen[q] = m1; adj[nadj] = q; nadj += 1; } }
               s = p.nxt[s] as usize; if s == rep { break; }
           } }
-        // (2) a q-stone next to C next to another chain without liberties of the other color: not captured
-        for &r in &adj[..nadj] {
+        // (2) a q-stone next to C next to another chain without liberties of the other color: not captured (not read
+        // under NOC2)
+        for &r in &adj[..if self.noc2() { 0 } else { nadj }] {
             if p.k[r] != R { continue; }
             for &z in self.g.nbrs(r) {
                 let z = z as usize; let k = p.k[z];
@@ -322,7 +324,7 @@ impl Fast {
         true
     }
     /// The black or white chain of `rep`, without liberties, stands at every reading of the turn: rule 4 takes it
-    /// neither at the turn it is trapped on (4.3, 4.5b) nor at any other (4.4, the extra route). Read on p as it is.
+    /// neither at the turn it is trapped on (4.2, 4.4b) nor at any other (4.3, the extra route). Read on p as it is.
     pub(crate) fn chain_stands(&mut self, p: &Pos, rep: usize) -> bool {
         if self.mark > 30000 - 2 * MAXC as i32 - 8 { self.seen = [0; MAXC]; self.mark = 0; }
         let m = self.fresh(); let t = self.max_stamp_around(p, rep, m) as i32; let c = p.k[rep];
@@ -364,6 +366,7 @@ impl Fast {
             if p.k[q] != R { continue; }
             let (mut aw, mut ab) = (false, false);
             for &a in self.g.nbrs(q) { let a = a as usize; if cap_w[a] { aw = true; } if cap_b[a] { ab = true; } }
+            if self.noc2() && aw && ab { continue; } // (NOC2: next to captured chains of both colors it stays a q-stone)
             if aw { rec[nrec] = (q, B); nrec += 1; } else if ab { rec[nrec] = (q, W); nrec += 1; }
         }
         for &q in &reps[..nr] { p.remove_chain(&self.g, q, None); }

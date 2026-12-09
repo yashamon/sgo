@@ -346,8 +346,8 @@ impl Fast {
 mod frozen_tests {
     use crate::fast::{Fast, Pos, SGame};
     use crate::mt::Mt64;
-    use crate::rules::{cap_of, opp, B, CLAUSE, DECO, EMPTY, FROZEN, ORPHAN, PASS2, W};
-    const SITE: i32 = 4 | ORPHAN | CLAUSE | DECO | PASS2;
+    use crate::rules::{cap_of, opp, B, CLAUSE, DECO, EMPTY, FROZEN, NOC2, ORPHAN, PASS2, W};
+    const SITE: i32 = 4 | ORPHAN | CLAUSE | DECO | PASS2 | NOC2;
 
     fn game(f: &Fast, kinds: &str, stamps: &str, next: i32) -> SGame {
         let k: Vec<i8> = kinds.chars().map(|c| match c { 'X' => 1, 'O' => 2, 'q' => 3, _ => 0 }).collect();
@@ -355,18 +355,19 @@ mod frozen_tests {
         SGame { p: Pos::from_display(&f.g, &k, &s), next, prev_hash: !0u64, ended: false, ko_b: -1, ko_w: -1, passes: 0 }
     }
 
-    /// White has filled his whole area: his stones have no liberty and stand by the q-stones among them. White cannot
-    /// play there; the board as it stands gives Black 41 points to 37. Without the frozen zones the count gives the filled
-    /// zone to White whole, and finds nothing.
+    /// White's group in the lower left and Black's stone in its corner have no liberty. Both were trapped on turn 58,
+    /// when both played there: each blocks the other's capture (4.2), each holds a stone of that turn (4.4b), and each
+    /// is next to the other, trapped (4.3); so neither is captured at any reading of the turn. Black cannot play there.
+    /// Without the frozen zones the count finds nothing; with them, Black's checkmate by 1.
     #[test]
     fn a_filled_area_counts_as_it_stands() {
         let mut f = Fast::new(9, SITE, false);
-        let g = game(&f, "qXX.XXXX.OXXXX.X.XOXXX.XXXXOOqOXX.X.OOOOXXXXXOOOOOOOOOOOOOOOOXqOOOOOOXXOOOOOOXXXX",
-            "26 25 30 0 28 36 38 39 0 22 22 6 27 12 0 33 0 34 21 8 3 4 0 37 2 32 35 23 17 5 3 15 51 0 40 0 16 49 18 6 13 11 10 9 14 15 2 46 8 14 25 10 9 13 53 45 1 43 52 7 12 23 24 40 11 47 44 29 28 19 18 38 48 54 42 41 31 20 31 21 29", 57);
+        let g = game(&f, ".......X.XX..X....XXX.X...OXXXXXXX..OOXXX....OOOX.X.X.OOOXXXXXXOOOXXXXX.XOXXXX.XX",
+            "0 0 0 0 0 0 0 59 0 8 60 0 0 11 0 0 0 0 42 16 50 0 48 0 0 0 59 33 29 38 14 36 20 27 0 0 12 32 19 46 15 0 0 0 0 58 39 14 40 0 10 0 30 0 31 1 49 3 28 23 6 12 31 36 48 29 2 7 47 4 57 0 58 35 39 54 41 37 0 55 51", 61);
         assert!(f.mate_check(cap_of(9), &g).is_none());
         f.place = SITE | FROZEN;
         let (by, r) = f.mate_check(cap_of(9), &g).expect("a checkmate with frozen zones");
-        assert_eq!((by, r.margin), (B, 4));
+        assert_eq!((by, r.margin), (B, 1));
     }
 
     /// Random games, the defender filling his own points too. At every position, every zone the count reads as frozen

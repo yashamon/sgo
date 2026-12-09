@@ -1,12 +1,15 @@
 //! The engine against the sheets that Lean checks (sgolean TestsD.lean and TestSerial.lean: Lean's resolveTurn and
 //! sgoEv pass them): 1,722 display resolutions on 3x3 and 240 games on 3x3 and 5x5 under the paper's rules (rule D), through the
-//! display rules (`rules`) and the fast position. And the sheet of the site's rules (the
-//! suicide clause, the decoherence; sgolean TestSite.lean: SgoSite.resolveTurnSite replays it): 748 games. And the
-//! alive sets of the checkmate count against Lean's largest alive set (sgolean TestAlive.lean:
-//! SgoAliveG.aliveG): 222 positions.
-use sgo_engine::rules::{Engine, Game};
+//! display rules (`rules`) and the fast position. And the sheet of the game's turn (rule D without Condition 2, the
+//! suicide clause, the decoherence; sgolean TestSite.lean: SgoSite.resolveTurnSite replays it): 748 games, made by
+//! `make_site_games`. And the alive sets of the checkmate count against Lean's largest alive set (sgolean
+//! TestAlive.lean: SgoAliveG.aliveG): 222 positions.
+use sgo_engine::rng::Rng;
+use sgo_engine::rules::{ConflictWhy, Engine, Ev, Game, CLAUSE, DECO, NOC2};
 
 const PLACE: i32 = 4 | 16; // rule D: rule (2) of the placement rule, the extra route of def_captured
+/// The game's turn: rule D without Condition 2, the suicide clause, the decoherence.
+const SITE: i32 = PLACE | CLAUSE | DECO | NOC2;
 
 fn kind(c: char) -> i8 { match c { 'b' => 1, 'w' => 2, 'r' => 3, _ => 0 } }
 
@@ -60,8 +63,65 @@ fn replay(sheet: &str, place: i32, check_fin: bool) -> usize {
     turns
 }
 
+fn enc(g: &Game) -> String {
+    (0..g.k.len()).map(|i| if g.k[i] == 0 { ".".to_string() } else { format!("{}{}", ['.', 'b', 'w', 'r'][g.k[i] as usize], g.s[i]) })
+        .collect::<Vec<String>>().join(",")
+}
+
 #[test]
-fn site_games() { assert_eq!(replay(include_str!("data/site_games.txt"), PLACE | 32 | 64, false), 12969); }
+fn site_games() { assert_eq!(replay(include_str!("data/site_games.txt"), SITE, false), SITE_TURNS); }
+const SITE_TURNS: usize = 18912;
+
+/// Makes data/site_games.txt (ignored; `cargo test --release --test lean_sheets -- --ignored make_site_games`): games
+/// on 3x3, 4x4 and 5x5, each player on a random empty point (one time in ten a pass), White on Black's point two times
+/// in five; to the end of the game, or 4 n² turns.
+#[test]
+#[ignore]
+fn make_site_games() {
+    let mut rng = Rng::new(20261209);
+    let (mut out, mut turns, mut confl, mut clause, mut deco, mut c2) = (String::new(), 0, 0, 0, 0, 0);
+    for (n, count) in [(3usize, 187), (4, 249), (5, 312)] {
+        let nn = n * n;
+        let mut e = Engine::new(n);
+        for _ in 0..count {
+            let mut g = e.new_game();
+            let (mut mv, mut ds) = (Vec::new(), Vec::new());
+            loop {
+                let emp: Vec<i32> = (0..nn).filter(|&i| g.k[i] == 0).map(|i| i as i32).collect();
+                let pick = |rng: &mut Rng| if emp.is_empty() || rng.below(10) == 0 { -1 } else { emp[rng.below(emp.len() as u32) as usize] };
+                let m0 = pick(&mut rng);
+                let m1 = if m0 >= 0 && rng.below(5) < 2 { m0 } else { pick(&mut rng) };
+                // the turn under the paper's Condition 2, for the count of turns the game's rule changes
+                let mut h = g.clone();
+                e.turn(&mut h, m0, m1, SITE & !NOC2, false);
+                let log = e.turn(&mut g, m0, m1, SITE, true).unwrap();
+                if h.k != g.k || h.s != g.s { c2 += 1; }
+                for ev in &log {
+                    match ev {
+                        Ev::Conflict { why, .. } => { confl += 1; if *why == ConflictWhy::Clause { clause += 1; } }
+                        Ev::Q { st: 0, .. } => deco += 1,
+                        _ => {}
+                    }
+                }
+                let f = |m: i32| if m < 0 { "p".to_string() } else { m.to_string() };
+                mv.push(format!("{}:{}", f(m0), f(m1)));
+                ds.push(enc(&g));
+                turns += 1;
+                if g.ended || mv.len() >= 4 * nn { break; }
+            }
+            out += &format!("{}\t{}\t{}\n", n, mv.join(";"), ds.join("|"));
+        }
+    }
+    let th = |x: usize| { let s = x.to_string(); let b = s.as_bytes(); let mut o = String::new();
+        for (i, c) in b.iter().enumerate() { if i > 0 && (b.len() - i) % 3 == 0 { o.push(','); } o.push(*c as char); } o };
+    let head = format!("# Games under the game's turn (rule D without Condition 2, the suicide clause, the decoherence): the side; moves\n\
+        # Black:White, p = pass; the display after each turn, kinds with stamps. Made by this engine (make_site_games);\n\
+        # Lean's resolveTurnSite replays all 748 (sgolean TestSite.lean, theorem site_sheet, native_decide). {} turns, {}\n\
+        # conflicts; the clause acts {} times, the decoherence turns {} q-stones; on {} turns the paper's Condition 2 would\n\
+        # resolve otherwise.\n", th(turns), th(confl), th(clause), th(deco), th(c2));
+    std::fs::write("tests/data/site_games.txt", head + &out).unwrap();
+    eprintln!("{} turns, {} conflicts, clause {}, decoherence {}, Condition 2 differs on {}", turns, confl, clause, deco, c2);
+}
 
 #[test]
 fn games() { assert_eq!(replay(include_str!("data/lean_serial.txt"), PLACE, true), 1917); }
