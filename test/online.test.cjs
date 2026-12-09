@@ -93,10 +93,12 @@ module.exports = {
     ok(!(await W.locator('#play').isVisible()) && !(await W.locator('#pass').isVisible()) && !(await W.locator('#resign').isVisible()) && !(await W.locator('#endbtn').isVisible()), 'a spectator has no moves');
     await until(async () => /1 watching/.test(await st(H)) && /1 watching/.test(await st(G)), 'the players see that one is watching');
     await until(async () => (await W.locator('#clk-b').isVisible()) && (await W.locator('#clk-w').isVisible()), 'both clocks');
-    has(await W.locator('#clk-b').innerText(), /^[23]:\d\d$/, 'Black\'s clock'); ok(/run/.test(await W.locator('#clk-b').getAttribute('class')), 'and it runs');
-    await click(H, 6);
-    await until(async () => (await msg(W)).includes(hn + ' has chosen'), 'the seal is seen, not the move (' + (await msg(W)) + ')'); ok((await rows(W)) === 1, 'no turn yet');
-    ok(!/run/.test(await W.locator('#clk-b').getAttribute('class')) && /run/.test(await W.locator('#clk-w').getAttribute('class')), 'Black\'s clock stopped at the seal; White\'s runs');
+    has(await W.locator('#clk-b').innerText(), /^[23]:\d\d$/, 'Black\'s clock'); const wb = await W.locator('#clk-b').innerText(), ww = await W.locator('#clk-w').innerText();
+    ok(!/run/.test(await W.locator('#clk-b').getAttribute('class')) && !/run/.test(await W.locator('#clk-w').getAttribute('class')), 'both still while the players choose');
+    await click(H, 6); await sleep(2500);
+    has(await msg(W), /both are choosing/, 'nothing of the seal (' + (await msg(W)) + ')'); ok((await rows(W)) === 1, 'no turn yet');
+    ok((await W.locator('#clk-b').innerText()) === wb && (await W.locator('#clk-w').innerText()) === ww, 'the clocks as they were at the start of the turn');
+    await W.locator('#clk-b').hover(); await until(async () => W.locator('.pnpop').isVisible(), 'the clock\'s popup', 5000); has(await W.locator('.pnpop').innerText(), /^Clock 3\+5[\s\S]*stays still while the players choose[\s\S]*both show the time used/, 'what a spectator\'s clock shows'); await W.mouse.move(5, 5);
     await click(G, 8);
     await until(async () => (await rows(W)) === 2 && (await same()), 'the turn, once both have revealed');
     has(await W.locator('#last').innerText(), new RegExp(hn + ' B2 · ' + gn + ' D2'), 'the turn\'s line');

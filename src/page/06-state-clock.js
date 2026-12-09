@@ -57,11 +57,12 @@
       el.hidden = !t; el.className = base + (t && ms < 20000 ? ' low' : '') + (t && c.ts && c.held === null && !moved && g.live && !g.ended ? ' run' : '');
     }
     // what the clocks show while a turn is played: mine stops at my move, at the figure this page measured; the
-    // opponent's stays at its figure from the start of the turn, so it tells nothing of when its move is played. When
-    // the turn is revealed (clockTurn), a count holds the clocks or the game ends, both show the game's own figures (online:
-    // by the server's stamps). The flags go by the game's figures (clockMine, clockTheirs). A spectator sees both run
-    var turn = !!(c && c.ts && c.held === null && g.live && !g.ended && !g.watch);
-    var a = c ? (turn && c.vm != null ? c.vm : clockMine(c)) : null, am = c && c.mine !== null;
+    // opponent's stays at its figure from the start of the turn, so it tells nothing of when its move is played. A
+    // spectator's two clocks both stay so. When the turn is revealed (clockTurn), a count holds the clocks or the game
+    // ends, they show the game's own figures (online: by the server's stamps). The flags go by the game's figures
+    // (clockMine, clockTheirs)
+    var turn = !!(c && c.ts && c.held === null && g.live && !g.ended), sw = turn && !!g.watch;
+    var a = c ? (sw ? c.my : turn && c.vm != null ? c.vm : clockMine(c)) : null, am = c && (sw || c.mine !== null);
     var b = c ? (turn && c.op !== null ? c.op : clockTheirs(c)) : null, bm = c && (turn || c.theirs !== null);
     var km = g.watch ? 'x' : 'my', ko = g.watch ? 'x' : 'op'; // (the popup of each: clockPop)
     put(mine, a, am, 'clk', km); put(theirs, b, bm, 'clk', ko);
@@ -86,7 +87,7 @@
     var g = realGame(), c = g && g.clk; if (!c) return null;
     var m = c.base / 60000, s = c.inc / 1000, inc = m + (m === 1 ? ' minute' : ' minutes') + ' for the game, plus ' + s + (s === 1 ? ' second' : ' seconds') + ' after every turn.';
     var start = g.online || g.watch ? 'The clocks start when the opponent joins.' : 'The clocks start after the first turn.', out = 'A player out of time loses.';
-    if (kind === 'x') return ['Clock ' + c.key, inc, 'Each clock runs from the start of a turn until its player seals a move.', out, start];
+    if (kind === 'x') return ['Clock ' + c.key, inc, 'Each clock shows its player’s time at the start of the turn. It stays still while the players choose.', 'When the moves are revealed, both show the time used.', out, start];
     if (kind === 'op') return [oppName(g) + '’s clock ' + c.key, inc, 'It shows their time at the start of the turn. It stays still while they choose.',
       'When the moves are revealed, it shows the time they used.'].concat(g.online ? [] : ['The bot keeps to a share of its time.']).concat([out, start]);
     return ['Your clock ' + c.key, inc, 'It runs from the start of a turn until you play your move. Then it stops.'].concat(g.online

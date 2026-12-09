@@ -132,7 +132,7 @@ module.exports = {
     const top = (await W.locator('#pl-b').innerText()) + ' | ' + (await W.locator('#pl-w').innerText());
     has(top, /Uma \(1500\?\)/, 'Uma with her rating'); has(top, /Vic \(1500\?\)/, 'Vic with his');
     await until(async () => (await W.locator('#clk-b').isVisible()) && (await W.locator('#clk-w').isVisible()), 'both clocks, from the referee');
-    has(await W.locator('#clk-b').innerText(), /^[23]:\d\d$/, 'a clock'); ok(/run/.test(await W.locator('#clk-b').getAttribute('class')), 'running');
+    has(await W.locator('#clk-b').innerText(), /^[23]:\d\d$/, 'a clock'); ok(!/run/.test(await W.locator('#clk-b').getAttribute('class')), 'still while the players choose');
     await turn(A, B, 12, 7);
     await until(async () => (await rows(W)) === 1, 'the turn on the spectator\'s page');
     await B.locator('#resign').click(); await B.locator('#resign').click();

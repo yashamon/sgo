@@ -4,7 +4,7 @@
   // time; a rated game's room carries the referee's view too (ref). A move is seen when both players have revealed
   // it, never before. The board is the host's: the host is Black. A spectator sends nothing (the server takes no
   // message from one), and the players see only how many are watching. ----------
-  var wt = null; // the game watched: { code, nr: its room, hp, gp: the host's and the guest's presence as last heard, hs, gs: their stamps, here, names, short, sealed, msg }
+  var wt = null; // the game watched: { code, nr: its room, hp, gp: the host's and the guest's presence as last heard, hs, gs: their stamps, here, names, short, msg }
   var watchList = { games: [], state: 'idle', timer: null };
   function watchLeave() { var w = wt; if (!w) return; wt = null; clearTimeout(w.timer); if (w.nr) { try { w.nr.leave(); } catch (e) {} } }
   function watchStop() { watchLeave(); startFromPrefs(true); renderOnline(); }
@@ -12,7 +12,7 @@
     if (!HOST || !HOST.watch) return;
     if (onlineBusy()) { toast('Finish your own game first.'); return; }
     sandboxDrop(); net.seek = null; netLeave(); // (netLeave ends an earlier watch too)
-    var w = wt = { code: code, nr: null, hp: null, gp: null, hs: {}, gs: {}, here: [false, false], names: null, short: null, sealed: [false, false], msg: 'connecting to the game…' };
+    var w = wt = { code: code, nr: null, hp: null, gp: null, hs: {}, gs: {}, here: [false, false], names: null, short: null, msg: 'connecting to the game…' };
     renderOnline();
     HOST.watch(code).then(function (nr) {
       if (wt !== w) { try { nr.leave(); } catch (e) {} return; }
@@ -77,9 +77,9 @@
     if (g.h.ended && lastWhy === 'pass' && rm.indexOf(K) >= 0) { // play resumed after the two passes
       g.h.ended = false; g.h.streak = 0; g.h.passes = 0; g.view = { k: g.view.k, s: g.view.s, next: g.view.next, ended: false }; if (g.resumes.indexOf(K) < 0) g.resumes.push(K);
     }
-    // the turn in hand: who has sealed; the count, if one is on (the newer marking stands, the host's on a tie)
+    // the turn in hand: the count, if one is on (the newer marking stands, the host's on a tie). Who has sealed is not
+    // shown: a spectator learns the turn when both moves are revealed, as the players do (watchLine, renderClocks)
     var ep = Math.max(hp.ep || 0, gp.ep || 0), cur = function (p) { return (p.ep || 0) === ep; };
-    w.sealed = [!!(hp.ck && hp.ck.k === K && cur(hp)), !!(gp.ck && gp.ck.k === K && cur(gp))];
     var scs = [hp, gp].map(function (p) { return cur(p) && p.sc && p.sc.k === K ? p.sc : null; });
     var newer = scs[0] && scs[1] ? (scs[1].v > scs[0].v ? scs[1] : scs[0]) : scs[0] || scs[1];
     var agree = scs.map(function (s) { return !!(s && newer && s.ok && s.v === newer.v && s.d === newer.d); });
@@ -155,8 +155,7 @@
   function watchLine(g) { // the turn in hand
     var w = g.watch, b = watchSide(g, S.B), wn = watchSide(g, S.W), away = !w.here[0] ? b : !w.here[1] ? wn : '';
     if (g.scoring) return 'Counting · the players mark the dead stones';
-    var s = w.sealed[0] && w.sealed[1] ? 'both have chosen' : w.sealed[0] ? b + ' has chosen' : w.sealed[1] ? wn + ' has chosen' : 'both are choosing';
-    return 'Turn ' + g.view.next + ' · ' + s + (away ? ' · ' + away + ' is away' : '');
+    return 'Turn ' + g.view.next + ' · both are choosing' + (away ? ' · ' + away + ' is away' : ''); // (nothing of a seal before the reveal)
   }
   function watchScore(g) { // the count's box: the marking and who agrees to it
     var sc = g.scoring, a = areaWith(g.view.k, sc.dead), b = watchSide(g, S.B), wn = watchSide(g, S.W);
