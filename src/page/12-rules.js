@@ -56,7 +56,7 @@
     { k: 'pseudo', f: 'pseudo pass(?:es)?', at: 'r-6.3', d: 'A turn after which the board, stamps included, is as it was; a double pass is one too. Two in a row open the count.' },
     { k: 'conflict', f: 'conflicts?', at: 'r-2.2', d: 'Both players choose the same point. One stone is placed there, by 2.2a, 2.2b and 2.2c in decreasing priority; 4.4a may then give it a color.' },
     { k: 'suicap', f: 'suicidal capture', at: 'r-4.4b', d: 'A capture by 4.4b. As in Go, a stone placed where it has no liberty captures this way: it is trapped on this turn too, and its group holds a stone of this turn.' },
-    { k: 'suicide', f: 'suicides?', at: 'r-4.4a', d: 'A move that traps no group of the other color, while the group it forms has no liberty. It may be played; 4.2 then captures that group, unless a stone next to it blocks the capture. At a conflict, the stone placed there resolves to the color whose move is no suicide (4.4a).' },
+    { k: 'suicide', f: 'suicides?', at: 'r-4.4a', d: 'A move that traps no group of the other color, while the group it forms has no liberty. It may be played; 4.2 then captures that group, unless a stone next to it blocks the capture. At a conflict where only one of the two moves is a suicide, the turn is resolved as if that player had passed (4.4a).' },
     { k: 'qgroup', f: 'q-groups?', at: 'r-3.1', d: 'q-stones joined by a path of neighboring q-stones.' },
     { k: 'qstone', f: 'q-stones?', at: 'r-1.4', d: 'A kind of quantum stone, thought of as simultaneously black and white. It appears only when both players choose the same point (2.2). It is drawn red.' },
     { k: 'group', f: 'groups?', at: 'r-3.1', d: 'Stones of one color joined by a path of neighboring stones of that color.' },
