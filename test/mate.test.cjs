@@ -37,7 +37,7 @@ module.exports = {
     await turn('A1', 'A1');
     const b = (await board(p)).occ;
     ok(b[pt(5, 'A1')] === '1' && !(pt(5, 'A2') in b) && !(pt(5, 'B2') in b) && !(pt(5, 'B1') in b), 'a black stone on A1, White\'s three stones captured: ' + JSON.stringify(b));
-    has(await p.locator('#fired-list').innerText(), /2\.2[\s\S]*Both played A1\. A white stone there would be a suicide[\s\S]*suicide clause, a black stone is placed/, 'the banner names the clause');
+    has(await p.locator('#fired-list').innerText(), /2\.2[\s\S]*Both played A1\. A white stone there would leave its own group with no liberty and take the last liberty of no black group[\s\S]*suicide clause, a black stone is placed/, 'the banner names the clause');
     const rec = await record(p);
     await p.locator('#loadbtn').click(); await p.locator('#loadtext').fill(rec.replace(', with checkmate, decoherence and two pseudo passes to end', '')); await p.locator('#loadgo').click();
     await until(async () => /Loaded record/.test(await msg(p)), 'the record without the site\'s rules');
@@ -67,7 +67,7 @@ module.exports = {
     has(await p.locator('#exzoom-title').innerText(), /^Rule 2\.2, example$/, 'its title names the rule');
     const w1 = (await ex.locator('.mini').boundingBox()).width; ok(w1 > 1.8 * w0, 'the board is larger: ' + w0 + ' -> ' + w1);
     await until(async () => /Click the board to play it again/.test(await ex.locator('.exmove').innerText()), 'the turn has played', 5000);
-    has(await ex.locator('.fired-list').innerText(), /2\.2[\s\S]*Both played A1\. A white stone there would be a suicide[\s\S]*a black stone is placed[\s\S]*4\.5b[\s\S]*White (A2|B1) captured by a suicidal capture[\s\S]*White (B1|A2) captured/, 'the clause places a black stone; both white stones come off');
+    has(await ex.locator('.fired-list').innerText(), /2\.2[\s\S]*Both played A1\. A white stone there would leave its own group with no liberty[\s\S]*a black stone is placed[\s\S]*4\.5b[\s\S]*White (A2|B1) captured by a suicidal capture[\s\S]*White (B1|A2) captured/, 'the clause places a black stone; both white stones come off');
     await p.keyboard.press('Escape'); await until(async () => !(await p.locator('#exzoom').isVisible()), 'Esc closes the enlarged example');
     ok(await p.locator('#sheet').evaluate((d) => d.open), 'and not the sheet');
     ok(await p.locator('#sheet-body > .ex[data-ex="e22s"], #sheet-body .ex[data-ex="e22s"]:not(.zoomed)').count() === 1 && (await p.locator('.ex-ph').count()) === 0, 'the example is back in its place');

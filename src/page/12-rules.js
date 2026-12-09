@@ -9,7 +9,7 @@
       if (e.e === 'conflict') {
         var at = coordN(e.i, n);
         if (e.why === 'trap') out.push({ r: '2.2a', t: 'Both played ' + at + '. A black or a white stone there would take the last liberty of a group of the other color, so a q-stone is placed.' });
-        else if (e.why === 'clause') out.push({ r: '2.2', t: 'Both played ' + at + '. A ' + CL[3 - e.k] + ' stone there would be a suicide, capturing nothing; a ' + CL[e.k] + ' stone would not. By the suicide clause, a ' + CL[e.k] + ' stone is placed.' });
+        else if (e.why === 'clause') out.push({ r: '2.2', t: 'Both played ' + at + '. A ' + CL[3 - e.k] + ' stone there would leave its own group with no liberty and take the last liberty of no ' + CL[e.k] + ' group; a ' + CL[e.k] + ' stone would not. By the suicide clause, a ' + CL[e.k] + ' stone is placed.' });
         else if (e.why === 'one') out.push({ r: '2.2b', t: 'Both played ' + at + '. It is next to ' + CL[e.k] + ' stones, and to no ' + CL[3 - e.k] + ' stone or q-stone, so a ' + CL[e.k] + ' stone is placed.' });
         else out.push({ r: '2.2c', t: 'Both played ' + at + '. It is next to ' + (e.why === 'q' ? 'a q-stone' : e.why === 'both' ? 'stones of both colors' : 'no stone') + ', so a q-stone is placed.' });
       } else if (e.e === 'cap') {
@@ -63,7 +63,6 @@
     { k: 'liberty', f: 'liberty|liberties', at: 'r-3.1', d: 'An empty point next to a group.' },
     { k: 'stamp', f: 'stamps?', at: 'r-1.3', d: 'The number of the turn a stone was placed on. The stone keeps it.' },
     { k: 'standoff', f: 'standoffs?', at: 'r-4.3s', d: 'Groups of different colors next to each other, all trapped on the same turn: each blocks the capture of the other. Only 4.5b can capture one of them.' },
-    { k: 'objred', f: 'objective reduction', at: 'r-5.4', d: 'The paper’s name for the whole resolution of a turn: rule 4 and 5.1–5.3, stage after stage (5.4).' },
     { k: 'stage', f: 'stages?', at: 'r-5.4', d: 'One round of rule 4 and 5.1–5.3. Stage 1 reads “this turn” as the turn played, stage 2 as the turn before, and so on. The first stage that removes nothing ends the turn.' },
     { k: 'thisturn', f: 'this turn', at: 'r-4', d: 'The turn being resolved. Later stages read it as earlier turns (5.4).' },
     { k: 'region', f: 'regions?', at: 'r-6.2', d: 'Empty points joined by a path of neighboring empty points. A region counts for Black when it is next to a black stone and to no white stone.' },
