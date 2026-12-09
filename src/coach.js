@@ -19,10 +19,13 @@
 function countMoves(S, k, c) {
   return S.policyMoves(k, c).filter(function (p) { var nb = S.NBR[p]; for (var i = 0; i < nb.length; i++) if (k[nb[i]] !== c) return true; return false; });
 }
+// A playout's horizon: the game has no turn cap (S.CAP is the trainer's), so the playouts stop there, or as many turns
+// again past it (as the engine's own, play.rs)
+function horizon(S, g0) { return g0.next <= S.CAP ? S.CAP : g0.next + S.CAP; }
 async function netJudge(S, net, g0, place, rng, opt) {
-  var N = S.N, NA = N + 1, h = S.copyGame(g0), sims = opt.sims || 32, turns = 0;
-  h.ended = h.next > S.CAP; h.streak = 0; h.passes = 0;
-  while (!h.ended) {
+  var N = S.N, NA = N + 1, h = S.copyGame(g0), sims = opt.sims || 32, turns = 0, lim = horizon(S, g0);
+  h.ended = h.next > lim; h.streak = 0; h.passes = 0;
+  while (!h.ended && h.next <= lim) {
     var cand = [countMoves(S, h.k, S.B), countMoves(S, h.k, S.W)], mv = [-1, -1];
     if (cand[0].length || cand[1].length) {
       var t0 = Date.now(), r = await net.search(h, sims), lg = null, ci;
@@ -51,10 +54,10 @@ async function netJudge(S, net, g0, place, rng, opt) {
 // changed nothing the moves are drawn by the policy. Returns the mean final owner of each point.
 // evaluate(x, k) -> Promise of { logits, value } for k positions.
 async function policyJudge(S, ZS, evaluate, g0, place, rng, n) {
-  var N = S.N, NA = N + 1, F = ZS.NF * N, games = [], own = new Float32Array(N), j;
-  for (j = 0; j < n; j++) { var h0 = S.copyGame(g0); h0.ended = h0.next > S.CAP; h0.streak = 0; h0.passes = 0; games.push(h0); }
+  var N = S.N, NA = N + 1, F = ZS.NF * N, games = [], own = new Float32Array(N), j, lim = horizon(S, g0);
+  for (j = 0; j < n; j++) { var h0 = S.copyGame(g0); h0.ended = h0.next > lim; h0.streak = 0; h0.passes = 0; games.push(h0); }
   for (;;) {
-    var live = games.filter(function (h) { return !h.ended; }); if (!live.length) break;
+    var live = games.filter(function (h) { return !h.ended && h.next <= lim; }); if (!live.length) break;
     var xs = new Float32Array(live.length * F); live.forEach(function (h, i) { ZS.features(S, h, xs, i * F); });
     var ev = await evaluate(xs, live.length);
     live.forEach(function (h, i) {
