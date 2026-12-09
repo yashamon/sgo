@@ -11,7 +11,7 @@ bulletproof. Major remaining work: the 19×19 line under the game's rules is in 
 **Play: <https://redstonego.org>**
 
 The game is from the paper [*Simultaneous Go via objective quantum reduction*](https://yashamon.github.io/web2/papers/sgo.pdf).[^rules]
-You play against PNash bots (on 9×9, 11×11, 13×13 and 19×19) and the paper's Monte Carlo agents, or against a person
+You play against PNash bots (on 9×9 and up) and the paper's Monte Carlo agents (on 5×5 and 7×7), or against a person
 online, casual or rated.
 
 The game runs in the browser: the rules engine, the nets and their search. The server connects the players, keeps the
@@ -21,13 +21,31 @@ claude.ai artifact.
 ## PNash bots
 
 Both players move at once, so each turn is a matrix game, and the best play is often a mix of moves (von Neumann's
-minimax theorem). A bot that always plays its most visited move can be read. The PNash (pseudo-Nash) bots are nets of
-plain self-play, each player playing his most visited move, with a double oracle at the root of the search in play:
-each player's most visited moves make a table of pairs, valued by the search; the table's game is solved for each
-player's mix, short rounds look for an answer to the other's mix that the table lacks (McMahan, Gordon and Blum 2003;
-Bošanský et al. 2013), and the move is drawn from the mix (`engine/src/search.rs`, `DoRoot`). Against the same net
-playing its most visited move, at 100 simulations, they score 60% on 9×9, 64% on 11×11 and 69% on 13×13. An earlier
-line trained with regret matching at every node of the search, the Nash nets: [docs/nash.md](docs/nash.md).
+minimax theorem). A bot that always plays its most visited move can be read. The site's bots are PNash (pseudo-Nash)
+bots: a net of plain self-play with a mixing search on top.
+
+**The nets.** Each board has its own: a residual net of 10 blocks and 128 channels with global pooling, trained from
+scratch on that board by self-play, in the manner of AlphaZero. In self-play each player's move is drawn from his
+search's visits early in a game, then the most visited one is played. The targets are each player's visit shares and
+the game's result.
+
+| Board | Bots, every fourth generation | Training |
+| --- | --- | --- |
+| 9×9 | g60 down to g4 | the game's rules, from scratch |
+| 11×11 | g40 down to g4 | the game's rules, from scratch |
+| 13×13 | g40 down to g4 | the game's rules, from scratch |
+| 19×19 | g31, then g28 down to g4 | the paper's rules (a line under the game's rules is in training) |
+
+On 5×5 and 7×7 the opponents are the paper's Monte Carlo agents.
+
+**The search.** A decoupled search, 100 simulations a move unless Search asks for more. In the last part of it a
+double oracle runs at the root (`engine/src/search.rs`, `DoRoot`): each player's most visited moves make a table of
+pairs, valued by the search; the table's game is solved for each player's mix; short rounds look for an answer to the
+other's mix that the table lacks (McMahan, Gordon and Blum 2003; Bošanský et al. 2013); the game is solved again, and
+the move is drawn from the mix, without its shares under 5%. So a bot does not always play the same move in the same
+position. Against the same net playing its most visited move, at 100 simulations, they score 60% on 9×9, 64% on 11×11
+and 69% on 13×13. An earlier line trained with regret matching at every node of the search, the Nash nets:
+[docs/nash.md](docs/nash.md).
 
 ## Layout
 

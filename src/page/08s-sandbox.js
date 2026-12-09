@@ -29,7 +29,7 @@
   }
   function sandboxSize() { // a plain sandbox on another board: an empty one (the board becomes the one chosen in New game too)
     var g = st.game, n = +$('sb-size').value; if (!g || !g.self || g.from || st.real || g.init || n === g.size || botsOn(g)) return;
-    var p = st.prefs; p.size = n; p.opp = findAgent(p.rule, p.opp, n).id;
+    var p = st.prefs, from = findAgent(p.rule, p.opp, p.size); p.size = n; p.opp = from.pnash ? agentsFor(p.rule, n)[0].id : findAgent(p.rule, p.opp, n).id; // (a PNash bot: the new board's top one)
     startGame(p.rule, p.opp, S.B, [], null, n, { self: true });
   }
   // (st.penHold: Black's pass held by the drawing of white stones)

@@ -232,11 +232,13 @@ body.zen #fired, body.zen #coach { position: fixed; top: var(--zx-top, auto); bo
 @media (max-width: 380px) { #clockseg button { padding: 6px 6px; } }
 .hint { margin: 0; color: var(--muted); font-size: 13px; max-width: 52ch; }
 .ladder { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; }
-.rung { appearance: none; width: 100%; display: grid; grid-template-columns: 4.6em minmax(0, 1fr) 62px 3.4em; align-items: center; gap: 10px; padding: 5px 8px; border: 1px solid transparent; border-radius: 7px; background: none; text-align: left; cursor: pointer; }
+.rung { appearance: none; width: 100%; display: grid; grid-template-columns: 6.6em minmax(0, 1fr) 62px 3.4em; align-items: center; gap: 10px; padding: 5px 8px; border: 1px solid transparent; border-radius: 7px; background: none; text-align: left; cursor: pointer; }
 .rung:hover { background: var(--hover); }
 .rung[aria-checked="true"] { background: var(--surface); border-color: var(--line); }
 .rung[aria-checked="true"] .name { color: var(--accent); }
-.rung .name { font-family: var(--font-mono); font-weight: 600; font-size: 14px; }
+.rung .name { font-family: var(--font-mono); font-weight: 600; font-size: 14px; white-space: nowrap; }
+.ladder.unrated .rung { grid-template-columns: 6.6em minmax(0, 1fr); } /* (no agent of the list rated: no Elo column) */
+.ladder.unrated .eb, .ladder.unrated .elo { display: none; }
 .rung .kind { color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rung .tag { font-style: normal; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); margin-left: .5em; }
 .rung .eb { height: 6px; border-radius: 3px; background: var(--track); overflow: hidden; }
@@ -296,6 +298,8 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .rref { appearance: none; border: 0; background: none; padding: 0; margin: 0; font: inherit; color: var(--accent); cursor: pointer; text-decoration: underline dotted; text-underline-offset: 2px; }
 .rulepop { position: fixed; z-index: 60; width: max-content; max-width: min(400px, calc(100vw - 24px)); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 10px 30px -12px var(--shadow); padding: 10px 12px; font: 400 13px/1.45 var(--font-body); color: var(--fg); pointer-events: none; }
 .rulepop p { margin: 0; }
+.pnpop p + p { margin-top: 6px; }
+.pn { border-bottom: 1px dotted currentColor; cursor: help; }
 .rulepop .sec { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
 .rulepop .lead { color: var(--muted); margin-bottom: 6px; }
 .rulepop b { font-family: var(--font-mono); font-weight: 600; margin-right: .55em; color: var(--accent); }
@@ -725,7 +729,7 @@ body.zen .firedpop { position: static; border: 0; padding: 0; box-shadow: none; 
     </div>
     <div class="newgame" id="go-row"><button type="button" id="new" class="btn primary">Start game</button><button type="button" id="on-seek" class="btn primary" hidden disabled>Find opponent</button><button type="button" id="on-create" class="btn primary" hidden disabled>Create game</button></div>
     <p class="hint" id="on-status2" aria-live="polite" hidden></p>
-    <details class="about" id="about-opps"><summary>About the opponents</summary><p class="note">The nets play as PNash (pseudo-Nash) bots. Each is a residual net of 10 blocks and 128 channels with global pooling, trained from scratch on a GPU by plain self-play: each player plays his most visited move. In play its search ends in a double oracle: each player’s most visited moves make a table of pairs, valued by the search; the table’s game is solved for each player’s mix, short rounds look for an answer to the other’s mix that the table lacks, and the move is drawn from the mix. On 9×9 g60 PNash plays, generation 60 of a line trained under the game’s rules; on 11×11 g40 PNash and on 13×13 g40 PNash, of lines trained under the game’s rules; on 19×19 the nets of the 19×19 line, every fourth generation and the last, under the paper’s rules; on the other boards the Monte Carlo agents. The PNash bots are unrated: there is no ladder of them yet. The Elo values of the Monte Carlo agents come from a depth ladder on 9×9, played under the game’s rules: each agent played its neighbor on the ladder 96 games and the one after 32, the first four turns of a game drawn at random from the search, fit by Bradley–Terry, with mc26 at 0, as in the paper. The random mover won 1 of 96 games against mc26 in the paper’s ladder, too few to place it. The nets run a 100-simulation search; Search asks for more, 400 or 1600 simulations. When this browser has a fast GPU (WebGPU) the nets run on it; without one the larger searches may be very slow. Off 9×9 nothing is rated.</p></details>
+    <details class="about" id="about-opps"><summary>About the opponents</summary><p class="note">On 9×9, 11×11, 13×13 and 19×19 the opponents are <span class="pn" tabindex="0">PNash</span> bots: every fourth generation of the board’s net, and the last. On 5×5 and 7×7 they are the paper’s Monte Carlo agents and a random mover. No opponent is rated yet. The nets run a 100-simulation search; Search asks for more, 400 or 1600 simulations. When this browser has a fast GPU (WebGPU) the nets run on it; without one the larger searches may be very slow.</p></details>
   </div>
 </dialog>
 <dialog id="optdlg" class="sheet newdlg" aria-labelledby="optdlg-title">

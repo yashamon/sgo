@@ -148,19 +148,19 @@
     var p = st.prefs, g = st.game, html = '';
     SIZES.forEach(function (n) { $('size-' + n).setAttribute('aria-checked', String(p.size === n)); });
     var sz = p.size + '×' + p.size;
-    $('size-hint').innerHTML = esc(p.size === 9 ? 'The nets play ' + netSides() + ', as PNash bots: a self-play net with a double oracle at its search’s root.' : (p.size === 19 ? 'On 19×19 the opponents are the PNash bots of the 19×19 line, every fourth generation and the last, unrated.' : NETS[p.size] ? 'On ' + sz + ' the opponents are the last net of the ' + sz + ' line as a PNash bot and the Monte Carlo agents, unrated.' : 'Off ' + netSides() + ' the opponents are the Monte Carlo agents, unrated.') + ' Turn cap ' + SGO.make(p.size).CAP + '.');
-    $('opp-sub').textContent = p.size !== 9 ? 'unrated on ' + p.size + '×' + p.size : 'ladder Elo, mc26 = 0';
+    $('size-hint').innerHTML = pnWord(esc((p.size === 9 || NETS[p.size] ? 'On ' + sz + ' the opponents are PNash bots: the ' + sz + ' net, every fourth generation and the last.' : 'Off ' + netSides() + ' the opponents are the Monte Carlo agents.') + ' Turn cap ' + SGO.make(p.size).CAP + '.'));
+    $('opp-sub').textContent = 'unrated';
     var list = agentsFor(p.rule, p.size), top = Math.max.apply(null, [1600].concat(list.map(function (a) { return a.elo || 0; }))); // the bar of the top agent fills its track
     list.forEach(function (a) {
       var sel = a.id === p.opp, now = g && g.live && !g.online && !g.ended && g.rule === p.rule && g.size === p.size && (g.agent.base || g.agent.id) === a.id && !sel;
       html += '<li><button type="button" class="rung ' + a.kind + '" role="radio" aria-checked="' + sel + '" data-id="' + a.id + '">' +
-        '<span class="name">' + a.id + '</span><span class="kind">' + kindOf(a) + (now ? '<em class="tag">playing</em>' : '') + '</span>' +
+        '<span class="name">' + a.id + '</span><span class="kind">' + kindOf(a).replace(/^PNash/, '<span class="pn">PNash</span>') + (now ? '<em class="tag">playing</em>' : '') + '</span>' +
         '<span class="eb"><span style="width:' + (100 * (a.elo || 0) / top).toFixed(1) + '%"></span></span><span class="elo">' + (a.elo ? '+' + a.elo : a.elo === 0 ? '0' : '—') + '</span></button></li>';
     });
-    $('ladder').innerHTML = html;
+    $('ladder').innerHTML = html; $('ladder').classList.toggle('unrated', !list.some(function (a) { return typeof a.elo === 'number'; })); // (no Elo column when none is rated)
     $('gpu-status').textContent = gpuStatus();
     var oa = findAgent(p.rule, prefOpp(p), p.size);
-    $('opp-detail').textContent = describeAgent(p.rule, oa, p.size);
+    $('opp-detail').innerHTML = pnWord(esc(describeAgent(p.rule, oa, p.size))); // (the page's own words, escaped; PNash with its popup)
     // the search of a net bot: the one chosen, and its time a move (without a GPU the larger choices may be very slow)
     Array.prototype.forEach.call($('searchseg').querySelectorAll('[data-sims]'), function (b) { b.setAttribute('aria-checked', String(+b.getAttribute('data-sims') === (oa.sims || 100))); });
     $('search-hint').textContent = 'Simulations a move: how many positions the bot’s search evaluates before it moves. 100 is the ladder’s setting; more is stronger, slower and unrated. ' +

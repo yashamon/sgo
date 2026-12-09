@@ -64,7 +64,7 @@ def web():
     # a site built without them would serve no bots, and its service worker would drop the nets visitors keep
     agents = rd(os.path.join('page', '02-agents.js')); need = set(re.findall(r"net: '([^']+)'\s*[,}]", agents))
     for kind, side, gens, suf in re.findall(r"(line|nash)\((\d+), \[([\d, ]+)\](?:, '(\w*)')?\)", agents): need |= {'g%s-%s%s' % (k.strip(), side, 'n' if kind == 'nash' else suf) for k in gens.split(',')}
-    lacking = sorted(f for n in need for f in (n + '.txt', n + '.q8.txt') if not os.path.exists(os.path.join(WEB, 'nets', f)))
+    lacking = sorted(f for n in need for f in (n + '.q8.txt',) if not os.path.exists(os.path.join(WEB, 'nets', f))) # (the page reads the 8-bit file; the full one, where there is one, only when that is missing)
     if lacking and '--no-nets' not in sys.argv: sys.exit('web/nets lacks ' + ', '.join(lacking) + ' (tools/znet_pack.py, tools/znet_q8.py; or build with --no-nets)')
     # each net by the hash of its content: the page asks for nets/<file>?v=<hash>, so a net packed again under its name
     # is a new file to every cache (the service worker's, the browser's, Cloudflare's)
@@ -113,7 +113,7 @@ def web():
                      {'src': '/icons/maskable-192.png', 'sizes': '192x192', 'type': 'image/png', 'purpose': 'maskable'},
                      {'src': '/icons/maskable-512.png', 'sizes': '512x512', 'type': 'image/png', 'purpose': 'maskable'}]}
     wr(os.path.join(WEB, 'manifest.webmanifest'), json.dumps(man, indent=1) + '\n')
-    missing = [f for f in ('icons/icon-512.png', 'nets/g60-9n.txt') if not os.path.exists(os.path.join(WEB, f))]
+    missing = [f for f in ('icons/icon-512.png', 'nets/g60-9n.q8.txt') if not os.path.exists(os.path.join(WEB, f))]
     print(os.path.join(WEB, 'index.html'), len(skel.encode()), 'bytes; version', ver, '; fonts:', 'own' if own else 'Google Fonts', '; missing: ' + ', '.join(missing) if missing else '')
 
 if __name__ == '__main__':

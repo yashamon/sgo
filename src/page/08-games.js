@@ -91,7 +91,7 @@
   function choose(ch) {
     var p = st.prefs, g = realGame();
     if (ch.rule && ch.rule !== p.rule) { p.rule = ch.rule; p.opp = findAgent(p.rule, p.opp, p.size).id; }
-    if (ch.size && ch.size !== p.size) { p.size = ch.size; p.opp = findAgent(p.rule, p.opp, p.size).id; }
+    if (ch.size && ch.size !== p.size) { var from = findAgent(p.rule, p.opp, p.size); p.size = ch.size; p.opp = from.pnash ? agentsFor(p.rule, p.size)[0].id : findAgent(p.rule, p.opp, p.size).id; } // (a PNash bot: the new board's top one)
     if (ch.opp) p.opp = ch.opp;
     if (ch.sims) p.sims = ch.sims;
     if (ch.clock) p.clock = ch.clock;

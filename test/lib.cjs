@@ -58,7 +58,7 @@ async function endGame(p) {
 async function newBot(p, o = {}) {
   await endGame(p);
   await p.locator('#new-open').click(); await p.locator('#vsseg [data-vs="bot"]').click();
-  await p.locator('#size-' + (o.size || 9)).click(); await p.locator('#ladder button[data-id="' + (o.bot || 'mc26') + '"]').click();
+  await p.locator('#size-' + (o.size || 9)).click(); const bot = o.bot || ([5, 7].includes(o.size || 9) ? 'mc26' : null); await (bot ? p.locator('#ladder button[data-id="' + bot + '"]') : p.locator('#ladder .rung').first()).click(); // (no bot named: mc26 where there are Monte Carlo agents, else the top PNash bot)
   await p.locator('#clockseg [data-clock="' + (o.clock || 'none') + '"]').click(); await p.locator('#new').click(); await sleep(300);
 }
 // Training, Sandbox: self play on the board chosen in New game
