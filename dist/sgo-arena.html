@@ -716,7 +716,7 @@ body.zen .firedpop { position: static; border: 0; padding: 0; box-shadow: none; 
         <button type="button" role="radio" data-clock="10+10" aria-checked="false">10+10</button>
         <button type="button" role="radio" data-clock="20+15" aria-checked="false">20+15</button>
       </div>
-      <p class="hint" id="clock-hint"></p>
+      <p class="hint" id="clock-hint">Minutes + seconds increment.</p>
     </div>
     <div class="field" id="rated-field" hidden>
       <span class="label" id="rated-label">Rated</span>
@@ -2207,13 +2207,8 @@ function sgoMain() {
     'Each board has its own net, trained by playing itself.',
     'Each turn the bot searches, then takes each player’s most promising moves. It values every pair of them and solves that small game for a mix of moves. It draws its move from the mix, so its play varies.',
     'Against the same net always playing its most visited move, it scores about 60 to 70%.'];
-  function pnWord(html) { return html.replace(/\bPNash\b/, '<span class="pn" tabindex="0">PNash</span>'); } // (the first PNash of escaped words)
   function describeAgent(rule, a, size) {
-    if (a.kind === 'net' && a.base)
-      return describeAgent(rule, findAgent(rule, a.base, size), size).replace(/\b100-simulation search, [^.]*\./, a.sims + '-simulation search, ' + timeOf(a, size) + ': stronger than at 100, by an amount not measured, and unrated.');
-    if (a.kind === 'net' && a.pnash) // (what PNash is: the popup over the word, PNASH_POP; the README's "PNash bots")
-      return a.id + ': the ' + a.line + '×' + a.line + ' net, generation ' + a.gen + '. Its move is drawn from a mix, so its play varies. Unrated: there is no ladder of these bots yet. ' +
-        (a.sims || 100) + '-simulation search, ' + timeOf(a, size) + '. Its first game downloads the net (3 MB).';
+    if (a.kind === 'net') return ''; // (a PNash bot, at any search: no line under the list; the word PNash in the list pops up what it is, PNASH_POP)
     if (!a.budget) return 'random: a random move that is not suicide and does not fill its own eye.' + (rule === 'D' && (size || 9) === 9 ? ' Unrated: it won 1 of 96 ladder games against mc26.' : '');
     return a.id + ': the paper’s Monte Carlo agent. 5 candidate moves, ' + a.budget + ' random playouts each, ' + timeOf(a, size) + '.' +
       ((size || 9) !== 9 ? ' Unrated on ' + size + '×' + size + ': the Elo values come from 9×9 tournaments.' : '');
@@ -2285,12 +2280,11 @@ function sgoMain() {
     return seen && seen.ua === navigator.userAgent && typeof seen.ms === 'number' && Date.now() - seen.at < GPU_DAYS * 86400000 && !window.ZGPU_TEST_MS ? seen : null;
   }
   function gpuStatus() {
-    var who = GPU.name ? 'The GPU (' + GPU.name + ')' : 'The GPU', ms = Math.round(GPU.ms);
-    return { checking: 'Checking this browser’s GPU…', none: 'This browser has no WebGPU: the nets run on the processor.',
-      noadapter: 'WebGPU offers no hardware GPU here: the nets run on the processor.', error: 'The GPU could not be tried: the nets run on the processor.',
-      failed: 'The GPU stopped during play: the nets run on the processor.',
-      slow: who + ' is too slow for the nets (a test batch took ' + ms + ' ms, over ' + GPU_MS + '): they run on the processor.',
-      ok: who + ' runs the nets, through WebGPU (a test batch takes ' + ms + ' ms).' }[GPU.state] || '';
+    var found = GPU.name ? ' GPU detected: ' + GPU.name + '.' : '';
+    return { checking: 'Checking WebGPU…', none: 'WebGPU not available on this browser.', noadapter: 'WebGPU available, but no GPU detected.',
+      error: 'WebGPU could not be tried.', failed: 'WebGPU stopped during play.',
+      slow: 'WebGPU ok.' + found + ' Too slow for the nets (a test batch took ' + Math.round(GPU.ms) + ' ms, over ' + GPU_MS + ').',
+      ok: 'WebGPU ok.' + found }[GPU.state] || ''; // (where WebGPU is not ok, the nets run on the processor: the search hint says so)
   }
   // the timing of an earlier visit, for the times a move the setup shows until the probe has its own
   function gpuEarly() { var seen = gpuSeen(); if (seen && seen.ok && typeof ZGpu !== 'undefined' && navigator.gpu) GPU.ms = seen.ms; }
@@ -4009,10 +4003,10 @@ function sgoMain() {
     $('ladder').innerHTML = html; $('ladder').classList.toggle('unrated', !list.some(function (a) { return typeof a.elo === 'number'; })); // (no Elo column when none is rated)
     $('gpu-status').textContent = gpuStatus();
     var oa = findAgent(p.rule, prefOpp(p), p.size);
-    $('opp-detail').innerHTML = pnWord(esc(describeAgent(p.rule, oa, p.size))); // (the page's own words, escaped; PNash with its popup)
+    var od = describeAgent(p.rule, oa, p.size); $('opp-detail').textContent = od; $('opp-detail').hidden = !od; // (a Monte Carlo agent's line; none for a PNash bot)
     // the search of a net bot: the one chosen, and its time a move (without a GPU the larger choices may be very slow)
     Array.prototype.forEach.call($('searchseg').querySelectorAll('[data-sims]'), function (b) { b.setAttribute('aria-checked', String(+b.getAttribute('data-sims') === (oa.sims || 100))); });
-    $('search-hint').textContent = 'Simulations a move: how many positions the bot’s search evaluates before it moves. 100 is the ladder’s setting; more is stronger, slower and unrated. ' +
+    $('search-hint').textContent = 'Simulations a move: how many positions the bot’s search evaluates before it moves. ' +
       (GPU.ok ? '' : 'This browser has no fast GPU (WebGPU) for the nets, so the search runs on the processor: 400 and 1600 may be very slow. ') + 'At ' + (oa.sims || 100) + ': ' + timeOf(oa, p.size) + '.';
     Array.prototype.forEach.call($('clockseg').querySelectorAll('[data-clock]'), function (b) { b.setAttribute('aria-checked', String(b.getAttribute('data-clock') === p.clock)); });
     $('t-train').setAttribute('aria-pressed', String(!!p.train)); $('t-train').textContent = p.train ? 'On' : 'Off';
@@ -4036,8 +4030,6 @@ function sgoMain() {
     $('t-rated').disabled = !canRate; $('t-rated').setAttribute('aria-pressed', String(canRate && !!p.rated)); $('t-rated').textContent = canRate && p.rated ? 'On' : 'Off';
     $('rated-hint').textContent = !acctOn ? 'Sign in to play rated games (the Sign in button, at the top).' : p.clock === 'none' ? 'A rated game needs a clock.'
       : 'The server referees the game and both ratings change by its result. Your ' + p.size + '×' + p.size + ' rating: ' + ratingText(HOST.account.me(), p.size) + '. Leaving after the first turn loses.';
-    $('clock-hint').textContent = 'Minutes for the game, plus seconds added after every turn. Both clocks run from the start of a turn until the move is played. A player out of time loses. ' +
-      (person ? 'The clocks start when the opponent joins.' : 'The bot has a clock too, and keeps to a share of its time. The clocks start after the first turn.');
     $('new-open').classList.toggle('nudge', !!g && ((g.ended && !g.puzzle) || isStaged()));
     $('train-sandbox').title = 'Self play on the ' + p.size + '×' + p.size + ' board (the board last chosen, in New game or in the sandbox): you choose both moves of every turn. AI assist shows what the coach would play for each side.';
   }
@@ -5480,7 +5472,7 @@ function sgoMain() {
       var hide = function () { if (pop) pop.hidden = true; };
       window.addEventListener('scroll', hide, true); window.addEventListener('resize', hide);
     })();
-    (function () { // the word PNash (pnWord, PNASH_POP): what it means pops up on a mouse hover, after a short wait, on
+    (function () { // the word PNash (in the list of bots; PNASH_POP): what it means pops up on a mouse hover, after a short wait, on
       // keyboard focus, or on a tap; a tap elsewhere closes it
       var pop = null, tm = 0, at = null;
       function shut() { clearTimeout(tm); tm = 0; at = null; if (pop) pop.hidden = true; }

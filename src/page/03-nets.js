@@ -64,12 +64,11 @@
     return seen && seen.ua === navigator.userAgent && typeof seen.ms === 'number' && Date.now() - seen.at < GPU_DAYS * 86400000 && !window.ZGPU_TEST_MS ? seen : null;
   }
   function gpuStatus() {
-    var who = GPU.name ? 'The GPU (' + GPU.name + ')' : 'The GPU', ms = Math.round(GPU.ms);
-    return { checking: 'Checking this browser’s GPU…', none: 'This browser has no WebGPU: the nets run on the processor.',
-      noadapter: 'WebGPU offers no hardware GPU here: the nets run on the processor.', error: 'The GPU could not be tried: the nets run on the processor.',
-      failed: 'The GPU stopped during play: the nets run on the processor.',
-      slow: who + ' is too slow for the nets (a test batch took ' + ms + ' ms, over ' + GPU_MS + '): they run on the processor.',
-      ok: who + ' runs the nets, through WebGPU (a test batch takes ' + ms + ' ms).' }[GPU.state] || '';
+    var found = GPU.name ? ' GPU detected: ' + GPU.name + '.' : '';
+    return { checking: 'Checking WebGPU…', none: 'WebGPU not available on this browser.', noadapter: 'WebGPU available, but no GPU detected.',
+      error: 'WebGPU could not be tried.', failed: 'WebGPU stopped during play.',
+      slow: 'WebGPU ok.' + found + ' Too slow for the nets (a test batch took ' + Math.round(GPU.ms) + ' ms, over ' + GPU_MS + ').',
+      ok: 'WebGPU ok.' + found }[GPU.state] || ''; // (where WebGPU is not ok, the nets run on the processor: the search hint says so)
   }
   // the timing of an earlier visit, for the times a move the setup shows until the probe has its own
   function gpuEarly() { var seen = gpuSeen(); if (seen && seen.ok && typeof ZGpu !== 'undefined' && navigator.gpu) GPU.ms = seen.ms; }

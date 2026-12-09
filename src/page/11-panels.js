@@ -158,10 +158,10 @@
     $('ladder').innerHTML = html; $('ladder').classList.toggle('unrated', !list.some(function (a) { return typeof a.elo === 'number'; })); // (no Elo column when none is rated)
     $('gpu-status').textContent = gpuStatus();
     var oa = findAgent(p.rule, prefOpp(p), p.size);
-    $('opp-detail').innerHTML = pnWord(esc(describeAgent(p.rule, oa, p.size))); // (the page's own words, escaped; PNash with its popup)
+    var od = describeAgent(p.rule, oa, p.size); $('opp-detail').textContent = od; $('opp-detail').hidden = !od; // (a Monte Carlo agent's line; none for a PNash bot)
     // the search of a net bot: the one chosen, and its time a move (without a GPU the larger choices may be very slow)
     Array.prototype.forEach.call($('searchseg').querySelectorAll('[data-sims]'), function (b) { b.setAttribute('aria-checked', String(+b.getAttribute('data-sims') === (oa.sims || 100))); });
-    $('search-hint').textContent = 'Simulations a move: how many positions the bot’s search evaluates before it moves. 100 is the ladder’s setting; more is stronger, slower and unrated. ' +
+    $('search-hint').textContent = 'Simulations a move: how many positions the bot’s search evaluates before it moves. ' +
       (GPU.ok ? '' : 'This browser has no fast GPU (WebGPU) for the nets, so the search runs on the processor: 400 and 1600 may be very slow. ') + 'At ' + (oa.sims || 100) + ': ' + timeOf(oa, p.size) + '.';
     Array.prototype.forEach.call($('clockseg').querySelectorAll('[data-clock]'), function (b) { b.setAttribute('aria-checked', String(b.getAttribute('data-clock') === p.clock)); });
     $('t-train').setAttribute('aria-pressed', String(!!p.train)); $('t-train').textContent = p.train ? 'On' : 'Off';
@@ -185,8 +185,6 @@
     $('t-rated').disabled = !canRate; $('t-rated').setAttribute('aria-pressed', String(canRate && !!p.rated)); $('t-rated').textContent = canRate && p.rated ? 'On' : 'Off';
     $('rated-hint').textContent = !acctOn ? 'Sign in to play rated games (the Sign in button, at the top).' : p.clock === 'none' ? 'A rated game needs a clock.'
       : 'The server referees the game and both ratings change by its result. Your ' + p.size + '×' + p.size + ' rating: ' + ratingText(HOST.account.me(), p.size) + '. Leaving after the first turn loses.';
-    $('clock-hint').textContent = 'Minutes for the game, plus seconds added after every turn. Both clocks run from the start of a turn until the move is played. A player out of time loses. ' +
-      (person ? 'The clocks start when the opponent joins.' : 'The bot has a clock too, and keeps to a share of its time. The clocks start after the first turn.');
     $('new-open').classList.toggle('nudge', !!g && ((g.ended && !g.puzzle) || isStaged()));
     $('train-sandbox').title = 'Self play on the ' + p.size + '×' + p.size + ' board (the board last chosen, in New game or in the sandbox): you choose both moves of every turn. AI assist shows what the coach would play for each side.';
   }

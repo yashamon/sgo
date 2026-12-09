@@ -85,13 +85,8 @@
     'Each board has its own net, trained by playing itself.',
     'Each turn the bot searches, then takes each player’s most promising moves. It values every pair of them and solves that small game for a mix of moves. It draws its move from the mix, so its play varies.',
     'Against the same net always playing its most visited move, it scores about 60 to 70%.'];
-  function pnWord(html) { return html.replace(/\bPNash\b/, '<span class="pn" tabindex="0">PNash</span>'); } // (the first PNash of escaped words)
   function describeAgent(rule, a, size) {
-    if (a.kind === 'net' && a.base)
-      return describeAgent(rule, findAgent(rule, a.base, size), size).replace(/\b100-simulation search, [^.]*\./, a.sims + '-simulation search, ' + timeOf(a, size) + ': stronger than at 100, by an amount not measured, and unrated.');
-    if (a.kind === 'net' && a.pnash) // (what PNash is: the popup over the word, PNASH_POP; the README's "PNash bots")
-      return a.id + ': the ' + a.line + '×' + a.line + ' net, generation ' + a.gen + '. Its move is drawn from a mix, so its play varies. Unrated: there is no ladder of these bots yet. ' +
-        (a.sims || 100) + '-simulation search, ' + timeOf(a, size) + '. Its first game downloads the net (3 MB).';
+    if (a.kind === 'net') return ''; // (a PNash bot, at any search: no line under the list; the word PNash in the list pops up what it is, PNASH_POP)
     if (!a.budget) return 'random: a random move that is not suicide and does not fill its own eye.' + (rule === 'D' && (size || 9) === 9 ? ' Unrated: it won 1 of 96 ladder games against mc26.' : '');
     return a.id + ': the paper’s Monte Carlo agent. 5 candidate moves, ' + a.budget + ' random playouts each, ' + timeOf(a, size) + '.' +
       ((size || 9) !== 9 ? ' Unrated on ' + size + '×' + size + ': the Elo values come from 9×9 tournaments.' : '');

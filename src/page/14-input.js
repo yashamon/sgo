@@ -342,7 +342,7 @@
       var hide = function () { if (pop) pop.hidden = true; };
       window.addEventListener('scroll', hide, true); window.addEventListener('resize', hide);
     })();
-    (function () { // the word PNash (pnWord, PNASH_POP): what it means pops up on a mouse hover, after a short wait, on
+    (function () { // the word PNash (in the list of bots; PNASH_POP): what it means pops up on a mouse hover, after a short wait, on
       // keyboard focus, or on a tap; a tap elsewhere closes it
       var pop = null, tm = 0, at = null;
       function shut() { clearTimeout(tm); tm = 0; at = null; if (pop) pop.hidden = true; }
