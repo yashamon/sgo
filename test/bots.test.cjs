@@ -126,6 +126,20 @@ module.exports = {
     await click(p, i); await until(async () => (await rows(p)) > r0, 'the second click plays');
     await p.reload(); await until(async () => /Turn \d/.test(await msg(p)), 'the page back'); has(await msg(p), /choose a point/, 'the choice kept');
   },
+  'Auto zen off (the default): a click on the board plays and stays on the page; the Zen mode button under Options enters zen mode, Esc brings the page back': async (t) => {
+    const p = await open(t); await p.setViewportSize({ width: 1000, height: 900 }); await newBot(p, { size: 5 });
+    const zen = () => p.evaluate(() => document.body.classList.contains('zen')), zb = p.locator('#zen-open');
+    ok(!(await zb.isVisible()), 'no Zen mode button before the first move');
+    await play(p, [12]); ok(!(await zen()) && (await rows(p)) === 1, 'the click played, and the page stays');
+    await until(async () => zb.isVisible(), 'the Zen mode button in the game');
+    has(await zb.innerText(), /^Zen mode$/, 'its name'); const o = await p.locator('#opt-open').boundingBox(), z = await zb.boundingBox();
+    ok(z.y >= o.y + o.height && Math.abs(z.x - o.x) < 2, 'under Options, in line with it: ' + JSON.stringify([o, z]));
+    await zb.click(); ok(await zen(), 'zen mode'); ok(!(await zb.isVisible()) && (await p.locator('#zen-exit').isVisible()), 'the zen buttons, not this one');
+    await play(p, [6]); ok((await zen()) && (await rows(p)) === 2, 'a move in zen mode: zen mode stays, with Auto zen off');
+    await p.keyboard.press('Escape'); ok(!(await zen()), 'Esc: the page'); ok(await zb.isVisible(), 'and the button again');
+    await play(p, [18]); ok(!(await zen()), 'a click on the board: still the page');
+    await p.locator('#opt-open').click(); has(await p.locator('#opt-zen').innerText(), /^Auto zen$/, 'the option is Auto zen'); ok((await p.locator('.tog[data-pref="zen"]').getAttribute('aria-pressed')) === 'false', 'off');
+  },
   'zen mode has a Sandbox button: the sandbox is not zen mode, and Exit sandbox comes back to it': async (t) => {
     const p = await open(t, { zen: true }); await p.setViewportSize({ width: 1000, height: 900 }); await newBot(p, { size: 5 });
     const zen = () => p.evaluate(() => document.body.classList.contains('zen'));

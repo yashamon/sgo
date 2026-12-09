@@ -459,6 +459,7 @@ body.focus .brand { flex-direction: column; flex-wrap: nowrap; align-items: flex
 body.focus .brand .mark { width: 22px; height: 22px; } body.focus .titlebtn { gap: 7px; padding: 3px 4px 3px 6px; border-radius: 10px; }
 body.focus .titlebtn .tsub { font-size: 13px; min-height: 24px; padding: 0 8px 0 9px; } body.focus .titlebtn .tsub::after { font-size: 15px; }
 body.focus .alpha { top: -6px; left: 7px; font-size: 8px; } body.focus .brand .optbtn { padding-block: 4px; min-height: 0; }
+.zenopen[hidden] { display: none; } /* (the Zen mode button: in a game in progress, under Options) */
 .fclk { display: none; align-items: center; gap: 8px; }
 @media (min-width: 920px) {
   body.focus .arena, body.focus .table { --bw: max(300px, calc(100vh - 170px)); } /* (no bar above the board: a larger board, the game's buttons still in view; on .arena too: the right column's parts take shares of it) */
@@ -907,6 +908,7 @@ body.zen .firedpop { position: static; border: 0; padding: 0; box-shadow: none; 
     <div class="brand">
       <h1 id="arena-title"><button type="button" id="rules-open" class="titlebtn" aria-haspopup="dialog" title="Open the rules of SGo"><svg class="mark" viewBox="-20 -20 40 40" aria-hidden="true"><circle r="18.4" fill="url(#gQ)"/></svg><span>SGo</span><span class="tsub">Rules</span></button><span class="alpha" title="An early version: the rules, the bots and the site may still change">alpha</span></h1>
       <button type="button" id="opt-open" class="btn optbtn" aria-haspopup="dialog">Options</button>
+      <button type="button" id="zen-open" class="btn optbtn zenopen" title="Zen mode: the board alone, as large as the window allows (Esc brings the page back)" hidden>Zen mode</button>
       <button type="button" id="acct-open" class="btn acctbtn" aria-haspopup="dialog" hidden>Sign in</button>
     </div>
   </header>
@@ -1103,7 +1105,7 @@ body.zen .firedpop { position: static; border: 0; padding: 0; box-shadow: none; 
       <div class="optrow"><div><span class="optname" id="opt-anim">Animation</span><p class="hint">Show the stones landing, then the captures. <b class="warn">Slower: every turn then takes about half a second longer, a full second with captures.</b> Off: the turn appears at once.</p></div><button type="button" class="tog" data-pref="anim" aria-pressed="false" aria-labelledby="opt-anim">Off</button></div>
       <div class="optrow"><div><span class="optname" id="opt-sound">Sound</span><p class="hint">A knock when the stones land, and a lower one for a capture.</p></div><button type="button" class="tog" data-pref="sound" aria-pressed="false" aria-labelledby="opt-sound">Off</button></div>
       <div class="optrow"><div><span class="optname" id="opt-banner">Rules banner</span><p class="hint">A line under the board, kept for it, names the rules that acted on the turn; a click on it shows what they did.</p></div><button type="button" class="tog" data-pref="banner" aria-pressed="false" aria-labelledby="opt-banner">Off</button></div>
-      <div class="optrow"><div><span class="optname" id="opt-zen">Zen mode</span><p class="hint">Off by default: the page in a game is plain already. A click on the board leaves the board alone, as large as the window allows, with the title (the rules) and small buttons at the right, faded: Sandbox explores the position in a sandbox, What the rules did shows the banner of the last turn, Exit zen mode (or Esc) brings the page back. In assisted mode Ask coach asks about the point you selected. Each has a key too, chosen below. With a clock, the time left stays next to the board. A count and the end of the game bring the page back too. This holds in a game you started or resumed. A fresh game the page puts up by itself keeps the whole page.</p></div><button type="button" class="tog" data-pref="zen" aria-pressed="false" aria-labelledby="opt-zen">Off</button></div>
+      <div class="optrow"><div><span class="optname" id="opt-zen">Auto zen</span><p class="hint">Off by default. With it on, a click on the board enters zen mode; the Zen mode button under Options enters it in any game. Zen mode leaves the board alone, as large as the window allows, with the title (the rules) and small buttons at the right, faded: Sandbox explores the position in a sandbox, What the rules did shows the banner of the last turn, Exit zen mode (or Esc) brings the page back. In assisted mode Ask coach asks about the point you selected. Each has a key too, chosen below. With a clock, the time left stays next to the board. A count and the end of the game bring the page back too. This holds in a game you started or resumed. A fresh game the page puts up by itself keeps the whole page.</p></div><button type="button" class="tog" data-pref="zen" aria-pressed="false" aria-labelledby="opt-zen">Off</button></div>
       <div class="optrow keysrow"><div><span class="optname">Keys</span><p class="hint">In zen mode: What the rules did, and Ask coach. Anywhere: Sandbox, into a sandbox at the position on view, and out of it again. Click a key, then press the new key or combination. Esc gives the choice up. If nothing happens, another program holds that combination: press another. Esc always leaves zen mode.</p><p class="hint" id="keys-msg" aria-live="polite"></p></div>
         <div class="keyset"><span class="keyline">What the rules did<button type="button" class="tog keybtn" data-key="kRules">Alt+W</button></span><span class="keyline">Ask coach<button type="button" class="tog keybtn" data-key="kAsk">Alt+A</button></span><span class="keyline">Sandbox<button type="button" class="tog keybtn" data-key="kSand">Alt+B</button></span><button type="button" class="ghostbtn" id="keys-reset">Defaults</button></div></div>
     </div>
@@ -4395,8 +4397,8 @@ function sgoMain() {
   // a game in progress (against a bot or a person, started or resumed by the user, a turn played, not ended): the page
   // keeps the board, the turns, the banner and Options (body.focus) until the game ends
   function focusOn() { var g = st.game; return !!g && !st.zen && g.live && !g.ended && !g.auto && !g.self && !g.puzzle && !g.watch && g.records.length > 0; }
-  function renderFocus() { document.body.classList.toggle('focus', focusOn()); }
-  function renderPanels() { if (st.zen && (!st.prefs.zen || !st.game.live || st.game.auto || st.game.ended || st.game.scoring)) setZen(false); /* zen mode lasts while a game is in play; a count needs the page */ renderFocus(); renderTop(); renderAI(); renderMsg(); renderReplay(); renderLog(); renderSetup(); renderGames(); renderFired(); renderOnline(); renderCoach(); renderAna(); renderScore(); renderPuzzle(); renderSandbox(); }
+  function renderFocus() { var f = focusOn(); document.body.classList.toggle('focus', f); $('zen-open').hidden = !f || !zenOk(); } // (Zen mode under Options: in a game in progress, on view)
+  function renderPanels() { if (st.zen && (!st.game.live || st.game.auto || st.game.ended || st.game.scoring)) setZen(false); /* zen mode lasts while a game is in play; a count needs the page */ renderFocus(); renderTop(); renderAI(); renderMsg(); renderReplay(); renderLog(); renderSetup(); renderGames(); renderFired(); renderOnline(); renderCoach(); renderAna(); renderScore(); renderPuzzle(); renderSandbox(); }
   function render() { if (!st.game) return; drawCurrent(); drawHover(); renderPanels(); }
 
   function recordText() {
@@ -5581,10 +5583,12 @@ function sgoMain() {
     $('zen-sandbox').title = 'Explore the position in a sandbox (' + st.prefs.kSand + '; the sandbox is not zen mode: Exit sandbox comes back here)';
     if (st.game) { renderCoach(); renderSandbox(); } fitZen();
   }
-  function zenEnter() { var g = st.game; if (st.prefs.zen && !st.zen && g && g.live && !g.auto && !g.ended && !g.scoring && st.rv === null) setZen(true); }
+  function zenOk() { var g = st.game; return !st.zen && !!g && g.live && !g.auto && !g.ended && !g.scoring && st.rv === null; } // (a game in play, on view: zen mode can begin)
+  function zenEnter() { if (st.prefs.zen && zenOk()) setZen(true); } // (Auto zen: a click on the board)
   function wire() {
     glossSheet(); // the terms of the rules sheet, linked to their definitions (its rules also pop up under a banner's numbers)
     var board = $('board');
+    $('zen-open').addEventListener('click', function () { if (zenOk()) { setZen(true); try { $('board').focus({ preventScroll: true }); } catch (e) {} } }); // (the Zen mode button, whatever Auto zen says)
     var drag = null; // a line of stones being drawn in the sandbox: { c: the color, start, last, moved }
     board.addEventListener('click', function (e) {
       st.kbd = false; var i = pointAt(e);

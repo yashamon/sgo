@@ -92,10 +92,12 @@
     $('zen-sandbox').title = 'Explore the position in a sandbox (' + st.prefs.kSand + '; the sandbox is not zen mode: Exit sandbox comes back here)';
     if (st.game) { renderCoach(); renderSandbox(); } fitZen();
   }
-  function zenEnter() { var g = st.game; if (st.prefs.zen && !st.zen && g && g.live && !g.auto && !g.ended && !g.scoring && st.rv === null) setZen(true); }
+  function zenOk() { var g = st.game; return !st.zen && !!g && g.live && !g.auto && !g.ended && !g.scoring && st.rv === null; } // (a game in play, on view: zen mode can begin)
+  function zenEnter() { if (st.prefs.zen && zenOk()) setZen(true); } // (Auto zen: a click on the board)
   function wire() {
     glossSheet(); // the terms of the rules sheet, linked to their definitions (its rules also pop up under a banner's numbers)
     var board = $('board');
+    $('zen-open').addEventListener('click', function () { if (zenOk()) { setZen(true); try { $('board').focus({ preventScroll: true }); } catch (e) {} } }); // (the Zen mode button, whatever Auto zen says)
     var drag = null; // a line of stones being drawn in the sandbox: { c: the color, start, last, moved }
     board.addEventListener('click', function (e) {
       st.kbd = false; var i = pointAt(e);
