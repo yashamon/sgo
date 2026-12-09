@@ -147,8 +147,6 @@
   function renderSetup() {
     var p = st.prefs, g = st.game, html = '';
     SIZES.forEach(function (n) { $('size-' + n).setAttribute('aria-checked', String(p.size === n)); });
-    var sz = p.size + '×' + p.size;
-    $('size-hint').innerHTML = pnWord(esc((p.size === 9 || NETS[p.size] ? 'On ' + sz + ' the opponents are PNash bots: the ' + sz + ' net, every fourth generation and the last.' : 'Off ' + netSides() + ' the opponents are the Monte Carlo agents.') + ' Turn cap ' + SGO.make(p.size).CAP + '.'));
     $('opp-sub').textContent = 'unrated';
     var list = agentsFor(p.rule, p.size), top = Math.max.apply(null, [1600].concat(list.map(function (a) { return a.elo || 0; }))); // the bar of the top agent fills its track
     list.forEach(function (a) {
@@ -187,7 +185,6 @@
     $('t-rated').disabled = !canRate; $('t-rated').setAttribute('aria-pressed', String(canRate && !!p.rated)); $('t-rated').textContent = canRate && p.rated ? 'On' : 'Off';
     $('rated-hint').textContent = !acctOn ? 'Sign in to play rated games (the Sign in button, at the top).' : p.clock === 'none' ? 'A rated game needs a clock.'
       : 'The server referees the game and both ratings change by its result. Your ' + p.size + '×' + p.size + ' rating: ' + ratingText(HOST.account.me(), p.size) + '. Leaving after the first turn loses.';
-    if (person) $('size-hint').textContent = 'Turn cap ' + SGO.make(p.size).CAP + '.';
     $('clock-hint').textContent = 'Minutes for the game, plus seconds added after every turn. Both clocks run from the start of a turn until the move is played. A player out of time loses. ' +
       (person ? 'The clocks start when the opponent joins.' : 'The bot has a clock too, and keeps to a share of its time. The clocks start after the first turn.');
     $('new-open').classList.toggle('nudge', !!g && ((g.ended && !g.puzzle) || isStaged()));

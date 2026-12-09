@@ -139,7 +139,6 @@ module.exports = {
     await p.locator('#new-open').click(); await p.locator('#size-11').click();
     const ids = await p.locator('#ladder .rung').evaluateAll((bs) => bs.map((b) => b.getAttribute('data-id') + ':' + b.querySelector('.elo').textContent));
     ok(ids.join(' ') === 'g40 PNash:— g36 PNash:— g32 PNash:— g28 PNash:— g24 PNash:— g20 PNash:— g16 PNash:— g12 PNash:— g8 PNash:— g4 PNash:—', 'the PNash bots, every fourth generation, unrated, and no Monte Carlo agent (' + ids.join(' ') + ')');
-    has(await p.locator('#size-hint').innerText(), /On 11×11 the opponents are PNash bots: the 11×11 net, every fourth generation and the last\./, 'the hint');
     await p.locator('#ladder button[data-id="g40 PNash"]').click(); has(await p.locator('#opp-detail').innerText(), /g40 PNash: the 11×11 net, generation 40\. Its move is drawn from a mix, so its play varies\. Unrated/, 'its description');
     await p.locator('#new').click(); await sleep(500);
     await play(p, [60], 240000); ok((await rows(p)) === 1, 'the net answered the first move');
@@ -150,7 +149,6 @@ module.exports = {
     await p.locator('#new-open').click(); await p.locator('#size-9').click();
     const ids = await p.locator('#ladder .rung').evaluateAll((bs) => bs.map((b) => b.getAttribute('data-id') + ':' + b.querySelector('.elo').textContent));
     ok(ids.join(' ') === 'g60 PNash:— g56 PNash:— g52 PNash:— g48 PNash:— g44 PNash:— g40 PNash:— g36 PNash:— g32 PNash:— g28 PNash:— g24 PNash:— g20 PNash:— g16 PNash:— g12 PNash:— g8 PNash:— g4 PNash:—', 'the list: every fourth generation, unrated, no Monte Carlo agent (' + ids.join(' ') + ')');
-    has(await p.locator('#size-hint').innerText(), /On 9×9 the opponents are PNash bots: the 9×9 net, every fourth generation and the last\./, 'the hint');
     await p.locator('#ladder button[data-id="g60 PNash"]').click(); has(await p.locator('#opp-detail').innerText(), /g60 PNash: the 9×9 net, generation 60\. Its move is drawn from a mix, so its play varies\. Unrated/, 'its description');
     { const w = p.locator('#opp-detail .pn'); ok((await w.innerText()) === 'PNash', 'the word PNash in the description');
       await w.hover(); await until(async () => await p.locator('.pnpop').isVisible(), 'its popup on a hover', 5000);
@@ -168,7 +166,6 @@ module.exports = {
     await p.locator('#new-open').click(); await p.locator('#size-13').click();
     const ids = await p.locator('#ladder .rung').evaluateAll((bs) => bs.map((b) => b.getAttribute('data-id') + ':' + b.querySelector('.elo').textContent));
     ok(ids.join(' ') === 'g40 PNash:— g36 PNash:— g32 PNash:— g28 PNash:— g24 PNash:— g20 PNash:— g16 PNash:— g12 PNash:— g8 PNash:— g4 PNash:—', 'the PNash bots, every fourth generation, unrated (' + ids.join(' ') + ')');
-    has(await p.locator('#size-hint').innerText(), /On 13×13 the opponents are PNash bots: the 13×13 net, every fourth generation and the last\./, 'the hint');
     await p.locator('#ladder button[data-id="g40 PNash"]').click(); has(await p.locator('#opp-detail').innerText(), /g40 PNash: the 13×13 net, generation 40\..*Unrated/, 'its description');
     await p.locator('#new').click(); await sleep(500);
     await play(p, [84], 240000); ok((await rows(p)) === 1, 'the net answered the first move');
@@ -178,8 +175,8 @@ module.exports = {
     const p = await open(t);
     await p.locator('#new-open').click(); await p.locator('#size-19').click();
     const ids = await p.locator('#ladder .rung').evaluateAll((bs) => bs.map((b) => b.getAttribute('data-id') + ':' + b.querySelector('.elo').textContent));
+    ok(!(await p.locator('#size-hint').count()), 'no hint under the boards');
     ok(ids.join(' ') === 'g31 PNash:— g28 PNash:— g24 PNash:— g20 PNash:— g16 PNash:— g12 PNash:— g8 PNash:— g4 PNash:—', 'the nets of the line, unrated, and nothing else (' + ids.join(' ') + ')');
-    has(await p.locator('#size-hint').innerText(), /On 19×19 the opponents are PNash bots: the 19×19 net, every fourth generation and the last\./, 'the hint');
     await p.locator('#ladder button[data-id="g4 PNash"]').click(); has(await p.locator('#opp-detail').innerText(), /g4 PNash: the 19×19 net, generation 4\..*Unrated/, 'its description');
     await p.locator('#new').click(); await sleep(500);
     await play(p, [180], 240000); ok((await rows(p)) === 1, 'the net answered the first move');
