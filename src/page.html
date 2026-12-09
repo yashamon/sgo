@@ -197,7 +197,7 @@ body.zen #fired, body.zen #coach { position: fixed; top: var(--zx-top, auto); bo
 #ai-text { white-space: normal; }
 .meter { width: 64px; height: 6px; border-radius: 3px; background: var(--track); overflow: hidden; }
 .meter span { display: block; height: 100%; width: 0; background: var(--muted); transition: width .2s linear; }
-.ai.ready { color: var(--good); }
+.ai.ready { color: var(--good); } .ai.veiled .meter { display: none; } /* (renderAI: nothing of the opponent's progress before my move is in) */
 .ai.ready .meter span { background: var(--good); }
 .btns { display: flex; gap: 8px; }
 .btn { appearance: none; border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 8px; padding: 8px 16px; min-height: 40px; font-weight: 500; cursor: pointer; }

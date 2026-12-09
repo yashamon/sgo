@@ -409,7 +409,7 @@
     var g = net.g, game = st.game, op = net.op; if (!g || !game || !game.online || game.ended || game.scoring || !op || g.verifying || net.halt) return;
     var k = game.records.length, same = (op.ep || 0) === (g.ep || 0); // same: the opponent's page is on this resumption (its seal from before one is void)
     if (same && op.ck && op.ck.k === k) {
-      if (!(k in g.oppCk)) { g.oppCk[k] = op.ck.h; if (st.committed === null) attention('Opponent has chosen');
+      if (!(k in g.oppCk)) { g.oppCk[k] = op.ck.h; // (no word of it while my move is not in: renderAI)
         var c = g.clk; if (c && c.ts && c.theirs === null) // the opponent's clock stops: its own figure, but no more than what was measured here allows (if this page watched the whole turn)
           c.theirs = Math.max(0, Math.min(op.cl && op.cl.k === k ? op.cl.l : Infinity, c.blind || Date.now() - tickAt > 1500 ? c.op : c.op - clockUsed(c) + GRACE));
         netSave(); }

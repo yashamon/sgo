@@ -164,9 +164,10 @@ module.exports = {
     await until(async () => /playing/.test(await H.locator('#on-status').innerText()) && /playing/.test(await G.locator('#on-status').innerText()), 'the game joined by the link');
     ok(!/join=/.test(G.url()), 'the address is cleaned');
     await H.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); });
-    await click(G, 60); await until(async () => /chosen/.test(await H.title()), 'the mark in the title of the tab in the background');
-    await H.evaluate(() => { delete document.hidden; document.dispatchEvent(new Event('visibilitychange')); }); await sleep(200); ok((await H.title()) === 'SGo (alpha)', 'the mark goes when the tab is looked at');
+    await click(G, 60); await sleep(1500); ok((await H.title()) === 'SGo (alpha)', 'no mark for the opponent\'s move: nothing tells of it before my own');
     await click(H, 20); await until(async () => (await rows(H)) > 0 && (await rows(G)) > 0, 'the first turn');
+    await until(async () => /Your turn/.test(await H.title()), 'the mark of the next turn in the title of the tab in the background');
+    await H.evaluate(() => { delete document.hidden; document.dispatchEvent(new Event('visibilitychange')); }); await sleep(200); ok((await H.title()) === 'SGo (alpha)', 'the mark goes when the tab is looked at');
     await G.locator('#resign').click(); await G.locator('#resign').click();
     await until(async () => /resigned: you win/.test(await msg(H)) && /you resigned/.test(await msg(G)), 'the resignation on both pages');
     const S = await open(t, { path: '?join=zzzzzz' }); await until(async () => /No game/.test(await S.locator('#on-status').innerText()), 'the answer to a dead link', 20000);
@@ -176,7 +177,9 @@ module.exports = {
     await sleep(1500); const r0 = await rows(H); await click(H, 20); await sleep(400);
     { const hm = await clockOf(H, '#clk-b'), ho = await clockOf(H, '#clk-w'), go = await clockOf(G, '#clk-w'); // (each page shows its player as Black)
       ok(!hm.run && /^2:5\d$/.test(hm.text), 'the host\'s clock stopped at its move: ' + hm.text); ok(!ho.run && ho.text === '3:00', 'the guest\'s on the host\'s page: still, at 3:00');
-      ok(!go.run && go.text === '3:00', 'the host\'s on the guest\'s page: still at 3:00, though the host has played: ' + JSON.stringify(go)); }
+      ok(!go.run && go.text === '3:00', 'the host\'s on the guest\'s page: still at 3:00, though the host has played: ' + JSON.stringify(go));
+      has(await G.locator('#ai-text').innerText(), / is choosing$/, 'and the guest\'s page says the host is choosing: nothing of the seal before the guest\'s own move');
+      ok(!(await G.locator('#ai .meter').isVisible()), 'no meter'); has(await H.locator('#ai-text').innerText(), / is choosing$/, 'the host, its move in, sees the guest choosing'); }
     await G.clock.fastForward(30000); await sleep(1200);
     { const gm = await clockOf(G, '#clk-b'); ok(gm.run && /^2:2\d$/.test(gm.text), 'the guest\'s own clock, by its own measure, 30 s ahead: ' + gm.text); }
     await click(G, 60); // the guest's own clock is now 30 s ahead

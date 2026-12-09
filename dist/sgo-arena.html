@@ -197,7 +197,7 @@ body.zen #fired, body.zen #coach { position: fixed; top: var(--zx-top, auto); bo
 #ai-text { white-space: normal; }
 .meter { width: 64px; height: 6px; border-radius: 3px; background: var(--track); overflow: hidden; }
 .meter span { display: block; height: 100%; width: 0; background: var(--muted); transition: width .2s linear; }
-.ai.ready { color: var(--good); }
+.ai.ready { color: var(--good); } .ai.veiled .meter { display: none; } /* (renderAI: nothing of the opponent's progress before my move is in) */
 .ai.ready .meter span { background: var(--good); }
 .btns { display: flex; gap: 8px; }
 .btn { appearance: none; border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 8px; padding: 8px 16px; min-height: 40px; font-weight: 500; cursor: pointer; }
@@ -3054,7 +3054,7 @@ function sgoMain() {
     st.committed = m; st.sel = -1;
     if (g.clk) clockMove(g.clk);
     if (g.online) netCommit(m); else send({ type: 'move', id: g.id, move: m });
-    drawCurrent(); drawHover(); renderMsg(); renderCoach();
+    drawCurrent(); drawHover(); renderMsg(); renderCoach(); renderAI(); // (my move is in: what the opponent is doing shows)
   }
 
   // ---------- replay ----------
@@ -3926,10 +3926,13 @@ function sgoMain() {
   function renderAI() {
     var g = st.game, el = $('ai');
     el.hidden = !g.live || g.ended || !!g.scoring || !!g.watch || !!g.self || !!g.puzzle;
-    $('ai-text').textContent = (!g.online && (g.loadErr || g.loading)) || (g.online && net.g && net.g.role === 'host' && !net.g.oppPeer ? 'Waiting for an opponent'
-      : oppName(g) + (st.aiReady ? ' has chosen' : g.online ? (net.oppHere ? ' is choosing' : ' is away') : ' is thinking'));
-    $('ai-fill').style.width = Math.round(100 * (st.aiReady ? 1 : st.aiFrac)) + '%';
-    el.classList.toggle('ready', st.aiReady);
+    // until my move is in, the line tells nothing of whether or when the opponent has chosen (no more than its clock
+    // does: renderClocks): it is choosing, or away. Once my move is in, what it is doing (a slow bot's progress)
+    var other = (!g.online && (g.loadErr || g.loading)) || (g.online && net.g && net.g.role === 'host' && !net.g.oppPeer ? 'Waiting for an opponent' : '');
+    var veil = !other && st.committed === null, ready = !veil && st.aiReady;
+    $('ai-text').textContent = other || oppName(g) + (g.online && !net.oppHere ? ' is away' : veil || g.online && !ready ? ' is choosing' : ready ? ' has chosen' : ' is thinking');
+    $('ai-fill').style.width = veil ? '0%' : Math.round(100 * (ready ? 1 : st.aiFrac)) + '%';
+    el.classList.toggle('ready', ready); el.classList.toggle('veiled', veil);
   }
   function turnLine(rec, g) {
     if (g.watch) return '<span class="t">' + rec.t + '</span><span>' + esc(watchSide(g, S.B)) + ' ' + coord(rec.m0) + ' · ' + esc(watchSide(g, S.W)) + ' ' + coord(rec.m1) + '</span>' + evChips(rec);
@@ -4882,7 +4885,7 @@ function sgoMain() {
     var g = net.g, game = st.game, op = net.op; if (!g || !game || !game.online || game.ended || game.scoring || !op || g.verifying || net.halt) return;
     var k = game.records.length, same = (op.ep || 0) === (g.ep || 0); // same: the opponent's page is on this resumption (its seal from before one is void)
     if (same && op.ck && op.ck.k === k) {
-      if (!(k in g.oppCk)) { g.oppCk[k] = op.ck.h; if (st.committed === null) attention('Opponent has chosen');
+      if (!(k in g.oppCk)) { g.oppCk[k] = op.ck.h; // (no word of it while my move is not in: renderAI)
         var c = g.clk; if (c && c.ts && c.theirs === null) // the opponent's clock stops: its own figure, but no more than what was measured here allows (if this page watched the whole turn)
           c.theirs = Math.max(0, Math.min(op.cl && op.cl.k === k ? op.cl.l : Infinity, c.blind || Date.now() - tickAt > 1500 ? c.op : c.op - clockUsed(c) + GRACE));
         netSave(); }

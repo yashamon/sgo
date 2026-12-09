@@ -116,7 +116,7 @@
     st.committed = m; st.sel = -1;
     if (g.clk) clockMove(g.clk);
     if (g.online) netCommit(m); else send({ type: 'move', id: g.id, move: m });
-    drawCurrent(); drawHover(); renderMsg(); renderCoach();
+    drawCurrent(); drawHover(); renderMsg(); renderCoach(); renderAI(); // (my move is in: what the opponent is doing shows)
   }
 
   // ---------- replay ----------

@@ -76,7 +76,8 @@ module.exports = {
     c = await clockOf(p, '#clk-w'); ok(c && c.text === '3:00' && !c.run, 'and the bot\'s');
     await play(p, [12]); c = await clockOf(p, '#clk-b'); ok(c.run, 'the clock runs after the first turn');
     c = await clockOf(p, '#clk-w'); ok(c.text === '3:00' && !c.run, 'the bot\'s clock: its time at the start of the turn, still');
-    await until(async () => /has chosen/.test(await p.locator('#ai-text').innerText()), 'the bot has chosen');
+    has(await p.locator('#ai-text').innerText(), /^mc26 is choosing$/, 'the bot is choosing'); ok(!(await p.locator('#ai .meter').isVisible()), 'and no meter of its progress');
+    await sleep(1500); has(await p.locator('#ai-text').innerText(), /^mc26 is choosing$/, 'still, once it has chosen: nothing tells when, before my move is in');
     await sleep(2200); has((await clockOf(p, '#clk-b')).text, /^2:5[5-8]$/, 'two seconds gone'); c = await clockOf(p, '#clk-w'); ok(c.text === '3:00' && !c.run, 'the bot\'s clock still as it was');
     { const pop = p.locator('.pnpop'), hov = async (id, re, what) => { await p.mouse.move(5, 5); await p.locator(id).hover(); await until(async () => pop.isVisible(), 'a popup over ' + id, 5000); has(await pop.innerText(), re, what); };
       await hov('#fc-opt', /’s clock 3\+5[\s\S]*3 minutes for the game, plus 5 seconds after every turn[\s\S]*stays still while they choose[\s\S]*time they used[\s\S]*share of its time/, 'the bot\'s clock explains itself');

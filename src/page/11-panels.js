@@ -61,10 +61,13 @@
   function renderAI() {
     var g = st.game, el = $('ai');
     el.hidden = !g.live || g.ended || !!g.scoring || !!g.watch || !!g.self || !!g.puzzle;
-    $('ai-text').textContent = (!g.online && (g.loadErr || g.loading)) || (g.online && net.g && net.g.role === 'host' && !net.g.oppPeer ? 'Waiting for an opponent'
-      : oppName(g) + (st.aiReady ? ' has chosen' : g.online ? (net.oppHere ? ' is choosing' : ' is away') : ' is thinking'));
-    $('ai-fill').style.width = Math.round(100 * (st.aiReady ? 1 : st.aiFrac)) + '%';
-    el.classList.toggle('ready', st.aiReady);
+    // until my move is in, the line tells nothing of whether or when the opponent has chosen (no more than its clock
+    // does: renderClocks): it is choosing, or away. Once my move is in, what it is doing (a slow bot's progress)
+    var other = (!g.online && (g.loadErr || g.loading)) || (g.online && net.g && net.g.role === 'host' && !net.g.oppPeer ? 'Waiting for an opponent' : '');
+    var veil = !other && st.committed === null, ready = !veil && st.aiReady;
+    $('ai-text').textContent = other || oppName(g) + (g.online && !net.oppHere ? ' is away' : veil || g.online && !ready ? ' is choosing' : ready ? ' has chosen' : ' is thinking');
+    $('ai-fill').style.width = veil ? '0%' : Math.round(100 * (ready ? 1 : st.aiFrac)) + '%';
+    el.classList.toggle('ready', ready); el.classList.toggle('veiled', veil);
   }
   function turnLine(rec, g) {
     if (g.watch) return '<span class="t">' + rec.t + '</span><span>' + esc(watchSide(g, S.B)) + ' ' + coord(rec.m0) + ' · ' + esc(watchSide(g, S.W)) + ' ' + coord(rec.m1) + '</span>' + evChips(rec);
