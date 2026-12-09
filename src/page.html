@@ -494,7 +494,7 @@ body.zen .firedpop { position: static; border: 0; padding: 0; box-shadow: none; 
 .rl b { font-family: var(--font-mono); font-weight: 600; margin-right: .55em; color: var(--accent); }
 .rl.sub { margin-left: 1.4em; }
 .sw { display: inline-block; width: .95em; height: .95em; vertical-align: -.12em; }
-.sheet-body .lede { color: var(--fg); } .sheet-body .qkey { margin-left: 1.4em; }
+.sheet-body .lede { color: var(--fg); }
 .rl.hit { background: var(--accent-soft); border-radius: 6px; box-shadow: 0 0 0 6px var(--accent-soft); }
 .ex { margin: 8px 0 18px 1.4em; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
 .exboard { appearance: none; border: 0; padding: 0; background: none; cursor: pointer; display: block; border-radius: 6px; }
@@ -854,23 +854,22 @@ body.zen .firedpop { position: static; border: 0; padding: 0; box-shadow: none; 
 <dialog id="sheet" class="sheet" aria-labelledby="sheet-title">
   <div class="sheet-head"><h2 id="sheet-title">The rules of SGo<sup class="cite"><a href="#ref-1" data-ref="ref-1" aria-describedby="citepop-1">[1]</a><span class="citepop" id="citepop-1" role="tooltip">For a theoretical motivation of the game, see Yasha Savelyev, <a href="https://yashamon.github.io/web2/papers/sgo.pdf" target="_blank" rel="noopener"><i>Simultaneous Go via objective quantum reduction</i></a>.</span></sup></h2><button type="button" id="sheet-close" class="btn">Close</button></div>
   <div class="sheet-body" id="sheet-body" tabindex="-1" autofocus>
-    <p class="lede">SGo is Go in which both players move at the same moment. When both choose the same point, the stone placed there may be a q-stone <svg class="sw" viewBox="-10 -10 20 20" aria-hidden="true"><circle r="9" fill="url(#gQ)"/></svg>: a kind of quantum stone, thought of as simultaneously black and white. Captures follow Go, with extra conditions for what simultaneous moves make possible.</p>
+    <p class="lede">SGo is Go in which both players move at the same moment. When both choose the same point, the stone placed there may be a q-stone <svg class="sw" viewBox="-10 -10 20 20" aria-hidden="true"><circle r="9" fill="url(#gQ)"/></svg>: a kind of quantum stone, thought of as simultaneously black and white and displayed as red. Captures follow Go, with extra conditions for what simultaneous moves make possible.</p>
     <p class="note">These are the rules of SGo. A term with a dotted underline shows its definition when the pointer rests on it; a click goes to the rule that defines it.</p>
 
     <h3>1 · The board, the turn and the stones</h3>
-    <p class="rl" id="r-1.1"><b>1.1</b> Black and White play on an empty square board. Two points are next to each other when a line of the board joins them directly.</p>
+    <p class="rl" id="r-1.1"><b>1.1</b> Black and White play on an empty square board. Two points are next to each other when a line of the board joins them directly. Groups and liberties are as in Go (3.1).</p>
     <p class="rl" id="r-1.2"><b>1.2</b> Each turn both players choose an empty point, or pass, without seeing the other’s choice. Then both moves take effect at once.</p>
     <p class="rl" id="r-1.3"><b>1.3</b> Every stone keeps the number of the turn it was placed on: its stamp. The capture rules read the stamps.</p>
-    <p class="rl" id="r-1.4"><b>1.4</b> There are three kinds of stone: black, white and q-stones (quantum stones). A q-stone may be thought of as simultaneously black and white. It appears only when both players choose the same point (2.2).</p>
-    <p class="note qkey"><svg class="sw" viewBox="-10 -10 20 20" aria-hidden="true"><circle r="9" fill="url(#gQ)"/></svg> A q-stone is drawn red.</p>
+    <p class="rl" id="r-1.4"><b>1.4</b> There are three kinds of displayed stone: black, white and red.</p>
     <p class="rl" id="r-1.5"><b>1.5</b> There is no Ko rule, no rule against suicide (4.5a) and no komi. Any empty point may be chosen.</p>
 
     <h3>2 · Placing the stones</h3>
     <p class="rl" id="r-2.1"><b>2.1</b> If the players do not choose the same point, each chosen stone is placed. A pass places nothing.</p>
     <div class="ex" data-ex="e21"></div>
-    <p class="rl" id="r-2.2"><b>2.2</b> If both choose the same point, this is a conflict. One stone is placed there. Its kind is decided on the board as it stands before the stone is placed. Groups and liberties are as in Go (3.1). First the suicide clause: if a stone of one color there would leave its own group with no liberty and take the last liberty of no group of the other color, and a stone of the other color would not, the stone of the other color is placed. Otherwise the first of 2.2a, 2.2b and 2.2c that applies decides.</p>
+    <p class="rl" id="r-2.2"><b>2.2</b> If both choose the same point, this is a conflict. One stone is placed there, by the following conditions in decreasing priority: the suicide clause, 2.2a, 2.2b and 2.2c. The suicide clause: if a stone of one color there would leave its own group with no liberty and take the last liberty of no group of the other color, and a stone of the other color would not, the stone of the other color is placed.</p>
     <div class="ex" data-ex="e22s"></div>
-    <p class="rl sub" id="r-2.2a"><b>2.2a</b> If a black stone there would take the last liberty of a white group, or a white stone there the last liberty of a black group, a q-stone is placed. This is a trapping conflict.</p>
+    <p class="rl sub" id="r-2.2a"><b>2.2a</b> A trapping conflict gives a q-stone. A conflict is trapping when a black stone there would take the last liberty of a white group, or a white stone there the last liberty of a black group.</p>
     <div class="ex" data-ex="e22a"></div>
     <p class="rl sub" id="r-2.2b"><b>2.2b</b> If the point is next to a black stone, and to no white stone and no q-stone, a black stone is placed. Likewise with black and white swapped.</p>
     <div class="ex" data-ex="e22b"></div>
@@ -898,7 +897,8 @@ body.zen .firedpop { position: static; border: 0; padding: 0; box-shadow: none; 
     <div class="ex" data-ex="e45a"></div>
     <p class="rl" id="r-4.5b"><b>4.5b</b> Suicidal capture. The group is trapped on this turn, and none of its stones has this turn’s stamp. If a stone next to it is trapped on this turn, the group or q-group of that stone holds a stone with this turn’s stamp that is not a q-stone. As in Go, a black stone placed where it has no liberty captures this way. It takes the last liberty of the white group, so it is no suicide. It is trapped on this turn itself, so 4.3 fails, and 4.5b decides.</p>
     <div class="ex" data-ex="e45"></div>
-    <p class="note">A q-stone can block a capture too. Next to a trapped group, it can make 4.2, 4.3 or 4.4 fail. When it is trapped on this turn, 4.5b fails as well: its q-group holds q-stones only. The diagrams under 2.2a and 4.2 show this. Options can draw such a q-stone cyan.</p>
+    <p class="note">A q-stone can block a capture too. Next to a trapped group, it can make 4.2, 4.3 or 4.4 fail. When it is trapped on this turn, 4.5b fails as well: its q-group holds q-stones only. The diagram below and the one under 4.2 show this. Options can draw such a q-stone cyan.</p>
+    <div class="ex" data-ex="eqblock"></div>
 
     <h3>5 · Resolving a turn</h3>
     <p class="rl" id="r-5.1"><b>5.1</b> All groups that rule 4 captures are removed at the same moment.</p>

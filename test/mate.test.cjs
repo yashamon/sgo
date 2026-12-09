@@ -59,6 +59,16 @@ module.exports = {
     await until(async () => /checkmate/.test(await msg(p)), 'the checkmate');
     ok(await p.locator('#fired-list .gl[data-gl="zone"]').count() >= 1 && await p.locator('#fired-list .gl[data-gl="alive"]').count() >= 1, 'the banner\'s line links zone and alive');
   },
+  'the rules sheet: 2.2a\'s example is an atari: both play C4, the last liberty of C3; the q-stone takes C3 and turns black. The blocking q-stone has its own example under the note after 4.5b': async (t) => {
+    const p = await open(t); await p.locator('#rules-open').click(); await until(async () => p.locator('#r-2\\.2a').isVisible(), 'the rules sheet');
+    has(await p.locator('#r-2\\.2a').innerText(), /^2\.2a A trapping conflict gives a q-stone\. A conflict is trapping when/, 'the rule');
+    has(await p.locator('#r-2\\.2').innerText(), /in decreasing priority: the suicide clause, 2\.2a, 2\.2b and 2\.2c\. The suicide clause: /, '2.2 names the order');
+    for (const [key, re] of [['e22a', /2\.2a[\s\S]*Both played C4\.[\s\S]*q-stone is placed[\s\S]*White C3 captured[\s\S]*C4 turns black/], ['eqblock', /2\.2a[\s\S]*Both played E1\.[\s\S]*q-stone is placed/]]) {
+      const ex = p.locator('.ex[data-ex="' + key + '"]'), b = ex.locator('.exboard'); await b.scrollIntoViewIfNeeded(); await b.click();
+      await until(async () => /Click the board to play it again/.test(await ex.locator('.exmove').innerText()), 'the turn of ' + key + ' has played', 5000);
+      has(await ex.locator('.fired-list').innerText(), re, 'what ' + key + ' shows'); await p.keyboard.press('Escape'); await sleep(200);
+    }
+  },
   'the rules sheet: the clause\'s example (2.2) plays enlarged; Esc, Close or a click beside it puts it back; 4.5 captures a white group': async (t) => {
     const p = await open(t); await p.locator('#rules-open').click(); await until(async () => p.locator('#r-2\\.2').isVisible(), 'the rules sheet');
     const ex = p.locator('.ex[data-ex="e22s"]'), b = ex.locator('.exboard');
