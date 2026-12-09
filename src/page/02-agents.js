@@ -82,7 +82,7 @@
   }
   // what PNash means: the popup over the word (14-input.js), wherever the page writes it as <span class="pn">
   var PNASH_POP = ['PNash: pseudo-Nash', 'A self-play net with a mixing search on top.',
-    'The net has 10 residual blocks of 128 channels. Each board has its own, trained from scratch by playing itself: on 9×9, 11×11 and 13×13 under the game’s rules, on 19×19 under the paper’s.',
+    'Each board has its own net, trained by playing itself.',
     'Each turn the bot searches, then takes each player’s most promising moves. It values every pair of them and solves that small game for a mix of moves. It draws its move from the mix, so its play varies.',
     'Against the same net always playing its most visited move, it scores about 60 to 70%.'];
   function pnWord(html) { return html.replace(/\bPNash\b/, '<span class="pn" tabindex="0">PNash</span>'); } // (the first PNash of escaped words)
