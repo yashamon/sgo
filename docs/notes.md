@@ -426,8 +426,8 @@ back after it. `src/mate.js` (with `life.js` and `stop.js`), the JavaScript coun
 the reference of `test/mate.node.cjs`, which checks that the two agree on every position of random games (169,162
 positions and 2,379 checkmates at scale 15, no difference; the engine's count about 2.6 times as fast).
 
-The tests print traces from a fixed random procedure: every state, record and number of 54,840 turns under rules A,
-B and D on sides 3 to 19 ("rules"), of 66,952 lines under the game's rules ("site", taken from the Rust engine
+The tests print traces from a fixed random procedure: every state, record and number of the turns under rules A,
+B and D on sides 3 to 19 ("rules", 54,932 lines), of 95,076 lines under the site's rules of levels 2 to 4 ("site", taken from the Rust engine
 itself, once checked against the Lean test sheets), of random play, the dead-stone estimate and agent moves ("play"),
 of 80 searches against a stand-in net ("search"), and of the experiments' numbers ("exp"). `engine/test/golden.txt`
 holds the hashes of these traces. The "rules" traces were taken when they equalled, byte for byte, those of the

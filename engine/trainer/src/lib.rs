@@ -609,7 +609,7 @@ pub struct Pool {
 
 const GST: usize = 10;
 /// A display repeats when its kinds repeat (the stamps differ on every turn).
-fn kinds_hash(k: &[i8], n: usize) -> u64 { let mut h = 1469598103934665603u64; for i in 0..n { h = mix64(h ^ ((k[i] as u64) << 8 | i as u64)); } h }
+fn kinds_hash(k: &[i8], n: usize) -> u64 { let mut h = 1469598103934665603u64; for i in 0..n { h = mix64(h ^ ((k[i] as u64) << 16 | i as u64)); } h } // (the kind above the point: a point is under 2^16)
 /// Arena: does A play Black in this game.
 fn a_black_of(p: &Pool, game: i32) -> bool { (mix64(p.seed.wrapping_mul(0x9E37_79B9_7F4A_7C15).wrapping_add(game as u64).wrapping_add(1)) >> 41) & 1 != 0 }
 fn player_of(p: &Pool, game: i32, color: i32) -> Player { // color 0 Black, 1 White

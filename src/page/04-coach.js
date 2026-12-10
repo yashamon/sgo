@@ -46,7 +46,9 @@
       coach.w.postMessage({ type: 'review', id: id, place: placeOf(g.rule, g.cm) | (g.px || 0), color: g.userColor, history: g.history, resumes: g.resumes || [], sims: coachSims(200, 64), seed: seed32() });
     }, function () { coachFail('The coach could not load its net.'); });
   }
-  function coachFail(msg) { if (st.coach && st.coach.state === 'busy') { st.coach.state = 'error'; st.coach.err = msg; } if (st.review && st.review.state === 'busy') { st.review.state = 'error'; st.review.err = msg; } renderCoach(); }
+  function coachFail(msg) { if (st.coach && st.coach.state === 'busy') { st.coach.state = 'error'; st.coach.err = msg; } if (st.review && st.review.state === 'busy') { st.review.state = 'error'; st.review.err = msg; }
+    if (ana.pend) { ana.bad = { g: ana.pend.g, k: ana.pend.k }; ana.pend = null; ana.err = msg; renderAna(); } // (an analysis under way: not left on "Searching…")
+    renderCoach(); }
   function onCoach(m) {
     if (m.type === 'geval') { gpuEval(m, function (r) { coach.w.postMessage(r); }); return; }
     if (m.type === 'judged' || m.type === 'judgefail' || m.type === 'judging') { onJudged(m); return; } // the count's estimate (05-count.js)

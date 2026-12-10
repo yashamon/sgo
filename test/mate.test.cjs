@@ -36,7 +36,7 @@ module.exports = {
     await turn('A5', 'A5'); await turn('E5', 'E5'); await turn('B4', 'B5'); await turn('D5', 'D4'); await turn('C4', 'C5');
     const b = (await board(p)).occ;
     ok(b[pt(5, 'B5')] === '2' && b[pt(5, 'C5')] === '2' && !(pt(5, 'D5') in b), 'White C5 B5 stay, Black D5 is captured: ' + JSON.stringify(b));
-    has(await p.locator('#fired-list').innerText(), /4\.3[\s\S]*Black D5 captured by a suicidal capture[\s\S]*4\.1\s*Black’s C4 took the last liberty of White C5 B5, which is not captured: the black stone D5 next to it is trapped on this turn too \(4\.1 does not apply\), and it holds C5, placed this turn \(4\.3 does not apply\)\. The captures of this turn then give it the liberty D5\./, 'the banner says why C4 captured nothing');
+    has(await p.locator('#fired-list').innerText(), /4\.3[\s\S]*Black D5 captured by a suicidal capture[\s\S]*4\.1\s*Black’s C4 took the last liberty of White C5 B5, which is not captured: the black stone D5 next to it is trapped by White on this turn \(4\.1 does not apply\), and it holds C5, placed this turn \(4\.3 does not apply\)\. After the captures of this turn it has the liberty D5\./, 'the banner says why C4 captured nothing');
   },
   'the suicide clause (rule 5.1): both choose White\'s last eye; Black\'s stone is placed and captures': async (t) => {
     const p = await open(t); await sandbox(p, 5);
@@ -55,7 +55,7 @@ module.exports = {
     const p = await open(t); await p.locator('#rules-open').click(); await until(async () => p.locator('#r-4\\.3').isVisible(), 'the rules sheet');
     const n = await p.locator('#sheet-body .gl').count(); ok(n > 100, 'many terms are linked: ' + n);
     ok(await p.locator('#r-4\\.3 .gl[data-gl="qgroup"]').count() >= 1, 'q-group in 4.3');
-    ok(await p.locator('#r-2\\.3 .gl[data-gl="suicide"]').count() >= 1 && (await p.locator('#r-5\\.1 .gl[data-gl="suicide"]').count()) === 0, 'suicide: linked in 2.3, defined in 5.1');
+    ok(await p.locator('#r-2\\.2 .gl[data-gl="suicide"]').count() >= 1 && (await p.locator('#r-5\\.1 .gl[data-gl="suicide"]').count()) === 0, 'suicide: linked in 2.2, defined in 5.1');
     ok((await p.locator('#r-3\\.1 .gl[data-gl="group"], #r-3\\.1 .gl[data-gl="qgroup"], #r-3\\.1 .gl[data-gl="liberty"]').count()) === 0, 'no link where 3.1 defines group, q-group, liberty');
     ok((await p.locator('#r-6\\.2 .gl[data-gl="region"]').count()) === 0 && (await p.locator('#r-6\\.4 .gl[data-gl="region"]').count()) === 0, 'region: not in 6.2, which defines it, nor in 6.4, which speaks of zones');
     const q = p.locator('#r-4\\.3 .gl[data-gl="qgroup"]').first(); await q.hover();
@@ -70,7 +70,7 @@ module.exports = {
   'the rules sheet: 2.2a\'s example is an atari: both play C4, the last liberty of C3; the q-stone takes C3 and turns black. The blocking q-stone has its own example under the note after 4.3': async (t) => {
     const p = await open(t); await p.locator('#rules-open').click(); await until(async () => p.locator('#r-2\\.2a').isVisible(), 'the rules sheet');
     has(await p.locator('#r-2\\.2a').innerText(), /^2\.2a A trapping conflict gives a q-stone\. A conflict is trapping when/, 'the rule');
-    has(await p.locator('#r-2\\.2').innerText(), /in decreasing priority: 2\.2a, 2\.2b and 2\.2c\.$/, '2.2 names the order'); has(await p.locator('#r-5\\.1').innerText(), /^5\.1 Suicide\. White’s move to a point i is a suicide when a white stone at i would trap no black group, and its group would have no liberty\. If the move is not a conflict, that group is trapped on this turn, and 4\.1 decides it\. If both players move to i, White’s move is a suicide, and Black’s move there is no suicide, the turn is resolved as if White had passed\. Likewise with the colors swapped\.$/, '5.1 carries the clause');
+    has(await p.locator('#r-2\\.2').innerText(), /in decreasing priority: 2\.2a, 2\.2b and 2\.2c\. A suicide can change this \(5\.1\)\.$/, '2.2 names the order, and that 5.1 can change it'); has(await p.locator('#r-5\\.1').innerText(), /^5\.1 Suicide\. White’s move to a point i is a suicide when a white stone at i would trap no black group, and its group would have no liberty\. If the move is not a conflict, that group is trapped on this turn, and 4\.1 decides it\. If both players move to i, White’s move is a suicide, and Black’s move there is no suicide, the turn is resolved as if White had passed\. Likewise with the colors swapped\.$/, '5.1 carries the clause');
     for (const [key, re] of [['e22a', /2\.2a[\s\S]*Both played C4\.[\s\S]*q-stone is placed[\s\S]*White C3 captured[\s\S]*C4 turns black/], ['eqblock', /2\.2a[\s\S]*Both played E1\.[\s\S]*q-stone is placed/]]) {
       const ex = p.locator('.ex[data-ex="' + key + '"]'), b = ex.locator('.exboard'); await b.scrollIntoViewIfNeeded(); await b.click();
       await until(async () => /Click the board to play it again/.test(await ex.locator('.exmove').innerText()), 'the turn of ' + key + ' has played', 5000);

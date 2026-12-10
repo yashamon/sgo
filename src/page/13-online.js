@@ -7,6 +7,8 @@
   function encMv(m) { return m < 0 ? '--' : (m < 36 ? '0' : '') + m.toString(36); }
   function decMv(s) { return s === '--' ? -1 : parseInt(s, 36); }
   function encMoves(a) { return a.map(encMv).join(''); }
+  function cmKnown(c) { return c == null || c === true || c === false || (Number.isInteger(c) && c >= 0 && c <= SITE_RULES); } // a level of the rules this page can play
+  function cmNorm(c) { return Number.isInteger(c) && c >= 2 && c <= SITE_RULES ? c : 1; } // as a game is played: an older page's game (no level, or true) at level 1
   function randHex(nb) { var a = new Uint8Array(nb); try { crypto.getRandomValues(a); } catch (e) { for (var i = 0; i < nb; i++) a[i] = Math.random() * 256 | 0; } return Array.prototype.map.call(a, function (x) { return (x < 16 ? '0' : '') + x.toString(16); }).join(''); }
   function digest(str) { // SHA-256, first 128 bits in hex (FNV-1a as a fallback where SubtleCrypto is missing)
     try { return crypto.subtle.digest('SHA-256', new TextEncoder().encode(str)).then(function (buf) { return Array.prototype.map.call(new Uint8Array(buf).slice(0, 16), function (x) { return (x < 16 ? '0' : '') + x.toString(16); }).join(''); }); }
@@ -41,6 +43,7 @@
     var p = { v: 1, role: g.role, code: g.code, t0: net.t0, ms: encMoves(g.myMoves), ck: g.ck ? { k: g.ck.k, h: g.ck.h } : null, rv: g.rv, ep: g.ep || 0, sc: g.sc || null };
     if (g.clk) { p.cl = g.ck && typeof g.ck.l === 'number' ? { k: g.ck.k, l: g.ck.l } : null; p.tl = g.tl || null; p.tw = g.tw || null; } // the clock: my time left at my seal; a loss or a claim on time
     if (g.rs) p.rs = true; // I resigned
+    if (g.cm) p.cm = g.cm; // the level of the rules this page plays (the guest too: the host checks it, netPeers)
     if (g.role === 'host') { p.rule = g.rule; p.size = g.size; p.cm = g.cm; p.hc = g.myColor === S.B ? 'b' : 'w'; p.pair = g.oppPeer || null; p.tc = g.clk ? g.clk.key : null; }
     if (g.rated) p.rt = 1; // a rated game: the host asks for it, the guest joined it as such (the server wants both)
     // for spectators and the site's list of games in progress (13w-watch.js): the turn counts after which play
@@ -112,6 +115,7 @@
     sandboxDrop(); // (a sandbox on view goes: the online game is the game now)
     send({ type: 'stop' });
     st.game = makeGame(g.rule, 'online', g.myColor, history, true, g.size, { resumes: g.resumes || [], cm: g.cm || 1 }) || makeGame(g.rule, 'online', g.myColor, [], true, g.size, { cm: g.cm || 1 }); // cm: the host's level of the site's rules (1 from an older page)
+    if ((g.ep || 0) > 0 && st.game.disp == null) st.game.disp = st.game.resumes.length ? st.game.resumes[0] : st.game.history.length; // a count was disputed (a page reloaded since): the turn of the dispute, or as near as the record says
     st.game.online = true; st.game.agent = { id: 'online', kind: 'human', name: '' }; st.game.sid = g.sid; st.game.created = g.created;
     st.game.clk = g.clk || null; // the game's clock is the online game's own (kept by netSave)
     syncOppName(); resetTurn(); st.rv = null; $('record').hidden = true;
@@ -199,7 +203,7 @@
   function netResume() {
     var raw = null; try { raw = JSON.parse(localStorage.getItem(NKEY) || 'null'); } catch (e) {}
     if (!raw || !CODE_RE.test(raw.code) || raw.rule !== 'D' || SIZES.indexOf(raw.size) < 0 || Date.now() - (raw.at || 0) > 3 * 86400000) { try { localStorage.removeItem(NKEY); } catch (e) {} return false; } // (not kept: the page would connect for it on every load)
-    var g = { code: raw.code, role: raw.role, rule: raw.rule, size: raw.size, cm: raw.cm >= 2 && raw.cm <= 4 ? raw.cm : 1, myColor: raw.myColor, myMoves: raw.myMoves || [], oppMoves: raw.oppMoves || [], ck: raw.ck || null, rv: raw.rv || null,
+    var g = { code: raw.code, role: raw.role, rule: raw.rule, size: raw.size, cm: cmNorm(raw.cm), myColor: raw.myColor, myMoves: raw.myMoves || [], oppMoves: raw.oppMoves || [], ck: raw.ck || null, rv: raw.rv || null,
       oppCk: raw.oppCk || {}, oppPeer: null, oppBy: raw.oppBy || null, sid: raw.sid || newId(), created: raw.created || Date.now(), resumed: true,
       ep: Number.isInteger(raw.ep) ? raw.ep : 0, resumes: Array.isArray(raw.resumes) ? raw.resumes : [], sc: null,
       clk: raw.clk && typeof raw.clk.key === 'string' && typeof raw.clk.my === 'number' && typeof raw.clk.op === 'number' && typeof raw.clk.ts === 'number' ? raw.clk : null, sv: raw.sv && typeof raw.sv === 'object' ? raw.sv : null, quick: !!raw.quick, rated: !!raw.rated };
@@ -235,6 +239,7 @@
           return (g.oppBy && p.by === g.oppBy) || (!g.oppPeer && !g.oppMoves.length) || (g.oppMoves.length && p.presence.ms.slice(0, known.length) === known); })[0] || null;
         if (op) { var first = !g.oppPeer && !g.oppMoves.length; g.oppPeer = op.peer; g.oppBy = op.by || g.oppBy; lobbyOpen(false); net.seek = null; if (g.clk && !g.clk.ts) clockStart(g.clk); netPublish(); netSave(); if (first) attention('Opponent joined'); } // both are here: the clocks start
       }
+      if (op && op.presence.ck && cmNorm(op.presence.cm) !== cmNorm(g.cm)) { netFail('The opponent’s page plays ' + (op.presence.cm ? 'other rules' : 'older rules') + ' than this game: it needs a reload. The game stops here.'); return; } // (a page that does not know this game's level would play it by other rules)
     } else {
       op = others.filter(function (p) { return p.presence.role === 'host' && !(g.oppBy && p.by && p.by !== g.oppBy); })[0] || null;
       var hp = op && op.presence; net.elsewhere = false;
@@ -245,6 +250,7 @@
         net.elsewhere = peers.some(function (p) { return p.peer === hp.pair && p.isMe; }); op = null;
       }
       if (op && !g.rule && hp.rt && !(HOST && HOST.account.signedIn())) { net.msg = 'That game is rated. Sign in to join it.'; seekSkip(g.code); netLeave(); seekStep(); renderOnline(); render(); return; }
+      if (op && !g.rule && !cmKnown(hp.cm)) { net.msg = 'That game was opened by a page with newer rules. Reload this page to play it.'; seekSkip(g.code); netLeave(); seekStep(); renderOnline(); render(); return; }
       if (op && !g.rule && hp.rt && hp.cm !== SITE_RULES) { net.msg = 'That rated game was opened by a page with older rules. Its player needs to reload the page.'; seekSkip(g.code); netLeave(); seekStep(); renderOnline(); render(); return; } // (the referee plays the game's rules: it would not judge that game)
       // a player sent here by Find opponent takes the game only once the host has paired it: that host may be on its
       // way out, to another seeker's game
@@ -252,7 +258,7 @@
         if (op) g.sawHost = true; else if (g.sawHost) { seekSkip(g.code); netLeave(); seekStep(); renderOnline(); return; }
         if (op && !(me && hp.pair === me.peer)) op = null;
       }
-      if (op && !g.rule) { g.rule = hp.rule; g.size = hp.size; g.cm = hp.cm >= 2 && hp.cm <= 4 ? hp.cm : 1; g.myColor = S.B; g.rated = !!hp.rt; net.msg = ''; g.clk = newClock(hp.tc, true); if (g.clk) clockStart(g.clk); if (net.seek) { net.seek = null; attention('Opponent found'); } onlineGame(g, []); netSave(); netPublish(); closeNew(); } // the host's game: its rule, size and clock; each player is Black on its own board (hc is for older pages)
+      if (op && !g.rule) { g.rule = hp.rule; g.size = hp.size; g.cm = cmNorm(hp.cm); g.myColor = S.B; g.rated = !!hp.rt; net.msg = ''; g.clk = newClock(hp.tc, true); if (g.clk) clockStart(g.clk); if (net.seek) { net.seek = null; attention('Opponent found'); } onlineGame(g, []); netSave(); netPublish(); closeNew(); } // the host's game: its rule, size and clock; each player is Black on its own board (hc is for older pages)
       if (op) { g.oppPeer = op.peer; g.oppBy = op.by || g.oppBy; }
     }
     net.op = op ? op.presence : null; net.oppHere = !!op;
@@ -466,8 +472,8 @@
     if (wt) status = watchStatus();
     if (!status && net.away) status = 'Your game ' + net.away.toUpperCase() + ' moved to another tab. <button type="button" class="ghostbtn on-here">Play it here</button>';
     var sh = net.bad ? '<span class="err">' + esc(net.bad) + '</span>' : (status || esc(net.msg || ''));
-    side.innerHTML = sh; side.hidden = !sh; // under the New game button
-    var s2 = $('on-status2'), show2 = st.vs === 'person' && !!sh; s2.innerHTML = show2 ? sh : ''; s2.hidden = !show2; // and in the dialog, where a person is invited or joined
+    if (side.innerHTML !== sh) side.innerHTML = sh; side.hidden = !sh; // under the New game button (rewritten only when it changed: a live region, read out again on a rewrite)
+    var s2 = $('on-status2'), show2 = st.vs === 'person' && !!sh; if (s2.innerHTML !== (show2 ? sh : '')) s2.innerHTML = show2 ? sh : ''; s2.hidden = !show2; // and in the dialog, where a person is invited or joined
     var mine = g ? g.code : '';
     net.lobby.filter(function (x) { return x.code !== mine; }).forEach(function (x) {
       var who = x.acct ? x.acct.name + ' (' + (x.acct.rt && x.acct.rt[x.size] ? rtShow(x.acct.rt[x.size][0], x.acct.rt[x.size][1]) : '1500?') + ')' : (x.by && net.names[x.by]) || 'Someone';

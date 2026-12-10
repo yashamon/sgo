@@ -113,7 +113,7 @@ module.exports = {
     has(await record(p), /\nDisputed\n|\nDisputed$/, 'the record keeps the dispute');
     await p.reload(); await until(async () => (await rows(p)) === 2, 'the game back after a reload'); ok(!(await p.locator('#endbtn').isVisible()), 'still no End game after a reload');
     for (let n = 0; n < 40 && !/Game over/.test(await msg(p)); n++) { const r0 = await rows(p); await p.locator('#pass').click(); await until(async () => (await rows(p)) > r0 || /Game over/.test(await msg(p)), 'the turn'); }
-    has(await msg(p), /Game over · .*both passed: counted as it stands/, 'two pseudo passes in a row end the game, counted as it stands: ' + (await msg(p)));
+    has(await msg(p), /Game over · .*two pseudo passes in a row: counted as it stands/, 'two pseudo passes in a row end the game, counted as it stands: ' + (await msg(p)));
     ok(!(await p.locator('#scorebox').isVisible()), 'no count opened');
     has(await record(p), /counted as it stands\.$/, 'the record\'s result');
   },

@@ -13,7 +13,7 @@
     if (!sandboxOK(g)) return;
     var k = st.rv === null ? g.records.length : st.rv;
     if (g.clk) clockHold(g.clk);
-    var from = { opp: g.agent.id, sid: g.live && !g.ended ? g.sid : null, clock: g.clk ? { key: g.clk.key, my: Math.round(g.clk.my), op: g.clk.op === null ? null : Math.round(g.clk.op) } : null, t: k, zen: st.zen,
+    var from = { opp: g.agent.id, uc: g.userColor, disp: g.disp != null && g.disp <= k ? g.disp : null, sid: g.live && !g.ended ? g.sid : null, clock: g.clk ? { key: g.clk.key, my: Math.round(g.clk.my), op: g.clk.op === null ? null : Math.round(g.clk.op) } : null, t: k, zen: st.zen,
       back: g.sid && savedById(g.sid) ? { sid: g.sid, live: !!(g.live && !g.ended) } : null }; // Back: the game as it was, from the saved games
     startGame(g.rule, g.agent.id, S.B, g.history.slice(0, k), null, g.size, { self: true, from: from, resumes: (g.resumes || []).filter(function (r) { return r <= k; }), cm: g.cm });
     toast('Sandbox: you play both sides. Play from here continues the game against ' + from.opp + '.');
@@ -24,8 +24,9 @@
     var g = st.game; if (!resumeOK(g)) return;
     var f = g.from || { opp: resumeOpp(g), sid: null, clock: null };
     setPrefsFor(g.rule, g.size, f.opp);
-    startGame(g.rule, f.opp, S.B, g.history.slice(), f.sid, g.size, { resumes: (g.resumes || []).slice(), clock: f.clock, cm: g.cm, disp: g.disp != null && g.disp <= g.history.length ? g.disp : null });
-    if (f.zen) zenEnter(); // (entered from zen mode)
+    var disp = g.disp != null ? g.disp : f.disp != null ? f.disp : null; // (the game's disputed count, carried through the sandbox)
+    startGame(g.rule, f.opp, f.uc === S.W ? S.W : S.B, g.history.slice(), f.sid, g.size, { resumes: (g.resumes || []).slice(), clock: f.clock, cm: g.cm, disp: disp != null && disp <= g.history.length ? disp : null });
+    if (f.zen && zenOk()) setZen(true); // (entered from zen mode)
   }
   function sandboxSize() { // a plain sandbox on another board: an empty one (the board becomes the one chosen in New game too)
     var g = st.game, n = +$('sb-size').value; if (!g || !g.self || g.from || st.real || g.init || n === g.size || botsOn(g)) return;
@@ -161,9 +162,9 @@
   }
   function sandboxLeave() { // Back: the game as it stands now
     var g = st.game;
-    if (st.real) { var z = st.real.zen; sandboxDrop(); st.rv = null; st.sel = -1; render(); if (z) zenEnter(); return; } // (entered from zen mode: back to it)
+    if (st.real) { var z = st.real.zen; sandboxDrop(); st.rv = null; st.sel = -1; render(); if (z && zenOk()) setZen(true); return; } // (entered from zen mode: back to it)
     var b = g && g.from && g.from.back; if (!b) return;
-    if (savedById(b.sid)) { openSaved(b.sid, b.live ? 'resume' : null); if (g.from.zen) zenEnter(); }
+    if (savedById(b.sid)) { openSaved(b.sid, b.live ? 'resume' : null); if (g.from.zen && zenOk()) setZen(true); }
   }
 
   // ---------- drawing in the sandbox: stones of one color, the other passing. Shift+click places one, of the color

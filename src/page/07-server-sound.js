@@ -46,6 +46,7 @@
     var g = st.game; if (!g || !g.live || g.online || m.id !== g.id) return;
     if (m.type === 'botlog') { (g.botlog = g.botlog || []).push(m.line); if (g.botlog.length > 600) g.botlog.shift(); return; } // the log of the net's moves (server.js netMove), kept in the game's record
     if (g.bots) { botsMsg(g, m); return; } // (the bots of a sandbox: 08s-sandbox.js)
+    if (g.self) return; // (a sandbox plays its own turns: a message here is from bots stopped since, posted before the stop)
     if (g.ended || g.scoring) return; // (a message of the bot after the game ended or a count opened here: a resignation, a flag)
     if (m.type === 'thinking') { if (!st.aiReady) { st.aiFrac = m.frac; renderAI(); } }
     else if (m.type === 'error') { g.loadErr = oppName(g) + ' stopped: ' + m.message; render(); }
@@ -95,7 +96,7 @@
     if (g.clk) { if (g.clk.ts) clockTurn(g.clk); else clockStart(g.clk); if (g.ended && rec.reason !== 'pass') clockHold(g.clk); } // against a bot the first turn is not timed
     botClock(g);
     if (g.ended && g.live && rec.reason === 'pass') { if (g.self) sandboxPassOn(g); else { g.ended = false; enterScoring('pass'); } } // both passed: the count, not the end (in a sandbox, play goes on)
-    else if (!g.ended && g.live && !g.self && !g.watch && g.cm >= 3 && pseudoPass(g.records.length)) toast((rec.m0 < 0 && rec.m1 < 0 ? 'Both passed' : 'This turn changed nothing') + '. If the next turn is a pseudo pass too (it changes nothing, or both pass), the count opens.'); // (6.3)
+    else if (!g.ended && g.live && !g.self && !g.watch && g.cm >= 3 && pseudoPass(g.records.length)) toast((rec.m0 < 0 && rec.m1 < 0 ? 'Both passed' : 'This turn changed nothing') + '. If the next turn is a pseudo pass too (it changes nothing, or both pass), ' + (autoCount(g) ? 'the game ends, counted as it stands.' : 'the count opens.')); // (6.3)
     st.committed = null; st.aiReady = false; st.aiFrac = 0; st.sel = -1; st.askLeft = ASK_MAX; st.coach = null;
     if (g.live && !g.bots && !g.demo) attention(g.ended ? 'Game over' : 'Your turn'); // (not while the bots of a sandbox play)
     save(); persist(g);

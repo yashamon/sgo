@@ -11,6 +11,7 @@
   }
   function marginOf(g) { if (g.agreed) return g.agreed.margin; if (g.mate && g.reason === 'mate') return g.mate.margin; var a = areaOf(g.view.k); return a.b - a.w; }
   var ENDWHY = { pass: 'both passed', still: 'the board stood still for two turns', full: 'the board is full', cap: 'turn ' + S.CAP, agreed: 'agreed count', mate: 'checkmate' };
+  function endWhy(g) { return g.reason === 'pass' && g.cm >= 3 ? 'two pseudo passes in a row' : ENDWHY[g.reason] || ''; } // (cap: a game from before the turn cap was dropped)
   // the count of the checkmate that ended the game, when its last turn is on view
   function mateShown() { var g = st.game; return g && g.mate && g.reason === 'mate' && (st.rv === null || st.rv === g.records.length) ? g.mate : null; }
   function leadText(m) { return m > 0 ? 'B+' + m : m < 0 ? 'W+' + (-m) : 'even'; }
@@ -43,7 +44,7 @@
     if (g.reason === 'time') return 'Game over · ' + (g.tloser === g.userColor ? oppName(g) + ' wins on time' : 'you win on time');
     if (g.reason === 'resign') return 'Game over · ' + (g.tloser === g.userColor ? 'you resigned' : oppName(g) + ' resigned: you win');
     var m = marginOf(g);
-    var why = g.reason === 'pass' && autoCount(g) ? 'both passed: counted as it stands' : ENDWHY[g.reason] || '';
+    var why = g.reason === 'pass' && autoCount(g) ? endWhy(g) + ': counted as it stands' : endWhy(g);
     if (g.self) return 'Game over · ' + (m === 0 ? 'a draw' : (m > 0 ? 'Black' : 'White') + ' wins by ' + Math.abs(m)) + (why ? ' (' + why + ')' : '');
     var you = (m > 0 && g.userColor === S.B) || (m < 0 && g.userColor === S.W);
     return 'Game over · ' + (m === 0 ? 'a draw' : (you ? 'you win by ' : oppName(g) + ' wins by ') + Math.abs(m)) + (why ? ' (' + why + ')' : '');
@@ -98,7 +99,7 @@
       else msg = 'Turn ' + g.view.next + (st.prefs.oneclick && !trainOK(g) ? ' · click a point to play it' : ' · choose a point') + (g.online && net.g && (net.g.oppPeer || net.g.oppMoves.length) && !net.oppHere ? ' · the opponent is away' : '');
     }
     if (g.demo && st.rv === null) msg = demoLine(g); // (the demo, 08d-demo.js)
-    $('msg').textContent = msg;
+    if ($('msg').textContent !== msg) $('msg').textContent = msg; // (a live region: rewritten only when it changed)
     if (rec) $('last').innerHTML = turnLine(rec, g);
     else $('last').textContent = st.rv !== null ? 'Step forward to see the first turn.' : g.watch ? 'A turn is shown when both players have made their move.' : g.puzzle ? (g.puzzle.P.kind === 'judge' ? 'A group is safe when the other side, moving alone, can never capture it.' : (g.puzzle.P.forced ? 'White ' + (g.puzzle.P.kind === 'live' ? 'attacks' : 'defends') + ': he answers at the same moment, with his best move.' : 'White only passes: your stone is placed at once.')) : g.self ? 'Sandbox: you choose both moves of a turn, Black’s first.' : 'Your choice stays hidden until both are in.';
     var ok = canAct();

@@ -17,12 +17,12 @@
 //! Checkmate (`sgo_mate_check`): the winner's margin in INT[0], the board after the count in K2.
 //!
 //! The record of a turn in INT: a sequence of events, each starting with its tag:
-//!   1 conflict: i, kind, why (0 rule B, 1 trap, 2 one, 3 q, 4 both, 5 none)
+//!   1 conflict: i, kind, why (0 rule B, 1 trap, 2 one, 3 q, 4 both, 5 none, 6 the suicide clause)
 //!   2 capture: stage, turn, color, condition, count, cells
-//!   3 q-stone takes a color: stage, i, kind
+//!   3 q-stone takes a color: stage, i, kind (3, with NOC2: it stayed a q-stone)
 //!   4 stands: color, count, cells, then 0 (Condition 2): q, color, count, cells; or 1 (blocked): f5, count, stones
 //!   5 left over: color, count, cells
-//!   6 end: 0 pass, 1 still, 2 full, 3 cap
+//!   6 end: 0 pass, 1 still, 2 full, 3 a game already over (the turn cap is gone)
 
 use crate::play::{pick, Mc};
 use crate::rng::Rng;

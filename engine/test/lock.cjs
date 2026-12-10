@@ -33,7 +33,7 @@ function logText(log) {
 const RULES = [[3, 20, 30], [4, 3, 20], [5, 20, 40], [5, 4, 30], [5, 1, 30], [7, 20, 20], [7, 1, 10], [9, 20, 20], [9, 4, 10], [9, 1, 10], [13, 20, 4], [19, 20, 1]];
 // the site's rules (116: the suicide clause and the decoherence too; not the paper's; 244: and the ending by two double
 // passes, with passes more often), traced by the Rust engine alone
-const SITE = [[5, 116, 60], [7, 116, 30], [9, 116, 30], [13, 116, 6], [5, 244, 40], [9, 244, 12]];
+const SITE = [[5, 116, 60], [7, 116, 30], [9, 116, 30], [13, 116, 6], [5, 244, 40], [9, 244, 12], [5, 1012, 40], [9, 1012, 12]]; // (1012: level 4, the game's rules now)
 function rules(scale, configs) {
   for (const [n, place, games] of configs) {
     const E = SGO.make(n);

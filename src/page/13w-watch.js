@@ -42,7 +42,7 @@
     if (G && w.hp) { w.gp = G.presence; w.gs = G.st || {}; w.gby = G.by || w.gby; w.gn = watchWho(G, w.hp.size); }
     w.here = [!!H, !!G];
     if (!w.hp || !w.gp) { renderOnline(); return; } // not both heard yet
-    var hp = w.hp, gp = w.gp, rule = hp.rule, size = hp.size, cm = hp.cm >= 2 && hp.cm <= 4 ? hp.cm : 1; // (the level of the site's rules the game is played with)
+    var hp = w.hp, gp = w.gp, rule = hp.rule, size = hp.size, cm = cmNorm(hp.cm); // (the level of the site's rules the game is played with)
     w.short = ref ? [ref.name[0], ref.name[1]] : [w.hn[0], w.gn[0]];
     w.names = ref ? [ref.name[0] + ' (' + rtShow(ref.rt[0][0], ref.rt[0][1]) + ')', ref.name[1] + ' (' + rtShow(ref.rt[1][0], ref.rt[1][1]) + ')'] : [w.hn[1], w.gn[1]];
     var K = Math.min(hp.ms.length, gp.ms.length) >> 1, hist = [], i;
@@ -80,6 +80,7 @@
     // the turn in hand: the count, if one is on (the newer marking stands, the host's on a tie). Who has sealed is not
     // shown: a spectator learns the turn when both moves are revealed, as the players do (watchLine, renderClocks)
     var ep = Math.max(hp.ep || 0, gp.ep || 0), cur = function (p) { return (p.ep || 0) === ep; };
+    if (ep > 0 && g.disp == null) g.disp = g.resumes.length ? g.resumes[0] : K; // a count was disputed: the count is automatic now (autoCount)
     var scs = [hp, gp].map(function (p) { return cur(p) && p.sc && p.sc.k === K ? p.sc : null; });
     var newer = scs[0] && scs[1] ? (scs[1].v > scs[0].v ? scs[1] : scs[0]) : scs[0] || scs[1];
     var agree = scs.map(function (s) { return !!(s && newer && s.ok && s.v === newer.v && s.d === newer.d); });
@@ -149,7 +150,7 @@
     if (g.reason === 'abort') return g.watch.msg ? 'This game cannot be shown' : 'Game aborted before the first turn · nothing is rated';
     if (g.reason === 'time') return 'Game over · ' + (g.tloser === S.B ? wn : b) + ' wins on time';
     if (g.reason === 'resign') return g.watch.note ? g.watch.note + ' ' + (g.tloser === S.B ? wn : b) + ' wins.' : 'Game over · ' + (g.tloser === S.B ? b : wn) + ' resigned: ' + (g.tloser === S.B ? wn : b) + ' wins';
-    var m = marginOf(g), why = ENDWHY[g.reason] || '';
+    var m = marginOf(g), why = endWhy(g);
     return 'Game over · ' + (m === 0 ? 'a draw' : (m > 0 ? b : wn) + ' wins by ' + Math.abs(m)) + (why ? ' (' + why + ')' : '');
   }
   function watchLine(g) { // the turn in hand

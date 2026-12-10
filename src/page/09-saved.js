@@ -175,7 +175,7 @@
     return c >= 0 && c < n && r >= 0 && r < n ? r * n + c : null;
   }
   function parseRecord(text) { // the format of Copy record; the header line and the result line are optional
-    var out = { rule: null, size: null, black: null, white: null, hist: [], resumes: [], dead: null, time: 0, err: null, cm: /^\s*sgo\b[^\n]*\bsimplified captures\b/im.test(text) ? 4 : /^\s*sgo\b[^\n]*\btwo (double|pseudo) passes\b/im.test(text) ? 3 : /^\s*sgo\b[^\n]*\bdecoherence\b/im.test(text) ? 2 : /^\s*sgo\b[^\n]*\bcheckmate\b/im.test(text) ? 1 : 0 }, lines = text.split(/\r?\n/); // cm: the header names checkmate (6.4)
+    var out = { rule: null, size: null, black: null, white: null, hist: [], resumes: [], dead: null, time: 0, err: null, cm: /^\s*sgo\b(?:(?!black:)[^\n])*\bsimplified captures\b/im.test(text) ? 4 : /^\s*sgo\b(?:(?!black:)[^\n])*\btwo (double|pseudo) passes\b/im.test(text) ? 3 : /^\s*sgo\b(?:(?!black:)[^\n])*\bdecoherence\b/im.test(text) ? 2 : /^\s*sgo\b(?:(?!black:)[^\n])*\bcheckmate\b/im.test(text) ? 1 : 0 }, lines = text.split(/\r?\n/); // cm: the header names checkmate (6.4)
     var ms = /\bsgo\s+(\d{1,2})\s*[x×]\s*(\d{1,2})/i.exec(text);
     if (ms && ms[1] === ms[2] && SIZES.indexOf(+ms[1]) >= 0) out.size = +ms[1];
     var n = out.size || st.prefs.size;

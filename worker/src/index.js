@@ -29,7 +29,7 @@ export default {
       let body = null;
       if (req.method === 'POST') {
         if (+req.headers.get('Content-Length') > 8000) return json(413, { error: 'too long' }); // (said so: not read at all)
-        const text = await req.text(); if (text.length > 8000) return json(413, { error: 'too long' }); try { body = JSON.parse(text || '{}'); } catch (e) { return json(400, { error: 'not JSON' }); } }
+        const text = await textCapped(req, 8000); if (text === null) return json(413, { error: 'too long' }); try { body = JSON.parse(text || '{}'); } catch (e) { return json(400, { error: 'not JSON' }); } }
       const auth = req.headers.get('Authorization') || '';
       const r = await accountsOf(env).api({ method: req.method, path: url.pathname, query: Object.fromEntries(url.searchParams), body, token: auth.startsWith('Bearer ') ? auth.slice(7) : null, origin: url.origin,
         ip: req.headers.get('CF-Connecting-IP') || '' }); // the visitor's address, for the limits per address
@@ -55,6 +55,19 @@ export default {
     return env.ASSETS.fetch(req);
   },
 };
+
+// a request's body as text, read no further than cap bytes (null beyond: a body without a length is not read whole)
+async function textCapped(req, cap) {
+  if (!req.body) return '';
+  const r = req.body.getReader(), parts = []; let n = 0;
+  for (;;) {
+    const { done, value } = await r.read(); if (done) break;
+    n += value.byteLength; if (n > cap) { try { await r.cancel(); } catch (e) {} return null; }
+    parts.push(value);
+  }
+  const all = new Uint8Array(n); let o = 0; for (const x of parts) { all.set(x, o); o += x.byteLength; }
+  return new TextDecoder().decode(all);
+}
 
 function wrap(ws) {
   return { ws, att: ws.deserializeAttachment(), send: (t) => ws.send(t), save: (a) => ws.serializeAttachment(a) };

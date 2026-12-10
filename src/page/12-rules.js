@@ -34,14 +34,14 @@
           if (P.k[z] !== 3) return false;
           var k2 = P.k.slice(); k2[z] = a; return onTurn(k2, P.s, chain(k2, z));
         });
-        var fresh = W.some(function (x) { return P.s[x] === t; }), stale = adj.some(function (z) { // 4.3
-          var C = chain(P.k, z); return onTurn(P.k, P.s, C) && !C.some(function (x) { return P.s[x] === t && P.k[x] !== 3; }); });
-        if (!by.length || !(fresh || stale)) return; // (no reason found on the placed board: say nothing rather than something wrong)
+        var fresh = W.some(function (x) { return P.s[x] === t; }), stale = -1; adj.some(function (z) { // 4.3: a stone next to it trapped on this turn whose group or q-group holds no stone of this turn but q-stones
+          var C = chain(P.k, z); if (onTurn(P.k, P.s, C) && !C.some(function (x) { return P.s[x] === t && P.k[x] !== 3; })) { stale = z; return true; } return false; });
+        if (!by.length || !(fresh || stale >= 0)) return; // (no reason found on the placed board: say nothing rather than something wrong)
         var what = by.every(function (z) { return P.k[z] === 3; }) ? 'q-stone' : by.every(function (z) { return P.k[z] === a; }) ? CL[a] + ' stone' : 'stone', libs = [];
         chain(A.k, q).forEach(function (x) { nb(x).forEach(function (z) { if (!A.k[z] && libs.indexOf(z) < 0) libs.push(z); }); });
         out.push({ r: '4.1', t: who + ' took the last liberty of ' + CN[c] + ' ' + pts(W, n) + ', which is not captured: ' + 'the ' + what + (by.length > 1 ? 's ' : ' ') + pts(by, n) +
-          ' next to it ' + (by.length > 1 ? 'are' : 'is') + ' trapped on this turn too (4.1 does not apply), and ' + (fresh ? 'it holds ' + pts(W.filter(function (x) { return P.s[x] === t; }), n) + ', placed this turn' : 'what traps it holds no stone placed this turn other than q-stones') +
-          ' (4.3 does not apply). The captures of this turn then give it ' + (libs.length > 1 ? 'the liberties ' : 'the liberty ') + pts(libs, n) + '.' });
+          ' next to it ' + (by.length > 1 ? 'are' : 'is') + ' trapped by ' + CN[c] + ' on this turn (4.1 does not apply), and ' + (fresh ? 'it holds ' + pts(W.filter(function (x) { return P.s[x] === t; }), n) + ', placed this turn' : 'the ' + (P.k[stale] === 3 ? 'q-group ' : 'group ') + pts(chain(P.k, stale), n) + ' next to it is trapped on this turn and holds no stone placed this turn other than q-stones') +
+          ' (4.3 does not apply). After the captures of this turn it has ' + (libs.length > 1 ? 'the liberties ' : 'the liberty ') + pts(libs, n) + '.' });
       });
     });
     return out;
@@ -58,16 +58,16 @@
         else out.push({ r: '2.2c', t: 'Both played ' + at + '. It is next to ' + (e.why === 'q' ? 'a q-stone' : e.why === 'both' ? 'stones of both colors' : 'no stone') + ', so a q-stone is placed.' });
       } else if (e.e === 'cap') {
         var who = CN[e.c] + ' ' + pts(e.cells, n), stg = e.st > 1 ? ' This is stage ' + e.st + ': the conditions read with turn ' + e.t + ' as this turn (5.5).' : '';
-        if (e.how === 3) out.push({ r: '4.1', t: who + ' captured: trapped on this turn, and no opposing stone next to it trapped on this turn too.' + stg });
-        else if (e.how === 5) out.push({ r: '4.3', t: who + ' captured by a suicidal capture: each stone next to it that is trapped on this turn is in a group that holds a stone placed this turn that is not a q-stone.' + stg });
-        else out.push({ r: '4.2', t: who + ' captured: it has no liberties, and none of the opposing stones or q-stones next to it is trapped.' + stg });
+        if (e.how === 3) out.push({ r: '4.1', t: who + ' captured: trapped on this turn, and no ' + CL[3 - e.c] + ' stone or q-stone next to it trapped by ' + CN[e.c] + ' on this turn.' + stg });
+        else if (e.how === 5) out.push({ r: '4.3', t: who + ' captured by a suicidal capture: it holds no stone placed this turn, and each stone next to it that is trapped on this turn is in a group or q-group that holds a stone placed this turn that is not a q-stone.' + stg });
+        else out.push({ r: '4.2', t: who + ' captured: it has no liberties, and none of the ' + CL[3 - e.c] + ' stones or q-stones next to it is trapped by ' + CN[e.c] + '.' + stg });
       } else if (e.e === 'q' && e.st === 0) deco[e.k] = (deco[e.k] || []).concat([e.i]);
       else if (e.e === 'q') out.push({ r: '5.3', t: 'The q-stone ' + coordN(e.i, n) + (e.k === 3 ? ' stays a q-stone: it was next to captured stones of both colors.' : ' turns ' + CL[e.k] + ': it was next to captured ' + CL[3 - e.k] + ' stones only.') });
       else if (e.e === 'stand') {
         if (e.why.r === 'c2') out.push({ r: '4', t: CN[e.c] + ' ' + pts(e.cells, n) + ' has no liberties but stays: the q-stone ' + coordN(e.why.q, n) + ' next to it is also next to the trapped ' + CN[e.why.o] + ' ' + pts(e.why.oc, n) + ' (a rule of the games before the simplified captures).' });
         else stands.push(e);
       } else if (e.e === 'left') out.push({ r: '4.2', t: CN[e.c] + ' ' + pts(e.cells, n) + ' stays without liberties for good: nothing next to it is trapped any more. Rule 4.2 would capture it.' });
-      else if (e.e === 'end') out.push({ r: e.why === 'cap' || e.why === 'pass' ? '6.3' : '6.1', t: 'Game over: ' + ({ pass: 'both passed', still: 'the board stayed the same for two turns', full: 'the board is full', cap: 'the turn cap' }[e.why] || 'the end') + '.' });
+      else if (e.e === 'end') out.push({ r: e.why === 'full' ? '6.1' : '6.3', t: 'Game over: ' + ({ pass: 'both passed', still: 'the board stayed the same for two turns', full: 'the board is full' }[e.why] || 'the end') + '.' });
     });
     // the site's decoherence (5.6), after the stages: one line per color
     [1, 2].forEach(function (c) { var d = deco[c]; if (!d) return;
@@ -80,8 +80,8 @@
       if (mutual.length > 1 && mutual.indexOf(e) >= 0) return;
       var qs = k ? e.why.by.filter(function (c) { return k[c] === 3; }) : [];
       var by = e.why.by.length ? (qs.length === e.why.by.length ? 'the q-stone ' : 'the stones ') + pts(e.why.by, n) : 'nothing';
-      out.push({ r: '4.1', t: CN[e.c] + ' ' + pts(e.cells, n) + ' has no liberties but stays: ' + by + ' next to it ' + (e.why.by.length > 1 ? 'are' : 'is') + ' trapped on this turn too (4.1 does not apply), and ' +
-        (e.why.f5 === 'fresh' ? 'it holds a stone placed this turn' : 'what traps it holds no stone placed this turn other than q-stones') + ' (4.3 does not apply).' });
+      out.push({ r: '4.1', t: CN[e.c] + ' ' + pts(e.cells, n) + ' has no liberties but stays: ' + by + ' next to it ' + (e.why.by.length > 1 ? 'are' : 'is') + ' trapped by ' + CN[e.c] + ' on this turn (4.1 does not apply), and ' +
+        (e.why.f5 === 'fresh' ? 'it holds a stone placed this turn' : 'a stone next to it that is trapped on this turn is in a group or q-group with no stone placed this turn other than q-stones') + ' (4.3 does not apply).' });
     });
     return rec && simp ? out.concat(heldLines(rec, n, stands)) : out;
   }
@@ -102,7 +102,7 @@
     { k: 'suicap', f: 'suicidal capture', at: 'r-4.3', d: 'A capture by 4.3. As in Go, a stone placed where it has no liberty captures this way: it is trapped on this turn too, and its group holds a stone of this turn.' },
     { k: 'suicide', f: 'suicides?', at: 'r-5.1', d: 'A move that traps no group of the other color, while the group it forms has no liberty. It may be played; 4.1 then captures that group, unless a stone next to it blocks the capture. At a conflict where only one of the two moves is a suicide, the turn is resolved as if that player had passed (5.1).' },
     { k: 'qgroup', f: 'q-groups?', at: 'r-3.1', d: 'q-stones joined by a path of neighboring q-stones.' },
-    { k: 'qstone', f: 'q-stones?', at: 'r-1.4', d: 'A kind of quantum stone, thought of as simultaneously black and white. It appears only when both players choose the same point (2.2). It is drawn red.' },
+    { k: 'qstone', f: 'q-stones?', at: 'r-2.3', d: 'A kind of quantum stone, thought of as simultaneously black and white. It appears only when both players choose the same point (2.2). It is drawn red.' },
     { k: 'group', f: 'groups?', at: 'r-3.1', d: 'Stones of one color joined by a path of neighboring stones of that color.' },
     { k: 'liberty', f: 'liberty|liberties', at: 'r-3.1', d: 'An empty point next to a group.' },
     { k: 'stamp', f: 'stamps?', at: 'r-1.3', d: 'The number of the turn a stone was placed on. The stone keeps it.' },

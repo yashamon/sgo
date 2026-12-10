@@ -55,7 +55,7 @@
   function netSides() { var s = [9].concat(Object.keys(NETS).map(Number)).map(function (n) { return n + '×' + n; }); return s.slice(0, -1).join(', ') + ' and ' + s[s.length - 1]; } // '9×9, 11×11 and 19×19'
   function findAgent(rule, id, size) {
     var m = SIMS_RE.exec(id || ''), list, i;
-    if (m) { var b = findAgent(rule, m[1], size); return b.id === m[1] && b.kind === 'net' ? withSims(b, +m[2], size) : b; } // a net with a search of its own
+    if (m) { var b = findAgent(rule, m[1], size); return b.id === m[1] && b.kind === 'net' ? withSims(b, Math.max(1, Math.min(+m[2], 3200)), size) : b; } // a net with a search of its own (a record's figure, bounded)
     if (id === 'g60+' && (size || 9) === 9) return withSims(findAgent(rule, 'g60', 9), 800, 9); // (g60+, offered with a GPU before the Search choice: g60 at 800 simulations)
     list = agentsFor(rule, size);
     for (i = 0; i < list.length; i++) if (list[i].id === id) return list[i];

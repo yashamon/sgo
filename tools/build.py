@@ -30,7 +30,7 @@ def page():
              ('/*COACH*/', 'coach.js'), ('/*SERVER*/', 'server.js'), ('/*MAIN*/', None)]
     for key, f in parts:
         js = ''.join(rd(x) for x in f.split('+')) if f else ''.join(rd(os.path.relpath(x, SRC)) for x in sorted(glob.glob(os.path.join(SRC, 'page', '*.js'))))
-        assert '</script' not in js, f
+        assert '</script' not in js.lower(), f
         assert p.count(key) == 1, key; p = p.replace(key, js)
     assert p.count('/*WASM*/') == 1; p = p.replace('/*WASM*/', wasm)
     assert p.count('/*ENGINEWASM*/') == 1; p = p.replace('/*ENGINEWASM*/', engine)

@@ -91,7 +91,7 @@
     if (!g.online) send({ type: 'stop' });
     if (g.clk) clockHold(g.clk); // the clocks wait while the players count
     st.committed = null; st.sel = -1; st.aiReady = false; st.aiFrac = 0; st.coach = null;
-    var sc = g.scoring = { k: g.history.length, from: from, by: by || 'you', state: 'judging', dead: [], suggest: null, ok: false, oppOk: false };
+    var sc = g.scoring = { t0: Date.now(), k: g.history.length, from: from, by: by || 'you', state: 'judging', dead: [], suggest: null, ok: false, oppOk: false };
     if (g.online) netScoreEnter();
     judge(g, function (dead, by, give, n) {
       if (st.game !== g || g.scoring !== sc) return;
@@ -137,7 +137,8 @@
   }
   function resumePlay(remote, why) { // why: what the toast says first (a bot that does not agree)
     var g = st.game; if (!g || !g.scoring) return;
-    var k = g.history.length; g.scoring = null;
+    var k = g.history.length, sc = g.scoring; g.scoring = null;
+    if (g.clk && !g.online && sc.from === 'offer' && sc.t0) { var used = Date.now() - sc.t0; if (sc.by === 'you') g.clk.my = Math.max(0, g.clk.my - used); else if (g.clk.op !== null) g.clk.op = Math.max(0, g.clk.op - used); } // an offered count's time is the offerer's (6.5; online: netStamps)
     if (g.view.ended) { // the count followed a double pass: the game goes on after it
       g.resumes.push(k); g.view = { k: g.view.k, s: g.view.s, next: g.view.next, ended: false };
       if (g.h) { g.h.ended = false; g.h.streak = 0; g.h.passes = 0; }

@@ -630,7 +630,7 @@ body.zen .firedpop { position: static; border: 0; padding: 0; box-shadow: none; 
     <div class="log-head"><span class="label">Turns</span><span class="log-acts"><button type="button" id="reviewbtn" class="ghostbtn" hidden>Review game</button><button type="button" id="loadbtn" class="ghostbtn" aria-expanded="false" aria-controls="loadpanel">Load record</button><button type="button" id="copy" class="ghostbtn">Copy record</button></span></div>
     <div id="loadpanel" class="loadpanel" hidden>
       <label for="loadtext" class="hint">Paste a record in the Copy record format, or choose a text file. The header line names the board, the players and the rules; a record whose header names none of the game’s additions (checkmate and the rest) is played under the paper’s rules.</label>
-      <textarea id="loadtext" rows="6" spellcheck="false" placeholder="SGo 9x9, with checkmate, decoherence and two pseudo passes to end. Black: you. White: g60PNash.&#10;1 C3 F5&#10;2 C7 H5"></textarea>
+      <textarea id="loadtext" rows="6" spellcheck="false" placeholder="SGo 9x9, with checkmate, decoherence, two pseudo passes to end and simplified captures. Black: you. White: g60PNash.&#10;1 C3 F5&#10;2 C7 H5"></textarea>
       <div class="loadrow">
         <button type="button" id="loadgo" class="btn primary">Load</button>
         <input type="file" id="loadfile" class="vh" accept=".txt,text/plain"><label for="loadfile" class="btn filebtn">Choose file</label>
@@ -867,17 +867,17 @@ body.zen .firedpop { position: static; border: 0; padding: 0; box-shadow: none; 
     <h3>2 · Placing the stones</h3>
     <p class="rl" id="r-2.1"><b>2.1</b> If the players do not choose the same point, each chosen stone is placed. A pass places nothing.</p>
     <div class="ex" data-ex="e21"></div>
-    <p class="rl" id="r-2.2"><b>2.2</b> If both choose the same point, this is a conflict. One stone is placed there, by the following conditions in decreasing priority: 2.2a, 2.2b and 2.2c.</p>
+    <p class="rl" id="r-2.2"><b>2.2</b> If both choose the same point, this is a conflict. One stone is placed there, by the following conditions in decreasing priority: 2.2a, 2.2b and 2.2c. A suicide can change this (5.1).</p>
     <p class="rl sub" id="r-2.2a"><b>2.2a</b> A trapping conflict gives a q-stone. A conflict is trapping when a black stone there would take the last liberty of a white group, or a white stone there the last liberty of a black group.</p>
     <div class="ex" data-ex="e22a"></div>
     <p class="rl sub" id="r-2.2b"><b>2.2b</b> If the point is next to a black stone, and to no white stone and no q-stone, a black stone is placed. Likewise with black and white swapped.</p>
     <div class="ex" data-ex="e22b"></div>
     <p class="rl sub" id="r-2.2c"><b>2.2c</b> Otherwise a q-stone is placed. This covers a point next to both colors, a point next to a q-stone, and a point next to no stone.</p>
     <div class="ex" data-ex="e22c"></div>
-    <p class="rl" id="r-2.3"><b>2.3</b> A q-stone is a stone, so its point is a liberty for no group. Only black and white groups are captured (rule 4), so a q-stone is never removed directly. But it can be converted to black or white: at a conflict where a stone of one color would be a suicide (5.1), by a capture next to it (5.3), or by stones of one color around it (5.6). Converted, it is captured as any stone of its new color. From then on it is an ordinary stone.</p>
+    <p class="rl" id="r-2.3"><b>2.3</b> A q-stone is a stone, so its point is a liberty for no group. Only black and white groups are captured (rule 4), so a q-stone is never removed directly. But it can be converted to black or white: by a capture next to it (5.3), or by stones of one color around it (5.6). Converted, it is captured as any stone of its new color. From then on it is an ordinary stone.</p>
 
     <h3>3 · Trapped</h3>
-    <p class="rl" id="r-3.1"><b>3.1</b> As in Go, the stones of one color fall into groups: two stones are in the same group when a path of neighboring stones of that color joins them. The q-stones fall into q-groups in the same way. A liberty of a group is an empty point next to it. A group or q-group with no liberty is trapped, and so is each of its stones.</p>
+    <p class="rl" id="r-3.1"><b>3.1</b> As in Go, the stones of one color fall into groups: two stones are in the same group when a path of neighboring stones of that color joins them. The q-stones fall into q-groups in the same way. A liberty of a group or q-group is an empty point next to it. A group or q-group with no liberty is trapped, and so is each of its stones.</p>
     <p class="rl" id="r-3.2"><b>3.2</b> Take a trapped group or q-group. Let t be the largest stamp among its stones and the stones of any kind next to it. The group is trapped on turn t, and so are its stones. For the turn just played this means: a stone of that turn is in the group or next to it.</p>
     <p class="rl" id="r-3.3"><b>3.3</b> A black stone is trapped by White when it is trapped. A q-stone is trapped by White when it would be trapped if it alone were a black stone, with the same stamp. Swap the colors for trapped by Black. The same with “on turn t” throughout defines trapped by White on turn t. A q-stone can be trapped by White, by Black, by both or by neither.</p>
 
@@ -911,8 +911,9 @@ body.zen .firedpop { position: static; border: 0; padding: 0; box-shadow: none; 
     <h3>6 · The end and the score</h3>
     <p class="rl" id="r-6.1"><b>6.1</b> The game ends when the players agree to end it. This is the main way to end the game. As in Go, they may also agree to remove some black or white stones as dead. It also ends when the board is full.</p>
     <p class="rl" id="r-6.2"><b>6.2</b> The winner is decided by area, as under Chinese rules. The empty points fall into regions, as stones fall into groups (3.1). A region counts for Black when it is next to a black stone and to no white stone. It may be next to q-stones. Black’s area is the number of black stones plus the number of points in the regions that count for Black. Likewise for White. A q-stone counts for neither player. The larger area wins. Equal areas are a draw.</p>
-    <p class="rl" id="r-6.3"><b>6.3</b> Either player may offer to end the game (End game). A pseudo pass is a turn after which the board, stamps included, is as it was. A double pass is a pseudo pass too. Two pseudo passes in a row open the count. After one, play goes on. Play stops, and the game marks the groups it judges dead; either player may change the marks. q-stones cannot be marked. The dead stones come off, and the area is counted as in 6.2. If both players agree to the same marking, the game ends with that count. If not, play resumes from the same turn. After that the count is automatic: End game is no longer offered, and when two pseudo passes come in a row again, the game ends and the board is counted as it stands (6.2), with no stone taken off. So capture dead stones before you pass. A player may also resign: the other player wins. A game may be played with a clock. Each player then has a bank of time, and a few seconds are added after every turn. Both clocks run from the start of a turn until the player’s move is played. A count stops both clocks. If a player offered the count and play resumes, its time is taken from that player’s clock. A player whose time runs out loses. A game without a clock goes on until the players end it.</p>
+    <p class="rl" id="r-6.3"><b>6.3</b> Either player may offer to end the game (End game). A count then opens. The game marks the stones it judges dead, and either player may change the marks. q-stones cannot be marked. The dead stones come off, and the area is counted as in 6.2. If both players agree, the game ends with that count. If not, play resumes. After that the scoring is automatic: End game is no longer offered. A second way to end the game is by passing, as in Go. A pseudo pass is a turn after which the board, stamps included, is as it was. A double pass is a pseudo pass too. Two pseudo passes in a row open the count. After a disputed count they end the game instead, and the board is counted as it stands (6.2), with no stone taken off. So capture dead stones before you pass. A player may also resign: the other player wins.</p>
     <p class="rl" id="r-6.4"><b>6.4</b> Checkmate. A player is checkmated when the other player would win even by passing on every turn from now on. That is: however the checkmated player plays on, alone, he cannot reach the other player’s area. The game then ends at once, and the other player wins. Call the player who would win the attacker, and the other the defender. After every turn each player is tested as the attacker, by a fixed count. The count can miss a checkmate, but it never calls a false one: this is verified in Lean. Both players are never checkmated at once. The count and its proof: <a href="https://github.com/yashamon/sgo/blob/main/docs/checkmate.md" target="_blank" rel="noopener">checkmate in detail</a>.</p>
+    <p class="rl" id="r-6.5"><b>6.5</b> The clock. A game may be played with a clock. Each player then has a bank of time, and a few seconds are added after every turn. Both clocks run from the start of a turn until the player’s move is played. A count stops both clocks. If a player offered the count and play resumes, its time is taken from that player’s clock. A player whose time runs out loses. A game without a clock goes on until the players end it.</p>
     <h3 id="r-7">7 · More complex examples</h3>
     <p class="note">A turn’s moves are written Black/White. Stones without a number were on the board before turn 1.</p>
     <h4>A cascade through the stages</h4>
@@ -1494,12 +1495,12 @@ var SGOP = [
     text: 'The board is empty and White only passes. Build an alive group with six stones.',
     after: 'Six stones and two eyes: eight points. No alive group is smaller, and only a corner allows it.' },
   { id: 'shared-point', kind: 'capture', forced: true, title: 'A shared point', rows: ['...WBBB', '.BBWBBB', 'WWWWBBB', 'WWWWBBB', 'BBBBBBB', '.BB.B.B', 'BBBBBBB'], mark: ['D5'], region: ['A6', 'A7', 'B7', 'C7'], moves: 2, sol: ['A6', 'C7'], line: [['A6', 'A7'], ['C7', 'C7']], text: 'White defends: he answers each move at the same moment, with his best move. Capture the marked group in two turns.', after: 'A6 first. Main line: A6/A7, C7/C7. At C7 a black stone would take the last liberty of the white group, so a q-stone is placed there (2.2a). The group is trapped, and the q-stone, read as a black stone, joins A6 B6 C6, which still have B7: nothing blocks the capture (4.1). If White plays A6 too, the point is next to both colors, and a q-stone is placed there (2.2c). Then C7 captures the group on the next turn, whatever White plays.' },
-  { id: 'last-eye', kind: 'capture', forced: true, title: 'The last eye', rows: ['...WBBB', '.BWWBBB', 'qWWWBBB', 'WWWWBBB', 'BBBBBBB', '.BB.B.B', 'BBBBBBB'], mark: ['D5'], region: ['A6', 'A7', 'B7', 'C7'], moves: 3, sol: ['C7', 'A7', 'C7'], line: [['C7', 'A6'], ['A7', 'B7'], ['C7', 'C7']], text: 'White defends: he answers each move at the same moment, with his best move. Capture the marked group in three turns.', after: 'C7 is the eye White needs. Main line: C7/A6, A7/B7, C7/C7. White’s B7 captures Black’s C7 (4.3), but C7 is then White’s last eye, and a white stone there would be a suicide. So at the second C7 the clause places Black’s stone (2.2), and the group falls.' },
-  { id: 'red-point', kind: 'capture', forced: true, title: 'A red point', rows: ['..qWBBB', '.BWWBBB', '.WWWBBB', 'WWWWBBB', 'BBBBBBB', '.BB.B.B', 'BBBBBBB'], mark: ['D5'], region: ['A5', 'A6', 'A7', 'B7'], moves: 3, sol: ['A5', 'A7', 'A5'], line: [['A5', 'B7'], ['A7', 'A6'], ['A5', 'A5']], text: 'White defends: he answers each move at the same moment, with his best move. Capture the marked group in three turns.', after: 'A5 first. Main line: A5/B7, A7/A6, A5/A5. White’s A6 captures Black’s A5 (4.3), but A5 is then White’s last eye, and a white stone there would be a suicide. So at the second A5 the clause places Black’s stone (2.2), and the group is captured.' },
+  { id: 'last-eye', kind: 'capture', forced: true, title: 'The last eye', rows: ['...WBBB', '.BWWBBB', 'qWWWBBB', 'WWWWBBB', 'BBBBBBB', '.BB.B.B', 'BBBBBBB'], mark: ['D5'], region: ['A6', 'A7', 'B7', 'C7'], moves: 3, sol: ['C7', 'A7', 'C7'], line: [['C7', 'A6'], ['A7', 'B7'], ['C7', 'C7']], text: 'White defends: he answers each move at the same moment, with his best move. Capture the marked group in three turns.', after: 'C7 is the eye White needs. Main line: C7/A6, A7/B7, C7/C7. White’s B7 captures Black’s C7 (4.3), but C7 is then White’s last eye, and a white stone there would be a suicide. So when both play C7 again, White’s move is a suicide, the turn is resolved as if White had passed (5.1), and the group falls.' },
+  { id: 'red-point', kind: 'capture', forced: true, title: 'A red point', rows: ['..qWBBB', '.BWWBBB', '.WWWBBB', 'WWWWBBB', 'BBBBBBB', '.BB.B.B', 'BBBBBBB'], mark: ['D5'], region: ['A5', 'A6', 'A7', 'B7'], moves: 3, sol: ['A5', 'A7', 'A5'], line: [['A5', 'B7'], ['A7', 'A6'], ['A5', 'A5']], text: 'White defends: he answers each move at the same moment, with his best move. Capture the marked group in three turns.', after: 'A5 first. Main line: A5/B7, A7/A6, A5/A5. White’s A6 captures Black’s A5 (4.3), but A5 is then White’s last eye, and a white stone there would be a suicide. So when both play A5 again, White’s move is a suicide, the turn is resolved as if White had passed (5.1), and the group is captured.' },
   { id: 'split-space', kind: 'capture', forced: true, title: 'Splitting the space', rows: ['...WBBB', '..BWBBB', '.BWWBBB', '.WWWBBB', 'BBBBBBB', '.BB.B.B', 'BBBBBBB'], mark: ['D5'], region: ['A4', 'A5', 'A6', 'A7', 'B6', 'B7', 'C7'], moves: 3, sol: ['B6', 'A5', 'C7'], line: [['B6', 'A4'], ['A5', 'A6'], ['C7', 'A7']], text: 'White defends: he answers each move at the same moment, with his best move. Capture the marked group in three turns.', after: 'B6 splits White’s space. Main line: B6/A4, A5/A6, C7/A7. The last move takes the last liberty of the group, and it is captured (4.1).' },
-  { id: 'divide', kind: 'live', forced: true, title: 'Dividing the corner', rows: ['..BBWWW', '...BWWW', '.B.BWWW', 'BBBBWWW', 'WWWWWWW', '.WW.W.W', 'WWWWWWW'], mark: ['D7'], region: ['A7', 'B7', 'A6', 'B6', 'C6', 'A5', 'C5'], moves: 2, sol: ['B6', 'A6'], line: [['B6', 'A7'], ['A6', 'C6']], text: 'White attacks: he answers each move at the same moment, with his best move. Make the marked group alive in two turns.', after: 'B6 divides the corner. Main line: B6/A7, A6/C6. The group now has two holes, every point of each next to it, so it is alive. The white stones inside the holes change nothing (6.4).' },
-  { id: 'red-ally', kind: 'live', forced: true, title: 'A red ally', rows: ['q.BBWWW', '...BWWW', '.BBBWWW', 'BBBBWWW', 'WWWWWWW', '.WW.W.W', 'WWWWWWW'], mark: ['D7'], region: ['B7', 'A6', 'B6', 'C6', 'A5'], moves: 2, sol: ['B6', 'B7'], line: [['B6', 'A6'], ['B7', 'B7']], text: 'White attacks: he answers each move at the same moment, with his best move. Make the marked group alive in two turns.', after: 'B6 first. Main line: B6/A6, B7/B7. At B7 a white stone would be a suicide, so the clause places Black’s stone (2.2), and the group is alive.' },
-  { id: 'two-conflicts', kind: 'live', forced: true, title: 'Two conflicts', rows: ['..qBWWW', '..BBWWW', '.B.BWWW', 'BBBBWWW', 'WWWWWWW', '.WW.W.W', 'WWWWWWW'], mark: ['D7'], region: ['A7', 'B7', 'A6', 'B6', 'A5', 'C5'], moves: 3, sol: ['A6', 'A7', 'B6'], line: [['A6', 'B7'], ['A7', 'A7'], ['B6', 'B6']], text: 'White attacks: he answers each move at the same moment, with his best move. Make the marked group alive in three turns.', after: 'A6 first. Main line: A6/B7, A7/A7, B6/B6. When both play A7, the point is next to both colors, and a q-stone is placed (2.2c). When both play B6, a white stone there would be a suicide, so the clause places Black’s stone (2.2). It captures White’s B7, and the q-stones next to it turn black (5.3).' },
+  { id: 'divide', kind: 'live', forced: true, title: 'Dividing the corner', rows: ['..BBWWW', '...BWWW', '.B.BWWW', 'BBBBWWW', 'WWWWWWW', '.WW.W.W', 'WWWWWWW'], mark: ['D7'], region: ['A7', 'B7', 'A6', 'B6', 'C6', 'A5', 'C5'], moves: 2, sol: ['B6', 'A6'], line: [['B6', 'A7'], ['A6', 'C6']], text: 'White attacks: he answers each move at the same moment, with his best move. Make the marked group alive in two turns.', after: 'B6 divides the corner. Main line: B6/A7, A6/C6. The group now has two holes, every point of each next to it, so it is alive. The white stones inside the holes change nothing.' },
+  { id: 'red-ally', kind: 'live', forced: true, title: 'A red ally', rows: ['q.BBWWW', '...BWWW', '.BBBWWW', 'BBBBWWW', 'WWWWWWW', '.WW.W.W', 'WWWWWWW'], mark: ['D7'], region: ['B7', 'A6', 'B6', 'C6', 'A5'], moves: 2, sol: ['B6', 'B7'], line: [['B6', 'A6'], ['B7', 'B7']], text: 'White attacks: he answers each move at the same moment, with his best move. Make the marked group alive in two turns.', after: 'B6 first. Main line: B6/A6, B7/B7. At B7 White’s move is a suicide, so the turn is resolved as if White had passed (5.1), and the group is alive.' },
+  { id: 'two-conflicts', kind: 'live', forced: true, title: 'Two conflicts', rows: ['..qBWWW', '..BBWWW', '.B.BWWW', 'BBBBWWW', 'WWWWWWW', '.WW.W.W', 'WWWWWWW'], mark: ['D7'], region: ['A7', 'B7', 'A6', 'B6', 'A5', 'C5'], moves: 3, sol: ['A6', 'A7', 'B6'], line: [['A6', 'B7'], ['A7', 'A7'], ['B6', 'B6']], text: 'White attacks: he answers each move at the same moment, with his best move. Make the marked group alive in three turns.', after: 'A6 first. Main line: A6/B7, A7/A7, B6/B6. When both play A7, the point is next to both colors, and a q-stone is placed (2.2c). When both play B6, White’s move is a suicide, so the turn is resolved as if White had passed (5.1). Black’s B6 captures White’s B7, and the q-stones next to it turn black (5.3).' },
   { id: 'three-steps', kind: 'live', forced: true, title: 'Three steps', rows: ['.BBBWWW', '..BBWWW', '..B.WWW', '.BBBWWW', 'WWWWWWW', '.WW.W.W', 'WWWWWWW'], mark: ['D7'], region: ['A7', 'A6', 'B6', 'A5', 'B5', 'D5', 'A4'], moves: 3, sol: ['A6', 'B6', 'A4'], line: [['A6', 'B5'], ['B6', 'A5'], ['A4', 'D5']], text: 'White attacks: he answers each move at the same moment, with his best move. Make the marked group alive in three turns.', after: 'A6, then B6 and A4. Main line: A6/B5, B6/A5, A4/D5. Black’s A4 captures the two white stones inside (4.1), and two holes remain.' }
 ];
 if (typeof module !== 'undefined' && module.exports) module.exports = SGOP;
@@ -1824,8 +1825,9 @@ function playTurn(SGO, g, m0, m1, place, mate) {
 
 // the engine's place argument for a rule letter: D, the paper's rules (three-tier placement with the extra capture
 // route); A (three-tier alone) and B (one-tier) are the engine's variants, shown by the rules sheet's examples only.
-// cm, the level of the site's rules: 1 the suicide clause too (the engine's flag 32; rule 2.2 of the sheet), 2 the
-// decoherence as well (the flag 64; rule 5.6), 3 and the ending by two pseudo passes in a row (the flag 128; rule 6.3: turns that are double passes or change nothing),
+// cm, the level of the site's rules: 1 the suicide clause too (the engine's flag 32; rule 5.1 of the sheet), 2 the
+// decoherence as well (the flag 64; rule 5.6), 3 and the ending by two pseudo passes in a row (the flag 128; rule 6.3: turns that are double passes or change nothing)
+// and the checkmate count's frozen zones and clusters (the flag 256; rule 6.4),
 // 4 and the simplified captures (the flag 512: no Condition 2 of the paper's rule 4; a q-stone next to captured groups of both colors stays a q-stone, 5.3).
 // 0 (false): the paper's rules (a game from before checkmate, a puzzle).
 var SITE_RULES = 4;
@@ -2177,7 +2179,7 @@ function sgoMain() {
   function netSides() { var s = [9].concat(Object.keys(NETS).map(Number)).map(function (n) { return n + '×' + n; }); return s.slice(0, -1).join(', ') + ' and ' + s[s.length - 1]; } // '9×9, 11×11 and 19×19'
   function findAgent(rule, id, size) {
     var m = SIMS_RE.exec(id || ''), list, i;
-    if (m) { var b = findAgent(rule, m[1], size); return b.id === m[1] && b.kind === 'net' ? withSims(b, +m[2], size) : b; } // a net with a search of its own
+    if (m) { var b = findAgent(rule, m[1], size); return b.id === m[1] && b.kind === 'net' ? withSims(b, Math.max(1, Math.min(+m[2], 3200)), size) : b; } // a net with a search of its own (a record's figure, bounded)
     if (id === 'g60+' && (size || 9) === 9) return withSims(findAgent(rule, 'g60', 9), 800, 9); // (g60+, offered with a GPU before the Search choice: g60 at 800 simulations)
     list = agentsFor(rule, size);
     for (i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
@@ -2383,7 +2385,9 @@ function sgoMain() {
       coach.w.postMessage({ type: 'review', id: id, place: placeOf(g.rule, g.cm) | (g.px || 0), color: g.userColor, history: g.history, resumes: g.resumes || [], sims: coachSims(200, 64), seed: seed32() });
     }, function () { coachFail('The coach could not load its net.'); });
   }
-  function coachFail(msg) { if (st.coach && st.coach.state === 'busy') { st.coach.state = 'error'; st.coach.err = msg; } if (st.review && st.review.state === 'busy') { st.review.state = 'error'; st.review.err = msg; } renderCoach(); }
+  function coachFail(msg) { if (st.coach && st.coach.state === 'busy') { st.coach.state = 'error'; st.coach.err = msg; } if (st.review && st.review.state === 'busy') { st.review.state = 'error'; st.review.err = msg; }
+    if (ana.pend) { ana.bad = { g: ana.pend.g, k: ana.pend.k }; ana.pend = null; ana.err = msg; renderAna(); } // (an analysis under way: not left on "Searching…")
+    renderCoach(); }
   function onCoach(m) {
     if (m.type === 'geval') { gpuEval(m, function (r) { coach.w.postMessage(r); }); return; }
     if (m.type === 'judged' || m.type === 'judgefail' || m.type === 'judging') { onJudged(m); return; } // the count's estimate (05-count.js)
@@ -2556,7 +2560,7 @@ function sgoMain() {
     if (!g.online) send({ type: 'stop' });
     if (g.clk) clockHold(g.clk); // the clocks wait while the players count
     st.committed = null; st.sel = -1; st.aiReady = false; st.aiFrac = 0; st.coach = null;
-    var sc = g.scoring = { k: g.history.length, from: from, by: by || 'you', state: 'judging', dead: [], suggest: null, ok: false, oppOk: false };
+    var sc = g.scoring = { t0: Date.now(), k: g.history.length, from: from, by: by || 'you', state: 'judging', dead: [], suggest: null, ok: false, oppOk: false };
     if (g.online) netScoreEnter();
     judge(g, function (dead, by, give, n) {
       if (st.game !== g || g.scoring !== sc) return;
@@ -2602,7 +2606,8 @@ function sgoMain() {
   }
   function resumePlay(remote, why) { // why: what the toast says first (a bot that does not agree)
     var g = st.game; if (!g || !g.scoring) return;
-    var k = g.history.length; g.scoring = null;
+    var k = g.history.length, sc = g.scoring; g.scoring = null;
+    if (g.clk && !g.online && sc.from === 'offer' && sc.t0) { var used = Date.now() - sc.t0; if (sc.by === 'you') g.clk.my = Math.max(0, g.clk.my - used); else if (g.clk.op !== null) g.clk.op = Math.max(0, g.clk.op - used); } // an offered count's time is the offerer's (6.5; online: netStamps)
     if (g.view.ended) { // the count followed a double pass: the game goes on after it
       g.resumes.push(k); g.view = { k: g.view.k, s: g.view.s, next: g.view.next, ended: false };
       if (g.h) { g.h.ended = false; g.h.streak = 0; g.h.passes = 0; }
@@ -2881,6 +2886,7 @@ function sgoMain() {
     var g = st.game; if (!g || !g.live || g.online || m.id !== g.id) return;
     if (m.type === 'botlog') { (g.botlog = g.botlog || []).push(m.line); if (g.botlog.length > 600) g.botlog.shift(); return; } // the log of the net's moves (server.js netMove), kept in the game's record
     if (g.bots) { botsMsg(g, m); return; } // (the bots of a sandbox: 08s-sandbox.js)
+    if (g.self) return; // (a sandbox plays its own turns: a message here is from bots stopped since, posted before the stop)
     if (g.ended || g.scoring) return; // (a message of the bot after the game ended or a count opened here: a resignation, a flag)
     if (m.type === 'thinking') { if (!st.aiReady) { st.aiFrac = m.frac; renderAI(); } }
     else if (m.type === 'error') { g.loadErr = oppName(g) + ' stopped: ' + m.message; render(); }
@@ -2930,7 +2936,7 @@ function sgoMain() {
     if (g.clk) { if (g.clk.ts) clockTurn(g.clk); else clockStart(g.clk); if (g.ended && rec.reason !== 'pass') clockHold(g.clk); } // against a bot the first turn is not timed
     botClock(g);
     if (g.ended && g.live && rec.reason === 'pass') { if (g.self) sandboxPassOn(g); else { g.ended = false; enterScoring('pass'); } } // both passed: the count, not the end (in a sandbox, play goes on)
-    else if (!g.ended && g.live && !g.self && !g.watch && g.cm >= 3 && pseudoPass(g.records.length)) toast((rec.m0 < 0 && rec.m1 < 0 ? 'Both passed' : 'This turn changed nothing') + '. If the next turn is a pseudo pass too (it changes nothing, or both pass), the count opens.'); // (6.3)
+    else if (!g.ended && g.live && !g.self && !g.watch && g.cm >= 3 && pseudoPass(g.records.length)) toast((rec.m0 < 0 && rec.m1 < 0 ? 'Both passed' : 'This turn changed nothing') + '. If the next turn is a pseudo pass too (it changes nothing, or both pass), ' + (autoCount(g) ? 'the game ends, counted as it stands.' : 'the count opens.')); // (6.3)
     st.committed = null; st.aiReady = false; st.aiFrac = 0; st.sel = -1; st.askLeft = ASK_MAX; st.coach = null;
     if (g.live && !g.bots && !g.demo) attention(g.ended ? 'Game over' : 'Your turn'); // (not while the bots of a sandbox play)
     save(); persist(g);
@@ -2973,7 +2979,8 @@ function sgoMain() {
     g.px = ex.px || 0; g.disp = Number.isInteger(ex.disp) ? ex.disp : null; g.clk = null; g.init = ex.init ? { k: Array.from(ex.init.k), s: Array.from(ex.init.s), next: 1, ended: false } : null;
     return g;
   }
-  function resetTurn() { st.sel = -1; st.committed = null; st.aiReady = false; st.aiFrac = 0; st.animating = false; st.hover = -1; st.anim++; st.askLeft = ASK_MAX; st.coach = null; st.review = null; st.self0 = null; st.penHold = false; }
+  function resetTurn() { if (((st.review && st.review.state === 'busy') || (st.coach && st.coach.state === 'busy')) && coach.w) coach.w.postMessage({ type: 'stop' }); // (the coach's search for a game or turn left: dropped)
+    st.sel = -1; st.committed = null; st.aiReady = false; st.aiFrac = 0; st.animating = false; st.hover = -1; st.anim++; st.askLeft = ASK_MAX; st.coach = null; st.review = null; st.self0 = null; st.penHold = false; }
   function startGame(rule, oppId, userColor, history, sid, size, ex) { // a live game against the opponent, continuing the given turns
     sandboxDrop(); // (a sandbox over a game: that game is the one left)
     if (net.g && net.g.ref && !net.g.ref.result && st.game && st.game.online && !st.game.ended) { net.g.rs = true; netPublish(); } // leaving a rated game gives it up
@@ -3299,7 +3306,7 @@ function sgoMain() {
     if (!sandboxOK(g)) return;
     var k = st.rv === null ? g.records.length : st.rv;
     if (g.clk) clockHold(g.clk);
-    var from = { opp: g.agent.id, sid: g.live && !g.ended ? g.sid : null, clock: g.clk ? { key: g.clk.key, my: Math.round(g.clk.my), op: g.clk.op === null ? null : Math.round(g.clk.op) } : null, t: k, zen: st.zen,
+    var from = { opp: g.agent.id, uc: g.userColor, disp: g.disp != null && g.disp <= k ? g.disp : null, sid: g.live && !g.ended ? g.sid : null, clock: g.clk ? { key: g.clk.key, my: Math.round(g.clk.my), op: g.clk.op === null ? null : Math.round(g.clk.op) } : null, t: k, zen: st.zen,
       back: g.sid && savedById(g.sid) ? { sid: g.sid, live: !!(g.live && !g.ended) } : null }; // Back: the game as it was, from the saved games
     startGame(g.rule, g.agent.id, S.B, g.history.slice(0, k), null, g.size, { self: true, from: from, resumes: (g.resumes || []).filter(function (r) { return r <= k; }), cm: g.cm });
     toast('Sandbox: you play both sides. Play from here continues the game against ' + from.opp + '.');
@@ -3310,8 +3317,9 @@ function sgoMain() {
     var g = st.game; if (!resumeOK(g)) return;
     var f = g.from || { opp: resumeOpp(g), sid: null, clock: null };
     setPrefsFor(g.rule, g.size, f.opp);
-    startGame(g.rule, f.opp, S.B, g.history.slice(), f.sid, g.size, { resumes: (g.resumes || []).slice(), clock: f.clock, cm: g.cm, disp: g.disp != null && g.disp <= g.history.length ? g.disp : null });
-    if (f.zen) zenEnter(); // (entered from zen mode)
+    var disp = g.disp != null ? g.disp : f.disp != null ? f.disp : null; // (the game's disputed count, carried through the sandbox)
+    startGame(g.rule, f.opp, f.uc === S.W ? S.W : S.B, g.history.slice(), f.sid, g.size, { resumes: (g.resumes || []).slice(), clock: f.clock, cm: g.cm, disp: disp != null && disp <= g.history.length ? disp : null });
+    if (f.zen && zenOk()) setZen(true); // (entered from zen mode)
   }
   function sandboxSize() { // a plain sandbox on another board: an empty one (the board becomes the one chosen in New game too)
     var g = st.game, n = +$('sb-size').value; if (!g || !g.self || g.from || st.real || g.init || n === g.size || botsOn(g)) return;
@@ -3447,9 +3455,9 @@ function sgoMain() {
   }
   function sandboxLeave() { // Back: the game as it stands now
     var g = st.game;
-    if (st.real) { var z = st.real.zen; sandboxDrop(); st.rv = null; st.sel = -1; render(); if (z) zenEnter(); return; } // (entered from zen mode: back to it)
+    if (st.real) { var z = st.real.zen; sandboxDrop(); st.rv = null; st.sel = -1; render(); if (z && zenOk()) setZen(true); return; } // (entered from zen mode: back to it)
     var b = g && g.from && g.from.back; if (!b) return;
-    if (savedById(b.sid)) { openSaved(b.sid, b.live ? 'resume' : null); if (g.from.zen) zenEnter(); }
+    if (savedById(b.sid)) { openSaved(b.sid, b.live ? 'resume' : null); if (g.from.zen && zenOk()) setZen(true); }
   }
 
   // ---------- drawing in the sandbox: stones of one color, the other passing. Shift+click places one, of the color
@@ -3727,7 +3735,7 @@ function sgoMain() {
     return c >= 0 && c < n && r >= 0 && r < n ? r * n + c : null;
   }
   function parseRecord(text) { // the format of Copy record; the header line and the result line are optional
-    var out = { rule: null, size: null, black: null, white: null, hist: [], resumes: [], dead: null, time: 0, err: null, cm: /^\s*sgo\b[^\n]*\bsimplified captures\b/im.test(text) ? 4 : /^\s*sgo\b[^\n]*\btwo (double|pseudo) passes\b/im.test(text) ? 3 : /^\s*sgo\b[^\n]*\bdecoherence\b/im.test(text) ? 2 : /^\s*sgo\b[^\n]*\bcheckmate\b/im.test(text) ? 1 : 0 }, lines = text.split(/\r?\n/); // cm: the header names checkmate (6.4)
+    var out = { rule: null, size: null, black: null, white: null, hist: [], resumes: [], dead: null, time: 0, err: null, cm: /^\s*sgo\b(?:(?!black:)[^\n])*\bsimplified captures\b/im.test(text) ? 4 : /^\s*sgo\b(?:(?!black:)[^\n])*\btwo (double|pseudo) passes\b/im.test(text) ? 3 : /^\s*sgo\b(?:(?!black:)[^\n])*\bdecoherence\b/im.test(text) ? 2 : /^\s*sgo\b(?:(?!black:)[^\n])*\bcheckmate\b/im.test(text) ? 1 : 0 }, lines = text.split(/\r?\n/); // cm: the header names checkmate (6.4)
     var ms = /\bsgo\s+(\d{1,2})\s*[x×]\s*(\d{1,2})/i.exec(text);
     if (ms && ms[1] === ms[2] && SIZES.indexOf(+ms[1]) >= 0) out.size = +ms[1];
     var n = out.size || st.prefs.size;
@@ -3805,7 +3813,7 @@ function sgoMain() {
       for (i = 0; i < N; i++) if (own[i]) area += '<rect class="terr k' + own[i] + '" x="' + fx(X(i) - tw / 2) + '" y="' + fx(Y(i) - tw / 2) + '" width="' + tw + '" height="' + tw + '" rx="1.5"/>';
     }
     var flip = {}; (fx_.flip || []).forEach(function (f) { flip[f[0]] = 1; });
-    var cy = st.prefs.cyan ? blockedQ(NS, k, !(st.game && st.game.cm >= 4)) : {}, nCy = 0; // (Condition 2 of the paper, in a game before the simplified captures)
+    var cy = st.prefs.cyan ? blockedQ(NS, k, !(st.game && ((placeOf(st.game.rule, st.game.cm) | (st.game.px || 0)) & 512))) : {}, nCy = 0; // (Condition 2 of the paper, in a game before the simplified captures)
     for (i = 0; i < N; i++) {
       var kk = k[i]; if (!kk) continue;
       html += stone(i, kk, (fx_.fresh && s[i] === fx_.fresh ? 'pop' : (flip[i] ? 'flip' : '')) + (deadAt[i] ? ' dead' : ''), cy[i]); if (cy[i]) nCy++;
@@ -3877,6 +3885,7 @@ function sgoMain() {
   }
   function marginOf(g) { if (g.agreed) return g.agreed.margin; if (g.mate && g.reason === 'mate') return g.mate.margin; var a = areaOf(g.view.k); return a.b - a.w; }
   var ENDWHY = { pass: 'both passed', still: 'the board stood still for two turns', full: 'the board is full', cap: 'turn ' + S.CAP, agreed: 'agreed count', mate: 'checkmate' };
+  function endWhy(g) { return g.reason === 'pass' && g.cm >= 3 ? 'two pseudo passes in a row' : ENDWHY[g.reason] || ''; } // (cap: a game from before the turn cap was dropped)
   // the count of the checkmate that ended the game, when its last turn is on view
   function mateShown() { var g = st.game; return g && g.mate && g.reason === 'mate' && (st.rv === null || st.rv === g.records.length) ? g.mate : null; }
   function leadText(m) { return m > 0 ? 'B+' + m : m < 0 ? 'W+' + (-m) : 'even'; }
@@ -3909,7 +3918,7 @@ function sgoMain() {
     if (g.reason === 'time') return 'Game over · ' + (g.tloser === g.userColor ? oppName(g) + ' wins on time' : 'you win on time');
     if (g.reason === 'resign') return 'Game over · ' + (g.tloser === g.userColor ? 'you resigned' : oppName(g) + ' resigned: you win');
     var m = marginOf(g);
-    var why = g.reason === 'pass' && autoCount(g) ? 'both passed: counted as it stands' : ENDWHY[g.reason] || '';
+    var why = g.reason === 'pass' && autoCount(g) ? endWhy(g) + ': counted as it stands' : endWhy(g);
     if (g.self) return 'Game over · ' + (m === 0 ? 'a draw' : (m > 0 ? 'Black' : 'White') + ' wins by ' + Math.abs(m)) + (why ? ' (' + why + ')' : '');
     var you = (m > 0 && g.userColor === S.B) || (m < 0 && g.userColor === S.W);
     return 'Game over · ' + (m === 0 ? 'a draw' : (you ? 'you win by ' : oppName(g) + ' wins by ') + Math.abs(m)) + (why ? ' (' + why + ')' : '');
@@ -3964,7 +3973,7 @@ function sgoMain() {
       else msg = 'Turn ' + g.view.next + (st.prefs.oneclick && !trainOK(g) ? ' · click a point to play it' : ' · choose a point') + (g.online && net.g && (net.g.oppPeer || net.g.oppMoves.length) && !net.oppHere ? ' · the opponent is away' : '');
     }
     if (g.demo && st.rv === null) msg = demoLine(g); // (the demo, 08d-demo.js)
-    $('msg').textContent = msg;
+    if ($('msg').textContent !== msg) $('msg').textContent = msg; // (a live region: rewritten only when it changed)
     if (rec) $('last').innerHTML = turnLine(rec, g);
     else $('last').textContent = st.rv !== null ? 'Step forward to see the first turn.' : g.watch ? 'A turn is shown when both players have made their move.' : g.puzzle ? (g.puzzle.P.kind === 'judge' ? 'A group is safe when the other side, moving alone, can never capture it.' : (g.puzzle.P.forced ? 'White ' + (g.puzzle.P.kind === 'live' ? 'attacks' : 'defends') + ': he answers at the same moment, with his best move.' : 'White only passes: your stone is placed at once.')) : g.self ? 'Sandbox: you choose both moves of a turn, Black’s first.' : 'Your choice stays hidden until both are in.';
     var ok = canAct();
@@ -4138,14 +4147,14 @@ function sgoMain() {
           if (P.k[z] !== 3) return false;
           var k2 = P.k.slice(); k2[z] = a; return onTurn(k2, P.s, chain(k2, z));
         });
-        var fresh = W.some(function (x) { return P.s[x] === t; }), stale = adj.some(function (z) { // 4.3
-          var C = chain(P.k, z); return onTurn(P.k, P.s, C) && !C.some(function (x) { return P.s[x] === t && P.k[x] !== 3; }); });
-        if (!by.length || !(fresh || stale)) return; // (no reason found on the placed board: say nothing rather than something wrong)
+        var fresh = W.some(function (x) { return P.s[x] === t; }), stale = -1; adj.some(function (z) { // 4.3: a stone next to it trapped on this turn whose group or q-group holds no stone of this turn but q-stones
+          var C = chain(P.k, z); if (onTurn(P.k, P.s, C) && !C.some(function (x) { return P.s[x] === t && P.k[x] !== 3; })) { stale = z; return true; } return false; });
+        if (!by.length || !(fresh || stale >= 0)) return; // (no reason found on the placed board: say nothing rather than something wrong)
         var what = by.every(function (z) { return P.k[z] === 3; }) ? 'q-stone' : by.every(function (z) { return P.k[z] === a; }) ? CL[a] + ' stone' : 'stone', libs = [];
         chain(A.k, q).forEach(function (x) { nb(x).forEach(function (z) { if (!A.k[z] && libs.indexOf(z) < 0) libs.push(z); }); });
         out.push({ r: '4.1', t: who + ' took the last liberty of ' + CN[c] + ' ' + pts(W, n) + ', which is not captured: ' + 'the ' + what + (by.length > 1 ? 's ' : ' ') + pts(by, n) +
-          ' next to it ' + (by.length > 1 ? 'are' : 'is') + ' trapped on this turn too (4.1 does not apply), and ' + (fresh ? 'it holds ' + pts(W.filter(function (x) { return P.s[x] === t; }), n) + ', placed this turn' : 'what traps it holds no stone placed this turn other than q-stones') +
-          ' (4.3 does not apply). The captures of this turn then give it ' + (libs.length > 1 ? 'the liberties ' : 'the liberty ') + pts(libs, n) + '.' });
+          ' next to it ' + (by.length > 1 ? 'are' : 'is') + ' trapped by ' + CN[c] + ' on this turn (4.1 does not apply), and ' + (fresh ? 'it holds ' + pts(W.filter(function (x) { return P.s[x] === t; }), n) + ', placed this turn' : 'the ' + (P.k[stale] === 3 ? 'q-group ' : 'group ') + pts(chain(P.k, stale), n) + ' next to it is trapped on this turn and holds no stone placed this turn other than q-stones') +
+          ' (4.3 does not apply). After the captures of this turn it has ' + (libs.length > 1 ? 'the liberties ' : 'the liberty ') + pts(libs, n) + '.' });
       });
     });
     return out;
@@ -4162,16 +4171,16 @@ function sgoMain() {
         else out.push({ r: '2.2c', t: 'Both played ' + at + '. It is next to ' + (e.why === 'q' ? 'a q-stone' : e.why === 'both' ? 'stones of both colors' : 'no stone') + ', so a q-stone is placed.' });
       } else if (e.e === 'cap') {
         var who = CN[e.c] + ' ' + pts(e.cells, n), stg = e.st > 1 ? ' This is stage ' + e.st + ': the conditions read with turn ' + e.t + ' as this turn (5.5).' : '';
-        if (e.how === 3) out.push({ r: '4.1', t: who + ' captured: trapped on this turn, and no opposing stone next to it trapped on this turn too.' + stg });
-        else if (e.how === 5) out.push({ r: '4.3', t: who + ' captured by a suicidal capture: each stone next to it that is trapped on this turn is in a group that holds a stone placed this turn that is not a q-stone.' + stg });
-        else out.push({ r: '4.2', t: who + ' captured: it has no liberties, and none of the opposing stones or q-stones next to it is trapped.' + stg });
+        if (e.how === 3) out.push({ r: '4.1', t: who + ' captured: trapped on this turn, and no ' + CL[3 - e.c] + ' stone or q-stone next to it trapped by ' + CN[e.c] + ' on this turn.' + stg });
+        else if (e.how === 5) out.push({ r: '4.3', t: who + ' captured by a suicidal capture: it holds no stone placed this turn, and each stone next to it that is trapped on this turn is in a group or q-group that holds a stone placed this turn that is not a q-stone.' + stg });
+        else out.push({ r: '4.2', t: who + ' captured: it has no liberties, and none of the ' + CL[3 - e.c] + ' stones or q-stones next to it is trapped by ' + CN[e.c] + '.' + stg });
       } else if (e.e === 'q' && e.st === 0) deco[e.k] = (deco[e.k] || []).concat([e.i]);
       else if (e.e === 'q') out.push({ r: '5.3', t: 'The q-stone ' + coordN(e.i, n) + (e.k === 3 ? ' stays a q-stone: it was next to captured stones of both colors.' : ' turns ' + CL[e.k] + ': it was next to captured ' + CL[3 - e.k] + ' stones only.') });
       else if (e.e === 'stand') {
         if (e.why.r === 'c2') out.push({ r: '4', t: CN[e.c] + ' ' + pts(e.cells, n) + ' has no liberties but stays: the q-stone ' + coordN(e.why.q, n) + ' next to it is also next to the trapped ' + CN[e.why.o] + ' ' + pts(e.why.oc, n) + ' (a rule of the games before the simplified captures).' });
         else stands.push(e);
       } else if (e.e === 'left') out.push({ r: '4.2', t: CN[e.c] + ' ' + pts(e.cells, n) + ' stays without liberties for good: nothing next to it is trapped any more. Rule 4.2 would capture it.' });
-      else if (e.e === 'end') out.push({ r: e.why === 'cap' || e.why === 'pass' ? '6.3' : '6.1', t: 'Game over: ' + ({ pass: 'both passed', still: 'the board stayed the same for two turns', full: 'the board is full', cap: 'the turn cap' }[e.why] || 'the end') + '.' });
+      else if (e.e === 'end') out.push({ r: e.why === 'full' ? '6.1' : '6.3', t: 'Game over: ' + ({ pass: 'both passed', still: 'the board stayed the same for two turns', full: 'the board is full' }[e.why] || 'the end') + '.' });
     });
     // the site's decoherence (5.6), after the stages: one line per color
     [1, 2].forEach(function (c) { var d = deco[c]; if (!d) return;
@@ -4184,8 +4193,8 @@ function sgoMain() {
       if (mutual.length > 1 && mutual.indexOf(e) >= 0) return;
       var qs = k ? e.why.by.filter(function (c) { return k[c] === 3; }) : [];
       var by = e.why.by.length ? (qs.length === e.why.by.length ? 'the q-stone ' : 'the stones ') + pts(e.why.by, n) : 'nothing';
-      out.push({ r: '4.1', t: CN[e.c] + ' ' + pts(e.cells, n) + ' has no liberties but stays: ' + by + ' next to it ' + (e.why.by.length > 1 ? 'are' : 'is') + ' trapped on this turn too (4.1 does not apply), and ' +
-        (e.why.f5 === 'fresh' ? 'it holds a stone placed this turn' : 'what traps it holds no stone placed this turn other than q-stones') + ' (4.3 does not apply).' });
+      out.push({ r: '4.1', t: CN[e.c] + ' ' + pts(e.cells, n) + ' has no liberties but stays: ' + by + ' next to it ' + (e.why.by.length > 1 ? 'are' : 'is') + ' trapped by ' + CN[e.c] + ' on this turn (4.1 does not apply), and ' +
+        (e.why.f5 === 'fresh' ? 'it holds a stone placed this turn' : 'a stone next to it that is trapped on this turn is in a group or q-group with no stone placed this turn other than q-stones') + ' (4.3 does not apply).' });
     });
     return rec && simp ? out.concat(heldLines(rec, n, stands)) : out;
   }
@@ -4206,7 +4215,7 @@ function sgoMain() {
     { k: 'suicap', f: 'suicidal capture', at: 'r-4.3', d: 'A capture by 4.3. As in Go, a stone placed where it has no liberty captures this way: it is trapped on this turn too, and its group holds a stone of this turn.' },
     { k: 'suicide', f: 'suicides?', at: 'r-5.1', d: 'A move that traps no group of the other color, while the group it forms has no liberty. It may be played; 4.1 then captures that group, unless a stone next to it blocks the capture. At a conflict where only one of the two moves is a suicide, the turn is resolved as if that player had passed (5.1).' },
     { k: 'qgroup', f: 'q-groups?', at: 'r-3.1', d: 'q-stones joined by a path of neighboring q-stones.' },
-    { k: 'qstone', f: 'q-stones?', at: 'r-1.4', d: 'A kind of quantum stone, thought of as simultaneously black and white. It appears only when both players choose the same point (2.2). It is drawn red.' },
+    { k: 'qstone', f: 'q-stones?', at: 'r-2.3', d: 'A kind of quantum stone, thought of as simultaneously black and white. It appears only when both players choose the same point (2.2). It is drawn red.' },
     { k: 'group', f: 'groups?', at: 'r-3.1', d: 'Stones of one color joined by a path of neighboring stones of that color.' },
     { k: 'liberty', f: 'liberty|liberties', at: 'r-3.1', d: 'An empty point next to a group.' },
     { k: 'stamp', f: 'stamps?', at: 'r-1.3', d: 'The number of the turn a stone was placed on. The stone keeps it.' },
@@ -4529,6 +4538,8 @@ function sgoMain() {
   function encMv(m) { return m < 0 ? '--' : (m < 36 ? '0' : '') + m.toString(36); }
   function decMv(s) { return s === '--' ? -1 : parseInt(s, 36); }
   function encMoves(a) { return a.map(encMv).join(''); }
+  function cmKnown(c) { return c == null || c === true || c === false || (Number.isInteger(c) && c >= 0 && c <= SITE_RULES); } // a level of the rules this page can play
+  function cmNorm(c) { return Number.isInteger(c) && c >= 2 && c <= SITE_RULES ? c : 1; } // as a game is played: an older page's game (no level, or true) at level 1
   function randHex(nb) { var a = new Uint8Array(nb); try { crypto.getRandomValues(a); } catch (e) { for (var i = 0; i < nb; i++) a[i] = Math.random() * 256 | 0; } return Array.prototype.map.call(a, function (x) { return (x < 16 ? '0' : '') + x.toString(16); }).join(''); }
   function digest(str) { // SHA-256, first 128 bits in hex (FNV-1a as a fallback where SubtleCrypto is missing)
     try { return crypto.subtle.digest('SHA-256', new TextEncoder().encode(str)).then(function (buf) { return Array.prototype.map.call(new Uint8Array(buf).slice(0, 16), function (x) { return (x < 16 ? '0' : '') + x.toString(16); }).join(''); }); }
@@ -4563,6 +4574,7 @@ function sgoMain() {
     var p = { v: 1, role: g.role, code: g.code, t0: net.t0, ms: encMoves(g.myMoves), ck: g.ck ? { k: g.ck.k, h: g.ck.h } : null, rv: g.rv, ep: g.ep || 0, sc: g.sc || null };
     if (g.clk) { p.cl = g.ck && typeof g.ck.l === 'number' ? { k: g.ck.k, l: g.ck.l } : null; p.tl = g.tl || null; p.tw = g.tw || null; } // the clock: my time left at my seal; a loss or a claim on time
     if (g.rs) p.rs = true; // I resigned
+    if (g.cm) p.cm = g.cm; // the level of the rules this page plays (the guest too: the host checks it, netPeers)
     if (g.role === 'host') { p.rule = g.rule; p.size = g.size; p.cm = g.cm; p.hc = g.myColor === S.B ? 'b' : 'w'; p.pair = g.oppPeer || null; p.tc = g.clk ? g.clk.key : null; }
     if (g.rated) p.rt = 1; // a rated game: the host asks for it, the guest joined it as such (the server wants both)
     // for spectators and the site's list of games in progress (13w-watch.js): the turn counts after which play
@@ -4634,6 +4646,7 @@ function sgoMain() {
     sandboxDrop(); // (a sandbox on view goes: the online game is the game now)
     send({ type: 'stop' });
     st.game = makeGame(g.rule, 'online', g.myColor, history, true, g.size, { resumes: g.resumes || [], cm: g.cm || 1 }) || makeGame(g.rule, 'online', g.myColor, [], true, g.size, { cm: g.cm || 1 }); // cm: the host's level of the site's rules (1 from an older page)
+    if ((g.ep || 0) > 0 && st.game.disp == null) st.game.disp = st.game.resumes.length ? st.game.resumes[0] : st.game.history.length; // a count was disputed (a page reloaded since): the turn of the dispute, or as near as the record says
     st.game.online = true; st.game.agent = { id: 'online', kind: 'human', name: '' }; st.game.sid = g.sid; st.game.created = g.created;
     st.game.clk = g.clk || null; // the game's clock is the online game's own (kept by netSave)
     syncOppName(); resetTurn(); st.rv = null; $('record').hidden = true;
@@ -4721,7 +4734,7 @@ function sgoMain() {
   function netResume() {
     var raw = null; try { raw = JSON.parse(localStorage.getItem(NKEY) || 'null'); } catch (e) {}
     if (!raw || !CODE_RE.test(raw.code) || raw.rule !== 'D' || SIZES.indexOf(raw.size) < 0 || Date.now() - (raw.at || 0) > 3 * 86400000) { try { localStorage.removeItem(NKEY); } catch (e) {} return false; } // (not kept: the page would connect for it on every load)
-    var g = { code: raw.code, role: raw.role, rule: raw.rule, size: raw.size, cm: raw.cm >= 2 && raw.cm <= 4 ? raw.cm : 1, myColor: raw.myColor, myMoves: raw.myMoves || [], oppMoves: raw.oppMoves || [], ck: raw.ck || null, rv: raw.rv || null,
+    var g = { code: raw.code, role: raw.role, rule: raw.rule, size: raw.size, cm: cmNorm(raw.cm), myColor: raw.myColor, myMoves: raw.myMoves || [], oppMoves: raw.oppMoves || [], ck: raw.ck || null, rv: raw.rv || null,
       oppCk: raw.oppCk || {}, oppPeer: null, oppBy: raw.oppBy || null, sid: raw.sid || newId(), created: raw.created || Date.now(), resumed: true,
       ep: Number.isInteger(raw.ep) ? raw.ep : 0, resumes: Array.isArray(raw.resumes) ? raw.resumes : [], sc: null,
       clk: raw.clk && typeof raw.clk.key === 'string' && typeof raw.clk.my === 'number' && typeof raw.clk.op === 'number' && typeof raw.clk.ts === 'number' ? raw.clk : null, sv: raw.sv && typeof raw.sv === 'object' ? raw.sv : null, quick: !!raw.quick, rated: !!raw.rated };
@@ -4757,6 +4770,7 @@ function sgoMain() {
           return (g.oppBy && p.by === g.oppBy) || (!g.oppPeer && !g.oppMoves.length) || (g.oppMoves.length && p.presence.ms.slice(0, known.length) === known); })[0] || null;
         if (op) { var first = !g.oppPeer && !g.oppMoves.length; g.oppPeer = op.peer; g.oppBy = op.by || g.oppBy; lobbyOpen(false); net.seek = null; if (g.clk && !g.clk.ts) clockStart(g.clk); netPublish(); netSave(); if (first) attention('Opponent joined'); } // both are here: the clocks start
       }
+      if (op && op.presence.ck && cmNorm(op.presence.cm) !== cmNorm(g.cm)) { netFail('The opponent’s page plays ' + (op.presence.cm ? 'other rules' : 'older rules') + ' than this game: it needs a reload. The game stops here.'); return; } // (a page that does not know this game's level would play it by other rules)
     } else {
       op = others.filter(function (p) { return p.presence.role === 'host' && !(g.oppBy && p.by && p.by !== g.oppBy); })[0] || null;
       var hp = op && op.presence; net.elsewhere = false;
@@ -4767,6 +4781,7 @@ function sgoMain() {
         net.elsewhere = peers.some(function (p) { return p.peer === hp.pair && p.isMe; }); op = null;
       }
       if (op && !g.rule && hp.rt && !(HOST && HOST.account.signedIn())) { net.msg = 'That game is rated. Sign in to join it.'; seekSkip(g.code); netLeave(); seekStep(); renderOnline(); render(); return; }
+      if (op && !g.rule && !cmKnown(hp.cm)) { net.msg = 'That game was opened by a page with newer rules. Reload this page to play it.'; seekSkip(g.code); netLeave(); seekStep(); renderOnline(); render(); return; }
       if (op && !g.rule && hp.rt && hp.cm !== SITE_RULES) { net.msg = 'That rated game was opened by a page with older rules. Its player needs to reload the page.'; seekSkip(g.code); netLeave(); seekStep(); renderOnline(); render(); return; } // (the referee plays the game's rules: it would not judge that game)
       // a player sent here by Find opponent takes the game only once the host has paired it: that host may be on its
       // way out, to another seeker's game
@@ -4774,7 +4789,7 @@ function sgoMain() {
         if (op) g.sawHost = true; else if (g.sawHost) { seekSkip(g.code); netLeave(); seekStep(); renderOnline(); return; }
         if (op && !(me && hp.pair === me.peer)) op = null;
       }
-      if (op && !g.rule) { g.rule = hp.rule; g.size = hp.size; g.cm = hp.cm >= 2 && hp.cm <= 4 ? hp.cm : 1; g.myColor = S.B; g.rated = !!hp.rt; net.msg = ''; g.clk = newClock(hp.tc, true); if (g.clk) clockStart(g.clk); if (net.seek) { net.seek = null; attention('Opponent found'); } onlineGame(g, []); netSave(); netPublish(); closeNew(); } // the host's game: its rule, size and clock; each player is Black on its own board (hc is for older pages)
+      if (op && !g.rule) { g.rule = hp.rule; g.size = hp.size; g.cm = cmNorm(hp.cm); g.myColor = S.B; g.rated = !!hp.rt; net.msg = ''; g.clk = newClock(hp.tc, true); if (g.clk) clockStart(g.clk); if (net.seek) { net.seek = null; attention('Opponent found'); } onlineGame(g, []); netSave(); netPublish(); closeNew(); } // the host's game: its rule, size and clock; each player is Black on its own board (hc is for older pages)
       if (op) { g.oppPeer = op.peer; g.oppBy = op.by || g.oppBy; }
     }
     net.op = op ? op.presence : null; net.oppHere = !!op;
@@ -4988,8 +5003,8 @@ function sgoMain() {
     if (wt) status = watchStatus();
     if (!status && net.away) status = 'Your game ' + net.away.toUpperCase() + ' moved to another tab. <button type="button" class="ghostbtn on-here">Play it here</button>';
     var sh = net.bad ? '<span class="err">' + esc(net.bad) + '</span>' : (status || esc(net.msg || ''));
-    side.innerHTML = sh; side.hidden = !sh; // under the New game button
-    var s2 = $('on-status2'), show2 = st.vs === 'person' && !!sh; s2.innerHTML = show2 ? sh : ''; s2.hidden = !show2; // and in the dialog, where a person is invited or joined
+    if (side.innerHTML !== sh) side.innerHTML = sh; side.hidden = !sh; // under the New game button (rewritten only when it changed: a live region, read out again on a rewrite)
+    var s2 = $('on-status2'), show2 = st.vs === 'person' && !!sh; if (s2.innerHTML !== (show2 ? sh : '')) s2.innerHTML = show2 ? sh : ''; s2.hidden = !show2; // and in the dialog, where a person is invited or joined
     var mine = g ? g.code : '';
     net.lobby.filter(function (x) { return x.code !== mine; }).forEach(function (x) {
       var who = x.acct ? x.acct.name + ' (' + (x.acct.rt && x.acct.rt[x.size] ? rtShow(x.acct.rt[x.size][0], x.acct.rt[x.size][1]) : '1500?') + ')' : (x.by && net.names[x.by]) || 'Someone';
@@ -5043,7 +5058,7 @@ function sgoMain() {
     if (G && w.hp) { w.gp = G.presence; w.gs = G.st || {}; w.gby = G.by || w.gby; w.gn = watchWho(G, w.hp.size); }
     w.here = [!!H, !!G];
     if (!w.hp || !w.gp) { renderOnline(); return; } // not both heard yet
-    var hp = w.hp, gp = w.gp, rule = hp.rule, size = hp.size, cm = hp.cm >= 2 && hp.cm <= 4 ? hp.cm : 1; // (the level of the site's rules the game is played with)
+    var hp = w.hp, gp = w.gp, rule = hp.rule, size = hp.size, cm = cmNorm(hp.cm); // (the level of the site's rules the game is played with)
     w.short = ref ? [ref.name[0], ref.name[1]] : [w.hn[0], w.gn[0]];
     w.names = ref ? [ref.name[0] + ' (' + rtShow(ref.rt[0][0], ref.rt[0][1]) + ')', ref.name[1] + ' (' + rtShow(ref.rt[1][0], ref.rt[1][1]) + ')'] : [w.hn[1], w.gn[1]];
     var K = Math.min(hp.ms.length, gp.ms.length) >> 1, hist = [], i;
@@ -5081,6 +5096,7 @@ function sgoMain() {
     // the turn in hand: the count, if one is on (the newer marking stands, the host's on a tie). Who has sealed is not
     // shown: a spectator learns the turn when both moves are revealed, as the players do (watchLine, renderClocks)
     var ep = Math.max(hp.ep || 0, gp.ep || 0), cur = function (p) { return (p.ep || 0) === ep; };
+    if (ep > 0 && g.disp == null) g.disp = g.resumes.length ? g.resumes[0] : K; // a count was disputed: the count is automatic now (autoCount)
     var scs = [hp, gp].map(function (p) { return cur(p) && p.sc && p.sc.k === K ? p.sc : null; });
     var newer = scs[0] && scs[1] ? (scs[1].v > scs[0].v ? scs[1] : scs[0]) : scs[0] || scs[1];
     var agree = scs.map(function (s) { return !!(s && newer && s.ok && s.v === newer.v && s.d === newer.d); });
@@ -5150,7 +5166,7 @@ function sgoMain() {
     if (g.reason === 'abort') return g.watch.msg ? 'This game cannot be shown' : 'Game aborted before the first turn · nothing is rated';
     if (g.reason === 'time') return 'Game over · ' + (g.tloser === S.B ? wn : b) + ' wins on time';
     if (g.reason === 'resign') return g.watch.note ? g.watch.note + ' ' + (g.tloser === S.B ? wn : b) + ' wins.' : 'Game over · ' + (g.tloser === S.B ? b : wn) + ' resigned: ' + (g.tloser === S.B ? wn : b) + ' wins';
-    var m = marginOf(g), why = ENDWHY[g.reason] || '';
+    var m = marginOf(g), why = endWhy(g);
     return 'Game over · ' + (m === 0 ? 'a draw' : (m > 0 ? b : wn) + ' wins by ' + Math.abs(m)) + (why ? ' (' + why + ')' : '');
   }
   function watchLine(g) { // the turn in hand

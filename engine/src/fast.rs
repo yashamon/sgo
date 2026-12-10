@@ -207,7 +207,7 @@ pub struct Fast {
     pub eng: Engine,
     seen: [i16; MAXC],
     mark: i32,
-    /// The placement rule and the site's flags (rules::ORPHAN, CLAUSE, DECO), as `rules` reads them.
+    /// The placement rule and the site's flags (rules::ORPHAN, CLAUSE, DECO, PASS2, NOC2), as `rules` reads them.
     pub place: i32,
     /// The playouts may fill an own single point eye to save a chain in atari there (the trainer's eyedef; see
     /// legal_policy).

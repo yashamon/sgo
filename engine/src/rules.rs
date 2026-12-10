@@ -56,7 +56,8 @@ pub fn cap_of(n: usize) -> i32 {
 }
 
 /// The display: the kind and the time stamp of every point, the number of the next turn, the count of turns in a row that
-/// left the display unchanged, whether the game has ended, and the count of double passes in a row.
+/// left the display unchanged, whether the game has ended, and the count of double passes in a row (with PASS2: of pseudo
+/// passes).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Game { pub k: Vec<i8>, pub s: Vec<i16>, pub next: i32, pub streak: i32, pub ended: bool, pub passes: i32 }
 
@@ -89,7 +90,8 @@ pub enum Ev {
     Q { st: i32, i: i32, k: i8 },
     Stand { c: i8, cells: Vec<i16>, why: WhyNot },
     Left { c: i8, cells: Vec<i16> },
-    /// 0 both passed, 1 the display stood still, 2 the board is full, 3 the turn cap.
+    /// 0 both passed (with PASS2: two pseudo passes in a row), 1 the display stood still, 2 the board is full, 3 a game
+    /// already over when the turn came (the game has no turn cap).
     End { why: u8 },
 }
 
