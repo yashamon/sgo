@@ -30,6 +30,14 @@ module.exports = {
     ok(!(await p.locator('#fired').isVisible()) || !/Checkmate/.test(await p.locator('#fired-list').innerText()), 'an old record: no checkmate in the banner');
     ok(!/checkmate/.test(await msg(p)), 'nor in the message');
   },
+  'the banner: a move that took the last liberty of a group that is not captured says why': async (t) => {
+    const p = await open(t); await sandbox(p, 5);
+    async function turn(b, w) { const r = await rows(p); await click(p, pt(5, b)); if (w === 'pass') await p.locator('#pass').click(); else await click(p, pt(5, w)); await until(async () => (await rows(p)) === r + 1, 'the turn ' + b + ' ' + w); }
+    await turn('A5', 'A5'); await turn('E5', 'E5'); await turn('B4', 'B5'); await turn('D5', 'D4'); await turn('C4', 'C5');
+    const b = (await board(p)).occ;
+    ok(b[pt(5, 'B5')] === '2' && b[pt(5, 'C5')] === '2' && !(pt(5, 'D5') in b), 'White C5 B5 stay, Black D5 is captured: ' + JSON.stringify(b));
+    has(await p.locator('#fired-list').innerText(), /4\.4b[\s\S]*Black D5 captured by a suicidal capture[\s\S]*4\.2\s*Black’s C4 took the last liberty of White C5 B5, which is not captured: the black stone D5 next to it is trapped on this turn too \(4\.2 does not apply\), and it holds C5, placed this turn \(4\.4b does not apply\)\. The captures of this turn then give it the liberty D5\./, 'the banner says why C4 captured nothing');
+  },
   'the suicide clause (rule 4.4a): both choose White\'s last eye; Black\'s stone is placed and captures': async (t) => {
     const p = await open(t); await sandbox(p, 5);
     async function turn(b, w) { const r = await rows(p); await click(p, pt(5, b)); if (w === 'pass') await p.locator('#pass').click(); else await click(p, pt(5, w)); await until(async () => (await rows(p)) === r + 1, 'the turn ' + b + ' ' + w); }

@@ -4460,8 +4460,52 @@ function sgoMain() {
   var CN = ['', 'Black', 'White', 'q'], CL = ['', 'black', 'white', 'q'];
   function coordN(i, n) { return i < 0 ? 'pass' : COLS[i % n] + (((i / n) | 0) + 1); }
   function pts(cells, n) { var a = cells.map(function (i) { return coordN(i, n); }); return a.length > 6 ? a.slice(0, 6).join(' ') + ' and ' + (a.length - 6) + ' more' : a.join(' '); }
+  // a move that took the last liberty of a group of the other color, and that group not captured and free again at the end
+  // of the turn (one still without liberties has its own line, 'stand'): why 4.2 and 4.4b did not take it when it was trapped,
+  // read on the board right after placement. Under the simplified captures only (Condition 2 is not read).
+  function heldLines(rec, n, stands) {
+    var P = rec.placed, A = rec.after, t = rec.t, out = [], seen = {};
+    if (!P || !A) return out;
+    function nb(i) { var o = [], r = (i / n) | 0, c = i % n; if (r) o.push(i - n); if (r < n - 1) o.push(i + n); if (c) o.push(i - 1); if (c < n - 1) o.push(i + 1); return o; }
+    function chain(k, i) { var kk = k[i], seen = {}, st = [i], cells = []; seen[i] = 1; while (st.length) { var p = st.pop(); cells.push(p); nb(p).forEach(function (q) { if (!seen[q] && k[q] === kk) { seen[q] = 1; st.push(q); } }); } return cells; }
+    function noLib(k, cells) { return !cells.some(function (p) { return nb(p).some(function (q) { return !k[q]; }); }); }
+    function onTurn(k, s, cells) { // trapped on this turn: no liberty, and t the largest stamp of the group and the stones next to it
+      if (!noLib(k, cells)) return false;
+      var inC = {}, mx = 0; cells.forEach(function (p) { inC[p] = 1; });
+      cells.forEach(function (p) { mx = Math.max(mx, s[p]); nb(p).forEach(function (q) { if (k[q] && !inC[q]) mx = Math.max(mx, s[q]); }); });
+      return mx === t;
+    }
+    var inStand = {}; stands.forEach(function (e) { e.cells.forEach(function (c) { inStand[c] = 1; }); });
+    [[rec.m0, 1], [rec.m1, 2]].forEach(function (mv) {
+      var p = mv[0], m = mv[1]; if (p < 0 || P.k[p] === 0) return;
+      var who = P.k[p] === 3 ? 'The q-stone ' + coordN(p, n) + ' (both played it)' : rec.m0 === rec.m1 ? 'The ' + CL[P.k[p]] + ' stone ' + coordN(p, n) + ' (both played it)' : CN[m] + '’s ' + coordN(p, n);
+      var mover = P.k[p] === 3 ? 0 : P.k[p];
+      nb(p).forEach(function (q) {
+        var c = P.k[q]; if ((c !== 1 && c !== 2) || c === mover || seen[q]) return;
+        var W = chain(P.k, q); W.forEach(function (x) { seen[x] = 1; });
+        if (!noLib(P.k, W)) return; // not its last liberty
+        if (W.some(function (x) { return A.k[x] !== c; }) || W.some(function (x) { return inStand[x]; }) || noLib(A.k, chain(A.k, q))) return; // captured, or explained as standing
+        var a = 3 - c, inW = {}; W.forEach(function (x) { inW[x] = 1; });
+        var adj = []; W.forEach(function (x) { nb(x).forEach(function (z) { if (P.k[z] && !inW[z] && adj.indexOf(z) < 0) adj.push(z); }); });
+        var by = adj.filter(function (z) { // 4.2: a stone of the other color, or a q-stone read as one, trapped on this turn
+          if (P.k[z] === a) return onTurn(P.k, P.s, chain(P.k, z));
+          if (P.k[z] !== 3) return false;
+          var k2 = P.k.slice(); k2[z] = a; return onTurn(k2, P.s, chain(k2, z));
+        });
+        var fresh = W.some(function (x) { return P.s[x] === t; }), stale = adj.some(function (z) { // 4.4b
+          var C = chain(P.k, z); return onTurn(P.k, P.s, C) && !C.some(function (x) { return P.s[x] === t && P.k[x] !== 3; }); });
+        if (!by.length || !(fresh || stale)) return; // (no reason found on the placed board: say nothing rather than something wrong)
+        var what = by.every(function (z) { return P.k[z] === 3; }) ? 'q-stone' : by.every(function (z) { return P.k[z] === a; }) ? CL[a] + ' stone' : 'stone', libs = [];
+        chain(A.k, q).forEach(function (x) { nb(x).forEach(function (z) { if (!A.k[z] && libs.indexOf(z) < 0) libs.push(z); }); });
+        out.push({ r: '4.2', t: who + ' took the last liberty of ' + CN[c] + ' ' + pts(W, n) + ', which is not captured: ' + 'the ' + what + (by.length > 1 ? 's ' : ' ') + pts(by, n) +
+          ' next to it ' + (by.length > 1 ? 'are' : 'is') + ' trapped on this turn too (4.2 does not apply), and ' + (fresh ? 'it holds ' + pts(W.filter(function (x) { return P.s[x] === t; }), n) + ', placed this turn' : 'what traps it holds no stone placed this turn other than q-stones') +
+          ' (4.4b does not apply). The captures of this turn then give it ' + (libs.length > 1 ? 'the liberties ' : 'the liberty ') + pts(libs, n) + '.' });
+      });
+    });
+    return out;
+  }
   // the lines of a turn's log: { r: the rule number of the sheet, t: plain text }
-  function firedLines(ev, n, after) {
+  function firedLines(ev, n, after, rec, simp) { // rec, simp: the turn's record, and whether it was played under the simplified captures (heldLines)
     var out = [], stands = [], deco = {}, k = after && after.k;
     (ev || []).forEach(function (e) {
       if (e.e === 'conflict') {
@@ -4497,7 +4541,7 @@ function sgoMain() {
       out.push({ r: '4.2', t: CN[e.c] + ' ' + pts(e.cells, n) + ' has no liberties but stays: ' + by + ' next to it ' + (e.why.by.length > 1 ? 'are' : 'is') + ' trapped on this turn too (4.2 does not apply), and ' +
         (e.why.f5 === 'fresh' ? 'it holds a stone placed this turn' : 'what traps it holds no stone placed this turn other than q-stones') + ' (4.4b does not apply).' });
     });
-    return out;
+    return rec && simp ? out.concat(heldLines(rec, n, stands)) : out;
   }
   function firedHtml(lines) {
     // the rule's number leads the line; the rule numbers named inside the sentence are references too (ruleRefs), and
@@ -4576,7 +4620,7 @@ function sgoMain() {
     var g = st.game, el = $('fired'); if (!g || !el) return;
     var rec = st.rv === null ? g.records[g.records.length - 1] : (st.rv ? g.records[st.rv - 1] : null);
     if (st.zen && st.animating) { el.hidden = !st.zenRules; return; } // (in zen mode the banner is shown when asked for: it keeps what it says while a turn lands)
-    var lines = rec && !st.animating ? firedLines(rec.fired, g.size, rec.after) : [];
+    var lines = rec && !st.animating ? firedLines(rec.fired, g.size, rec.after, rec, !!((placeOf(g.rule, g.cm) | (g.px || 0)) & 512)) : [];
     if (rec && rec.mate && !st.animating) lines.push({ r: '6.4', t: mateLine(rec.mate) });
     var kq = st.rv === null ? g.records.length : st.rv, dbl = !!rec && rec.m0 < 0 && rec.m1 < 0;
     if (rec && !st.animating && (dbl || (g.cm >= 3 && pseudoPass(kq)))) { // a double pass, or a turn that changed nothing: what follows in the game (6.3)
@@ -4727,7 +4771,7 @@ function sgoMain() {
     if (x.ex.count) return runCount(el);
     var tok = ++x.tok, n = x.n, btn = el.querySelector('.exboard'), box = el.querySelector('.exfired'), mv = el.querySelector('.exmove');
     if (x.at >= x.r.recs.length) { x.at = 0; box.hidden = true; exIdle(el); return; } // played through: back to the start
-    var i = x.at, r = x.r.recs[i], lines = firedLines(r.fired, n, r.after);
+    var i = x.at, r = x.r.recs[i], lines = firedLines(r.fired, n, r.after, r, true);
     function show(d, label, fxo) { btn.innerHTML = miniBoard(n, d.k, d.s, [], label, fxo); }
     function done() {
       if (tok !== x.tok) return;
