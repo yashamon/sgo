@@ -117,9 +117,9 @@
     { k: 'openzone', f: 'open zones?', at: 'r-6.4', d: 'In a checkmate count: a zone the defender could fill with his stones, leaving empty at least two points all of whose neighbors are in the zone, so that a stone of his there is alive. It goes to the defender, whole.' },
     { k: 'zone', f: 'zones?', at: 'r-6.4', d: 'In a checkmate count: the points outside the stones of the attacker’s largest alive set, joined by paths of such points.' },
     { k: 'seki', f: 'seki', at: 'r-6.4', d: 'As in Go: groups of both colors that share liberties neither player can fill, so both stay. In a checkmate count: the defender’s stones in a zone of the attacker, sharing a liberty with stones of the attacker there that are not in his alive set. They stay.' },
-    { k: 'attacker', f: 'attackers?', at: 'r-6.4', d: 'In a checkmate: the player who would win even by passing on every turn from now on. The checkmate count is made for him.' },
+    { k: 'attacker', f: 'attackers?', at: 'r-6.4', d: 'In a checkmate: the player who wins it. The test of 6.4 lets him pass on every turn from now on; the checkmate count is made for him.' },
     { k: 'defender', f: 'defenders?', at: 'r-6.4', d: 'In a checkmate: the other player, who is checkmated when the attacker’s count wins.' },
-    { k: 'checkmate', f: 'checkmated|checkmates|checkmate', at: 'r-6.4', d: 'A player is checkmated when the other player would win even by passing on every turn from now on. It is tested after every turn by a fixed count; the game ends at once.' }
+    { k: 'checkmate', f: 'checkmated|checkmates|checkmate', at: 'r-6.4', d: 'A player is checkmated when the other player would win even by passing on every turn from now on, the checkmated player’s stones that the other player alone could capture taken off at the end. It is tested after every turn by a fixed count; the game ends at once.' }
   ];
   var GLOSS_BY = {}, GLOSS_RE = null;
   GLOSS.forEach(function (g) { GLOSS_BY[g.k] = g; g.re = new RegExp('^(?:' + g.f + ')$', 'i'); });
@@ -154,7 +154,7 @@
   }
   function mateLine(m) {
     var a = areaOf(m.k), by = m.by === S.B ? 'Black' : 'White', other = m.by === S.B ? 'White' : 'Black';
-    return 'Checkmate: ' + other + ' could not win even if ' + by + ' passed from now on. By ' + by + '’s count, ' + by + ' wins, ' + a.b + ' : ' + a.w + '. ' + by +
+    return 'Checkmate: ' + other + ' could not win even if ' + by + ' passed from now on, with ' + other + '’s stones that ' + by + ' alone could capture taken off. By ' + by + '’s count, ' + by + ' wins, ' + a.b + ' : ' + a.w + '. ' + by +
       ' keeps his largest alive set. ' + other + ' gets every open zone, where he could still make a group alive; a zone that can no longer change, or a group ' +
       'held in place, counts as it stands; ' + by + ' gets the other zones. ' + (m.dead.length ? 'The stones marked × count for the other player.' : 'No stone changes hands.');
   }

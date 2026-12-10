@@ -2,16 +2,19 @@
 
 Rule 6.4 of the rules of SGo says:
 
-> A player is checkmated when the other player would win even by passing on every turn from now on. The game then
-> ends at once, and the other player wins.
+> Call one player the attacker and the other the defender. Suppose the attacker passes on every turn from now on, and
+> the defender plays on alone, in any way. When the defender stops, his stones that the attacker, playing alone, could
+> capture come off, and the areas are counted as in 6.2. The defender is checkmated when the attacker's area is then
+> the larger, however the defender played. The game then ends at once, and the attacker wins.
 
-That is: however the checkmated player plays on, alone, he cannot reach the other player's area. This page explains
+This is what Lean proves (`SgoScore.mate_safe`: the end `endApp`, the stones taken off `Safe`). It is a test, not an
+ending of the game: a game that ends by passing (6.3) is counted as it stands. This page explains
 how the game tests it, and why the test never calls a false checkmate. The rule numbers below are those of the rules
 sheet in the game (the **Rules** button).
 
 ## Terms
 
-**Attacker.** The player who would win by passing on every turn from now on. The count below is made for him.
+**Attacker.** The player who would win the test of 6.4, passing on every turn from now on. The count below is made for him.
 
 **Defender.** The other player. He is checkmated when the attacker's count wins.
 
@@ -48,7 +51,7 @@ Groups, liberties, q-stones and areas are as in the rules sheet (1.4, 3.1 and 6.
 ## The idea
 
 Suppose the attacker passes from now on, and the defender plays alone for as long as he likes. When he stops, his
-stones that the attacker could capture come off as dead, as at any end of the game (6.1).
+stones that the attacker, moving alone, could capture come off as dead (6.4).
 
 The attacker's alive stones can never be captured in this way. They cut the rest of the board into zones. Take one
 zone. Either the defender can make a group there that is alive in its turn, or he cannot.

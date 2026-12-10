@@ -13,7 +13,7 @@ module.exports = {
     await until(async () => /Game over/.test(await msg(p)), 'the game is over');
     has(await msg(p), /Game over · Black wins by 5 \(checkmate\)/, 'Black wins by his count: 15 against White\'s 10');
     ok(await p.locator('#fired').isVisible(), 'the banner');
-    has(await p.locator('#fired-list').innerText(), /6\.4[\s\S]*Checkmate: White could not win even if Black passed from now on\. By Black’s count, Black wins, 15 : 10/, 'its line for rule 6.4');
+    has(await p.locator('#fired-list').innerText(), /6\.4[\s\S]*Checkmate: White could not win even if Black passed from now on, with White’s stones that Black alone could capture taken off\. By Black’s count, Black wins, 15 : 10/, 'its line for rule 6.4');
     const terr = await p.evaluate(() => document.querySelectorAll('#board rect.terr.k2').length);
     ok(terr === 10, 'the two rows above are marked White\'s: ' + terr);
     ok(!(await p.locator('#pass').isEnabled()) && /Game over/.test(await msg(p)), 'no more moves: Pass is off');
@@ -123,7 +123,7 @@ module.exports = {
     await until(async () => /checkmate/.test(await msg(p)), 'the checkmate');
     await p.locator('#fired-open').click(); await p.locator('#fired-list button.rn[data-rule="6.4"]').click(); // (the line opens the banner)
     await until(async () => p.locator('#r-6\\.4').isVisible(), 'the rules sheet at 6.4');
-    has(await p.locator('#r-6\\.4').innerText(), /^6\.4\s*Checkmate\. A player is checkmated when the other player would win even by passing on every turn from now on\./, 'the rule opens with the idea');
+    has(await p.locator('#r-6\\.4').innerText(), /^6\.4\s*Checkmate\. Call one player the attacker and the other the defender\. Suppose the attacker passes on every turn from now on, and the defender plays on alone, in any way\. When the defender stops, his stones that the attacker, playing alone, could capture come off, and the areas are counted as in 6\.2\. The defender is checkmated when the attacker’s area is then the larger, however the defender played\./, 'the rule says what Lean proves');
     ok((await p.locator('#r-6\\.4 a[href="https://github.com/yashamon/sgo/blob/main/docs/checkmate.md"]').count()) === 1, 'the count and its proof: a link to docs/checkmate.md');
     ok((await p.locator('#r-6\\.4a, #r-6\\.4b, #r-6\\.4c, #r-6\\.4d').count()) === 0, 'not in the sheet');
     ok((await p.locator('#fired-list .gl[data-gl="openzone"]').count()) >= 1 && (await p.locator('#fired-list .gl[data-gl="alive"]').count()) >= 1, 'the banner\'s terms of the count keep their definitions');
