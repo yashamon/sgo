@@ -50,6 +50,7 @@ function placeOf(rule, cm) { return (rule === 'B' ? 1 : rule === 'D' ? (4 | 16) 
 function makeServer(ROOT, post) {
   var SGO = ROOT; // the engine of the board side in play (ROOT.make(size))
   var SIMS0 = 100; // the nets' simulations per move, as in the ladder, unless the agent names its own (opp.sims)
+  var DO_CHECK = 100; // mode 3: the simulations of the double oracle's rounds, on top of the search's (Black's round, then White's)
   // mixed play for a net whose agent asks for it (opp.rm = { k, gamma, mode }, Search::rm_mode; mode 2: the search as
   // without it, the move drawn from the solution of the matrix game of its root's pairs of moves, engine/src/rm.rs
   // root_mix; mode 3: the double oracle at the root, the PNash bots of src/page/02-agents.js); the others play their most
@@ -139,9 +140,12 @@ function makeServer(ROOT, post) {
       if (!Z.net) { post({ type: 'error', id: id, message: 'the net could not start' }); return null; } // (said, not left at "thinking")
       batch = Math.max(4, Math.min(12, 2 * ((Z.helpers || []).length + 1)));
     }
-    var s = new ZS.Search(SGO, cur.place, cur.rng), t0 = Date.now(), r, mixed = mixedOf(opp);
+    var s = new ZS.Search(SGO, cur.place, cur.rng), t0 = Date.now(), r, mixed = mixedOf(opp), sims = cur.sims;
     if (mixed) s.rm = mixed;
-    try { r = await s.run(cur.g, cur.sims, function (x, k) {
+    if (mixed && mixed.mode === 3) { // the double oracle's rounds come on top of the search: DO_CHECK more simulations (an eighth at 1600), half a round each
+      var check = Math.max(DO_CHECK, Math.round(sims / 8)); s.rm = Object.assign({}, mixed, { first: Math.round(1000 * sims / (sims + check)), rounds: 2 }); sims += check;
+    }
+    try { r = await s.run(cur.g, sims, function (x, k) {
       var p = gpu ? gpuEval(x, k) : evaluate(x, k);
       if (Date.now() - t0 > 40) { t0 = Date.now(); return p.then(function (v) { return tick().then(function () { return v; }); }); } // let messages in
       return p;

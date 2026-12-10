@@ -109,7 +109,8 @@ var SGOW = (function () {
     var NF = 22;
     function features(E, g, x, off) { E._putG(g); X.sgo_features(E.size, 0); x.set(f32(P[4], NF * E.N), off); }
     // (search.rm = { k, gamma, mode }: mixed play (engine/src/rm.rs; mode: Search::rm_mode, 2 the decoupled search and the
-    // root's matrix game solved); the result's polB and polW are then the players' mixes, to sample a move from, not
+    // root's matrix game solved; mode 3 the double oracle, rm.first: the first pass's thousandths of the simulations, rm.rounds:
+    // the rounds); the result's polB and polW are then the players' mixes, to sample a move from, not
     // visit shares; root holds the visits)
     function Search(E, place, rng) { this.E = E; this.place = place; this.rng = rng; }
     // sims simulations from g; evaluate(x, k) -> Promise of { logits, value } for k positions; batch = leaves a round;
@@ -121,6 +122,7 @@ var SGOW = (function () {
       E._putG(g);
       var h = X.sgo_search_begin(E.size, this.place, sims, batch, this.forceC === undefined ? -1 : this.forceC, this.forceA === undefined ? -1 : this.forceA);
       if (this.rm) X.sgo_search_rm(h, this.rm.k, Math.round(1000 * this.rm.gamma || 0), this.rm.mode | 0); // mixed play: the result is each player's mix
+      if (this.rm && this.rm.mode === 3 && this.rm.first) X.sgo_search_do(h, this.rm.first, this.rm.rounds || 2, 0, 0); // mode 3: the first pass's share of the simulations (thousandths) and the rounds
       try {
         while (X.sgo_search_done(h) < sims) {
           putR(rng); var k = X.sgo_search_collect(h); getR(rng);

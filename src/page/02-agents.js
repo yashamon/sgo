@@ -3,7 +3,8 @@
   // offered). The nets play as PNash (pseudo-Nash) bots: a net of plain self-play (each player plays his most visited
   // move; no mixed play in training) with a double oracle at the root of its search in play (Search::rm_mode 3,
   // engine/src/search.rs DoRoot): each player's most visited moves make a table of pairs, valued by the search, solved
-  // for each player's mix, with short rounds that look for an answer the table lacks; the move is drawn from the mix
+  // for each player's mix, with short rounds that look for an answer the table lacks (100 simulations more, on top of the search: src/server.js
+  // DO_CHECK); the move is drawn from the mix
   // (src/server.js). On 9×9: g60 PNash, generation 60 of the 9×9 line trained from scratch under the game's rules
   // (sgoz9n: 10 residual blocks of 128 channels; the suicide clause, checkmate, decoherence, two pseudo passes, 6.3),
   // unrated, and the paper's Monte Carlo agents, rated on the ladder played under the game's rules (sgoz9d

@@ -366,7 +366,12 @@ impl Search {
         let pass = e.nn as u16;
         self.leaves.clear(); self.syms.clear();
         self.do_step();
-        let want = std::cmp::min(self.batch as i32, self.sims - self.done).max(0) as usize;
+        let mut want = std::cmp::min(self.batch as i32, self.sims - self.done).max(0);
+        if let Some(d) = self.dor.as_ref() { // mode 3: each stage ends at its planned size, and a round takes one leaf at a time
+            if d.who == 0 || d.who == 1 { want = want.min(1); } // (its picks read the values of its earlier visits, not virtual losses: the visits gather on the replies that answer the mix)
+            else if d.who < 0 { want = want.min((d.next_at - self.done).max(1)); }
+        }
+        let want = want as usize;
         let mut tries = 0;
         while self.leaves.len() < want && tries < 2 * want && self.done < self.sims {
             tries += 1;

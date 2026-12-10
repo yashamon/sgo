@@ -525,7 +525,10 @@ away 0.09. The theory, the Nash bots and the references: [nash.md](nash.md).
   up 0.014 ± 0.008 of value a move (31 positions, g60 the referee), where the solved game without the rounds (way 2)
   gave up nothing. At first half of the simulations went to four rounds: that costs what half of the search costs
   (plain g30 at 200 simulations scores 38.5% of 96 games against itself at 400; the second version with that plan
-  scored 50% of 96 against plain g30 at 400, where way 2 scored 62%). Not in the site's wasm.
+  scored 50% of 96 against plain g30 at 400, where way 2 scored 62%). On the site (engine/src/search.rs, the PNash
+  bots) the rounds come on top of the search, so it keeps all of its simulations: 100 + 100 at the default (Search 400:
+  400 + 100; 1600: 1600 + 200), Black's round then White's, each round one leaf at a time, and each stage ending at
+  its planned size (12-10; before, the site's batches of 8 to 12 leaves let no round admit a move at 100 simulations).
 
 g60 with mixed play against g60 as it played (the most visited move), 100 simulations each, colors alternating:
 
