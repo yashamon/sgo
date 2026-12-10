@@ -22,7 +22,7 @@ the level `cm` 4, the engine's flags 32, 64, 128, 256 and 512 with checkmate aft
 before keep their rules. The page does not name rule D. The paper's variants A and B
 (section 8) are not played: the page offers no choice of rule, a record of another rule is refused, saved games of
 those rules are not listed, and the game server takes rule D only. The engine keeps them: the rules sheet replays
-one example without rule 4.3 (rule A) to show a stage at work. A record that names no rule is read under D.
+one example without rule 4.2 (rule A) to show a stage at work. A record that names no rule is read under D.
 
 ## Layout
 

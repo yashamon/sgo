@@ -488,7 +488,7 @@ await test('the pages\' turn (server.js playTurn) plays the site\'s rules of the
   }
   // a game of 9x9 (Yasha's, 2026-12-08): at turn 42 White's G8 H8 J8 G9 are trapped by Black's H9, next to the q-stone H7,
   // which also touches Black's trapped J7 J6 J5 J4 (its J6 the q-stone of turn 40). At level 3 Condition 2 holds both
-  // groups; at level 4 White's group is captured (4.2), H7 turns black (5.3), and J6 is black at the decoherence
+  // groups; at level 4 White's group is captured (4.1), H7 turns black (5.3), and J6 is black at the decoherence
   const S9 = E.make(9), at9 = (s) => (+s.slice(1) - 1) * 9 + 'ABCDEFGHJ'.indexOf(s[0]);
   const rec = 'G3 C4,G7 E3,C7 D7,H5 D8,C8 D6,C6 C6,B5 B5,F8 F5,H4 G4,G5 F3,F4 F4,G2 G2,B7 E4,G4 G4,B3 A6,B4 H2,H3 H3,E5 F2,F6 G1,D2 D5,F5 H8,H7 H7,E1 A7,C3 D3,C9 C9,A4 A8,B9 D9,A5 G8,F7 E7,F9 F9,B2 J8,E2 J6,H6 C1,B1 C2,D1 F1,C2 G9,J4 E6,J5 D4,J7 J3,J6 J6,J9 E9,H9 G3'.split(',').map((t) => t.split(' ').map(at9));
   const end = {};

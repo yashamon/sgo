@@ -356,8 +356,8 @@ mod frozen_tests {
     }
 
     /// White's group in the lower left and Black's stone in its corner have no liberty. Both were trapped on turn 58,
-    /// when both played there: each blocks the other's capture (4.2), each holds a stone of that turn (4.4), and each
-    /// is next to the other, trapped (4.3); so neither is captured at any reading of the turn. Black cannot play there.
+    /// when both played there: each blocks the other's capture (4.1), each holds a stone of that turn (4.3), and each
+    /// is next to the other, trapped (4.2); so neither is captured at any reading of the turn. Black cannot play there.
     /// Without the frozen zones the count finds nothing; with them, Black's checkmate by 1.
     #[test]
     fn a_filled_area_counts_as_it_stands() {

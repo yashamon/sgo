@@ -324,7 +324,7 @@ impl Fast {
         true
     }
     /// The black or white chain of `rep`, without liberties, stands at every reading of the turn: rule 4 takes it
-    /// neither at the turn it is trapped on (4.2, 4.4) nor at any other (4.3, the extra route). Read on p as it is.
+    /// neither at the turn it is trapped on (4.1, 4.3) nor at any other (4.2, the extra route). Read on p as it is.
     pub(crate) fn chain_stands(&mut self, p: &Pos, rep: usize) -> bool {
         if self.mark > 30000 - 2 * MAXC as i32 - 8 { self.seen = [0; MAXC]; self.mark = 0; }
         let m = self.fresh(); let t = self.max_stamp_around(p, rep, m) as i32; let c = p.k[rep];
