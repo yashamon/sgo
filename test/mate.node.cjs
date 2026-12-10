@@ -50,7 +50,7 @@ for (const [name, rows, c, want, mates] of HAND) {
 }
 { const r = mate(HAND[5][1], 1); ok(r.kept.length === 1 && r.kept[0].why === 'seki', 'hand, seki inside: the white stone is kept as a seki'); }
 // q-stones are the defender's to fill: here White, moving alone from the position below, gives up a group next to the
-// q-stones (E1, a suicide), they turn black (5.3), he captures them and lives in the corner (B2 A4 C2 B4 E1 B2 C1 C2 B5;
+// q-stones (E1, a suicide), they turn black (5.2), he captures them and lives in the corner (B2 A4 C2 B4 E1 B2 C1 C2 B5;
 // found by search). The count may not checkmate for Black (before q-stones were fillable it did, by 21)
 { const r = mate(['..qB.', '..q.B', 'WqBBB', 'q..BW', 'qqWW.'], 1); ok(!(r.m > 0), 'q-stones fillable: no checkmate by Black where White can still live, margin ' + r.m); }
 
@@ -160,6 +160,58 @@ small(5, 600 * Q, 0.55, 0.12); small(6, 300 * Q, 0.6, 0.1);
   ok(E.mateCheck(g, 244) === null, 'cluster: no checkmate without frozen zones and clusters');
   const r = E.mateCheck(g, 244 | 256);
   ok(r && r.by === 1 && r.m === 1 && r.k[4] === 3, 'cluster: Black checkmates by 1, E1 still a q-stone (got ' + (r ? r.by + ' ' + r.m + ' ' + r.k[4] : 'none') + ')');
+}
+
+// ---------- 7. under the ban on suicide (level 5: 2004; Lean SgoScoreB.mate_safe_ban) ----------
+// Random games on 5x5 and 6x6 at level 5. Where the engine's count says checkmate, the defender plays on alone (legal
+// moves, random, a few runs), then his stones that the attacker alone, by legal moves, could capture come off (found by
+// search over every position the attacker reaches): the attacker's area is then the larger. And both players are never
+// checkmated at once; the attacker keeps every stone of his alive set by Benson's condition.
+{
+  const LV5 = 4 | 16 | 64 | 128 | 256 | 512 | 1024; let mates = 0, runs = 0, big = 0, positions = 0;
+  // the attacker c alone from k, legal moves only: the defender's stones of `want` he captures somewhere (null: too large)
+  function capturable(E, k0, c, want) {
+    const lost = new Set(), seen = new Set([k0.join('')]), queue = [Int8Array.from(k0)]; let head = 0;
+    while (head < queue.length) {
+      const k = queue[head++];
+      for (let p = 0; p < E.N; p++) {
+        if (k[p] || E.banned(k, c, p)) continue;
+        const g = { k: Int8Array.from(k), s: new Int16Array(E.N), next: 1, streak: 0, ended: false, passes: 0 };
+        if (c === 1) E.turn(g, p, -1, LV5); else E.turn(g, -1, p, LV5);
+        want.forEach((i) => { if (g.k[i] !== 3 - c) lost.add(i); });
+        const key = g.k.join(''); if (!seen.has(key)) { seen.add(key); queue.push(g.k); }
+      }
+      if (seen.size > 20000) return null;
+    }
+    return lost;
+  }
+  for (const n of [5, 6]) {
+    const E = ENG.SGO.make(n), rng = new E.Rng(5000 + n);
+    for (let gi = 0; gi < 60 * Q; gi++) {
+      const g = { k: new Int8Array(E.N), s: new Int16Array(E.N), next: 1, streak: 0, ended: false, passes: 0 };
+      while (!g.ended) {
+        const pick = (c) => { const m = E.randomMove(g.k, c, rng); return m >= 0 && E.banned(g.k, c, m) ? -1 : m; };
+        const m0 = rng.unit() < 0.1 ? -1 : pick(1), m1 = rng.unit() < 0.1 ? -1 : (rng.unit() < 0.08 && m0 >= 0 && !E.banned(g.k, 2, m0) ? m0 : pick(2));
+        E.turn(g, m0, m1, LV5); if (g.ended) break; positions++;
+        const r = E.mateCheck(g, LV5); if (!r) continue;
+        mates++; const c = r.by, d = 3 - c;
+        const A = SGOL.alive(g.k, E.NBR, c, true).F;
+        for (let i = 0; i < E.N; i++) if (A[i] && g.k[i] === c) ok(r.k[i] === c, n + 'x' + n + ': the count takes a stone of the attacker\'s alive set at ' + i);
+        for (let run = 0; run < 4; run++) {
+          const h = { k: Int8Array.from(g.k), s: Int16Array.from(g.s), next: g.next, streak: 0, ended: false, passes: 0 };
+          const len = Math.floor(rng.unit() * 8);
+          for (let u = 0; u < len; u++) { let m = E.randomMove(h.k, d, rng); if (m >= 0 && E.banned(h.k, d, m)) m = -1; if (d === 1) E.turn(h, m, -1, LV5); else E.turn(h, -1, m, LV5); h.ended = false; }
+          const want = []; for (let i = 0; i < E.N; i++) if (h.k[i] === d) want.push(i);
+          const lost = capturable(E, h.k, c, want); if (lost === null) { big++; continue; }
+          const end = Int8Array.from(h.k); lost.forEach((i) => { end[i] = 0; });
+          const [b, w] = areaOf(E, end).split(':').map(Number), mine = c === 1 ? b - w : w - b; runs++;
+          ok(mine > 0, n + 'x' + n + ': a checkmate by ' + c + ' that the defender\'s run undoes: ' + Array.from(g.k).join('') + ' -> ' + Array.from(h.k).join('') + ' areas ' + b + ':' + w);
+        }
+        break;
+      }
+    }
+  }
+  console.log('under the ban: ' + positions + ' positions, ' + mates + ' checkmates, ' + runs + ' runs of the defender after them, the attacker\'s area the larger after each' + (big ? ' (' + big + ' searches too large)' : ''));
 }
 
 console.log(failed ? failed + ' FAILED' : 'all passed');

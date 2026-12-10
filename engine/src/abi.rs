@@ -165,6 +165,10 @@ pub extern "C" fn sgo_margin(n: i32) -> i32 { with(n, |c, e| e.margin(&c.k[..e.n
 #[no_mangle]
 pub extern "C" fn sgo_territory(n: i32) { with(n, |c, e| { let nn = e.nn; let Ctx { k, k2, .. } = c; e.territory(&k[..nn], &mut k2[..nn]); }) }
 
+/// Is the move of the color to the empty point i of K banned (rules.rs BAN: a classical suicide there)?
+#[no_mangle]
+pub extern "C" fn sgo_banned(n: i32, color: i32, i: i32) -> i32 { with(n, |c, e| if is_point(i, e.nn) && (color == 1 || color == 2) { e.suicide_at(&c.k[..e.nn], i as usize, color as i8) as i32 } else { 0 }) }
+
 #[no_mangle]
 pub extern "C" fn sgo_legal_policy(n: i32, color: i32, i: i32) -> i32 { with(n, |c, e| if is_point(i, e.nn) { e.legal_policy(&c.k[..e.nn], color as i8, i as usize) as i32 } else { 0 }) }
 

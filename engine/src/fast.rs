@@ -7,7 +7,7 @@
 //! turn against the plain display rules (`rules`) by `tests/fast.rs`.
 
 use crate::mt::Mt64;
-use crate::rules::{opp, Engine, B, DECO, EMPTY, NOC2, ORPHAN, PASS2, R, W};
+use crate::rules::{opp, Engine, B, BAN, DECO, EMPTY, NOC2, ORPHAN, PASS2, R, W};
 use std::collections::HashSet;
 
 pub const MAXC: usize = 361;
@@ -330,7 +330,7 @@ impl Fast {
         let m = self.fresh(); let t = self.max_stamp_around(p, rep, m) as i32; let c = p.k[rep];
         !self.is_captured(p, rep, c, t) && !self.is_captured(p, rep, c, t + 1)
     }
-    /// The q-group of `r`, without liberties, would take a color at the decoherence (5.6): the stones next to it are of
+    /// The q-group of `r`, without liberties, would take a color at the decoherence (5.5): the stones next to it are of
     /// one color, none in a chain without liberties.
     pub(crate) fn q_would_decohere(&self, p: &Pos, r: usize) -> bool {
         let mut col = 0i8; let mut s = r;
@@ -486,6 +486,10 @@ impl Fast {
     /// or changes nothing), the display unchanged
     /// after each of two turns in a row, a full board, the cap.
     pub fn sgo_turn(&mut self, cap: i32, g: &mut SGame, m0: i32, m1: i32) {
+        let (m0, m1) = if (self.place & BAN) != 0 { // (a banned move is a pass: rules.rs)
+            let nn = self.g.nn;
+            (self.eng.ban_move(&g.p.k[..nn], m0, B, self.place), self.eng.ban_move(&g.p.k[..nn], m1, W, self.place))
+        } else { (m0, m1) };
         let h0 = g.p.hash; let turn = g.next; let pass2 = (self.place & PASS2) != 0;
         self.resolve_turn(&mut g.p, turn, m0, m1);
         g.ko_b = -1; g.ko_w = -1;

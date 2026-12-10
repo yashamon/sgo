@@ -45,7 +45,7 @@ impl RmNode {
             let l = p[c].len();
             let mut idx: Vec<usize> = (0..l).collect();
             idx.sort_by(|&a, &b| p[c][b].partial_cmp(&p[c][a]).unwrap_or(std::cmp::Ordering::Equal).then(a.cmp(&b)));
-            let mut ch: Vec<usize> = idx.into_iter().take(k.max(1)).collect();
+            let mut ch: Vec<usize> = idx.into_iter().filter(|&i| p[c][i] > 0.0).take(k.max(1)).collect(); // (a prior of 0: a move the ban forbids)
             if pass < l && !ch.contains(&pass) { ch.push(pass); }
             if let Some(m) = must[c] { if m < l && !ch.contains(&m) { ch.push(m); } }
             let tot: f64 = ch.iter().map(|&i| p[c][i] as f64).sum();

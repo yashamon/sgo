@@ -4,7 +4,10 @@
 //    SgoLife.lean does), for both colors, with and without q-stones. So its stones are safe (SgoLife.alive_white_run).
 // 3. Random positions without q-stones where every group has a liberty, on 4x4 to 6x6: every black stone outside the
 //    set is captured by White alone (Black passing), by moves of the engine found by search (SgoSolo.safe_iff_alive).
-// 4. The puzzles (src/puzzles.js): the solution given solves it in the stated number of moves, no shorter one (a forced
+// 3b. Life under the ban on suicide (rule 1.5; `benson`: Benson's condition, Lean SgoAliveB/SgoAliveGB): the set meets its
+//    definition word for word, and in positions without q-stones where every group has a liberty every black stone
+//    outside it is captured by White alone under the ban (SgoBenson.ban_converse); its own stones never are (life).
+// 4. The puzzles (src/puzzles.js; played under the ban, life by Benson's condition): the solution given solves it in the stated number of moves, no shorter one (a forced
 //    puzzle: forced in that many turns against White's best defense, a single key move, the main line as stored)
 //    exists (every sequence of fewer moves is tried), and the safe groups of a judge puzzle are the alive ones, the
 //    others being captured by the other side alone.
@@ -37,8 +40,10 @@ for (const [name, rows, yes] of EX) {
 }
 console.log('examples: ' + EX.length);
 
-// the definition, word for word (as aliveB in SgoLife.lean checks it), on a set F with hole labels H of color c
-function certified(E, k, c, F, H) {
+// the definition, word for word (as aliveB in SgoLife.lean checks it), on a set F with hole labels H of color c;
+// with `benson`, Benson's condition (SgoAliveB.AliveB): only the empty points of a hole must touch the group or q-stone,
+// and every group of the other color in a hole has a liberty
+function certified(E, k, c, F, H, benson) {
   const N = E.N, o = 3 - c, NB = E.NBR, labs = new Set(); let good = true;
   const say = (cond) => { if (!cond) good = false; };
   for (let e = 0; e < N; e++) {
@@ -53,12 +58,13 @@ function certified(E, k, c, F, H) {
     if (!F[i]) continue;
     if (k[i] === c) {
       const ch = SGOL.chain(k, NB, i); ch.forEach((p) => say(F[p]));
-      say([...labs].filter((a) => cells(a).every((e) => NB[e].some((p) => ch.indexOf(p) >= 0))).length >= 2);
+      say([...labs].filter((a) => cells(a).every((e) => (benson && k[e] !== 0) || NB[e].some((p) => ch.indexOf(p) >= 0))).length >= 2);
     } else {
       NB[i].forEach((j) => { if (k[j] === 3 || k[j] === c) say(F[j]); });
-      say(NB[i].some((j) => F[j] && k[j] === c) || [...labs].filter((a) => cells(a).every((e) => NB[e].indexOf(i) >= 0)).length >= 2);
+      say(NB[i].some((j) => F[j] && k[j] === c) || [...labs].filter((a) => cells(a).every((e) => (benson && k[e] !== 0) || NB[e].indexOf(i) >= 0)).length >= 2);
     }
   }
+  if (benson) for (let e = 0; e < N; e++) if (H[e] && k[e] === o) say(SGOL.chain(k, NB, e).some((p) => NB[p].some((q) => k[q] === 0)));
   return good;
 }
 // White alone (Black passing), by the engine, breadth first, until every stone of `want` was lost somewhere:
@@ -103,8 +109,25 @@ function sweep(n, games, pb, pw, pq) {
 const Q = +process.argv[2] || 1;
 sweep(4, 4000 * Q, 0.45, 0.25, 0); sweep(4, 3000 * Q, 0.6, 0.2, 0); sweep(5, 3000 * Q, 0.5, 0.25, 0); sweep(6, 1500 * Q, 0.5, 0.28, 0);
 sweep(5, 3000 * Q, 0.45, 0.2, 0.08); sweep(9, 400 * Q, 0.45, 0.2, 0.05);
+// 3b. under the ban
+const BAN = 4 | 16 | 1024;
+function sweepB(n, games, pb, pw, pq) {
+  const E = ENG.SGO.make(n); let pos = 0, stones = 0, aliveS = 0, large = 0, more = 0;
+  for (let t = 0; t < games; t++) {
+    const k = new Int8Array(E.N); for (let i = 0; i < E.N; i++) { const r = rnd(); k[i] = r < pb ? 1 : r < pb + pw ? 2 : r < pb + pw + pq ? 3 : 0; }
+    if (!count(k, 1)) continue;
+    for (const c of [1, 2]) { const a = SGOL.alive(k, E.NBR, c, true); ok(certified(E, k, c, a.F, a.H, true), n + 'x' + n + ' ' + Array.from(k).join('') + ': the Benson set of color ' + c + ' fails the definition'); }
+    if (pq || !legal(E, k)) { pos++; continue; }
+    const a = SGOL.alive(k, E.NBR, 1, true), th = SGOL.alive(k, E.NBR, 1), want = [];
+    for (let i = 0; i < E.N; i++) if (k[i] === 1) { stones++; if (a.F[i]) aliveS++; else want.push(i); if (a.F[i] && !th.F[i]) more++; ok(!th.F[i] || a.F[i], n + 'x' + n + ' ' + Array.from(k).join('') + ': a stone alive by the thin condition is alive by Benson\'s'); }
+    const r = capturesAll(E, k, want, BAN); pos++;
+    if (r === null) large++; else ok(r, n + 'x' + n + ' ' + Array.from(k).join('') + ': under the ban, a black stone outside the Benson set is never captured');
+  }
+  console.log(n + 'x' + n + (pq ? ' with q-stones' : '') + ' under the ban: ' + pos + ' positions' + (pq ? ', the sets meet the definition' : ', ' + stones + ' black stones, ' + aliveS + ' alive by Benson (' + more + ' of them not by the thin condition); every other one is captured by White alone' + (large ? ' (' + large + ' searches too large, left open)' : '')));
+}
+sweepB(4, 3000 * Q, 0.45, 0.25, 0); sweepB(5, 2000 * Q, 0.5, 0.25, 0); sweepB(6, 1000 * Q, 0.5, 0.28, 0); sweepB(5, 2000 * Q, 0.45, 0.2, 0.08);
 
-// ---------- the puzzles (played under the site's rules: the clause of 5.1 and the decoherence of 5.6) ----------
+// ---------- the puzzles (played under the site's rules: the ban on suicide of 1.5 and the decoherence of 5.5; life by Benson's condition) ----------
 const SITE = SGOPS.PLACE;
 const COLS = 'ABCDEFGHJKLMNOPQRST', pt = (n, c) => (+c.slice(1) - 1) * n + COLS.indexOf(c[0]);
 // color c moves alone from k0 (the other passes); the least number of moves, up to max, after which goal(k) holds; -1: none
@@ -131,7 +154,7 @@ for (const P of SGOP) {
   if (P.kind === 'judge') {
     const safe = new Uint8Array(E.N); P.safe.forEach((c) => SGOL.chain(k, E.NBR, pt(n, c)).forEach((p) => { safe[p] = 1; }));
     for (const c of [1, 2]) {
-      const a = SGOL.alive(k, E.NBR, c), rest = [];
+      const a = SGOL.alive(k, E.NBR, c, true), rest = [];
       for (let i = 0; i < E.N; i++) if (k[i] === c) { ok(!!a.F[i] === !!safe[i], name + 'the stone at ' + i + ' is ' + (a.F[i] ? 'alive' : 'not alive')); if (!a.F[i]) rest.push(i); }
       // the stones outside the alive set: captured by the other side alone (the search plays White, so Black's turn is the swapped board)
       const r = capturesAll(E, c === 1 ? k : swap(k), rest, SITE);
@@ -153,11 +176,12 @@ for (const P of SGOP) {
   }
   const marks = new Uint8Array(E.N); (P.mark || []).forEach((c) => SGOL.chain(k, E.NBR, pt(n, c)).forEach((p) => { marks[p] = 1; }));
   const goal = P.kind === 'capture' ? (kk) => { for (let i = 0; i < E.N; i++) if (marks[i] && kk[i] === 2) return false; return true; }
-    : (kk) => { const a = SGOL.alive(kk, E.NBR, 1); let any = false; for (let i = 0; i < E.N; i++) { if (marks[i] && !a.F[i]) return false; if (kk[i] === 1 && a.F[i]) any = true; } return P.mark.length ? true : any; };
+    : (kk) => { const a = SGOL.alive(kk, E.NBR, 1, true); let any = false; for (let i = 0; i < E.N; i++) { if (marks[i] && !a.F[i]) return false; if (kk[i] === 1 && a.F[i]) any = true; } return P.mark.length ? true : any; };
   ok((P.mark || []).every((c) => k[pt(n, c)] === (P.kind === 'capture' ? 2 : 1)), name + 'the marks are on ' + (P.kind === 'capture' ? 'white' : 'black') + ' stones');
   const g = { k: Int8Array.from(k), s: new Int16Array(E.N), next: 1, streak: 0, ended: false }; let early = false;
-  P.sol.forEach((c, j) => { E.turn(g, pt(n, c), -1, SITE); g.ended = false; g.streak = 0; if (j < P.sol.length - 1 && goal(g.k)) early = true; });
-  ok(P.sol.length === P.moves && goal(g.k) && !early, name + 'its solution solves it in ' + P.moves + ' moves');
+  let banned = false;
+  P.sol.forEach((c, j) => { if (E.banned(g.k, 1, pt(n, c))) banned = true; E.turn(g, pt(n, c), -1, SITE); g.ended = false; g.streak = 0; if (j < P.sol.length - 1 && goal(g.k)) early = true; });
+  ok(P.sol.length === P.moves && goal(g.k) && !early && !banned, name + 'its solution solves it in ' + P.moves + ' moves, none of them a suicide');
   ok(least(E, k, 1, goal, P.moves - 1) === -1, name + 'no solution in fewer than ' + P.moves + ' moves');
 }
 // 5. The sheet of alive sets that Lean checks (sgolean TestAlive.lean: SgoAliveG.aliveG, proved the largest alive set):

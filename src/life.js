@@ -11,6 +11,11 @@
 //   SGOL.chain(k, NBR, i)   the group of the stone at i (the points of its kind joined to it)
 //   SGOL.alive(k, NBR, c)   the largest alive set of color c: { F (1: in the set), H (the hole of a point, 0: none),
 //                           holes (the number of holes) }
+//   SGOL.alive(k, NBR, c, true)  the same by Benson's condition, life under the ban on suicide (rule 1.5; Lean
+//                           SgoAliveB.AliveB, SgoAliveGB.aliveGB): only the EMPTY points of a hole must be next to the
+//                           group (or q-stone), and each group of the other color in a hole has a liberty. Under the ban
+//                           its stones are never captured by the other side alone, and in a position where every group
+//                           has a liberty every other stone is (SgoBenson.ban_converse).
 // k: the kinds of the points (0 empty, 1 black, 2 white, 3 q-stone); NBR: the neighbors of each point (the engine's).
 var SGOL = (function () {
   'use strict';
@@ -22,7 +27,7 @@ var SGOL = (function () {
   // The largest alive set: start from every stone of the color and every q-stone, and take away what the definition
   // refuses, until nothing changes. A stone of an alive set is never taken away (its holes stay regions of the
   // points outside the larger set), and what is left is alive: so the result is the union of all alive sets.
-  function alive(k, NBR, c) {
+  function alive(k, NBR, c, benson) {
     var N = k.length, o = 3 - c, F = new Uint8Array(N), H = new Int32Array(N), i, j, u;
     var gid = new Int32Array(N), groups = []; // the groups of color c
     for (i = 0; i < N; i++) { gid[i] = -1; if (k[i] === c || k[i] === 3) F[i] = 1; }
@@ -41,10 +46,13 @@ var SGOL = (function () {
           var p = reg[u]; if (k[p] === 0) room = true; else if (k[p] !== o) ok = false;
           var nb = NBR[p]; for (j = 0; j < nb.length; j++) { var q = nb[j]; if (!F[q] && !H[q]) { H[q] = lab; reg.push(q); } }
         }
+        if (ok && benson) for (u = 0; u < reg.length && ok; u++) if (k[reg[u]] === o) { // (Benson: the other color's groups in the hole keep a liberty)
+          var oc = chain(k, NBR, reg[u]); if (!oc.some(function (p2) { return NBR[p2].some(function (q2) { return k[q2] === 0; }); })) ok = false; }
         if (!ok || !room) { for (u = 0; u < reg.length; u++) H[reg[u]] = -1; nh--; continue; }
         // the groups next to every point of the hole, and the q-stones next to every point of it
         var gs = null, qs = null;
         for (u = 0; u < reg.length && (gs === null || gs.length || qs.length); u++) {
+          if (benson && k[reg[u]] !== 0) continue; // (Benson: the empty points only)
           var g1 = [], q1 = [], nb2 = NBR[reg[u]];
           for (j = 0; j < nb2.length; j++) { var r = nb2[j]; if (!F[r]) continue; if (k[r] === c) { if (g1.indexOf(gid[r]) < 0) g1.push(gid[r]); } else q1.push(r); }
           if (gs === null) { gs = g1; qs = q1; } else { gs = gs.filter(function (x) { return g1.indexOf(x) >= 0; }); qs = qs.filter(function (x) { return q1.indexOf(x) >= 0; }); }

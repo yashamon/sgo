@@ -1,7 +1,7 @@
-  // ---------- training: the life and death puzzles (src/puzzles.js; life as src/life.js defines it, after the Lean
-  // formalization). The user is Black. Beginner puzzles: White only passes, so a move is a whole turn, played here.
+  // ---------- training: the life and death puzzles (src/puzzles.js; life as src/life.js defines it under the ban on
+  // suicide, by Benson's condition, after the Lean formalization). The user is Black. Beginner puzzles: White only passes, so a move is a whole turn, played here.
   // Intermediate puzzles (P.forced): White answers each move at the same moment with his best move (he defends his group or attacks Black's)
-  // (src/puzsolve.js), under the site's rules (the clause of 5.1 and the decoherence of 5.6; no checkmate). A puzzle starts from stones set on the
+  // (src/puzsolve.js), under the site's rules (the ban on suicide of 1.5 and the decoherence of 5.5; no checkmate). A puzzle starts from stones set on the
   // board (the game's init). Three kinds: capture the marked groups, make the marked group alive, each within a number
   // of turns; judge which groups are safe (a click marks a group). The puzzles solved are kept with the options
   // (prefs.puz); a puzzle in progress is not kept: a reload leaves it ----------
@@ -29,7 +29,7 @@
   function puzzleSolved(g) {
     var z = g.puzzle, k = g.view.k;
     if (z.P.kind === 'capture') return z.targets.every(function (p) { return k[p] !== S.W; });
-    var F = SGOL.alive(k, S.NBR, S.B).F;
+    var F = SGOL.alive(k, S.NBR, S.B, true).F;
     if (z.targets.length) return z.targets.every(function (p) { return k[p] === S.B && F[p]; });
     for (var i = 0; i < N; i++) if (k[i] === S.B && F[i]) return true; // no mark: any alive black group
     return false;
@@ -47,7 +47,7 @@
   }
   function puzzleCheck() { // the safe groups are the alive ones, of either color
     var g = st.game, z = g && g.puzzle; if (!z || z.P.kind !== 'judge' || z.state !== 'play') return;
-    var k = g.view.k, F = [null, SGOL.alive(k, S.NBR, S.B).F, SGOL.alive(k, S.NBR, S.W).F], set = {}, seen = {}, bad = 0;
+    var k = g.view.k, F = [null, SGOL.alive(k, S.NBR, S.B, true).F, SGOL.alive(k, S.NBR, S.W, true).F], set = {}, seen = {}, bad = 0;
     z.marks.forEach(function (p) { set[p] = 1; });
     for (var i = 0; i < N; i++) {
       if ((k[i] !== S.B && k[i] !== S.W) || seen[i]) continue;
@@ -110,7 +110,7 @@
     for (var i = 0; i < q.length; i++) {
       var cur = q[i]; if (cur.line.length >= 12) continue;
       for (var u = 0; u < pts.length; u++) {
-        var p = pts[u]; if (cur.h.k[p]) continue;
+        var p = pts[u]; if (cur.h.k[p] || S.banned(cur.h.k, S.W, p)) continue;
         var nx = SGOPS.step(S, cur.h, -1, p), line = cur.line.concat([p]), key = nx.k.join('');
         if (dead(nx.k)) return line;
         if (seen[key]) continue; seen[key] = 1; q.push({ h: nx, line: line });

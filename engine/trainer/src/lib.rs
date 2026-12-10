@@ -22,7 +22,7 @@
 use sgo_engine::fast::{mix64, Fast, Geo, GoGame, GoOpts, Pos, SGame, MAXC};
 use sgo_engine::mt::{Gamma, Mt64};
 use sgo_engine::rm::{RmNode, TableDo};
-use sgo_engine::rules::{B, CLAUSE, DECO, EMPTY, FROZEN, NOC2, ORPHAN, PASS2, R, W};
+use sgo_engine::rules::{B, BAN, CLAUSE, DECO, EMPTY, FROZEN, NOC2, ORPHAN, PASS2, R, W};
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, AtomicI32, AtomicUsize, Ordering};
 use std::sync::{Condvar, Mutex, OnceLock};
@@ -32,8 +32,11 @@ use std::sync::{Condvar, Mutex, OnceLock};
 struct Cfg {
     n: usize, nn: usize, na: usize, place: i32, orphan: bool, eyedef: bool, cap: i32,
     game: i32, komi: f64, ko: bool, clause: bool, deco: bool, pass2: bool, mate: bool, mate_every: i32, mate_tree: bool, open_sample: i32,
-    /// The game's capture rule (rules::NOC2: no Condition 2), with the suicide clause: on unless set off (sz_set_noc2).
+    /// The game's capture rule (rules::NOC2: no Condition 2), with the suicide clause or the ban: on unless set off (sz_set_noc2).
     noc2: bool,
+    /// The ban on suicide (rules::BAN, the game's rules from level 5; sz_set_ban): a classical suicide is no move. The
+    /// searches never visit one (their priors there are 0), and the policy targets and the moves drawn hold none.
+    ban: bool,
     /// Mixed play (SGo): regret matching at each node among each player's rm_k moves of highest prior and the pass,
     /// exploring with the prior at the share rm_gamma; the policy targets are the players' mixes at the root, and the
     /// moves are drawn from them (sgo_engine::rm). 0: the decoupled PUCT with the visit shares. rm_mode: 0 regret matching
@@ -63,7 +66,7 @@ struct Cfg {
 impl Cfg {
     // (FROZEN: the checkmate count's frozen zones, with checkmate and the decoherence, as the game's rules; NOC2: the
     // game's capture rule, with the suicide clause)
-    fn flags(&self) -> i32 { self.place | if self.orphan { ORPHAN } else { 0 } | if self.clause { CLAUSE } else { 0 } | if self.deco { DECO } else { 0 } | if self.pass2 { PASS2 } else { 0 } | if self.mate && self.deco { FROZEN } else { 0 } | if self.clause && self.noc2 { NOC2 } else { 0 } }
+    fn flags(&self) -> i32 { self.place | if self.orphan { ORPHAN } else { 0 } | if self.clause && !self.ban { CLAUSE } else { 0 } | if self.deco { DECO } else { 0 } | if self.pass2 { PASS2 } else { 0 } | if self.mate && self.deco { FROZEN } else { 0 } | if (self.clause || self.ban) && self.noc2 { NOC2 } else { 0 } | if self.ban { BAN } else { 0 } }
     fn fast(&self) -> Fast { Fast::new(self.n, self.flags(), self.eyedef) }
     fn go(&self) -> GoOpts { GoOpts { ko: self.ko, komi: self.komi, cap: self.cap } }
 }
@@ -131,6 +134,8 @@ struct Params { cpuct: f32, fpu: f32, mix: f32 }
 struct Node {
     g: SGame, terminal: bool, expanded: bool, value: f32,
     legal: Vec<i16>, p: [Vec<f32>; 2], w: [Vec<f32>; 2], nc: [Vec<i32>; 2], ntot: i32, child: HashMap<i32, usize>,
+    /// With the ban (Cfg::ban): per legal move, 1 when Black may not play it, 2 when White may not; empty without.
+    ban: Vec<u8>,
     rm: Option<Box<RmNode>>, // mixed play (Cfg::rm_k)
     /// The solved backups: the simulations through the node, the sum of the values it reported to its parent (Black's),
     /// its table's last value and the visits it was solved at.
@@ -208,7 +213,7 @@ impl Tree {
         else if c.mate && c.mate_tree && (g.next - 1) % c.mate_every == 0 {
             if let Some((by, _)) = f.mate_check(c.cap, &g) { terminal = true; value = if by == B { 1.0 } else { -1.0 }; }
         }
-        self.nodes.push(Node { g, terminal, expanded: false, value, legal: Vec::new(), p: [Vec::new(), Vec::new()], w: [Vec::new(), Vec::new()], nc: [Vec::new(), Vec::new()], ntot: 0, child: HashMap::new(), rm: None, qn: 0, qs: 0.0, vs: 0.0, vs_at: 0 });
+        self.nodes.push(Node { g, terminal, expanded: false, value, legal: Vec::new(), p: [Vec::new(), Vec::new()], w: [Vec::new(), Vec::new()], nc: [Vec::new(), Vec::new()], ntot: 0, child: HashMap::new(), ban: Vec::new(), rm: None, qn: 0, qs: 0.0, vs: 0.0, vs_at: 0 });
         self.nodes.len() - 1
     }
     fn select(&self, nd: &Node, c: usize, pr: &Params, at_root: bool) -> usize {
@@ -218,6 +223,7 @@ impl Tree {
         let parent = if nd.ntot != 0 { sw / nd.ntot as f32 } else if c == 0 { nd.value } else { -nd.value };
         let fpu = parent - if at_root && self.noise { 0.0 } else { pr.fpu * pexp.sqrt() };
         for i in 0..l {
+            if nd.ban.get(i).is_some_and(|&b| b & (1 << c) != 0) { continue; } // (a move the ban forbids him)
             let q = if nd.nc[c][i] != 0 { nd.w[c][i] / nd.nc[c][i] as f32 } else { fpu };
             let s = q + pr.cpuct * nd.p[c][i] * sq / (1 + nd.nc[c][i]) as f32;
             if s > best { best = s; bi = i; }
@@ -331,12 +337,33 @@ impl Tree {
                 if s > 0.0 { for i in 0..l { nd.p[cc][i] = 0.75f32 * nd.p[cc][i] + 0.25f32 * d[i] / s; } }
             }
         }
+        nd.ban.clear();
+        if c.ban { // the moves the ban forbids: no prior, no visit (rules::BAN)
+            nd.ban.resize(l, 0);
+            for i in 0..l - 1 { let a = nd.legal[i] as usize; if f.eng.suicide_at(&nd.g.p.k[..nn], a, B) { nd.ban[i] |= 1; } if f.eng.suicide_at(&nd.g.p.k[..nn], a, W) { nd.ban[i] |= 2; } }
+            for cc in 0..2 {
+                let mut s = 0f32; for i in 0..l { if nd.ban[i] & (1 << cc) != 0 { nd.p[cc][i] = 0.0; } s += nd.p[cc][i]; }
+                if s > 0.0 { for i in 0..l { nd.p[cc][i] /= s; } }
+            }
+        }
         if self.rm && (self.mode == 0 || (self.mode == 1 && is_root)) { nd.rm = Some(Box::new(RmNode::new([&nd.p[0], &nd.p[1]], c.rm_k, l - 1, [None, None], v as f64))); } // (after the root's noise)
         nd.expanded = true; self.pending = -1;
         self.backup(v);
     }
     /// The visit shares at the root over all NA moves; with mixed play, the players' mixes.
+    /// With the ban: a banned move's share of a root policy goes to the pass (the move would be one).
+    fn unban(&self, na: usize, pb: &mut [f32], pw: &mut [f32]) {
+        let nd = &self.nodes[self.root]; if nd.ban.is_empty() { return; }
+        for i in 0..nd.ban.len() {
+            let a = nd.legal[i] as usize; if a + 1 >= na { continue; }
+            if nd.ban[i] & 1 != 0 { pb[na - 1] += pb[a]; pb[a] = 0.0; }
+            if nd.ban[i] & 2 != 0 { pw[na - 1] += pw[a]; pw[a] = 0.0; }
+        }
+    }
     fn policy(&self, na: usize, pb: &mut [f32], pw: &mut [f32]) {
+        self.policy0(na, pb, pw); self.unban(na, pb, pw);
+    }
+    fn policy0(&self, na: usize, pb: &mut [f32], pw: &mut [f32]) {
         let nd = &self.nodes[self.root]; pb[..na].fill(0.0); pw[..na].fill(0.0);
         if let Some(rm) = nd.rm.as_ref() {
             for (li, x) in rm.mix(0) { pb[nd.legal[li] as usize] = x as f32; }
@@ -349,6 +376,9 @@ impl Tree {
     /// Mixed play, modes 2 and 3: the players' mixes from the root's matrix game, mode 3's after its last round (false:
     /// neither mode, or no visits).
     fn root_mix(&self, k: usize, na: usize, pb: &mut [f32], pw: &mut [f32]) -> bool {
+        let r = self.root_mix0(k, na, pb, pw); if r { self.unban(na, pb, pw); } r
+    }
+    fn root_mix0(&self, k: usize, na: usize, pb: &mut [f32], pw: &mut [f32]) -> bool {
         if self.rm && self.mode == 5 { // the one-turn table's mixes
             let (Some(t), nd) = (self.tab.as_ref(), &self.nodes[self.root]) else { return false };
             pb[..na].fill(0.0); pw[..na].fill(0.0);
@@ -462,6 +492,7 @@ impl Tree {
         let (mut best, mut bi) = (-1e30f64, 0usize);
         if let Some(&i) = d.force.iter().find(|&&i| d.on[i] < DO_MIN) { best = 1e30; bi = i; } // (the other's candidates first)
         for i in 0..nd.legal.len() {
+            if nd.ban.get(i).is_some_and(|&b| b & (1 << c) != 0) { continue; }
             let q = if d.on[i] != 0 { d.ow[i] / d.on[i] as f64 } else { fpu };
             let sc = q + pr.cpuct as f64 * nd.p[c][i] as f64 * sq / (1 + d.on[i]) as f64;
             if sc > best { best = sc; bi = i; }
@@ -903,7 +934,7 @@ pub extern "C" fn sz_config(n: i32, place: i32, orphan: i32, eyedef: i32, cap: i
     let n = n as usize; let mut g = CFG.lock().unwrap();
     // as the C++: the game, the app's rules and the opening samples stay; the komi and the ko go back to SGo's
     let (game, clause, deco, pass2, mate, me, mt, os, rk, rg, rr, df, dr, dc, dl, cd, sm, tv, nc) = match g.as_ref() { Some(c) => (c.game, c.clause, c.deco, c.pass2, c.mate, c.mate_every, c.mate_tree, c.open_sample, c.rm_k, c.rm_gamma, c.rm_mode, c.do_first, c.do_rounds, c.do_cross, c.do_fill, c.cand, c.solve_min, c.tv, c.noc2), None => (0, false, false, false, false, 1, false, 0, 0, 0.2, 0, DO_FIRST, DO_ROUNDS, 0, 2, false, 0, false, true) };
-    *g = Some(Cfg { n, nn: n * n, na: n * n + 1, place, orphan: orphan != 0, eyedef: eyedef != 0, cap, game, komi: 0.0, ko: false, clause, deco, pass2, mate, mate_every: me, mate_tree: mt, open_sample: os, noc2: nc, rm_k: rk, rm_gamma: rg, rm_mode: rr, do_first: df, do_rounds: dr, do_cross: dc, do_fill: dl, cand: cd, solve_min: sm, tv });
+    *g = Some(Cfg { n, nn: n * n, na: n * n + 1, place, orphan: orphan != 0, eyedef: eyedef != 0, cap, game, komi: 0.0, ko: false, clause, deco, pass2, mate, mate_every: me, mate_tree: mt, open_sample: os, noc2: nc, ban: false, rm_k: rk, rm_gamma: rg, rm_mode: rr, do_first: df, do_rounds: dr, do_cross: dc, do_fill: dl, cand: cd, solve_min: sm, tv });
 }
 #[no_mangle]
 pub extern "C" fn sz_nplanes(fs: i32) -> i32 { nplanes(fs) as i32 }
@@ -1060,6 +1091,9 @@ pub extern "C" fn sz_set_pass2(on: i32) { with_cfg(|c| c.pass2 = on != 0); }
 /// suicide clause: on unless set off.
 #[no_mangle]
 pub extern "C" fn sz_set_noc2(on: i32) { with_cfg(|c| c.noc2 = on != 0); }
+/// The ban on suicide (the game's rules from level 5: rules::BAN in place of the suicide clause): off unless set on.
+#[no_mangle]
+pub extern "C" fn sz_set_ban(on: i32) { with_cfg(|c| c.ban = on != 0); }
 /// Mixed play in SGo's searches: k candidate moves a player (and the pass), exploration gamma, mode (Cfg::rm_mode); k = 0
 /// turns it off.
 #[no_mangle]
@@ -1151,11 +1185,41 @@ pub unsafe extern "C" fn sz_test_game(moves: *const i32, nturns: i32, out: *mut 
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// The settings are one global (CFG): the tests take turns.
+    static SERIAL: Mutex<()> = Mutex::new(());
+    /// The ban (sz_set_ban): Black's move to the corner is a suicide (White's two stones next to it keep their
+    /// liberties). A net that wants the corner most for both: in every mode the search never visits it for Black, the
+    /// root's policy gives it nothing (its share would go to the pass), and White may play it.
+    #[test]
+    fn the_ban_keeps_suicides_out_of_the_search() {
+        let _one = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+        for mode in [-1i32, 0, 2, 3] {
+            sz_config(5, 4, 1, 1, 60); sz_set_mate(0); sz_set_ban(1); sz_set_tv(0);
+            if mode >= 0 { sz_set_rm(4, 0.2, mode); } else { sz_set_rm(0, 0.2, 0); }
+            let c = cfg(); assert!(c.flags() & BAN != 0 && c.flags() & CLAUSE == 0, "the ban in place of the clause");
+            let mut f = c.fast();
+            let mut k = vec![0i8; 25]; k[1] = W; k[5] = W; let s = vec![1i16; 25];
+            let g = SGame { p: Pos::from_display(&f.g, &k, &s), next: 3, prev_hash: !0u64, ended: false, ko_b: -1, ko_w: -1, passes: 0 };
+            let pr = Params { cpuct: 1.5, fpu: 0.2, mix: 0.0 }; let mut rng = Mt64::new(5);
+            let mut t = Tree::default(); t.reset(&c, &mut f, &g, 300, false, if mode >= 0 { Some(mode as u8) } else { None }, [500, 2, 0, 0], 0, 0);
+            let mut lg = vec![0f32; 26]; lg[0] = 6.0;
+            while t.sims < t.target { if t.descend(&c, &mut f, &pr, &mut rng) { t.expand(&c, &mut f, &lg, &lg, 0.0, &pr, &mut rng); } }
+            let r = &t.nodes[t.root]; let i0 = r.legal.iter().position(|&a| a == 0).unwrap();
+            assert_eq!(r.ban[i0], 1, "mode {mode}: the corner is banned for Black only");
+            assert_eq!(r.nc[0][i0], 0, "mode {mode}: Black's corner never visited");
+            let (mut pb, mut pw) = ([0f32; 26], [0f32; 26]);
+            if !t.root_mix(4, 26, &mut pb, &mut pw) { t.policy(26, &mut pb, &mut pw); }
+            assert_eq!(pb[0], 0.0, "mode {mode}: Black's policy holds no suicide");
+            assert!(pw[0] > 0.0, "mode {mode}: White may play the corner: {}", pw[0]);
+        }
+        sz_set_ban(0); sz_set_rm(0, 0.2, 0);
+    }
     /// Self-play with mixed play on 5×5, a net that knows nothing (equal logits, value 0): the games finish, and every
     /// sample's policy targets are mixes (each sums to 1) over at most k + 1 moves a player (mode 0; modes 2 and 3: visit
     /// shares). Mode 3 on one tree, a game of parities. Matches between players of different modes.
     #[test]
     fn mixed_selfplay_runs_and_its_targets_are_mixes() {
+      let _one = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
       for mode in [0, 2, 3, 4] { // (modes 2 to 4: the targets are the visit shares; the moves from the root's matrix game, or the visits)
         sz_config(5, 4, 1, 1, 60); sz_set_rm(4, 0.2, mode); sz_set_mate(0); sz_set_tv(if mode == 2 { 1 } else { 0 }); // (mode 2: with the table's values)
         let p = sz_selfplay(6, 3, 12345, 40, 20, 1.0, 1.5, 0.2, 0.0);

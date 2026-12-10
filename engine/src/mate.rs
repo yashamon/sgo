@@ -3,7 +3,7 @@
 //! alone, and the count of a checkmate (rule 6.4, docs/checkmate.md; Lean SgoMateZ, SgoDeco, SgoScore).
 
 use crate::fast::{Fast, SGame, MAXC};
-use crate::rules::{opp, B, EMPTY, FROZEN, R};
+use crate::rules::{opp, B, BAN, EMPTY, FROZEN, R};
 
 /// The kinds of a display after a count (`k`) and the attacker's margin.
 pub struct Count { pub k: [i8; MAXC], pub margin: i32 }
@@ -25,7 +25,11 @@ impl Fast {
         for &p in ch { for &q in self.g.nbrs(p) { let q = q as usize; if k[q] == EMPTY && !seen[q] { seen[q] = true; out.push(q); } } }
     }
     /// The largest alive set of color c: F[p] = 1 for its stones and q-stones.
-    pub fn alive_set(&self, k: &[i8], c: i8, f: &mut Vec<u8>) {
+    pub fn alive_set(&self, k: &[i8], c: i8, f: &mut Vec<u8>) { self.alive_set_b(k, c, f, false) }
+    /// The alive set of color c, with `benson` by Benson's condition (the attacker's walls under BAN; Lean
+    /// SgoAliveGB.aliveGB): only the empty points of a hole must touch the chain (or q-stone) it serves, and every
+    /// chain of the other color in a hole has a liberty.
+    pub fn alive_set_b(&self, k: &[i8], c: i8, f: &mut Vec<u8>, benson: bool) {
         let nn = self.g.nn; let o = opp(c);
         f.clear(); f.resize(nn, 0);
         let mut h = vec![0i32; nn]; let mut gid = vec![-1i32; nn]; let mut groups: Vec<Vec<usize>> = Vec::new(); let mut ch = Vec::new();
@@ -46,11 +50,16 @@ impl Fast {
                     for &q in self.g.nbrs(p) { let q = q as usize; if f[q] == 0 && h[q] == 0 { h[q] = lab; reg.push(q); } }
                     u += 1;
                 }
+                if ok && benson { // the other color's chains in the hole keep a liberty
+                    let (mut ch, mut lb) = (Vec::new(), Vec::new());
+                    for &p in &reg { if k[p] == o { self.chain_of(k, p, &mut ch); self.libs_of(k, &ch, &mut lb); if lb.is_empty() { ok = false; break; } } }
+                }
                 if !ok || !room { for &p in &reg { h[p] = -1; } nh -= 1; continue; }
                 let (mut gs, mut qs): (Vec<i32>, Vec<usize>) = (Vec::new(), Vec::new()); let mut first = true;
                 let mut u = 0;
                 while u < reg.len() && (first || !gs.is_empty() || !qs.is_empty()) {
                     let (mut g1, mut q1): (Vec<i32>, Vec<usize>) = (Vec::new(), Vec::new()); let p = reg[u];
+                    if benson && k[p] != EMPTY { u += 1; continue; } // (Benson: the empty points only)
                     for &r in self.g.nbrs(p) {
                         let r = r as usize;
                         if f[r] == 0 { continue; }
@@ -161,8 +170,8 @@ impl Fast {
     /// points; 3 past the budget.
     fn region_open(&self, k: &[i8], rg: &[usize], in_r: &[bool], d: i8) -> i32 {
         let nn = self.g.nn;
-        let mut cand = Vec::new();
-        for &x in rg { if self.g.nbrs(x).iter().all(|&a| in_r[a as usize]) { cand.push(x); } }
+        let mut cand = Vec::new(); let ban = (self.place & BAN) != 0;
+        for &x in rg { if self.g.nbrs(x).iter().all(|&a| in_r[a as usize]) && !(ban && k[x] == d) { cand.push(x); } } // (BAN: never a stone of d: Lean SgoMateB.OpenB)
         if cand.len() < 2 { return 0; }
         let mut kk = vec![0i8; nn]; let mut z = vec![false; nn]; let mut f = Vec::new();
         let lives = |z: &[bool], kk: &mut Vec<i8>, f: &mut Vec<u8>| -> bool {
@@ -266,7 +275,7 @@ impl Fast {
     pub fn mate_count(&mut self, cap: i32, g: &SGame, c: i8, exact: bool, mut hows: Option<&mut [i32; 5]>) -> Count {
         let nn = self.g.nn; let d = opp(c); let k = g.p.k;
         let mut out = Count { k: g.p.k, margin: 0 };
-        let mut f = Vec::new(); self.alive_set(&k, c, &mut f);
+        let mut f = Vec::new(); self.alive_set_b(&k, c, &mut f, (self.place & BAN) != 0);
         let sx: Vec<bool> = (0..nn).map(|i| f[i] != 0 && k[i] == c).collect();
         let mut lab = vec![-1i32; nn]; let mut regs: Vec<Vec<usize>> = Vec::new();
         for i in 0..nn {

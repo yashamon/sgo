@@ -14,12 +14,15 @@ SGo comes in three forms, built from the same source:
 
 On an iPhone or a desktop, open the website; it can be added to the home screen and then works offline against the bots.
 
-The game is the paper's rules, which the code calls rule D, with the game's five changes: the suicide clause (5.1),
-the decoherence (5.6), the ending by two pseudo passes in a row (6.3: a pseudo pass is a double pass, or a turn that
-leaves the board, stamps included, as it was; the game ends, counted as it stands), checkmate (6.4), and the simplified captures (rule 4
-without the paper's Condition 2; a q-stone next to removed groups of both colors stays a q-stone, 5.3; Lean SgoSimp);
-the level `cm` 4, the engine's flags 32, 64, 128, 256 and 512 with checkmate after every turn. Games of the levels
-before keep their rules. The page does not name rule D. The paper's variants A and B
+The game is the paper's rules, which the code calls rule D, with the game's five changes: the ban on suicide (1.5: a
+move that would be a classical suicide is not legal; Lean SgoBan), the decoherence (5.5), the ending by two pseudo
+passes in a row (6.3: a pseudo pass is a double pass, or a turn that leaves the board, stamps included, as it was; the
+game ends, counted as it stands), checkmate (6.4; under the ban the attacker's alive sets are read by Benson's
+condition, Lean SgoCountB), and the simplified captures (rule 4 without the paper's Condition 2; a q-stone next to
+removed groups of both colors stays a q-stone, 5.2; Lean SgoSimp); the level `cm` 5, the engine's flags 64, 128, 256,
+512 and 1024 with checkmate after every turn. Games of the levels before keep their rules: levels 1 to 4 had the
+suicide clause (the engine's flag 32: a conflict where one stone would be a suicide and the other not gives the
+other's) in place of the ban. The page does not name rule D. The paper's variants A and B
 (section 8) are not played: the page offers no choice of rule, a record of another rule is refused, saved games of
 those rules are not listed, and the game server takes rule D only. The engine keeps them: the rules sheet replays
 one example without rule 4.2 (rule A) to show a stage at work. A record that names no rule is read under D.

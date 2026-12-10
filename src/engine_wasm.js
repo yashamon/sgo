@@ -61,7 +61,7 @@ var SGOW = (function () {
       function pt(i) { if (!(Number.isInteger(i) && i >= 0 && i < N)) throw new RangeError('engine: ' + i + ' is no point of this board'); }
       function copyGame(g) { return { k: g.k.slice(), s: g.s.slice(), next: g.next, streak: g.streak, ended: g.ended, passes: g.passes | 0 }; }
       var E = {
-        size: n, make: make, EMPTY: 0, B: 1, W: 2, R: 3, N: N, NA: NA, PASS: N, CAP: X.sgo_cap(n), NBR: NBR, ORPHAN: 16, Rng: Rng,
+        size: n, make: make, EMPTY: 0, B: 1, W: 2, R: 3, N: N, NA: NA, PASS: N, CAP: X.sgo_cap(n), NBR: NBR, ORPHAN: 16, BAN: 1024, Rng: Rng,
         opp: function (k) { return k === 1 ? 2 : (k === 2 ? 1 : 3); },
         newGame: newGame, copyGame: copyGame, _putG: putG,
         // one turn (-1: a pass; m0 Black, m1 White); `log`, when an array, receives what the rules did
@@ -82,6 +82,7 @@ var SGOW = (function () {
         // margin, k: the board after its count }
         mateCheck: function (g, place) { putG(g); var by = X.sgo_mate_check(n, place); return by ? { by: by, m: i32(P[3], 1)[0], k: new Int8Array(i8(P[9], N)) } : null; },
         territory: function (K) { putK(K); X.sgo_territory(n); return new Int8Array(i8(P[9], N)); },
+        banned: function (K, c, i) { pt(i); putK(K); return !!X.sgo_banned(n, c, i); }, // (the ban on suicide, rule 1.5: a stone of c at the empty i would be a classical suicide)
         legalPolicy: function (K, c, i) { pt(i); putK(K); return !!X.sgo_legal_policy(n, c, i); },
         policyMoves: function (K, c) { putK(K); var cnt = X.sgo_policy_moves(n, c); return Array.from(i32(P[3], cnt)); },
         randomMove: function (K, c, rng) { putK(K); putR(rng); var m = X.sgo_random_move(n, c); getR(rng); return m; },

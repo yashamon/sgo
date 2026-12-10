@@ -174,7 +174,7 @@
   function drawOK() { var g = st.game; return !!g && g.self && g.live && !g.ended && !g.scoring && st.rv === null && !botsOn(g); }
   function penColor() { return st.self0 === null ? S.B : S.W; }
   function drawStone(i, c) {
-    var g = st.game; if (!drawOK() || i < 0 || g.view.k[i]) return false;
+    var g = st.game; if (!drawOK() || i < 0 || g.view.k[i] || bannedAt(g, c, i)) return false; // (a suicide under the ban: not laid)
     var m0 = c === S.B ? i : -1, m1 = c === S.B ? -1 : i;
     var rec = playTurn(S, g.h, m0, m1, placeOf(g.rule) | (g.px || 0), g.cm);
     rec.after = { k: Array.from(g.h.k), s: Array.from(g.h.s), next: g.h.next, ended: g.h.ended };

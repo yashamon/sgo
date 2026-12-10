@@ -6,7 +6,7 @@
 
 use crate::rm::RmNode;
 use crate::rng::Rng;
-use crate::rules::{Engine, Game, B, W};
+use crate::rules::{Engine, Game, B, BAN, W};
 use std::collections::HashMap;
 use std::hash::{BuildHasherDefault, Hasher};
 
@@ -97,6 +97,8 @@ type ChildMap = HashMap<u32, u32, BuildHasherDefault<IdHasher>>;
 struct Node {
     g: Game, terminal: bool, expanded: bool, pending: bool, value: f64,
     legal: Vec<u16>, p0: Vec<f32>, p1: Vec<f32>, w0: Vec<f64>, w1: Vec<f64>, n0: Vec<i32>, n1: Vec<i32>, ntot: i32, child: ChildMap,
+    /// With BAN: per legal move, 1 when Black may not play it, 2 when White may not (a classical suicide); empty without.
+    ban: Vec<u8>,
     /// Mixed play (`Search::rm_k` > 0): the node's regret matching.
     rm: Option<Box<RmNode>>,
     /// The solved backups (Search::solve_min): the simulations through the node, the sum of the values it reported to
@@ -210,7 +212,7 @@ impl Search {
         let mut value = 0.0;
         if terminal { let m = e.margin(&g.k); value = if m > 0 { 1.0 } else if m < 0 { -1.0 } else { 0.0 }; }
         self.nodes.push(Node { g, terminal, expanded: false, pending: false, value, legal: Vec::new(), p0: Vec::new(), p1: Vec::new(),
-            w0: Vec::new(), w1: Vec::new(), n0: Vec::new(), n1: Vec::new(), ntot: 0, child: ChildMap::default(), rm: None, qn: 0, qs: 0.0, vs: 0.0, vs_at: 0 });
+            w0: Vec::new(), w1: Vec::new(), n0: Vec::new(), n1: Vec::new(), ntot: 0, child: ChildMap::default(), ban: Vec::new(), rm: None, qn: 0, qs: 0.0, vs: 0.0, vs_at: 0 });
         self.nodes.len() - 1
     }
     /// The trainer's selection for player c at node ni: the index of a legal move.
@@ -226,6 +228,7 @@ impl Search {
         let sq = ((nd.ntot + 1) as f64).sqrt();
         let (mut best, mut bi) = (-1e30f64, 0usize);
         for i in 0..l {
+            if nd.ban.get(i).is_some_and(|&b| b & (1 << c) != 0) { continue; } // (a move the ban forbids him)
             let q = if nc[i] != 0 { w[i] / nc[i] as f64 } else { fpu };
             let sc = q + self.cpuct * p[i] as f64 * sq / (1 + nc[i]) as f64;
             if sc > best { best = sc; bi = i; }
@@ -336,6 +339,7 @@ impl Search {
         let (mut best, mut bi) = (-1e30f64, 0usize);
         if let Some(&i) = d.force.iter().find(|&&i| d.on[i] < DO_MIN) { best = 1e30; bi = i; } // (the other's candidates first)
         for i in 0..nd.legal.len() {
+            if nd.ban.get(i).is_some_and(|&b| b & (1 << c) != 0) { continue; }
             let q = if d.on[i] != 0 { d.ow[i] / d.on[i] as f64 } else { fpu };
             let sc = q + self.cpuct * p[i] as f64 * sq / (1 + d.on[i]) as f64;
             if sc > best { best = sc; bi = i; }
@@ -445,6 +449,11 @@ impl Search {
         for p in 0..n { if nd.g.k[p] == 0 { legal.push(p as u16); } }
         legal.push(n as u16);
         let l = legal.len();
+        let mut ban = Vec::new();
+        if (self.place & BAN) != 0 { // the moves the ban forbids, per player (rules.rs BAN)
+            ban = vec![0u8; l];
+            for i in 0..l - 1 { let a = legal[i] as usize; if e.suicide_at(&nd.g.k, a, B) { ban[i] |= 1; } if e.suicide_at(&nd.g.k, a, W) { ban[i] |= 2; } }
+        }
         nd.value = v;
         nd.w0 = vec![0.0; l]; nd.w1 = vec![0.0; l]; nd.n0 = vec![0; l]; nd.n1 = vec![0; l];
         for c in 0..2 {
@@ -453,7 +462,7 @@ impl Search {
             let mut mx = -1e30f64;
             for i in 0..l { let a = legal[i] as usize; p[i] = logits[base + if a == n { n } else { mp[a] as usize }]; if p[i] as f64 > mx { mx = p[i] as f64; } }
             let mut tot = 0f64;
-            for i in 0..l { p[i] = exp(p[i] as f64 - mx) as f32; tot += p[i] as f64; }
+            for i in 0..l { p[i] = if ban.get(i).is_some_and(|&b| b & (1 << c) != 0) { 0.0 } else { exp(p[i] as f64 - mx) as f32 }; tot += p[i] as f64; }
             for i in 0..l { p[i] = (p[i] as f64 / tot) as f32; }
             if c == 0 { nd.p0 = p; } else { nd.p1 = p; }
         }
@@ -462,7 +471,7 @@ impl Search {
             if ni == 0 && self.force_c >= 0 { must[self.force_c as usize] = legal.iter().position(|&a| a as i32 == self.force_a); }
             nd.rm = Some(Box::new(RmNode::new([&nd.p0, &nd.p1], self.rm_k, l - 1, must, v)));
         }
-        nd.legal = legal; nd.expanded = true; nd.pending = false;
+        nd.legal = legal; nd.ban = ban; nd.expanded = true; nd.pending = false;
     }
     pub fn result(&self, e: &Engine) -> SearchResult {
         let r = &self.nodes[0];

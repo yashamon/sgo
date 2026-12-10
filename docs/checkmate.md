@@ -7,7 +7,9 @@ Rule 6.4 of the rules of SGo says:
 > capture come off, and the areas are counted as in 6.2. The defender is checkmated when the attacker's area is then
 > the larger, however the defender played. The game then ends at once, and the attacker wins.
 
-This is what Lean proves (`SgoScore.mate_safe`: the end `endApp`, the stones taken off `Safe`). It is a test, not an
+Both players play by the rules: neither plays a suicide (1.5), the attacker's captures included. This is what Lean
+proves (`SgoScoreB.mate_safe_ban`: the end `endAppB`, the stones taken off `SafeB`; for the rules before the ban on
+suicide, `SgoScore.mate_safe`). It is a test, not an
 ending of the game: a game that ends by passing (6.3) is counted as it stands. This page explains
 how the game tests it, and why the test never calls a false checkmate. The rule numbers below are those of the rules
 sheet in the game (the **Rules** button).
@@ -28,11 +30,15 @@ sheet in the game (the **Rules** button).
 
 A hole is an eye in a wide sense: it may be large, and it may hold stones of the other player.
 
-**Alive set.** A set of a player's groups is alive when each of its groups has two holes, every point of which is next
-to that group. A q-stone may belong to the set when its neighbors that are q-stones or stones of the player are in the
-set, and it is next to a stone of the set or has two holes, every point of which is next to it.
+**Alive set.** A set of a player's groups is alive when each of its groups has two holes, every empty point of which
+is next to that group, and every group of the other player in a hole has a liberty. A q-stone may belong to the set when
+its neighbors that are q-stones or stones of the player are in the set, and it is next to a stone of the set or has two
+holes, every empty point of which is next to it. (This is Benson's condition, 1976. Before the ban on suicide every point
+of the hole had to be next to the group: the other player could fill a hole with a suicide, then rebuild it.)
 
-The other player, moving alone, can never capture a stone of an alive set.
+The other player, moving alone, can never capture a stone of an alive set: he could fill a hole only up to its last
+empty point, and a stone there would be a suicide. Conversely, in a position where every group has a liberty, a stone
+in no alive set is captured by the other player alone.
 
 **Zone.** The points that are not the attacker's stones in his largest alive set fall into zones: two such points are
 in the same zone when a path of such points joins them. So a q-stone of the set lies in a zone.
@@ -61,9 +67,10 @@ zone. Either the defender can make a group there that is alive in its turn, or h
   attacker's.
 
 The test plays nothing out to decide this. It tries the best the defender could hope for: the zone full of his
-stones, but for some inner points left empty, his eyes. If no such filling holds an alive stone, no play of the
-defender reaches one. For a group made alive by play would show such a filling: leave its eyes empty and fill the rest
-of the zone.
+stones, but for some inner points left empty, his eyes. The points left empty are never his stones now: playing alone,
+under the ban, he never loses a stone. If no such filling holds an alive stone, no play of the defender reaches one. For
+a group made alive by play would show such a filling: keep one empty point of each of its holes empty and fill the rest
+of the zone (every piece of a hole away from that point touches the group, so it joins it).
 
 So the count gives the defender at least what any play of his would. If the attacker's area is still the larger, the
 defender has lost.
@@ -77,14 +84,14 @@ After every turn the game makes the count twice, once with each player as the at
 2. **The zones.** The points other than his stones in that set, joined by paths, as defined above.
 
 3. **Which zones are open.** A zone is open when the defender could fill it with his stones, leaving empty at least
-   two inner points, so that a stone of his there is alive.
+   two inner points that are not his stones now, so that a stone of his there is alive.
 
    In the filling his stones replace everything in the zone, the attacker's stones too. The defender need not be able
    to reach the filling by play: the count errs his way.
 
    Two kinds of zone count as open without this test:
 
-   - a zone with more than twelve inner points: there not every filling is tried;
+   - a zone with more than twelve inner points that are not the defender's stones: there not every filling is tried;
    - a zone that is not clean: it holds a q-stone, or a stone whose group has no liberty. There a stone can be safe
      without being alive, and the count does not judge it. Two exceptions: a frozen zone, and the clusters of a zone
      (below).
@@ -149,8 +156,11 @@ Go, sealed off by the attacker's alive stones. There safe and alive are the same
 
 ## In Lean
 
-The proofs below are for the game's rules now (level 4, the simplified captures of rule 4). Games recorded at
-levels 1 to 3, before them, still replay with the paper's Condition 2, and their count rests on the proofs of releases
+The proofs below are for the game's rules now (level 5: the ban on suicide of 1.5, and the simplified captures of
+rule 4), in the second table. The first table is the same chain for level 4, before the ban: suicide allowed, the
+suicide clause at a conflict, the thin alive sets (every point of a hole next to the group). Games recorded at level 4
+replay by those rules and their count rests on that chain. Games recorded at
+levels 1 to 3, before the simplified captures, still replay with the paper's Condition 2, and their count rests on the proofs of releases
 1.7 and 1.8 (tag v1.8), which were made for that rule.
 
 The proofs are part of sgolean, the Lean 4 formalization of SGo, from its release 1.7 (frozen zones and clusters,
@@ -165,7 +175,7 @@ is the attacker and Black the defender.
 | What | Theorem | File |
 |---|---|---|
 | An alive set survives the other player moving alone | `SgoLife.alive_white_run` | `SgoLife.lean` |
-| The same, with decoherence (rule 5.6) | `SgoDeco.alive_white_run_app` | `SgoDeco.lean` |
+| The same, with decoherence (rule 5.5) | `SgoDeco.alive_white_run_app` | `SgoDeco.lean` |
 | Safe is alive, in a legal position without q-stones | `SgoSolo.safe_iff_alive` | `SgoSolo.lean` |
 | Safe is alive, in a clean zone sealed by the attacker's alive stones | `SgoSafeZ.zsafe_alive`, `SgoDeco.zsafe_alive_app` | `SgoSafeZ.lean`, `SgoDeco.lean` |
 | **The theorem**: a stone the defender could keep lies in an open zone | `SgoDeco.noRobZ_app`, on `SgoMateZ.noRobZ` and `SgoMate.noRobQ_run` | `SgoDeco.lean`, `SgoMateZ.lean`, `SgoMateQ.lean` |
@@ -177,13 +187,30 @@ is the attacker and Black the defender.
 | Clusters: while the defender plays alone, the attacker's stones there stay and its q-stones turn only to him; with them the count still bounds both areas | `SgoCluster.cluster_run`, `SgoCluster.score_clu`, `SgoCluster.mate_safe_clu` | `SgoCluster.lean` |
 | The count, runnable (without frozen zones and clusters): where it says checkmate, it is one | `SgoCount.mateB`, `SgoCount.mate_cert` | `SgoCount.lean` |
 
+Level 5, the ban on suicide:
+
+| What | Theorem | File |
+|---|---|---|
+| The ban: under it the suicide clause never acts, and the game's turn is the paper's placement with the game's captures | `SgoBan.BanOK`, `SgoBan.resolveTurnSite_ban` | `SgoBan.lean` |
+| An alive set by Benson's condition survives the other player moving alone under the ban | `SgoAliveB.aliveB_white_run` | `SgoAliveB.lean` |
+| Benson's theorem, its converse: in a position, a stone in no Benson set is captured by the other player alone, by legal moves | `SgoBenson.back_benson`, `SgoBenson.ban_converse` | `SgoBenson.lean` |
+| The same in a zone sealed by the attacker's alive stones; a Benson set is alive, its holes in the zone | `SgoBensonZ.ban_converse_z`, `SgoBensonZ.bensonSet_aliveB` | `SgoBensonZ.lean` |
+| Safe is alive, in a clean zone, for the game's turns | `SgoBanApp.zsafe_aliveB_app` | `SgoBanApp.lean` |
+| The sharper open test; **the theorem**: a stone the defender could keep lies in a zone open under the ban | `SgoMateB.OpenB`, `SgoMateB.noRobB`, `SgoBanRun.noRobZ_ban` | `SgoMateB.lean`, `SgoBanRun.lean` |
+| **The areas** | `SgoScoreB.score_ban`, `SgoScoreB.mate_safe_ban` | `SgoScoreB.lean` |
+| Frozen zones and clusters | `SgoFrozenB.mate_safe_frzB`, `SgoClusterB.mate_safe_cluB` | `SgoFrozenB.lean`, `SgoClusterB.lean` |
+| The attacker's alive set, computed as the engine computes it | `SgoAliveGB.aliveGB_alive`, `SgoAliveGB.aliveGB_wlib` | `SgoAliveGB.lean` |
+| The count, runnable: where it says checkmate, it is one | `SgoCountB.mateBan`, `SgoCountB.mate_certB` | `SgoCountB.lean` |
+
 What Lean does not cover:
 
 - **The engine's code.** It is tested against Lean, not proved equal to it. `TestSite.lean` replays 748 games of the
   engine with `SgoSite.resolveTurnSite`. `TestAlive.lean` checks the engine's alive sets against `SgoAliveG.aliveG` on
   222 positions. `TestMate.lean` checks the engine's checkmates against Lean's count: on 105 positions where the
   engine's count (without frozen zones and clusters) calls a checkmate, `SgoCount.mateB` calls it too, so each is one.
-  All three are checked by `native_decide`.
+  `TestMateB.lean` does the same at level 5 (the ban on suicide): on 114 positions where the engine's level-5 count
+  calls a checkmate, `SgoCountB.mateBan` calls it too, so by `mate_certB` each is one under the ban (the sheet:
+  `engine/tests/data/mate_sheet_ban.txt`, made by `make_mate_sheet_ban`). All four are checked by `native_decide`.
 - **Frozen zones and clusters in the runnable count.** They are proved (`SgoFrozen`, `SgoCluster`), but Lean's
   runnable count does not have them yet; a checkmate that needs them is tested only through the count without them.
 - **The turn cap.** The game itself has none: it ends when the players end it, by checkmate or on a clock. The

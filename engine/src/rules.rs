@@ -9,7 +9,7 @@
 //! classical suicide, and one of the other color would not, places the other color's stone; the trainer's sgo.cpp
 //! has the same clause), and the site's decoherence as the flag 64 (not the paper's either: at the end of a turn, a
 //! q-group without liberties next to stones of one color only, none of them in a component without liberties, takes
-//! that color; rule 5.6 of the site's rules sheet).
+//! that color; rule 5.5 of the site's rules sheet).
 //!
 //! A turn can record what the rules did (`Ev`): the conflict and the rule that decided it, every capture with its
 //! condition and stage, the q-stones that took a color, the components left trapped, and the end of the game.
@@ -21,9 +21,9 @@ pub const W: i8 = 2;
 pub const R: i8 = 3;
 /// The flag of the extra capture route (rule D).
 pub const ORPHAN: i32 = 16;
-/// The flag of the site's suicide clause (rule 5.1 of the site's rules sheet; not the paper's).
+/// The flag of the site's suicide clause (the old rule 5.1 of the site's rules sheet, before the ban on suicide; not the paper's).
 pub const CLAUSE: i32 = 32;
-/// The flag of the site's decoherence (rule 5.6 of the site's rules sheet; not the paper's).
+/// The flag of the site's decoherence (rule 5.5 of the site's rules sheet; not the paper's).
 pub const DECO: i32 = 64;
 /// The flag of the game's ending by turns that change nothing (rule 6.3 of the game's rules sheet; not the paper's): a
 /// turn that is a double pass, or that leaves the display unchanged (stamps included), ends the game (the count opens,
@@ -38,10 +38,17 @@ pub const PASS2: i32 = 128;
 /// defender (Lean SgoCluster.cluster_run, mate_safe_clu). Read by the count only.
 pub const FROZEN: i32 = 256;
 /// The flag of the game's capture rule (rule 4 of the game's rules sheet; not the paper's): Condition 2 is not read,
-/// and a q-stone next to captured components of both colors stays a q-stone (5.3); next to captured white components only
+/// and a q-stone next to captured components of both colors stays a q-stone (5.2); next to captured white components only
 /// it turns black, next to captured black components only white. Lean SgoSimp (the rule, its color symmetry, its
 /// fixpoint), and every checkmate theorem of SgoLife … SgoCount, proved under it.
 pub const NOC2: i32 = 512;
+/// The flag of the ban on suicide (rule 1.5 of the game's rules sheet; not the paper's; Lean SgoBan): a move to an
+/// empty point where the player's stone would be a classical suicide on the display as it stands (it would trap no
+/// component of the other color, and its own component would have no liberty) is not legal. A turn takes such a move as
+/// a pass. Under the ban the suicide clause (CLAUSE) never acts (Lean SgoBan.resolveTurnSite_ban), and the checkmate
+/// count reads the attacker's alive set by Benson's condition and leaves empty no defender's stone (mate.rs; Lean
+/// SgoCountB.mate_certB).
+pub const BAN: i32 = 1024;
 /// A pass, as a move of a turn. (The page's `PASS` is another thing: the pass's index, n * n, in a policy array.)
 pub const PASS: i32 = -1;
 
@@ -124,6 +131,7 @@ pub struct Engine {
     seen2: Vec<u8>,
     bk: Vec<i8>,
     bs: Vec<i16>,
+    bt: Vec<i8>,
     mseen: Vec<u8>,
     mst: Vec<i16>,
     pub(crate) emp: Vec<i16>,
@@ -155,7 +163,7 @@ impl Engine {
             n, nn, cap: cap_of(n), nb0, nbc,
             comp: (0..6).map(|_| Comp::new(nn)).collect(),
             stack: vec![0; nn], adj: vec![0; nn], seenadj: vec![0; nn], capb: vec![0; nn], capw: vec![0; nn],
-            seen: vec![0; nn], seen2: vec![0; nn], bk: vec![0; nn], bs: vec![0; nn], mseen: vec![0; nn], mst: vec![0; nn],
+            seen: vec![0; nn], seen2: vec![0; nn], bk: vec![0; nn], bs: vec![0; nn], bt: vec![0; nn], mseen: vec![0; nn], mst: vec![0; nn],
             emp: vec![0; nn], pool: Vec::new(), extra_route: false, noc2: false, why: 0, logstage: 0, log: None,
         }
     }
@@ -328,6 +336,40 @@ impl Engine {
         k[i] = c; self.component(k, i, CD); let r = self.no_lib(k, CD); k[i] = EMPTY;
         r
     }
+    /// Is a stone of color c at i banned (BAN): i empty, and the stone a classical suicide there.
+    pub fn banned(&mut self, k: &[i8], i: usize, c: i8) -> bool {
+        if i >= self.nn || k[i] != EMPTY { return false; }
+        let mut t = std::mem::take(&mut self.bt);
+        t.copy_from_slice(&k[..self.nn]);
+        let r = self.classical_suicide(&mut t, i, c);
+        self.bt = t;
+        r
+    }
+    /// Would a stone of color c at the empty i be a classical suicide (`classical_suicide`, read without the scratch
+    /// space: for the search's expansions).
+    pub fn suicide_at(&self, k: &[i8], i: usize, c: i8) -> bool {
+        if self.nbrs(i).iter().any(|&q| k[q as usize] == EMPTY) { return false; }
+        let kind = |p: usize| if p == i { c } else { k[p] };
+        // the chain of kind kc through `start` (i read as c's stone): has it an empty neighbour?
+        let has_lib = |start: usize, kc: i8| -> bool {
+            let mut seen = vec![false; self.nn]; let mut st = vec![start]; seen[start] = true;
+            while let Some(p) = st.pop() {
+                for &q in self.nbrs(p) {
+                    let q = q as usize; let kq = kind(q);
+                    if kq == EMPTY { return true; }
+                    if kq == kc && !seen[q] { seen[q] = true; st.push(q); }
+                }
+            }
+            false
+        };
+        let o = opp(c);
+        for &q in self.nbrs(i) { let q = q as usize; if k[q] == o && !has_lib(q, o) { return false; } }
+        !has_lib(i, c)
+    }
+    /// The move m of color c as the turn takes it: with BAN, a banned move is a pass.
+    pub fn ban_move(&mut self, k: &[i8], m: i32, c: i8, place: i32) -> i32 {
+        if m >= 0 && (place & BAN) != 0 && self.banned(k, m as usize, c) { PASS } else { m }
+    }
     /// The stone placed at a conflict at the empty point i, with the reason.
     pub fn conflict_why(&mut self, k: &mut [i8], i: usize, place: i32) -> (i8, ConflictWhy) {
         let p = place & 15;
@@ -487,6 +529,7 @@ impl Engine {
     /// end there (fast.rs), and a horizon of the engine's own playouts. With `want_log` the record of what the rules did
     /// is returned.
     pub fn turn(&mut self, g: &mut Game, m0: i32, m1: i32, place: i32, want_log: bool) -> Option<Vec<Ev>> {
+        let (m0, m1) = (self.ban_move(&g.k, m0, B, place), self.ban_move(&g.k, m1, W, place));
         self.bk.copy_from_slice(&g.k); self.bs.copy_from_slice(&g.s);
         self.log = if want_log { Some(Vec::new()) } else { None };
         let t = g.next;

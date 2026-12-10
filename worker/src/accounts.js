@@ -134,7 +134,7 @@ function cleanGame(g, now) {
   if (typeof g.tc === 'string' && /^\d{1,3}\+\d{1,3}$/.test(g.tc)) { o.tc = g.tc; if (int(g.cl, 0, 1e9)) o.cl = g.cl; if (int(g.co, 0, 1e9)) o.co = g.co; } // (co: a bot's clock)
   if (g.tl === 1 || g.tl === 2) o.tl = g.tl;
   if (typeof g.oppName === 'string') o.oppName = text(g.oppName, 60);
-  if (g.cm >= 1 && g.cm <= 4) o.cm = g.cm; // the level of the site's rules: 1 checkmate (rule 6.4) and the clause of 5.1, 2 the decoherence (5.6) too, 3 the ending by two pseudo passes (6.3) as well, 4 the simplified captures (rule 4) as well
+  if (g.cm >= 1 && g.cm <= 5) o.cm = g.cm; // the level of the site's rules: 1 checkmate (rule 6.4) and the suicide clause (the old 5.1), 2 the decoherence (5.5) too, 3 the ending by two pseudo passes (6.3) as well, 4 the simplified captures (rule 4) as well, 5 the ban on suicide (1.5) in place of the clause
   return o;
 }
 

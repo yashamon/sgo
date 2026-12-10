@@ -8,7 +8,7 @@
 //   2. A region is open when the defender can fill it with his stones but for some interior points (all neighbors
 //      in the region), the rest of the board as it is, so that a stone of his there is alive. Every point of the
 //      region is his to fill, the q-stones too: moving alone he can turn a q-stone to the attacker's color by giving
-//      up a group of his next to it (5.3), then capture it (a robbery found by search before this was so). The Lean
+//      up a group of his next to it (5.2), then capture it (a robbery found by search before this was so). The Lean
 //      theorems SgoMate.noRob (no q-stones) and SgoMate.noRobQ (q-stones allowed), on a board of any size: a point
 //      of an alive set the defender has after moving alone lies in an open region. Tried: two eye
 //      points far apart; then every set of interior points, up to a budget; past the budget the region counts as open (which errs toward him). An open
@@ -17,7 +17,7 @@
 //      can be safe without being alive. In a clean region play is plain Go, sealed off by the attacker's alive stones.
 //   3. Any other region goes to the attacker. The defender's stones there come off, except a chain that shares an
 //      empty liberty with a chain of the attacker there (a seki), and a chain that the attacker, moving alone,
-//      cannot capture (a standoff). Q-stones next to the stones that come off take the attacker's color (5.3).
+//      cannot capture (a standoff). Q-stones next to the stones that come off take the attacker's color (5.2).
 //   4. The area is counted as in 6.2. Checkmate needs a win: a draw is not enough.
 //   SGOM.count(E, g, place, c) -> { m: the attacker's margin; k: the board after the count; regions: [{ pts, how }],
 //                                   dead: the defender's stones that came off; kept: the defender's chains kept (seki,
@@ -42,7 +42,7 @@ var SGOM = (function () {
   function open(k, NBR, R, inR, c, d) {
     var K0 = k.slice(), u, j, fill = [], cand = [];
     // every point of the region is his to fill, q-stones too: moving alone he can turn a q-stone (a group of his next
-    // to it taken off, by his own suicide if need be, turns it to the attacker's color, 5.3) and then capture it
+    // to it taken off, by his own suicide if need be, turns it to the attacker's color, 5.2) and then capture it
     for (u = 0; u < R.length; u++) { var x = R[u]; fill.push(x); if (NBR[x].every(function (r) { return inR[r]; })) cand.push(x); }
     function lives(Z) {
       var K = K0.slice(); for (var t = 0; t < fill.length; t++) K[fill[t]] = Z[fill[t]] ? 0 : d;
@@ -96,7 +96,7 @@ var SGOM = (function () {
         ch.forEach(function (p) { out[p] = 0; dead.push(p); });
       }
       var off = {}; dead.forEach(function (p) { off[p] = 1; });
-      for (u = 0; u < N; u++) if (mask[u] && k[u] === 3 && NBR[u].some(function (q) { return off[q]; })) out[u] = c; // (5.3)
+      for (u = 0; u < N; u++) if (mask[u] && k[u] === 3 && NBR[u].some(function (q) { return off[q]; })) out[u] = c; // (5.2)
     }
     var m = E.margin(out); if (c === 2) m = -m;
     return { m: m, k: out, regions: regions, dead: dead, kept: kept, by: c };

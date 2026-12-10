@@ -22,7 +22,7 @@
   // a game ended by agreement, cm: false for a game played before checkmate (6.4) came (a puzzle has none either) }
   function makeGame(rule, oppId, userColor, history, live, size, ex) {
     var size0 = NS; setSize(size || 9); ex = ex || {};
-    var cm = ex.cm === undefined ? (ex.puzzle ? 0 : SITE_RULES) : ex.cm === true ? SITE_RULES : +ex.cm || 0;
+    var cm = ex.cm === undefined ? (ex.puzzle ? 0 : SITE_RULES) : ex.cm === true ? 1 : +ex.cm || 0; // (true: a game of an older page, at level 1)
     var r = replay(rule, history, ex.resumes, ex.init, cm, ex.px); if (r.bad >= 0) { if (size0) setSize(size0); return null; } // (the board of before)
     var g = { id: ++st.seq, rule: rule, size: NS, h: r.h, agent: findAgent(rule, oppId, NS), userColor: userColor, aiColor: S.opp(userColor), history: history.slice(),
       records: r.recs, view: { k: Array.from(r.h.k), s: Array.from(r.h.s), next: r.h.next, ended: r.h.ended }, ended: r.h.ended,
@@ -107,9 +107,12 @@
     if (g && g.scoring && st.rv === null) { toggleDead(i); return; }
     if (g && g.puzzle && g.puzzle.P.kind === 'judge') { puzzleToggle(i); return; }
     if (!canAct() || i < 0 || g.view.k[i]) return;
+    if (bannedAt(g, g.self ? (st.self0 === null ? S.B : S.W) : g.puzzle ? S.B : g.userColor, i)) { toast('Suicide is not allowed (1.5): a stone at ' + coord(i) + ' would trap nothing, and its group would have no liberty.'); return; }
     if (st.sel === i || (st.prefs.oneclick && !trainOK(g))) commit(i); // one-click moves; assisted mode keeps the selection, which Ask coach reads
     else { st.sel = i; drawCurrent(); drawHover(); renderMsg(); renderCoach(); }
   }
+  // the ban on suicide (rule 1.5; the engine's flag 1024, from level 5): a stone of color c at the empty i would be a suicide
+  function bannedAt(g, c, i) { return !!g && i >= 0 && !!((placeOf(g.rule, g.cm) | (g.px || 0)) & 1024) && S.banned(g.view.k, c, i); }
   function commit(m) {
     var g = st.game; if (!canAct()) return;
     if (g.puzzle) { puzzleCommit(m); return; }

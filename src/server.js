@@ -5,16 +5,19 @@
 
 // one turn of the game g (mutated), with the record the page shows: the display right after placement, the stones
 // removed by kind, the q-stones that took a color, why the game ended, and what the rules did (fired: the engine's log).
-// mate: the level of the site's rules the game is played with (placeOf; true: 1): the suicide clause (5.1) and
-// checkmate (6.4; the engine's count, engine/src/mate.rs): after the turn, a player whose checkmate count wins wins; 2 the decoherence (5.6) too; 3 the
+// mate: the level of the site's rules the game is played with (placeOf; true: 1): the suicide clause (the old rule 5.1) and
+// checkmate (6.4; the engine's count, engine/src/mate.rs): after the turn, a player whose checkmate count wins wins; 2 the decoherence (5.5) too; 3 the
 // ending by two pseudo passes in a row (6.3: double passes, or turns that change nothing) as well; 4 the simplified
-// captures as well (rule 4 without the paper's Condition 2; 5.3).
+// captures as well (rule 4 without the paper's Condition 2; 5.2); 5 the ban on suicide in place of the clause (1.5:
+// a move that would be a suicide is not legal; the engine's flag 1024).
 // The game then ends ('mate'), and the record says by whom: mate = { by, margin (Black's), dead: the stones the count
 // takes off, k: the board of the count }
 function playTurn(SGO, g, m0, m1, place, mate) {
-  if (mate) place |= 32 | (mate >= 2 ? 64 : 0) | (mate >= 3 ? 128 | 256 : 0) | (mate >= 4 ? 512 : 0); // the site's rules come together, by their level (placeOf): checkmate and the suicide clause; the decoherence; the ending by two pseudo passes and the count's frozen zones and clusters; the simplified captures
+  if (mate) place |= ((place & 1024) || mate >= 5 ? 1024 : 32) | (mate >= 2 ? 64 : 0) | (mate >= 3 ? 128 | 256 : 0) | (mate >= 4 ? 512 : 0); // the site's rules come together, by their level (placeOf): checkmate and the suicide clause; the decoherence; the ending by two pseudo passes and the count's frozen zones and clusters; the simplified captures; the ban on suicide in place of the clause
   var t = g.next, placed = SGO.copyGame(g), fired = [];
-  SGO.placeJoint(placed.k, placed.s, t, m0, m1, place);
+  // a move the ban forbids (1.5: a suicide) counts as a pass; the record keeps it (banned), and the banner says so
+  var b0 = m0 >= 0 && (place & 1024) !== 0 && SGO.banned(g.k, SGO.B, m0), b1 = m1 >= 0 && (place & 1024) !== 0 && SGO.banned(g.k, SGO.W, m1);
+  SGO.placeJoint(placed.k, placed.s, t, b0 ? -1 : m0, b1 ? -1 : m1, place);
   SGO.turn(g, m0, m1, place, fired);
   var cap = [0, 0, 0, 0], recolored = [], full = true;
   for (var i = 0; i < SGO.N; i++) {
@@ -23,7 +26,7 @@ function playTurn(SGO, g, m0, m1, place, mate) {
     if (!g.k[i]) full = false;
   }
   var end = fired.filter(function (e) { return e.e === 'end'; })[0]; // why the engine ended the game: pass, still, full, cap
-  var reason = !g.ended ? '' : end ? end.why : (m0 < 0 && m1 < 0 ? 'pass' : (g.streak >= 2 ? 'still' : (full ? 'full' : 'cap'))), cm = null;
+  var reason = !g.ended ? '' : end ? end.why : ((m0 < 0 || b0) && (m1 < 0 || b1) ? 'pass' : (g.streak >= 2 ? 'still' : (full ? 'full' : 'cap'))), cm = null;
   if (mate && !g.ended) {
     var r = SGO.mateCheck(g, place); // (the engine's count: engine/src/mate.rs)
     if (r) {
@@ -32,20 +35,23 @@ function playTurn(SGO, g, m0, m1, place, mate) {
     }
   }
   var rec = { t: t, m0: m0, m1: m1, placed: { k: Array.from(placed.k), s: Array.from(placed.s) },
-    conflict: m0 >= 0 && m0 === m1 ? placed.k[m0] : 0, captured: cap, recolored: recolored, reason: reason, fired: fired };
+    conflict: m0 >= 0 && m0 === m1 && !b0 && !b1 ? placed.k[m0] : 0, captured: cap, recolored: recolored, reason: reason, fired: fired };
   if (cm) rec.mate = cm;
+  if (b0 || b1) rec.banned = [b0 ? m0 : -1, b1 ? m1 : -1];
   return rec;
 }
 
 // the engine's place argument for a rule letter: D, the paper's rules (three-tier placement with the extra capture
 // route); A (three-tier alone) and B (one-tier) are the engine's variants, shown by the rules sheet's examples only.
-// cm, the level of the site's rules: 1 the suicide clause too (the engine's flag 32; rule 5.1 of the sheet), 2 the
-// decoherence as well (the flag 64; rule 5.6), 3 and the ending by two pseudo passes in a row (the flag 128; rule 6.3: turns that are double passes or change nothing)
+// cm, the level of the site's rules: 1 checkmate and the suicide clause too (the engine's flag 32; the old rule 5.1 of the sheet), 2 the
+// decoherence as well (the flag 64; rule 5.5), 3 and the ending by two pseudo passes in a row (the flag 128; rule 6.3: turns that are double passes or change nothing)
 // and the checkmate count's frozen zones and clusters (the flag 256; rule 6.4),
-// 4 and the simplified captures (the flag 512: no Condition 2 of the paper's rule 4; a q-stone next to captured groups of both colors stays a q-stone, 5.3).
+// 4 and the simplified captures (the flag 512: no Condition 2 of the paper's rule 4; a q-stone next to captured groups of both colors stays a q-stone, 5.2),
+// 5 and the ban on suicide in place of the clause (the flag 1024, rule 1.5: a move that would be a suicide is not legal; under
+// the ban the clause never acts, Lean SgoBan; the count reads the attacker's walls by Benson's condition, Lean SgoCountB).
 // 0 (false): the paper's rules (a game from before checkmate, a puzzle).
-var SITE_RULES = 4;
-function placeOf(rule, cm) { return (rule === 'B' ? 1 : rule === 'D' ? (4 | 16) : 4) | (cm ? 32 : 0) | (cm >= 2 ? 64 : 0) | (cm >= 3 ? 128 | 256 : 0) | (cm >= 4 ? 512 : 0); }
+var SITE_RULES = 5;
+function placeOf(rule, cm) { return (rule === 'B' ? 1 : rule === 'D' ? (4 | 16) : 4) | (cm && cm < 5 ? 32 : 0) | (cm >= 2 ? 64 : 0) | (cm >= 3 ? 128 | 256 : 0) | (cm >= 4 ? 512 : 0) | (cm >= 5 ? 1024 : 0); }
 
 function makeServer(ROOT, post) {
   var SGO = ROOT; // the engine of the board side in play (ROOT.make(size))
@@ -277,6 +283,7 @@ function makeServer(ROOT, post) {
         if (!cur || cur.bots || msg.id !== cur.id || cur.userMove !== null || cur.g.ended) return;
         var m = msg.move;
         if (m !== -1 && !(m >= 0 && m < SGO.N && cur.g.k[m] === SGO.EMPTY)) return;
+        if (m >= 0 && (cur.place & 1024) && SGO.banned(cur.g.k, cur.aiColor === SGO.B ? SGO.W : SGO.B, m)) return; // (a suicide, under the ban: the page does not send one)
         cur.userMove = m; maybeResolve();
       } else if (msg.type === 'next') { // two bots: the page has shown their turn, the next one
         if (cur && cur.bots && msg.id === cur.id && !cur.g.ended && !cur.busy) think();

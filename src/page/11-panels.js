@@ -203,7 +203,7 @@
     var g = st.game, on = (!g.online && !g.label && g.agent.base ? g.agent.base + 's' + g.agent.sims : oppName(g)).replace(/[^A-Za-z0-9]+/g, '') || 'opponent'; // (a net with a search of its own: g60s400, read back by loadRecord)
     var b = g.userColor === S.B ? 'you' : on, w = g.userColor === S.W ? 'you' : on;
     if (g.watch) { b = watchSide(g, S.B).replace(/[^A-Za-z0-9]+/g, '') || 'Black'; w = watchSide(g, S.W).replace(/[^A-Za-z0-9]+/g, '') || 'White'; }
-    var lines = ['SGo ' + g.size + 'x' + g.size + (g.cm >= 4 ? ', with checkmate, decoherence, two pseudo passes to end and simplified captures' : g.cm >= 3 ? ', with checkmate, decoherence and two pseudo passes to end' : g.cm >= 2 ? ', with checkmate and decoherence' : g.cm ? ', with checkmate' : '') + '. Black: ' + b + '. White: ' + w + '. Turn, Black, White:'];
+    var lines = ['SGo ' + g.size + 'x' + g.size + (g.cm >= 5 ? ', with checkmate, decoherence, two pseudo passes to end, simplified captures and no suicide' : g.cm >= 4 ? ', with checkmate, decoherence, two pseudo passes to end and simplified captures' : g.cm >= 3 ? ', with checkmate, decoherence and two pseudo passes to end' : g.cm >= 2 ? ', with checkmate and decoherence' : g.cm ? ', with checkmate' : '') + '. Black: ' + b + '. White: ' + w + '. Turn, Black, White:'];
     if (g.disp === 0) lines.push('Disputed');
     g.records.forEach(function (r) { lines.push(r.t + ' ' + coord(r.m0) + ' ' + coord(r.m1)); if ((g.resumes || []).indexOf(r.t) >= 0) lines.push('Resume'); if (g.disp === r.t) lines.push('Disputed'); });
     if (g.agreed) lines.push('Dead: ' + (g.agreed.dead.length ? g.agreed.dead.map(coord).join(' ') : 'none'));
