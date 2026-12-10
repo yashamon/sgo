@@ -105,6 +105,6 @@ source. `src/qr.js` keeps the MIT notice of Project Nayuki's QR Code generator.
     colors stays a q-stone (rule 5.3). The suicide clause (rule 5.1): when both players choose a point where one player's
     stone would be a suicide and the other's would not, the stone there becomes the other's, before any capture. Decoherence (rule 5.6): at the end
     of a turn, a q-group without liberties next to stones of one color only, none of them without liberties, takes that
-    color. The ending (rule 6.3): both players passing opens the count only on the second turn in a row. Checkmate
+    color. The ending (rule 6.3): two pseudo passes in a row end the game, counted as it stands; End game opens a count, once. Checkmate
     (rule 6.4): after every turn each player's count is made, harsh on him; a count that wins ends the game. The count
     and its proof: [docs/checkmate.md](docs/checkmate.md).

@@ -80,7 +80,7 @@
     // the turn in hand: the count, if one is on (the newer marking stands, the host's on a tie). Who has sealed is not
     // shown: a spectator learns the turn when both moves are revealed, as the players do (watchLine, renderClocks)
     var ep = Math.max(hp.ep || 0, gp.ep || 0), cur = function (p) { return (p.ep || 0) === ep; };
-    if (ep > 0 && g.disp == null) g.disp = g.resumes.length ? g.resumes[0] : K; // a count was disputed: the count is automatic now (autoCount)
+    if (ep > 0 && g.disp == null) g.disp = g.resumes.length ? g.resumes[0] : K; // a count was disputed: End game is gone (autoCount)
     var scs = [hp, gp].map(function (p) { return cur(p) && p.sc && p.sc.k === K ? p.sc : null; });
     var newer = scs[0] && scs[1] ? (scs[1].v > scs[0].v ? scs[1] : scs[0]) : scs[0] || scs[1];
     var agree = scs.map(function (s) { return !!(s && newer && s.ok && s.v === newer.v && s.d === newer.d); });
@@ -95,7 +95,7 @@
     else if ((hp.tl && hp.tl.k === K) || (gp.tw && gp.tw.k === K)) over = { reason: 'time', loser: S.B };
     else if ((gp.tl && gp.tl.k === K) || (hp.tw && hp.tw.k === K)) over = { reason: 'time', loser: S.W };
     else if (agree[0] && agree[1]) over = { reason: 'agreed', dead: decodeDead(newer.d) };
-    else if (g.h.ended && (lastWhy !== 'pass' || ep > 0)) over = { reason: lastWhy }; // (after a resumption two pseudo passes end the game: the count is automatic)
+    else if (g.h.ended && (lastWhy !== 'pass' || ep > 0 || cm >= 3)) over = { reason: lastWhy }; // (two pseudo passes end the game, counted as it stands; before level 3, only after a resumption)
     g.scoring = null; g.agreed = null; g.tloser = 0; w.note = '';
     if (over) {
       g.ended = true; g.reason = over.reason; g.tloser = over.loser || 0; w.note = over.note || '';

@@ -21,15 +21,15 @@ module.exports = {
     await p.keyboard.press('Escape'); ok(!(await p.locator('#fired-list').isVisible()), 'Esc closes it');
     await p.locator('#fired-open').click(); await p.mouse.click(5, 5); ok(!(await p.locator('#fired-list').isVisible()), 'and a click elsewhere');
   },
-  'a pseudo pass (a turn that changes nothing) counts as a pass: after one, play goes on; two in a row open the count (in the sandbox: play goes on)': async (t) => {
+  'a pseudo pass (a turn that changes nothing) counts as a pass: after one, play goes on; two in a row would end a game (in the sandbox: play goes on)': async (t) => {
     const p = await open(t); await sandbox(p, 5);
     await turn(p, 'C3', 'B1'); await turn(p, 'D3', 'A2'); // White's B1 and A2 around the corner A1
     const before = await occ(p), r0 = await rows(p);
     await click(p, pt(5, 'A1')); await p.locator('#pass').click(); await until(async () => (await rows(p)) === r0 + 1, 'Black A1, White passes');
     ok((await occ(p)) === before, 'the black stone at A1 had no liberty and took none: captured at once, the board as it was');
-    await until(async () => /changed nothing, a pseudo pass\. Play goes on: if the next turn is a pseudo pass too, the count opens/.test(await p.locator('#fired-list').innerText()), 'the banner says it was a pseudo pass');
+    await until(async () => /changed nothing, a pseudo pass\. Play goes on: if the next turn is a pseudo pass too, a game would end \(in the sandbox play goes on\)/.test(await p.locator('#fired-list').innerText()), 'the banner says it was a pseudo pass');
     await p.locator('#pass').click(); await p.locator('#pass').click(); await until(async () => (await rows(p)) === r0 + 2, 'both pass');
-    await until(async () => /Both passed, after a pseudo pass\. In the sandbox play goes on/.test(await p.locator('#fired-list').innerText()), 'two pseudo passes in a row: the count would open (in the sandbox play goes on)');
+    await until(async () => /Both passed, after a pseudo pass\. In the sandbox play goes on/.test(await p.locator('#fired-list').innerText()), 'two pseudo passes in a row: a game would end (in the sandbox play goes on)');
     ok(/choose Black/.test(await msg(p)), 'and play goes on');
   },
   'the sandbox: undo drops the held move, then takes back turns; redo plays them again; a different turn drops them; Ctrl+Z; a count is undone': async (t) => {

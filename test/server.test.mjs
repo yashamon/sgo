@@ -210,15 +210,19 @@ await test('referee: turns, the clock, a count both agree to', async () => {
   await pl.turn(12, 7, 5000, { s0: 3000, s1: 5000, r: 6000 });
   ok(ref.k === 1 && ref.ms[0] === '0c' && ref.ms[1] === '07', 'turn 1 is played');
   ok(ref.bank[0] === 180000 - 2000 + 5000 && ref.bank[1] === 180000 - 4000 + 5000 && ref.t0 === 6000, 'the clocks: time used off, increment on, the next turn from the second reveal: ' + JSON.stringify(ref.bank));
-  await pl.turn(6, 8, 9000); await pl.turn(-1, -1, 12000);
-  ok(ref.k === 3 && !ref.count && !ref.result, 'both passed once: play goes on (rule 6.3, level 3)');
-  await pl.turn(-1, -1, 13000);
-  ok(ref.k === 4 && ref.count && ref.passed && !ref.result, 'both passed on two turns in a row: the count opens');
+  await pl.turn(6, 8, 9000);
+  pl.P[0].sc = { k: 2, v: 0, d: '', ok: false }; await step(ref, 0, pl.P[0], 12000, E.make(5));
+  ok(ref.k === 2 && ref.count && ref.count.by === 0 && !ref.passed && !ref.result, 'a player offers to end the game: the count opens');
   ok(deadline(ref) === null, 'no clock runs in a count');
-  pl.P[0].sc = { k: 4, v: 0, d: '', ok: true }; await step(ref, 0, pl.P[0], 20000, E.make(5)); ok(!ref.result, 'one ok is not enough');
-  pl.P[1].sc = { k: 4, v: 0, d: '07', ok: true }; await step(ref, 1, pl.P[1], 21000, E.make(5)); ok(!ref.result, 'different marks are not an agreement');
-  pl.P[0].sc = { k: 4, v: 0, d: '07', ok: true }; await step(ref, 0, pl.P[0], 22000, E.make(5));
+  pl.P[0].sc = { k: 2, v: 0, d: '', ok: true }; await step(ref, 0, pl.P[0], 20000, E.make(5)); ok(!ref.result, 'one ok is not enough');
+  pl.P[1].sc = { k: 2, v: 0, d: '07', ok: true }; await step(ref, 1, pl.P[1], 21000, E.make(5)); ok(!ref.result, 'different marks are not an agreement');
+  pl.P[0].sc = { k: 2, v: 0, d: '07', ok: true }; await step(ref, 0, pl.P[0], 22000, E.make(5));
   ok(ref.result && ref.result.why === 'count' && ref.result.w === 0 && ref.result.margin === 1, 'agreed with the white stone at 7 dead: two black stones against one white: ' + JSON.stringify(ref.result));
+  const two = fresh(), pt = players(two); // level 4: two pseudo passes in a row end the game, counted as it stands (rule 6.3)
+  await pt.turn(12, 7, 5000); await pt.turn(6, 8, 9000); await pt.turn(-1, -1, 12000);
+  ok(two.k === 3 && !two.count && !two.result, 'both passed once: play goes on');
+  await pt.turn(-1, -1, 13000);
+  ok(two.k === 4 && !two.count && two.result && two.result.why === 'rules' && two.result.margin === 0, 'both passed on two turns in a row: the game ends, counted as it stands, no count: ' + JSON.stringify(two.result));
   const old = fresh(); old.cm = 2; const po = players(old); // a game of level 2, from before: one double pass opens the count
   await po.turn(12, 7, 5000); await po.turn(-1, -1, 8000); ok(old.k === 2 && old.count && old.passed, 'level 2: one double pass opens the count');
 });
@@ -235,23 +239,23 @@ await test('referee: checkmate ends a rated game, by the count (rule 6.4)', asyn
 });
 await test('referee: a count, then play resumes; seals carry the count\'s number', async () => {
   const ref = fresh(), pl = players(ref);
-  await pl.turn(12, 7, 5000); await pl.turn(-1, -1, 7000); await pl.turn(-1, -1, 8000);
-  pl.P[1].sc = { k: 3, v: 0, d: '', ok: false }; await step(ref, 1, pl.P[1], 9000, E.make(5));
-  pl.P[0].ep = 1; pl.P[0].sc = null; await step(ref, 0, pl.P[0], 30000, E.make(5));
-  ok(ref.ep === 1 && !ref.count && ref.t0 === 30000 && ref.resumes[0] === 3, 'resumed: the clock restarts');
+  await pl.turn(12, 7, 5000);
+  pl.P[1].sc = { k: 1, v: 0, d: '', ok: false }; await step(ref, 1, pl.P[1], 9000, E.make(5)); ok(ref.count && ref.count.by === 1, 'White offers to end the game');
+  const b1 = ref.bank[1]; pl.P[0].ep = 1; pl.P[0].sc = null; await step(ref, 0, pl.P[0], 30000, E.make(5));
+  ok(ref.ep === 1 && !ref.count && ref.t0 === 30000 && ref.resumes.length === 0 && ref.bank[1] === b1 - 21000, 'resumed: the clock restarts, the count\'s time off the offerer\'s clock (6.5)');
   await step(ref, 1, pl.P[1], 30500, E.make(5)); ok(ref.ep === 1 && !ref.count, 'the other page still on the old count changes nothing');
   pl.P[1].ep = 1; pl.P[1].sc = null; await pl.turn(-1, -1, 33000);
-  ok(ref.k === 4 && !ref.result && !ref.count, 'after the resumption one double pass is not enough again');
+  ok(ref.k === 2 && !ref.result && !ref.count, 'after the resumption one double pass is not enough');
   await pl.turn(6, 8, 34000);
-  ok(ref.k === 5 && !ref.result, 'a turn after the resumption');
+  ok(ref.k === 3 && !ref.result, 'a turn after the resumption');
 });
-await test('referee: after a count that ended in play resuming, the count is automatic (rule 6.3)', async () => {
+await test('referee: after a count that ended in play resuming, no count is offered any more (rule 6.3)', async () => {
   const ref = fresh(), pl = players(ref);
-  await pl.turn(12, 7, 5000); await pl.turn(-1, -1, 7000); await pl.turn(-1, -1, 8000); ok(ref.count && ref.ep === 0, 'the first count');
+  await pl.turn(12, 7, 5000); pl.P[0].sc = { k: 1, v: 0, d: '', ok: false }; await step(ref, 0, pl.P[0], 7000, E.make(5)); ok(ref.count && ref.ep === 0, 'the first count');
   pl.P[0].ep = 1; pl.P[0].sc = null; await step(ref, 0, pl.P[0], 9000, E.make(5)); pl.P[1].ep = 1; pl.P[1].sc = null;
   ok(ref.ep === 1 && !ref.count, 'disputed: play resumes');
-  pl.P[0].sc = { k: 3, v: 0, d: '', ok: false }; await step(ref, 0, pl.P[0], 9500, E.make(5)); ok(!ref.count, 'no count is offered any more');
-  pl.P[0].sc = null; await pl.turn(6, -1, 10000); await pl.turn(-1, -1, 11000); ok(ref.k === 5 && !ref.result, 'one double pass: play goes on');
+  pl.P[0].sc = { k: 1, v: 0, d: '', ok: false }; await step(ref, 0, pl.P[0], 9500, E.make(5)); ok(!ref.count, 'no count is offered any more');
+  pl.P[0].sc = null; await pl.turn(6, -1, 10000); await pl.turn(-1, -1, 11000); ok(ref.k === 3 && !ref.result, 'one double pass: play goes on');
   await pl.turn(-1, -1, 12000);
   ok(ref.result && ref.result.why === 'rules' && !ref.count && ref.result.margin === 1 && ref.result.w === 0, 'two pseudo passes in a row: the game ends, counted as it stands (two black stones, one white): ' + JSON.stringify(ref.result));
 });
@@ -295,7 +299,7 @@ await test('referee: resignation, time, and nothing rated before the first turn'
   ref = fresh(); present(ref, 1, false, 4000); ok(deadline(ref) === 4000 + ABORT_MS && !tick(ref, 4000 + ABORT_MS - 1), 'away before the first turn: an alarm');
   ok(tick(ref, 4000 + ABORT_MS) && ref.result.why === 'abort', 'away for too long before the first turn: aborted');
   ref = fresh(); present(ref, 1, false, 4000); present(ref, 1, true, 9000); ok(!tick(ref, 4000 + ABORT_MS), 'back in time: the game goes on');
-  ref = fresh(); pl = players(ref); await pl.turn(12, 7, 5000); await pl.turn(-1, -1, 7000); await pl.turn(-1, -1, 8000); ok(ref.count && deadline(ref) === null, 'a count: no clock');
+  ref = fresh(); pl = players(ref); await pl.turn(12, 7, 5000); pl.P[0].sc = { k: 1, v: 0, d: '', ok: false }; await step(ref, 0, pl.P[0], 8000, E.make(5)); ok(ref.count && deadline(ref) === null, 'a count: no clock');
   present(ref, 0, false, 10000); ok(deadline(ref) === 10000 + AWAY_MS && !tick(ref, 10000 + AWAY_MS - 1), 'away from a count: an alarm');
   ok(tick(ref, 10000 + AWAY_MS) && ref.result.why === 'time' && ref.result.w === 1, 'away from a count for too long: lost');
   ok(deadline(ref) === ref.result.at + KEEP_MS, 'a finished game is kept for an hour');
@@ -326,9 +330,9 @@ await test('referee: an offered count is charged to the player who offered it; t
   pl.P[1].sc = { k: 1, v: 0, d: '', ok: false }; await step(ref, 1, pl.P[1], 6000, E.make(5)); ok(ref.count && ref.count.by === 1, 'the guest offered a count at 6000');
   pl.P[1].sc = null; pl.P[1].ep = 1; await step(ref, 1, pl.P[1], 66000, E.make(5));
   ok(ref.ep === 1 && ref.bank[1] === b[1] - 1000 - 60000 && ref.bank[0] === b[0] - 1000, 'resumed a minute later: the guest pays the minute, the host only its second before the offer: ' + JSON.stringify([b, ref.bank]));
-  ref = fresh(); pl = players(ref); await pl.turn(12, 7, 5000); await pl.turn(-1, -1, 7000); await pl.turn(-1, -1, 8000);
-  const b2 = ref.bank.slice(); pl.P[1].sc = { k: 3, v: 0, d: '', ok: false }; await step(ref, 1, pl.P[1], 9000, E.make(5)); pl.P[1].sc = null; pl.P[1].ep = 1; await step(ref, 1, pl.P[1], 99000, E.make(5));
-  ok(ref.ep === 1 && ref.bank[0] === b2[0] && ref.bank[1] === b2[1], 'a count after two double passes is no one\'s: no charge');
+  ref = fresh(); ref.cm = 2; pl = players(ref); await pl.turn(12, 7, 5000); await pl.turn(-1, -1, 8000); // (a game of level 2: one double pass opens the count)
+  const b2 = ref.bank.slice(); pl.P[1].sc = { k: 2, v: 0, d: '', ok: false }; await step(ref, 1, pl.P[1], 9000, E.make(5)); pl.P[1].sc = null; pl.P[1].ep = 1; await step(ref, 1, pl.P[1], 99000, E.make(5));
+  ok(ref.ep === 1 && ref.bank[0] === b2[0] && ref.bank[1] === b2[1], 'a count after a double pass (level 2) is no one\'s: no charge');
   ref = fresh(); pl = players(ref); await pl.turn(12, 7, 5000);
   ok(JSON.stringify(view(ref).sealed) === '[false,false]', 'no seal held'); pl.seal(0, 6); await step(ref, 0, pl.P[0], 6000, E.make(5));
   ok(JSON.stringify(view(ref).sealed) === '[true,false]', 'the host\'s seal held'); pl.seal(1, 8); await step(ref, 1, pl.P[1], 6500, E.make(5)); ok(JSON.stringify(view(ref).sealed) === '[true,true]', 'both: the pages reveal now');

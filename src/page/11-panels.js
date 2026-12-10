@@ -44,7 +44,7 @@
     if (g.reason === 'time') return 'Game over · ' + (g.tloser === g.userColor ? oppName(g) + ' wins on time' : 'you win on time');
     if (g.reason === 'resign') return 'Game over · ' + (g.tloser === g.userColor ? 'you resigned' : oppName(g) + ' resigned: you win');
     var m = marginOf(g);
-    var why = g.reason === 'pass' && autoCount(g) ? endWhy(g) + ': counted as it stands' : endWhy(g);
+    var why = g.reason === 'pass' && passAuto(g) ? endWhy(g) + ': counted as it stands' : endWhy(g);
     if (g.self) return 'Game over · ' + (m === 0 ? 'a draw' : (m > 0 ? 'Black' : 'White') + ' wins by ' + Math.abs(m)) + (why ? ' (' + why + ')' : '');
     var you = (m > 0 && g.userColor === S.B) || (m < 0 && g.userColor === S.W);
     return 'Game over · ' + (m === 0 ? 'a draw' : (you ? 'you win by ' : oppName(g) + ' wins by ') + Math.abs(m)) + (why ? ' (' + why + ')' : '');
@@ -208,7 +208,7 @@
     g.records.forEach(function (r) { lines.push(r.t + ' ' + coord(r.m0) + ' ' + coord(r.m1)); if ((g.resumes || []).indexOf(r.t) >= 0) lines.push('Resume'); if (g.disp === r.t) lines.push('Disputed'); });
     if (g.agreed) lines.push('Dead: ' + (g.agreed.dead.length ? g.agreed.dead.map(coord).join(' ') : 'none'));
     if (g.ended && (g.reason === 'time' || g.reason === 'resign')) lines.push('Result: ' + (g.tloser === S.B ? 'W' : 'B') + '+' + g.reason + '.');
-    else if (g.ended) { var mm = marginOf(g); lines.push('Result: ' + (mm === 0 ? 'draw' : leadText(mm)) + (g.agreed ? ', agreed count' : g.reason === 'mate' ? ', checkmate by ' + (g.mate.by === S.B ? 'Black' : 'White') : g.reason === 'pass' && autoCount(g) ? ', counted as it stands' : '') + '.'); }
+    else if (g.ended) { var mm = marginOf(g); lines.push('Result: ' + (mm === 0 ? 'draw' : leadText(mm)) + (g.agreed ? ', agreed count' : g.reason === 'mate' ? ', checkmate by ' + (g.mate.by === S.B ? 'Black' : 'White') : g.reason === 'pass' && passAuto(g) ? ', counted as it stands' : '') + '.'); }
     return lines.join('\n');
   }
   // the wood grain: a few hundred faint wavy fibres, as a PNG under the board's lines. Made once, after the first paint,

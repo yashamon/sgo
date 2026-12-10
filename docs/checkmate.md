@@ -146,6 +146,10 @@ Go, sealed off by the attacker's alive stones. There safe and alive are the same
 
 ## In Lean
 
+The proofs below are for the game's rules now (level 4, the simplified captures of rule 4). Games recorded at
+levels 1 to 3, before them, still replay with the paper's Condition 2, and their count rests on the proofs of releases
+1.7 and 1.8 (tag v1.8), which were made for that rule.
+
 The proofs are part of sgolean, the Lean 4 formalization of SGo, from its release 1.7 (frozen zones and clusters,
 `SgoFrozen.lean` and `SgoCluster.lean`: release 1.8; the count runnable, `SgoCount.lean`, and the game's capture rule
 of rule 4, `SgoSimp.lean`: since 1.8, not yet in a release)

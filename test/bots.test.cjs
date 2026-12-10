@@ -107,8 +107,8 @@ module.exports = {
     const p = await open(t); await newBot(p, { size: 5 });
     for (const i of [12, 7]) await play(p, [i]);
     await p.locator('#endbtn').click(); await until(async () => /Click a group/.test(await p.locator('#sc-body').innerText()), 'the count', 60000);
-    has(await p.locator('#sc-body').innerText(), /If play resumes, the next count is automatic/, 'the count says so before it is disputed');
-    await p.locator('#sc-resume').click(); await until(async () => /next count is automatic/.test(await p.locator('#toast').innerText()), 'the warning');
+    has(await p.locator('#sc-body').innerText(), /If play resumes, End game is no longer offered/, 'the count says so before it is disputed');
+    await p.locator('#sc-resume').click(); await until(async () => /End game is no longer offered/.test(await p.locator('#toast').innerText()), 'the warning');
     ok(!(await p.locator('#endbtn').isVisible()), 'End game is no longer offered');
     has(await record(p), /\nDisputed\n|\nDisputed$/, 'the record keeps the dispute');
     await p.reload(); await until(async () => (await rows(p)) === 2, 'the game back after a reload'); ok(!(await p.locator('#endbtn').isVisible()), 'still no End game after a reload');

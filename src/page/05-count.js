@@ -1,19 +1,20 @@
-  // ---------- the count: both passing, or a player's offer (End game), stops play. Either player marks dead chains of
-  // stones (black or white; q-stones cannot be marked); the engine counts the area without them; both agree and the game
-  // ends with that count, or play resumes from the same turn. A bot marks the stones its playouts lose (the engine's
-  // ownership) and agrees to any marking that counts no better for its opponent than its own. Once a count has ended in
-  // play resuming, the count is automatic (rule 6.3): End game is no longer offered, and two pseudo passes in a row end
-  // the game, counted as it stands (no stone taken off) ----------
+  // ---------- the count: a player's offer (End game) stops play (before level 3, both passing too). Either player marks
+  // dead chains of stones (black or white; q-stones cannot be marked); the engine counts the area without them; both agree
+  // and the game ends with that count, or play resumes from the same turn. A bot marks the stones its playouts lose (the
+  // engine's ownership) and agrees to any marking that counts no better for its opponent than its own. Rule 6.3: two
+  // pseudo passes in a row end the game, counted as it stands (no stone taken off), and once a count has ended in play
+  // resuming, End game is no longer offered (before level 3: then a double pass ends the game so too) ----------
   // g.disp: the turn count at which a count ended in play resuming (online, the epoch of the game says so too)
   function autoCount(g) { return !!g && !g.self && (g.disp != null || !!(g.online && net.g && (net.g.ep || 0) > 0)); }
-  function countAuto(g) { // two pseudo passes after a disputed count: the game ends, counted as it stands
+  function passAuto(g) { return !!g && !g.self && (g.cm >= 3 || autoCount(g)); } // two pseudo passes end the game, counted as it stands (6.3; before level 3, only after a disputed count)
+  function countAuto(g) { // the game ends by passing: counted as it stands
     g.ended = true; g.reason = 'pass'; g.scoring = null;
     if (!g.online) send({ type: 'stop' });
     if (g.clk) clockHold(g.clk);
     if (g.online && net.g) { net.g.finished = true; netSave(); netPublish(); }
     save(); persist(g); render(); if (g.online) renderOnline();
   }
-  var AUTO_NOTE = 'The next count is automatic: when two pseudo passes come in a row, the game ends and the board is counted as it stands, with no stone taken off. Capture the dead stones before you pass.';
+  var AUTO_NOTE = 'End game is no longer offered: passing ends the game, counted as it stands, with no stone taken off. Capture the dead stones before you pass.';
   var judgeSeq = 0, judgeWait = {};
   function chainOf(k, i) {
     var c = k[i], out = [i], seen = {}; seen[i] = 1;
@@ -87,7 +88,8 @@
   }
   function enterScoring(from, by) {
     var g = st.game; if (!g || g.scoring || g.ended || !g.live || g.watch) return;
-    if (autoCount(g)) { if (from === 'pass') countAuto(g); return; } // (an offer is not taken: End game is no longer offered)
+    if (from === 'pass' && passAuto(g)) { countAuto(g); return; }
+    if (autoCount(g)) return; // (an offer is not taken: End game is no longer offered)
     if (!g.online) send({ type: 'stop' });
     if (g.clk) clockHold(g.clk); // the clocks wait while the players count
     st.committed = null; st.sel = -1; st.aiReady = false; st.aiFrac = 0; st.coach = null;
@@ -172,7 +174,7 @@
     else {
       body = '<p>' + (sc.how === 'net' ? 'The net ' + TOP9_NAME + ' played the position out ' + (sc.n || 50) + ' times, twice with search, as ' + TOP9_NAME + ' plays. A group is marked dead where it died in at least 98% of them. One eye does not save a group there.' : 'The dead stones are marked as random playouts judge them.') + ' Click a group to change its mark. Dead stones come off, and their points count for the side around them. q-stones stay.</p>' +
         '<p><b>Black ' + a.b + ' : White ' + a.w + '</b> · ' + leadText(a.b - a.w) + '</p>';
-      if (!g.self) body += '<p class="sub">If play resumes, the next count is automatic: the board as it stands, no stone taken off.</p>';
+      if (!g.self) body += '<p class="sub">If play resumes, End game is no longer offered: passing ends the game, counted as it stands, with no stone taken off.</p>';
       if (!g.online) body += '<p class="sub">' + countText(sc.suggest) + ' judged dead. ' + esc(opp) + ' agrees to any marking that counts no better for you than ' + (sc.how === 'net' ? 'that one with, besides, its own groups that died in more than half of the playouts.' : 'that one.') + '</p>';
       else body += '<p class="sub">' + (sc.ok ? 'You agree. Waiting for ' + esc(opp) + '.' : sc.oppOk ? esc(opp) + ' agrees to this marking.' : 'Both players must agree to the same marking.') + '</p>';
     }

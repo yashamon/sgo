@@ -96,7 +96,7 @@
     if (g.clk) { if (g.clk.ts) clockTurn(g.clk); else clockStart(g.clk); if (g.ended && rec.reason !== 'pass') clockHold(g.clk); } // against a bot the first turn is not timed
     botClock(g);
     if (g.ended && g.live && rec.reason === 'pass') { if (g.self) sandboxPassOn(g); else { g.ended = false; enterScoring('pass'); } } // both passed: the count, not the end (in a sandbox, play goes on)
-    else if (!g.ended && g.live && !g.self && !g.watch && g.cm >= 3 && pseudoPass(g.records.length)) toast((rec.m0 < 0 && rec.m1 < 0 ? 'Both passed' : 'This turn changed nothing') + '. If the next turn is a pseudo pass too (it changes nothing, or both pass), ' + (autoCount(g) ? 'the game ends, counted as it stands.' : 'the count opens.')); // (6.3)
+    else if (!g.ended && g.live && !g.self && !g.watch && g.cm >= 3 && pseudoPass(g.records.length)) toast((rec.m0 < 0 && rec.m1 < 0 ? 'Both passed' : 'This turn changed nothing') + '. If the next turn is a pseudo pass too (it changes nothing, or both pass), ' + (passAuto(g) ? 'the game ends, counted as it stands.' : 'the count opens.')); // (6.3)
     st.committed = null; st.aiReady = false; st.aiFrac = 0; st.sel = -1; st.askLeft = ASK_MAX; st.coach = null;
     if (g.live && !g.bots && !g.demo) attention(g.ended ? 'Game over' : 'Your turn'); // (not while the bots of a sandbox play)
     save(); persist(g);

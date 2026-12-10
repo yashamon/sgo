@@ -10,8 +10,8 @@
 //     REVEAL_GRACE (a page reveals at once: holding a reveal back, a player who has seen the other's move would think
 //     for free); the increment is added after every turn; a count holds the clocks; a seal or a reveal more than LATE
 //     after its player's time ran out, or none by then, loses;
-//   - after a count that ended in play resuming (ep > 0) the count is automatic: no count is offered any more, and two
-//     pseudo passes in a row end the game, counted as it stands (rule 6.3);
+//   - two pseudo passes in a row end the game, counted as it stands (rule 6.3; before level 3, a double pass opened the
+//     count, until a count ended in play resuming); after a count that ended in play resuming (ep > 0) no count is offered;
 //   - the game ends by the rules (the board unchanged twice, full, or the turn cap: counted as it stands), by checkmate
 //     (rule 6.4: after a turn, a player whose checkmate count wins wins, by that count; ref.cm: a game with the site's
 //     rules, every rated game since, which also have the suicide clause of rule 5.1), by a count
@@ -141,7 +141,7 @@ export async function step(ref, i, p, now, E) {
       for (let j = 0; j < 2; j++) ref.bank[j] = Math.max(0, ref.bank[j] - used(ref, j, now)) + ref.inc;
       ref.t0 = now; ref.seal = [null, null]; ref.rev = [null, null];
       if (g.ended) {
-        if (ev.some((e) => e.e === 'end' && e.why === 'pass') && ref.ep === 0) { ref.passed = true; ref.count = { t: now, sc: [null, null] }; } // two pseudo passes in a row (level 3; before it, one double pass): the count opens; after a resumption it is automatic (below)
+        if (ev.some((e) => e.e === 'end' && e.why === 'pass') && ref.ep === 0 && !(ref.cm >= 3)) { ref.passed = true; ref.count = { t: now, sc: [null, null] }; } // before level 3 a double pass opens the count, until a resumption; from level 3 two pseudo passes in a row end the game, counted as it stands (below; rule 6.3)
         else { const mg = E.margin(g.k); return finish(ref, mg > 0 ? 0 : mg < 0 ? 1 : -1, 'rules', mg, now); }
       } else if (ref.cm) {
         const r = E.mateCheck(g, placeOf(ref)); // checkmate (the engine's count, engine/src/mate.rs): the board of the host is Black's

@@ -97,7 +97,7 @@
     { k: 'trappedon', f: 'trapped on (?:this turn|turn t|the same turn)', at: 'r-3.2', d: 'Trapped, where t is the largest stamp among the stones of the group or q-group and the stones of any kind next to it.' },
     { k: 'trapped', f: 'trapped', at: 'r-3.1', d: 'A group or q-group with no liberty is trapped, and so is each of its stones.' },
     { k: 'trapconf', f: 'trapping conflicts?', at: 'r-2.2a', d: 'A conflict at a point where a black stone would take the last liberty of a white group, or a white stone the last liberty of a black group. It gives a q-stone.' },
-    { k: 'pseudo', f: 'pseudo pass(?:es)?', at: 'r-6.3', d: 'A turn after which the board, stamps included, is as it was; a double pass is one too. Two in a row open the count.' },
+    { k: 'pseudo', f: 'pseudo pass(?:es)?', at: 'r-6.3', d: 'A turn after which the board, stamps included, is as it was; a double pass is one too. Two in a row end the game, counted as it stands.' },
     { k: 'conflict', f: 'conflicts?', at: 'r-2.2', d: 'Both players choose the same point. One stone is placed there, by 2.2a, 2.2b and 2.2c in decreasing priority; 5.1 may then give it a color.' },
     { k: 'suicap', f: 'suicidal capture', at: 'r-4.3', d: 'A capture by 4.3. As in Go, a stone placed where it has no liberty captures this way: it is trapped on this turn too, and its group holds a stone of this turn.' },
     { k: 'suicide', f: 'suicides?', at: 'r-5.1', d: 'A move that traps no group of the other color, while the group it forms has no liberty. It may be played; 4.1 then captures that group, unless a stone next to it blocks the capture. At a conflict where only one of the two moves is a suicide, the turn is resolved as if that player had passed (5.1).' },
@@ -169,8 +169,8 @@
       lines = lines.filter(function (l) { return !/^Game over: (both passed|the board stayed)/.test(l.t); });
       var what = dbl ? 'Both passed' : 'This turn changed nothing, a pseudo pass';
       if (g.self && rec.reason === 'pass') lines.push({ r: '6.3', t: what + (g.cm >= 3 ? ', after a pseudo pass' : '') + '. In the sandbox play goes on: End game opens the count.' });
-      else if (rec.reason === 'pass') lines.push({ r: '6.3', t: what + (g.cm >= 3 ? ', after a pseudo pass on the turn before' : '') + (autoCount(g) ? ': the game ends, counted as it stands (the count is automatic after a disputed one).' : ': the count opens.') });
-      else if (!rec.reason && g.cm >= 3) lines.push({ r: '6.3', t: what + '. Play goes on: if the next turn is a pseudo pass too, ' + (autoCount(g) ? 'the game ends, counted as it stands.' : 'the count opens.') });
+      else if (rec.reason === 'pass') lines.push({ r: '6.3', t: what + (g.cm >= 3 ? ', after a pseudo pass on the turn before' : '') + (passAuto(g) ? ': the game ends, counted as it stands.' : ': the count opens.') });
+      else if (!rec.reason && g.cm >= 3) lines.push({ r: '6.3', t: what + '. Play goes on: if the next turn is a pseudo pass too, ' + (g.self ? 'a game would end (in the sandbox play goes on).' : passAuto(g) ? 'the game ends, counted as it stands.' : 'the count opens.') });
     }
     // outside zen mode the line is kept while a game is on view (the banner on): empty when no rule acted, so that nothing
     // moves; it names the turn and the rules, and opens the banner (firedOpen). Another turn on view closes it

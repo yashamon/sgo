@@ -16,7 +16,7 @@ On an iPhone or a desktop, open the website; it can be added to the home screen 
 
 The game is the paper's rules, which the code calls rule D, with the game's five changes: the suicide clause (5.1),
 the decoherence (5.6), the ending by two pseudo passes in a row (6.3: a pseudo pass is a double pass, or a turn that
-leaves the board, stamps included, as it was; the count opens), checkmate (6.4), and the simplified captures (rule 4
+leaves the board, stamps included, as it was; the game ends, counted as it stands), checkmate (6.4), and the simplified captures (rule 4
 without the paper's Condition 2; a q-stone next to removed groups of both colors stays a q-stone, 5.3; Lean SgoSimp);
 the level `cm` 4, the engine's flags 32, 64, 128, 256 and 512 with checkmate after every turn. Games of the levels
 before keep their rules. The page does not name rule D. The paper's variants A and B
@@ -150,11 +150,11 @@ A bot agrees to a marking that counts no better for the user than the site's own
 groups that died in more than half of the playouts: it gives up what is probably dead, and does not ask the user to
 give up more than what is surely dead.
 
-A count can be disputed once. When a count ends in play resuming (a player resumes, or a bot does not agree), the
-page says that the next count is automatic: End game is no longer offered, and two pseudo passes in a row end the
-game, counted as it stands (rule 6.3), with no stone taken off, as the bots' training counts. A player who passes
-with dead stones in his area should capture them first. So a count cannot be offered and disputed again and again,
-and nobody can end the game alone. The turn of the dispute is kept with the game (`disp`; a record's `Disputed` line).
+Two pseudo passes in a row end the game, counted as it stands (rule 6.3), with no stone taken off, as the bots'
+training counts: a player who passes with dead stones in his area should capture them first. A count opens only by
+End game (before level 3, a double pass opened one too), and it can be disputed once: when it ends in play resuming
+(a player resumes, or a bot does not agree), End game is no longer offered. So a count cannot be offered and
+disputed again and again, and nobody can end the game alone. The turn of the dispute is kept with the game (`disp`; a record's `Disputed` line).
 
 An earlier version let three judges vote (the net with search, its policy, random playouts). The measurement that
 chose it, on 22 positions, predates the rule above and is not repeated for the present method.
@@ -198,8 +198,8 @@ sealed, each player has two minutes to reveal its own (a page does so at once), 
 its reveal, beyond two seconds, is charged to its clock: a player who has seen the other's move cannot hold its own
 back to think for free. The one who holds its move back past its time, or the two minutes, or left, loses on time; if
 neither revealed, the one who was there to reveal and did not loses, and with both there or both away nothing is
-rated. After a count that ended in play resuming the referee takes no count offer: the count is automatic (rule 6.3),
-and two pseudo passes in a row end the game, counted as it stands.
+rated. Two pseudo passes in a row end the game, counted as it stands (rule 6.3); after a count that ended in play
+resuming the referee takes no count offer.
 
 The server limits what one address may ask of the accounts: 40 sign-ups, sign-ins, link codes and recovery keys in
 ten minutes, and 10 new accounts an hour (`PER_IP` in `accounts.js`). The list of games in progress holds 500 games
