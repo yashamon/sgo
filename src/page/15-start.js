@@ -14,6 +14,7 @@
     st.prefs.color = 'black';
     if (CLOCKS.indexOf(st.prefs.clock) < 0) st.prefs.clock = 'none';
     if (!st.prefs.puz || typeof st.prefs.puz !== 'object' || Array.isArray(st.prefs.puz)) st.prefs.puz = {}; // the puzzles solved, by their names
+    if (!st.prefs.tut || typeof st.prefs.tut !== 'object' || Array.isArray(st.prefs.tut)) st.prefs.tut = {}; // the lessons done, by their names
     gpuEarly();
     { var a0 = findAgent(st.prefs.rule, st.prefs.opp, st.prefs.size); st.prefs.opp = a0.base || a0.id; // (g60+, the old choice: g60 at 800 simulations, here 400)
       st.prefs.sims = fitSims(a0.base ? a0.sims : typeof st.prefs.sims === 'number' ? st.prefs.sims : 100); }

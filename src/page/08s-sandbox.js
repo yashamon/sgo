@@ -87,13 +87,13 @@
     var g = st.game, bar = $('sandbar'), on = !!(g && g.self && g.live && !g.demo); bar.hidden = !on; document.body.classList.toggle('drawing', on); // (a drag on a touch screen draws, it does not scroll)
     var sb = $('rp-sandbox'), over = overOK(g); sb.hidden = !(sandboxOK(g) || over); $('zen-sandbox').hidden = sb.hidden;
     var kb = ' (' + st.prefs.kSand + ')';
-    if (!sb.hidden) sb.title = (over ? 'Explore the position on view: you play both sides, with undo. ' + (g.online && !g.watch && g.live && !g.ended ? 'The game goes on meanwhile: exit the sandbox to make your move.' : 'Exit sandbox then returns to ' + (g.puzzle ? 'the puzzle.' : 'the game.'))
+    if (!sb.hidden) sb.title = (over ? 'Explore the position on view: you play both sides, with undo. ' + (g.online && !g.watch && g.live && !g.ended ? 'The game goes on meanwhile: exit the sandbox to make your move.' : 'Exit sandbox then returns to ' + (g.puzzle ? (g.puzzle.L ? 'the lesson.' : 'the puzzle.') : 'the game.'))
       : 'Explore the position on view: you play both sides, with undo. Play from here then continues the game against ' + g.agent.id + '.') + kb;
     if (!on) return;
     var r = st.real, bk = $('sb-back');
     $('sb-label').textContent = r ? overLabel(r) : g.from ? 'Sandbox · from your game against ' + g.from.opp + (g.from.t ? ', after turn ' + g.from.t : '') : g.init ? 'Sandbox · from a set position' : 'Sandbox';
     bk.hidden = !(r || (g.from && g.from.back));
-    bk.title = (r ? 'Back to ' + (r.kind === 'puzzle' ? 'the puzzle' : 'the game') + ', as it stands now' : 'Back to your game against ' + (g.from ? g.from.opp : '') + ', as it was') + kb;
+    bk.title = (r ? 'Back to ' + (r.kind === 'puzzle' ? (r.ctx.game.puzzle.L ? 'the lesson' : 'the puzzle') : 'the game') + ', as it stands now' : 'Back to your game against ' + (g.from ? g.from.opp : '') + ', as it was') + kb;
     $('sb-undo').disabled = !undoOK(g); $('sb-redo').disabled = !redoOK(g);
     renderBots(g);
     var szl = $('sb-size-l'), sz = $('sb-size'); szl.hidden = !!(g.from || r || g.init); // (a plain sandbox: a sandbox from a game keeps its board)
@@ -132,7 +132,7 @@
   }
   function overLabel(r) {
     var g = r.ctx.game, at = r.t ? ', after turn ' + r.t : '';
-    if (r.kind === 'puzzle') return 'Sandbox · from puzzle ' + (g.puzzle.i + 1) + at + (r.note ? ': ' + r.note : '');
+    if (r.kind === 'puzzle') return 'Sandbox · from ' + (g.puzzle.L ? 'lesson ' : 'puzzle ') + (g.puzzle.i + 1) + at + (r.note ? ': ' + r.note : '');
     if (r.kind === 'watch') return 'Sandbox · from the game you watch' + at + '. It goes on meanwhile.';
     if (r.kind === 'online') return 'Sandbox · from your online game' + at + '. ' + (r.news || (g.ended ? 'It has ended.' : 'It goes on meanwhile: exit the sandbox to make your move.'));
     return 'Sandbox · from the game on view' + at;

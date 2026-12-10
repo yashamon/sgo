@@ -139,6 +139,7 @@
     $('zen-rules').addEventListener('click', function () { zenRules(); });
     $('zen-ask').addEventListener('click', function () { zenRules(false); askCoach(); }); // (the answer takes the banner's place)
     window.addEventListener('resize', fitZen);
+    window.addEventListener('resize', function () { if (st.game && st.game.puzzle && st.game.puzzle.L) renderLesson(); }); // (the lesson's box: beside the board or under it)
     board.addEventListener('pointermove', function (e) { if (e.pointerType !== 'mouse') return; var i = pointAt(e); if (i !== st.hover) { st.hover = i; drawHover(); } });
     board.addEventListener('pointerleave', function () { st.hover = -1; drawHover(); });
     board.addEventListener('blur', function () { st.kbd = false; drawHover(); });
@@ -180,10 +181,18 @@
     $('resign').addEventListener('click', resign);
     document.addEventListener('visibilitychange', attended); window.addEventListener('focus', attended);
     $('new').addEventListener('click', function () { closeNew(); startFromPrefs(); });
-    // Training, under New game: its two sub-buttons. Sandbox: self play. Puzzles: the list of the life and death puzzles
+    // Training, under New game: its sub-buttons. Tutorial: the lessons. Sandbox: self play. Puzzles: the list of the life and death puzzles
     $('train-open').addEventListener('click', function () { var sub = $('train-sub'); sub.hidden = !sub.hidden; this.setAttribute('aria-expanded', String(!sub.hidden)); });
     $('train-sandbox').addEventListener('click', startTraining);
     $('train-puzzles').addEventListener('click', puzOpen);
+    // the tutorial (08t-tutorial.js): its list of lessons, and the buttons of the lesson box
+    $('train-tutorial').addEventListener('click', tutOpen);
+    $('tutdlg-close').addEventListener('click', function () { closeDlg($('tutdlg')); });
+    $('tutdlg').addEventListener('click', function (e) { if (e.target === this) closeDlg($('tutdlg')); });
+    $('tut-list').addEventListener('click', function (e) { var b = e.target.closest('button[data-tut]'); if (b) { closeDlg($('tutdlg')); startLesson(+b.getAttribute('data-tut'), 0); } });
+    $('tut-step').addEventListener('click', lessonNext);
+    $('tut-retry').addEventListener('click', function () { var z = st.game && st.game.puzzle; if (z && z.L) startLesson(z.li, 0); });
+    $('tut-all').addEventListener('click', tutOpen);
     $('puzdlg-close').addEventListener('click', function () { closeDlg($('puzdlg')); });
     $('puzdlg').addEventListener('click', function (e) { if (e.target === this) closeDlg($('puzdlg')); });
     $('puz-list').addEventListener('click', function (e) { var b = e.target.closest('button[data-puz]'); if (b) { closeDlg($('puzdlg')); startPuzzle(+b.getAttribute('data-puz')); } });

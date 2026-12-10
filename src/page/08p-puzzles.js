@@ -15,7 +15,8 @@
       puzzle: { P: P, i: i, used: 0, state: 'play', marks: [], wrong: 0, targets: Object.keys(at).map(Number) } });
   }
   function puzzleCommit(m) {
-    var g = st.game, z = g.puzzle; if (m < 0 || z.state !== 'play' || z.P.kind === 'judge') return;
+    var g = st.game, z = g.puzzle; if (z.L) { lessonCommit(m); return; } // (a lesson of the tutorial: 08t-tutorial.js)
+    if (m < 0 || z.state !== 'play' || z.P.kind === 'judge') return;
     var r = -1, place = SGOPS.PLACE, P = z.P; // the site's rules, without checkmate
     if (P.forced) { z.zs = z.zs || SGOPS.setup(S, P, SGOL); r = SGOPS.reply(S, z.zs, g.h, m, P.moves - z.used); place = SGOPS.PLACE; } // White's best answer
     var rec = playTurn(S, g.h, m, r, place);
@@ -57,25 +58,27 @@
     if (!bad) puzzleEnd(g, 'solved'); else { z.wrong = bad; render(); }
   }
   function puzzleMarks(k) { // a ring on the stones the puzzle is about, and on the groups the user marked safe
+    if (st.game.puzzle.L) return lessonMarks(k);
     var z = st.game.puzzle, out = '', want = z.P.kind === 'capture' ? S.W : S.B;
     z.targets.forEach(function (p) { if (k[p] === want) out += '<circle class="puzmark" cx="' + fx(X(p)) + '" cy="' + fx(Y(p)) + '" r="' + fx(5.5 * SC) + '"/>'; });
     z.marks.forEach(function (p) { if (k[p]) out += '<circle class="safemark" cx="' + fx(X(p)) + '" cy="' + fx(Y(p)) + '" r="' + fx(8 * SC) + '"/>'; });
     return out;
   }
   function puzzleLine(g) {
+    if (g.puzzle.L) return lessonLine(g);
     var z = g.puzzle, P = z.P, left = P.moves - z.used;
     var unit = P.forced ? (left === 1 ? ' turn' : ' turns') : (left === 1 ? ' move' : ' moves');
     return 'Puzzle ' + (z.i + 1) + ' · ' + (P.kind === 'judge' ? 'click each safe group, then Check'
       : st.sel >= 0 ? coord(st.sel) + ' selected · click it again or press Play' : left + unit + ' left');
   }
-  function puzzleResult(g) { var z = g.puzzle; return 'Puzzle ' + (z.i + 1) + ' · ' + (z.state === 'solved' ? 'solved' : 'not solved'); }
+  function puzzleResult(g) { var z = g.puzzle; if (z.L) return lessonResult(g); return 'Puzzle ' + (z.i + 1) + ' · ' + (z.state === 'solved' ? 'solved' : 'not solved'); }
   function puzzleKind(P) {
     var unit = P.forced ? (P.moves === 1 ? ' turn' : ' turns') : (P.moves === 1 ? ' move' : ' moves');
     return P.kind === 'judge' ? 'Which groups are safe?' : P.kind === 'capture' ? 'Capture in ' + P.moves + unit
       : (P.mark.length ? 'Live in ' : 'Build life in ') + P.moves + unit;
   }
   function renderPuzzle() {
-    var g = st.game, box = $('puzbox'), z = g && g.puzzle; box.hidden = !z; if (!z) return;
+    var g = st.game, box = $('puzbox'), z = g && g.puzzle && !g.puzzle.L ? g.puzzle : null; box.hidden = !z; if (!z) return;
     var P = z.P, body = '<p>' + esc(P.text) + '</p>';
     $('puz-head').textContent = 'Puzzle ' + (z.i + 1) + ' of ' + SGOP.length + ' · ' + P.title;
     if (z.state === 'solved') body += '<p><b class="ok">Solved.</b> ' + esc(P.after) + '</p>';

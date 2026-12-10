@@ -260,7 +260,7 @@ body.drawing #board { touch-action: none; }
 .sb-pick { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
 .sel { border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 8px; padding: 6px 8px; min-height: 36px; font: inherit; font-size: 13px; }
 .sel:disabled { opacity: .6; }
-.trainsub { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.trainsub { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
 .trainsub[hidden] { display: none; }
 #train-open[aria-expanded="true"] { border-color: var(--good); }
 .foot { display: grid; gap: 8px; justify-items: end; text-align: right; align-self: end; color: var(--muted); font-size: 13px; }
@@ -452,6 +452,10 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .puzmark { fill: none; stroke: var(--accent); stroke-width: 2.2; pointer-events: none; }
 .safemark { fill: none; stroke: var(--good); stroke-width: 3; pointer-events: none; }
 .puzbox .ok { color: var(--good); } .puzbox .no { color: var(--accent); }
+.tutdot { fill: var(--accent); opacity: 0.85; pointer-events: none; }
+.puzbox .tutok { border-left: 3px solid var(--good); padding-left: 8px; }
+.newdlg #tut-list { max-height: 340px; }
+.tutbox { margin: 0; }
 .newdlg #puz-list { max-height: 340px; }
 .glist .res .tick { color: var(--good); margin-left: 6px; }
 .bestring { fill: none; stroke: var(--good); stroke-width: 2.6; stroke-dasharray: 5 3; }
@@ -593,6 +597,7 @@ body.zen .firedpop { position: static; border: 0; padding: 0; box-shadow: none; 
     <div class="fired firedbar" id="fired" hidden aria-live="polite"><button type="button" class="fl-open" id="fired-open" aria-expanded="false" aria-controls="fired-pop"><span id="fired-sum"></span><span class="fl-more" aria-hidden="true">▾</span></button><div class="firedpop" id="fired-pop"><p class="fired-head" id="fired-head"></p><ul class="fired-list" id="fired-list"></ul></div></div>
     <div class="fired coachbox scorebox" id="scorebox" hidden aria-live="polite"><p class="fired-head" id="sc-head"></p><div id="sc-body"></div><div class="loadrow sc-acts"><button type="button" id="sc-agree" class="btn primary">Agree</button><button type="button" id="sc-resume" class="btn">Resume play</button></div></div>
     <div class="fired coachbox puzbox" id="puzbox" hidden aria-live="polite"><p class="fired-head" id="puz-head"></p><div id="puz-body"></div><div class="loadrow sc-acts"><button type="button" id="puz-check" class="btn primary" hidden>Check</button><button type="button" id="puz-kill" class="btn" hidden title="White alone, you passing: watch how he captures the group from here">Show how White kills</button><button type="button" id="puz-retry" class="btn">Retry</button><button type="button" id="puz-next" class="btn">Next puzzle</button><button type="button" id="puz-all" class="btn" aria-haspopup="dialog">All puzzles</button></div></div>
+    <div id="tut-slot"></div>
     <div class="fired coachbox" id="coach" hidden aria-live="polite"><p class="fired-head" id="coach-head"></p><div id="coach-body"></div></div>
     <div class="fired coachbox" id="ana" hidden aria-live="polite"><p class="fired-head" id="ana-head"></p><div id="ana-body"></div></div>
     <div class="bar sandbar" id="sandbar" hidden>
@@ -621,7 +626,8 @@ body.zen .firedpop { position: static; border: 0; padding: 0; box-shadow: none; 
   <section class="play" aria-label="Play">
     <button type="button" id="new-open" class="btn primary bigbtn" aria-haspopup="dialog">New game</button>
     <button type="button" id="train-open" class="btn widebtn" aria-expanded="false" aria-controls="train-sub">Training</button>
-    <div class="trainsub" id="train-sub" hidden><button type="button" id="train-sandbox" class="btn">Sandbox</button><button type="button" id="train-puzzles" class="btn" aria-haspopup="dialog" title="Life and death puzzles: beginner, White passes; intermediate, White defends">Puzzles</button></div>
+    <div class="trainsub" id="train-sub" hidden><button type="button" id="train-tutorial" class="btn" aria-haspopup="dialog" title="Lessons for players new to Go: the rules, then a little strategy">Tutorial</button><button type="button" id="train-sandbox" class="btn">Sandbox</button><button type="button" id="train-puzzles" class="btn" aria-haspopup="dialog" title="Life and death puzzles: beginner, White passes; intermediate, White defends">Puzzles</button></div>
+    <div id="tut-side"></div><div class="fired coachbox puzbox tutbox" id="tutbox" hidden aria-live="polite"><p class="fired-head" id="tut-head"></p><div id="tut-body"></div><div class="loadrow sc-acts"><button type="button" id="tut-step" class="btn primary">Next</button><button type="button" id="tut-retry" class="btn">Start over</button><button type="button" id="tut-all" class="btn" aria-haspopup="dialog">All lessons</button></div></div>
     <button type="button" id="watch-open" class="btn widebtn" aria-haspopup="dialog" hidden>Watch a game</button>
     <p class="hint" id="on-status" aria-live="polite" hidden></p>
   </section>
@@ -841,6 +847,14 @@ body.zen .firedpop { position: static; border: 0; padding: 0; box-shadow: none; 
     <p class="hint">Life and death. You are Black. In the beginner puzzles White only passes. In the intermediate ones White answers each move at the same moment, with his best move: he defends his group, or attacks yours. So a move must work whatever he plays, the same point included. A group is safe when the other side, moving alone, can never capture it. It is safe when it is alive: it has two holes, and every empty point of each hole is next to it. Neither side may play a suicide (1.5).</p>
     <ol class="glist" id="puz-list"></ol>
     <p class="hint" id="puz-note"></p>
+  </div>
+</dialog>
+<dialog id="tutdlg" class="sheet newdlg" aria-labelledby="tutdlg-title">
+  <div class="sheet-head"><h2 id="tutdlg-title">Tutorial</h2><button type="button" id="tutdlg-close" class="btn">Close</button></div>
+  <div class="sheet-body setup">
+    <p class="hint">Short lessons on a small board, for players new to Go. You are Black. White’s moves are set by the lesson. Each step asks for a move: a wrong one is not played, and a hint shows. The rules first, then a little strategy.</p>
+    <ol class="glist" id="tut-list"></ol>
+    <p class="hint" id="tut-note"></p>
   </div>
 </dialog>
 <dialog id="boarddlg" class="sheet newdlg" aria-labelledby="boarddlg-title">

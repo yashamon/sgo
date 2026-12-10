@@ -613,7 +613,7 @@ body.drawing #board { touch-action: none; }
 .sb-pick { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
 .sel { border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 8px; padding: 6px 8px; min-height: 36px; font: inherit; font-size: 13px; }
 .sel:disabled { opacity: .6; }
-.trainsub { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.trainsub { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
 .trainsub[hidden] { display: none; }
 #train-open[aria-expanded="true"] { border-color: var(--good); }
 .foot { display: grid; gap: 8px; justify-items: end; text-align: right; align-self: end; color: var(--muted); font-size: 13px; }
@@ -805,6 +805,10 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .puzmark { fill: none; stroke: var(--accent); stroke-width: 2.2; pointer-events: none; }
 .safemark { fill: none; stroke: var(--good); stroke-width: 3; pointer-events: none; }
 .puzbox .ok { color: var(--good); } .puzbox .no { color: var(--accent); }
+.tutdot { fill: var(--accent); opacity: 0.85; pointer-events: none; }
+.puzbox .tutok { border-left: 3px solid var(--good); padding-left: 8px; }
+.newdlg #tut-list { max-height: 340px; }
+.tutbox { margin: 0; }
 .newdlg #puz-list { max-height: 340px; }
 .glist .res .tick { color: var(--good); margin-left: 6px; }
 .bestring { fill: none; stroke: var(--good); stroke-width: 2.6; stroke-dasharray: 5 3; }
@@ -946,6 +950,7 @@ body.zen .firedpop { position: static; border: 0; padding: 0; box-shadow: none; 
     <div class="fired firedbar" id="fired" hidden aria-live="polite"><button type="button" class="fl-open" id="fired-open" aria-expanded="false" aria-controls="fired-pop"><span id="fired-sum"></span><span class="fl-more" aria-hidden="true">▾</span></button><div class="firedpop" id="fired-pop"><p class="fired-head" id="fired-head"></p><ul class="fired-list" id="fired-list"></ul></div></div>
     <div class="fired coachbox scorebox" id="scorebox" hidden aria-live="polite"><p class="fired-head" id="sc-head"></p><div id="sc-body"></div><div class="loadrow sc-acts"><button type="button" id="sc-agree" class="btn primary">Agree</button><button type="button" id="sc-resume" class="btn">Resume play</button></div></div>
     <div class="fired coachbox puzbox" id="puzbox" hidden aria-live="polite"><p class="fired-head" id="puz-head"></p><div id="puz-body"></div><div class="loadrow sc-acts"><button type="button" id="puz-check" class="btn primary" hidden>Check</button><button type="button" id="puz-kill" class="btn" hidden title="White alone, you passing: watch how he captures the group from here">Show how White kills</button><button type="button" id="puz-retry" class="btn">Retry</button><button type="button" id="puz-next" class="btn">Next puzzle</button><button type="button" id="puz-all" class="btn" aria-haspopup="dialog">All puzzles</button></div></div>
+    <div id="tut-slot"></div>
     <div class="fired coachbox" id="coach" hidden aria-live="polite"><p class="fired-head" id="coach-head"></p><div id="coach-body"></div></div>
     <div class="fired coachbox" id="ana" hidden aria-live="polite"><p class="fired-head" id="ana-head"></p><div id="ana-body"></div></div>
     <div class="bar sandbar" id="sandbar" hidden>
@@ -974,7 +979,8 @@ body.zen .firedpop { position: static; border: 0; padding: 0; box-shadow: none; 
   <section class="play" aria-label="Play">
     <button type="button" id="new-open" class="btn primary bigbtn" aria-haspopup="dialog">New game</button>
     <button type="button" id="train-open" class="btn widebtn" aria-expanded="false" aria-controls="train-sub">Training</button>
-    <div class="trainsub" id="train-sub" hidden><button type="button" id="train-sandbox" class="btn">Sandbox</button><button type="button" id="train-puzzles" class="btn" aria-haspopup="dialog" title="Life and death puzzles: beginner, White passes; intermediate, White defends">Puzzles</button></div>
+    <div class="trainsub" id="train-sub" hidden><button type="button" id="train-tutorial" class="btn" aria-haspopup="dialog" title="Lessons for players new to Go: the rules, then a little strategy">Tutorial</button><button type="button" id="train-sandbox" class="btn">Sandbox</button><button type="button" id="train-puzzles" class="btn" aria-haspopup="dialog" title="Life and death puzzles: beginner, White passes; intermediate, White defends">Puzzles</button></div>
+    <div id="tut-side"></div><div class="fired coachbox puzbox tutbox" id="tutbox" hidden aria-live="polite"><p class="fired-head" id="tut-head"></p><div id="tut-body"></div><div class="loadrow sc-acts"><button type="button" id="tut-step" class="btn primary">Next</button><button type="button" id="tut-retry" class="btn">Start over</button><button type="button" id="tut-all" class="btn" aria-haspopup="dialog">All lessons</button></div></div>
     <button type="button" id="watch-open" class="btn widebtn" aria-haspopup="dialog" hidden>Watch a game</button>
     <p class="hint" id="on-status" aria-live="polite" hidden></p>
   </section>
@@ -1194,6 +1200,14 @@ body.zen .firedpop { position: static; border: 0; padding: 0; box-shadow: none; 
     <p class="hint">Life and death. You are Black. In the beginner puzzles White only passes. In the intermediate ones White answers each move at the same moment, with his best move: he defends his group, or attacks yours. So a move must work whatever he plays, the same point included. A group is safe when the other side, moving alone, can never capture it. It is safe when it is alive: it has two holes, and every empty point of each hole is next to it. Neither side may play a suicide (1.5).</p>
     <ol class="glist" id="puz-list"></ol>
     <p class="hint" id="puz-note"></p>
+  </div>
+</dialog>
+<dialog id="tutdlg" class="sheet newdlg" aria-labelledby="tutdlg-title">
+  <div class="sheet-head"><h2 id="tutdlg-title">Tutorial</h2><button type="button" id="tutdlg-close" class="btn">Close</button></div>
+  <div class="sheet-body setup">
+    <p class="hint">Short lessons on a small board, for players new to Go. You are Black. White’s moves are set by the lesson. Each step asks for a move: a wrong one is not played, and a hint shows. The rules first, then a little strategy.</p>
+    <ol class="glist" id="tut-list"></ol>
+    <p class="hint" id="tut-note"></p>
   </div>
 </dialog>
 <dialog id="boarddlg" class="sheet newdlg" aria-labelledby="boarddlg-title">
@@ -1932,6 +1946,101 @@ var SGOPS = (function () {
   return { PLACE: PLACE, pt: pt, setup: setup, goal: goal, step: step, moves: moves, win: win, value: value, reply: reply, firsts: firsts };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = SGOPS;
+// The tutorial of Training (src/page/08t-tutorial.js plays it; test/lessons.node.cjs checks every step on the engine).
+// For players new to Go. The user is Black; White's move on each turn is scripted. A lesson is a list of steps:
+//   rows:  the position the step starts from, from the top row down ('.' empty, B, W, q a q-stone); else the
+//          position the step before left
+//   say:   what to do; ok: what happened, shown after the turn; hint: shown on a wrong move (it is not played)
+//   play:  the moves that do it ('pass' for a pass; '*' any legal move but those in `not`); no `play`: a step to read
+//   white: White's move on that turn: a point, 'pass', or one per Black move ({ C3: 'D3', '*': 'pass' })
+//   tryBan: the step asks for a suicide (rule 1.5): the click at that point is refused, and `ok` explains
+//   ring:  points ringed while the step is on; dots: points dotted once the turn is played (liberties, eyes)
+//   mate:  the turn is played with checkmate (6.4)
+//   expect: for the test: rules: the rules the banner names for the turn; k: points and what is there after it;
+//           claim: a statement the test checks over every White move of that turn ('captured X', 'connected X Y',
+//           'alive X', 'libs X 2': the group of X has at least 2 liberties)
+var SGOT = [
+  { id: 'liberties', part: 'rules', title: 'Stones and liberties', rows: ['.....', '.....', '.....', '.....', '.....'], steps: [
+    { say: 'You are Black. Click C3 to place a stone there. In this lesson White passes.', play: ['C3'], white: 'pass', ring: ['C3'],
+      ok: 'The empty points next to a stone, along the lines, are its liberties. C3 has four, marked with dots.', dots: ['C2', 'B3', 'D3', 'C4'],
+      hint: 'Click the point C3: column C, row 3.', expect: { k: { C3: 'B' } } },
+    { say: 'Stones next to each other along a line form a group. Play D3.', play: ['D3'], white: 'pass', ring: ['D3'],
+      ok: 'C3 and D3 are one group. Its liberties are the empty points next to any of its stones: six.', dots: ['B3', 'C2', 'D2', 'E3', 'D4', 'C4'],
+      hint: 'Play D3, to the right of C3.', expect: { k: { D3: 'B' } } },
+    { say: 'Points that touch only at a corner are not next to each other. Play E4.', play: ['E4'], white: 'pass', ring: ['E4'],
+      ok: 'E4 touches D3 only at a corner. So it is a group of its own. It stands on the edge, so it has three liberties.', dots: ['E5', 'D4', 'E3'],
+      hint: 'Play E4, up and to the right of D3.', expect: { k: { E4: 'B' } } }
+  ] },
+  { id: 'capture', part: 'rules', title: 'Capturing', rows: ['.....', '..B..', '.BW..', '..B..', '.....'], steps: [
+    { say: 'The white stone C3 has one liberty left: D3. A group with one liberty is in atari. Take its last liberty. White passes.', play: ['D3'], white: 'pass', ring: ['C3'],
+      ok: 'C3 has no liberty now. It is captured and removed (4.1).', hint: 'The last liberty of C3 is D3.', expect: { rules: ['4.1'], k: { C3: '.', D3: 'B' } } },
+    { rows: ['.....', '.BB..', 'BWWB.', '.B...', '.....'], say: 'These two white stones form a group. It has one liberty. Find it and capture the group.', play: ['C2'], white: 'pass', ring: ['B3', 'C3'],
+      ok: 'A group is captured whole: both stones are removed.', hint: 'Look at the empty points next to B3 and C3: only one is left.', expect: { rules: ['4.1'], k: { B3: '.', C3: '.' } } }
+  ] },
+  { id: 'at-once', part: 'rules', title: 'Both move at once', rows: ['.....', '.....', '.....', '.....', '.....'], steps: [
+    { say: 'From now on White moves too. Each turn, both players choose a point without seeing the other’s choice. Then both moves take effect at once (1.2). Play C3.', play: ['C3'], white: 'C4',
+      ok: 'White chose C4 at the same moment. Both stones are placed (2.1).', hint: 'Play C3.', expect: { k: { C3: 'B', C4: 'W' } } },
+    { say: 'Each stone keeps the number of the turn it was placed on: its stamp (1.3). The capture rules read the stamps. Options can show them. Now play D4, next to White’s stone.', play: ['D4'], white: 'B4',
+      ok: 'You see White’s choice only after you made yours. So you cannot answer a move on the same turn: you answer it on the next one.', hint: 'Play D4.', expect: { k: { D4: 'B', B4: 'W' } } },
+    { say: 'You may also pass: you place nothing on that turn. Press Pass.', play: ['pass'], white: 'C5',
+      ok: 'You passed and White played C5. If both players pass on two turns in a row, the game ends (6.3).', hint: 'Press the Pass button under the board.', expect: { k: { C5: 'W' } } }
+  ] },
+  { id: 'conflict', part: 'rules', title: 'The same point', rows: ['.....', '.....', '..W..', '.B...', '.....'], steps: [
+    { say: 'Sometimes both players choose the same point: a conflict (2.2). One stone is placed there. Play E5. White chooses E5 too.', play: ['E5'], white: 'E5', ring: ['E5'],
+      ok: 'E5 is next to no stone, so a red stone is placed: a q-stone (2.2c). Think of it as black and white at once. It belongs to neither player.', hint: 'Play E5, the top right corner.', expect: { rules: ['2.2c'], k: { E5: 'q' } } },
+    { say: 'Play B1, next to your stone B2. White chooses B1 too.', play: ['B1'], white: 'B1', ring: ['B1'],
+      ok: 'B1 is next to a black stone, and to no white stone and no q-stone. So a black stone is placed (2.2b).', hint: 'Play B1, below B2.', expect: { rules: ['2.2b'], k: { B1: 'B' } } },
+    { say: 'Play C2, between your B2 and White’s C3. White chooses C2 too.', play: ['C2'], white: 'C2', ring: ['C2'],
+      ok: 'C2 is next to stones of both colors, so a q-stone is placed (2.2c).', hint: 'Play C2.', expect: { rules: ['2.2c'], k: { C2: 'q' } } },
+    { say: 'A q-stone is a stone: its point is a liberty for no group (2.3). It is never captured itself. But it can turn black or white, as the next lesson shows.' }
+  ] },
+  { id: 'red-turns', part: 'rules', title: 'Red stones change color', rows: ['.....', '.B...', 'BWq..', '.....', '.....'], steps: [
+    { say: 'The white stone B3 is in atari: its last liberty is B2. The q-stone C3 is next to it. Capture B3.', play: ['B2'], white: 'E5', ring: ['B3', 'C3'],
+      ok: 'B3 is captured. A q-stone next to a captured white group, and to no captured black group, turns black (5.2).', hint: 'The last liberty of B3 is B2.', expect: { rules: ['4.1', '5.2'], k: { B3: '.', C3: 'B' } } },
+    { rows: ['.....', '.....', 'B....', 'qB...', '.....'], say: 'The q-stone A2 has one liberty, A1. Play A1.', play: ['A1'], white: 'E5', ring: ['A2'],
+      ok: 'A2 has no liberty now. Every stone next to it is black and has liberties. So it turns black (5.5). Nothing is captured.', hint: 'Play A1, the corner.', expect: { rules: ['5.5'], k: { A2: 'B', A1: 'B' } } }
+  ] },
+  { id: 'suicide', part: 'rules', title: 'No suicide', rows: ['.....', '.....', '.....', 'WW...', '.W...'], steps: [
+    { say: 'Try to play A1, in the corner.', tryBan: 'A1', ring: ['A1'],
+      ok: 'A1 is refused. A black stone there would take the last liberty of no white group, and its own group would have no liberty. That is a suicide, which is not allowed (1.5).', hint: 'Click A1, the corner.' },
+    { rows: ['.....', '.....', 'BB...', 'WWB..', '.WB..'], say: 'Now Black surrounds the white group from outside. Its last liberty is A1. Play A1.', play: ['A1'], white: 'A1', ring: ['A2', 'B2', 'B1'],
+      ok: 'Your stone has no liberty at A1, but it takes the last liberty of the white group. That is a capture, not a suicide: the white stones are removed (4.3). White tried A1 too. For him it would be a suicide, so his move counts as a pass (1.5).', hint: 'Play A1.', expect: { rules: ['1.5', '4.3'], k: { A2: '.', B2: '.', B1: '.', A1: 'B' } } }
+  ] },
+  { id: 'two-eyes', part: 'rules', title: 'Two eyes', rows: ['.....', '.....', 'WWWWW', 'BBBBB', '.B.BB'], steps: [
+    { say: 'The black group has two eyes: the empty points A1 and C1. Play anywhere else. White tries C1.', play: ['*'], not: ['A1', 'C1'], white: 'C1', ring: ['A1', 'C1'],
+      ok: 'A white stone at C1 would take the last liberty of no black group, and it would have no liberty itself: a suicide (1.5). His move counts as a pass. White can never play in either eye, so the group can never be captured. It is alive.', hint: 'Keep both eyes empty: play on the top two rows.', expect: { rules: ['1.5'], k: { C1: '.' } } },
+    { rows: ['.....', '.....', 'WWWWW', 'BBBBW', '...BW'], say: 'This group has one hole of three points. One more stone, at the middle point B1, makes two eyes. White plays B1 too.', play: ['B1'], white: 'B1', ring: ['A1', 'B1', 'C1'],
+      ok: 'B1 is next to your stones and to no white stone, so your stone is placed (2.2b). The group now has two eyes, A1 and C1: it is alive. In a hole, the point that makes two eyes is the vital point.', hint: 'The middle point of the hole is B1.', expect: { rules: ['2.2b'], claim: 'alive A2' } }
+  ] },
+  { id: 'the-end', part: 'rules', title: 'The end of the game', rows: ['..BW.', '..BW.', '..BW.', '..BW.', '..BW.'], steps: [
+    { say: 'At the end the areas are counted. Your area is your stones plus the empty points that only you surround (6.2). Here Black has 5 stones and 10 empty points: 15. White has 10. The larger area wins. The game ends when both players agree: End game opens the count (6.3). It also ends when both pass on two turns in a row.' },
+    { rows: ['.B...', 'BBB..', 'B....', 'BB...', '.BB..'], say: 'There is one more way to end the game: checkmate (6.4). After every turn the game asks: if one player passed from now on, could the other still win? Your group on the left is alive. Play C3: it makes a third eye at B3.', play: ['C3'], white: 'D3', mate: true, ring: ['C3'],
+      ok: 'Your area is now 13: ten stones and the eyes A5, B3 and A1. The rest of the board holds 12 points. Even if White got all of it, your area would be larger. White is checkmated: the game ends at once, and you win (6.4).', hint: 'Play C3, between C4 and C2.', expect: { rules: ['6.4'], claim: 'mate' } }
+  ] },
+  { id: 'atari', part: 'strategy', title: 'Atari', rows: ['.......', '.......', '...B...', '..BW...', '.......', '.......', '.......'], steps: [
+    { say: 'The white stone D4 has two liberties, D3 and E4. Put it in atari: play E4.', play: ['E4'], white: 'D3', ring: ['D4'],
+      ok: 'White ran at the same moment, to D3. His group has three liberties again. In SGo you run while you still have two liberties.', hint: 'Play E4.', expect: { k: { D3: 'W', E4: 'B' } } },
+    { rows: ['.......', '.......', '...B...', '..BWB..', '.......', '.......', '.......'], say: 'Now D4 is in atari: its last liberty is D3. Play D3. White runs to D3 too.', play: ['D3'], white: 'D3', ring: ['D4'],
+      ok: 'A black stone at D3 would take the last liberty of D4, so a q-stone is placed (2.2a). D4 is captured all the same (4.1), and the q-stone turns black (5.2). A stone in atari cannot escape by extending: here D3 captures it whatever White plays.', hint: 'Play the last liberty, D3.', expect: { rules: ['2.2a', '4.1', '5.2'], claim: 'captured D4' } },
+    { rows: ['.......', '.......', '.......', '...W...', '..WB...', '.......', '.......'], say: 'Your stone D3 has two liberties: D2 and E3. To keep it, run now: play one of them.', play: ['D2', 'E3'], white: { D2: 'E3', E3: 'D2' }, ring: ['D3'],
+      ok: 'White took the other liberty at the same moment, too late: your group has three liberties. Had you waited, his atari would have come first, and the stone would be lost.', hint: 'Play D2 or E3, the liberties of D3.', expect: { claim: 'libs D3 2' } }
+  ] },
+  { id: 'diagonal', part: 'strategy', title: 'The diagonal step', rows: ['.......', '.......', '.......', '.......', '..B....', '.......', '.......'], steps: [
+    { say: 'Play D4, a diagonal step from C3. Two points join the two stones: C4 and D3.', play: ['D4'], white: 'C4', ring: ['C4', 'D3'],
+      ok: 'White took C4, one of the two points, at the same moment.', hint: 'Play D4, up and to the right of C3.', expect: { k: { D4: 'B', C4: 'W' } } },
+    { say: 'To keep your stones joined, take the other point, D3. White chooses D3 too.', play: ['D3'], white: 'D3', ring: ['D3'],
+      ok: 'D3 is next to your stones and to no white stone, so your stone is placed (2.2b). Your stones are joined. White needs both points to cut a diagonal step, and gets one at a time: you take the other on the next turn. (This holds while the other point is next to no white stone.)', hint: 'Play D3.', expect: { rules: ['2.2b'], claim: 'connected C3 D4' } },
+    { rows: ['.......', '.......', '.......', '.......', '..B.B..', '.......', '.......'], say: 'A one-point jump is joined through one point only: D3. Here you play elsewhere, F6. White takes D3.', play: ['F6'], white: 'D3', ring: ['D3'],
+      ok: 'One move cut your stones apart. On a turn of his choosing, White can take the one point, and you cannot answer on that turn. The diagonal step is safer.', hint: 'Play F6 for this example.', expect: { k: { D3: 'W' } } }
+  ] },
+  { id: 'invasion', part: 'strategy', title: 'Invading', rows: ['.......', '.......', '..W.W..', '.......', '..W.W..', '.......', '.......'], steps: [
+    { say: 'A stone played inside the other player’s area is an invasion. White’s four stones frame the middle, but nothing closes it yet. Invade at D4, the middle.', play: ['D4'], white: 'D3', ring: ['D4'],
+      ok: 'White chose D3, to close his area. He could not answer your stone on this turn, so it is placed. Had he chosen D4 too, a q-stone would be placed (2.2c): D4 touches no stone. At C4, next to his stones only, the same conflict would have placed his stone (2.2b). So a point that touches none of his stones is the safer invasion.', hint: 'Play D4, the middle of the four white stones.',
+      expect: { k: { D4: 'B' }, claim: 'notwhite D4', also: [['C4', 'C4', 'C4', 'W']] } },
+    { say: 'An invading group needs room for two eyes. Look for the vital point, the point that makes two eyes. If it touches only your stones, it is yours even if he chooses it too (2.2b), as in the lesson on two eyes. Invade early, while the area is still open: then your stones can also run out to join your others.' }
+  ] }
+];
+if (typeof module !== 'undefined' && module.exports) module.exports = SGOT;
 
 </script>
 <script id="sgo-coach" type="text/plain">
@@ -3091,7 +3200,7 @@ function sgoMain() {
   // rv: null = the live view; k = the replay view, the display after turn k (0 = the empty board).
   // the keys of zen mode's buttons, as the options hold them (comboOf): what the page starts with, and their names
   var KEYS = { kRules: 'Alt+W', kAsk: 'Alt+A', kSand: 'Alt+B' }, KEY_NAMES = { kRules: 'What the rules did', kAsk: 'Ask coach', kSand: 'Sandbox' };
-  var st = { prefs: { rule: 'D', opp: '', sims: 100, color: 'black', size: 11, stamps: false, area: false, train: false, rated: false, cyan: false, oneclick: true, anim: false, sound: false, banner: true, zen: false, kRules: 'Alt+W', kAsk: 'Alt+A', kSand: 'Alt+B', clock: 'none', pv: 3, puz: {} }, game: null, zen: false, zenRules: false, firedOpen: false, firedKey: '', vs: 'bot', pm: 'find', seq: 0, askLeft: 2, coach: null, review: null,
+  var st = { prefs: { rule: 'D', opp: '', sims: 100, color: 'black', size: 11, stamps: false, area: false, train: false, rated: false, cyan: false, oneclick: true, anim: false, sound: false, banner: true, zen: false, kRules: 'Alt+W', kAsk: 'Alt+A', kSand: 'Alt+B', clock: 'none', pv: 3, puz: {}, tut: {} }, game: null, zen: false, zenRules: false, firedOpen: false, firedKey: '', vs: 'bot', pm: 'find', seq: 0, askLeft: 2, coach: null, review: null,
     sel: -1, committed: null, aiReady: false, aiFrac: 0, animating: false, cursor: 40, kbd: false, hover: -1, rv: null, anim: 0 };
   var EMPTY_VIEW = { k: new Array(N).fill(0), s: new Array(N).fill(0), next: 1, ended: false };
   function loadSaved() { try { var raw = localStorage.getItem(KEY); return raw ? JSON.parse(raw) : null; } catch (e) { return null; } }
@@ -3430,6 +3539,7 @@ function sgoMain() {
     if (g && g.demo) { demoEnd(); return; } // the demo ends: the visitor's own game (08d-demo.js)
     if (g && g.scoring && st.rv === null) { toggleDead(i); return; }
     if (g && g.puzzle && g.puzzle.P.kind === 'judge') { puzzleToggle(i); return; }
+    if (g && g.puzzle && g.puzzle.L && st.rv === null && lessonClick(i)) return; // (a lesson: the suicide its step asks for, or a click while there is nothing to play)
     if (!canAct() || i < 0 || g.view.k[i]) return;
     if (bannedAt(g, g.self ? (st.self0 === null ? S.B : S.W) : g.puzzle ? S.B : g.userColor, i)) { toast('Suicide is not allowed (1.5): a stone at ' + coord(i) + ' would trap nothing, and its group would have no liberty.'); return; }
     if (st.sel === i || (st.prefs.oneclick && !trainOK(g))) commit(i); // one-click moves; assisted mode keeps the selection, which Ask coach reads
@@ -3554,7 +3664,8 @@ function sgoMain() {
       puzzle: { P: P, i: i, used: 0, state: 'play', marks: [], wrong: 0, targets: Object.keys(at).map(Number) } });
   }
   function puzzleCommit(m) {
-    var g = st.game, z = g.puzzle; if (m < 0 || z.state !== 'play' || z.P.kind === 'judge') return;
+    var g = st.game, z = g.puzzle; if (z.L) { lessonCommit(m); return; } // (a lesson of the tutorial: 08t-tutorial.js)
+    if (m < 0 || z.state !== 'play' || z.P.kind === 'judge') return;
     var r = -1, place = SGOPS.PLACE, P = z.P; // the site's rules, without checkmate
     if (P.forced) { z.zs = z.zs || SGOPS.setup(S, P, SGOL); r = SGOPS.reply(S, z.zs, g.h, m, P.moves - z.used); place = SGOPS.PLACE; } // White's best answer
     var rec = playTurn(S, g.h, m, r, place);
@@ -3596,25 +3707,27 @@ function sgoMain() {
     if (!bad) puzzleEnd(g, 'solved'); else { z.wrong = bad; render(); }
   }
   function puzzleMarks(k) { // a ring on the stones the puzzle is about, and on the groups the user marked safe
+    if (st.game.puzzle.L) return lessonMarks(k);
     var z = st.game.puzzle, out = '', want = z.P.kind === 'capture' ? S.W : S.B;
     z.targets.forEach(function (p) { if (k[p] === want) out += '<circle class="puzmark" cx="' + fx(X(p)) + '" cy="' + fx(Y(p)) + '" r="' + fx(5.5 * SC) + '"/>'; });
     z.marks.forEach(function (p) { if (k[p]) out += '<circle class="safemark" cx="' + fx(X(p)) + '" cy="' + fx(Y(p)) + '" r="' + fx(8 * SC) + '"/>'; });
     return out;
   }
   function puzzleLine(g) {
+    if (g.puzzle.L) return lessonLine(g);
     var z = g.puzzle, P = z.P, left = P.moves - z.used;
     var unit = P.forced ? (left === 1 ? ' turn' : ' turns') : (left === 1 ? ' move' : ' moves');
     return 'Puzzle ' + (z.i + 1) + ' · ' + (P.kind === 'judge' ? 'click each safe group, then Check'
       : st.sel >= 0 ? coord(st.sel) + ' selected · click it again or press Play' : left + unit + ' left');
   }
-  function puzzleResult(g) { var z = g.puzzle; return 'Puzzle ' + (z.i + 1) + ' · ' + (z.state === 'solved' ? 'solved' : 'not solved'); }
+  function puzzleResult(g) { var z = g.puzzle; if (z.L) return lessonResult(g); return 'Puzzle ' + (z.i + 1) + ' · ' + (z.state === 'solved' ? 'solved' : 'not solved'); }
   function puzzleKind(P) {
     var unit = P.forced ? (P.moves === 1 ? ' turn' : ' turns') : (P.moves === 1 ? ' move' : ' moves');
     return P.kind === 'judge' ? 'Which groups are safe?' : P.kind === 'capture' ? 'Capture in ' + P.moves + unit
       : (P.mark.length ? 'Live in ' : 'Build life in ') + P.moves + unit;
   }
   function renderPuzzle() {
-    var g = st.game, box = $('puzbox'), z = g && g.puzzle; box.hidden = !z; if (!z) return;
+    var g = st.game, box = $('puzbox'), z = g && g.puzzle && !g.puzzle.L ? g.puzzle : null; box.hidden = !z; if (!z) return;
     var P = z.P, body = '<p>' + esc(P.text) + '</p>';
     $('puz-head').textContent = 'Puzzle ' + (z.i + 1) + ' of ' + SGOP.length + ' · ' + P.title;
     if (z.state === 'solved') body += '<p><b class="ok">Solved.</b> ' + esc(P.after) + '</p>';
@@ -3762,13 +3875,13 @@ function sgoMain() {
     var g = st.game, bar = $('sandbar'), on = !!(g && g.self && g.live && !g.demo); bar.hidden = !on; document.body.classList.toggle('drawing', on); // (a drag on a touch screen draws, it does not scroll)
     var sb = $('rp-sandbox'), over = overOK(g); sb.hidden = !(sandboxOK(g) || over); $('zen-sandbox').hidden = sb.hidden;
     var kb = ' (' + st.prefs.kSand + ')';
-    if (!sb.hidden) sb.title = (over ? 'Explore the position on view: you play both sides, with undo. ' + (g.online && !g.watch && g.live && !g.ended ? 'The game goes on meanwhile: exit the sandbox to make your move.' : 'Exit sandbox then returns to ' + (g.puzzle ? 'the puzzle.' : 'the game.'))
+    if (!sb.hidden) sb.title = (over ? 'Explore the position on view: you play both sides, with undo. ' + (g.online && !g.watch && g.live && !g.ended ? 'The game goes on meanwhile: exit the sandbox to make your move.' : 'Exit sandbox then returns to ' + (g.puzzle ? (g.puzzle.L ? 'the lesson.' : 'the puzzle.') : 'the game.'))
       : 'Explore the position on view: you play both sides, with undo. Play from here then continues the game against ' + g.agent.id + '.') + kb;
     if (!on) return;
     var r = st.real, bk = $('sb-back');
     $('sb-label').textContent = r ? overLabel(r) : g.from ? 'Sandbox · from your game against ' + g.from.opp + (g.from.t ? ', after turn ' + g.from.t : '') : g.init ? 'Sandbox · from a set position' : 'Sandbox';
     bk.hidden = !(r || (g.from && g.from.back));
-    bk.title = (r ? 'Back to ' + (r.kind === 'puzzle' ? 'the puzzle' : 'the game') + ', as it stands now' : 'Back to your game against ' + (g.from ? g.from.opp : '') + ', as it was') + kb;
+    bk.title = (r ? 'Back to ' + (r.kind === 'puzzle' ? (r.ctx.game.puzzle.L ? 'the lesson' : 'the puzzle') : 'the game') + ', as it stands now' : 'Back to your game against ' + (g.from ? g.from.opp : '') + ', as it was') + kb;
     $('sb-undo').disabled = !undoOK(g); $('sb-redo').disabled = !redoOK(g);
     renderBots(g);
     var szl = $('sb-size-l'), sz = $('sb-size'); szl.hidden = !!(g.from || r || g.init); // (a plain sandbox: a sandbox from a game keeps its board)
@@ -3807,7 +3920,7 @@ function sgoMain() {
   }
   function overLabel(r) {
     var g = r.ctx.game, at = r.t ? ', after turn ' + r.t : '';
-    if (r.kind === 'puzzle') return 'Sandbox · from puzzle ' + (g.puzzle.i + 1) + at + (r.note ? ': ' + r.note : '');
+    if (r.kind === 'puzzle') return 'Sandbox · from ' + (g.puzzle.L ? 'lesson ' : 'puzzle ') + (g.puzzle.i + 1) + at + (r.note ? ': ' + r.note : '');
     if (r.kind === 'watch') return 'Sandbox · from the game you watch' + at + '. It goes on meanwhile.';
     if (r.kind === 'online') return 'Sandbox · from your online game' + at + '. ' + (r.news || (g.ended ? 'It has ended.' : 'It goes on meanwhile: exit the sandbox to make your move.'));
     return 'Sandbox · from the game on view' + at;
@@ -3940,6 +4053,102 @@ function sgoMain() {
   }
   function botsPick() { var g = st.game; if (!g || botsOn(g)) return; botPick[g.size] = { b: $('sb-bot-b').value, w: $('sb-bot-w').value }; }
   function botsToggle() { var g = st.game; if (botsOn(g)) botsOff(g); else botsStart(); }
+  // ---------- training: the tutorial (src/lessons.js, SGOT; test/lessons.node.cjs checks it on the engine). Guided turns
+  // for players new to Go: the user is Black, White's move on each turn is the lesson's. A lesson runs as a puzzle does
+  // (g.puzzle, with z.L the lesson: no saving, no count, no clock), under the same rules (the puzzles' place flags:
+  // level 5 without checkmate; a step marked mate is played with it). A step asks for a move; a wrong move is not played:
+  // its hint shows, and the user tries again. After the turn the step's text says what happened, and Next goes on. A
+  // step with rows starts from a position of its own. The lessons done are kept with the options (prefs.tut) ----------
+  function tutPt(n, c) { return c === 'pass' ? -1 : (+c.slice(1) - 1) * n + COLS.indexOf(c[0]); }
+  function tutRows(rows) { var n = rows.length, k = new Array(n * n).fill(0); rows.forEach(function (r, y) { for (var x = 0; x < n; x++) k[(n - 1 - y) * n + x] = Math.max(0, '.BWq'.indexOf(r[x])); }); return k; }
+  // the lesson li from its step si (the first step, or one with rows): a game from the step's position
+  function startLesson(li, si) {
+    var L = SGOT[li]; if (!L) return; si = si || 0;
+    var rows = L.steps[si].rows || L.rows, n = rows.length;
+    startGame('D', st.prefs.opp, S.B, [], null, n, { init: { k: tutRows(rows), s: new Array(n * n).fill(0) }, px: SGOPS.PLACE & ~placeOf('D'),
+      puzzle: { L: L, li: li, si: si, phase: 'move', P: { id: L.id, kind: 'lesson' }, i: li, used: 0, state: 'play', marks: [], wrong: 0, targets: [] } });
+    tutEnter();
+  }
+  function tutStep(z) { return z.L.steps[z.si]; }
+  // the step on view: one to read, or one that asks for something
+  function tutEnter() { var z = st.game.puzzle, step = tutStep(z); z.phase = step.play || step.tryBan ? 'move' : 'read'; z.wrong = 0; st.sel = -1; if (z.phase === 'read' && z.si === z.L.steps.length - 1) tutDone(z); save(); render(); }
+  function tutAccepts(step, m) {
+    if (!step.play) return false;
+    if (step.play[0] === '*') return m >= 0 && (step.not || []).indexOf(coord(m)) < 0;
+    return step.play.some(function (c) { return tutPt(NS, c) === m; });
+  }
+  function tutReply(step, m) { var w = step.white === undefined ? 'pass' : step.white; if (typeof w !== 'string') w = w[coord(m)] || w['*'] || 'pass'; return tutPt(NS, w); }
+  function tutPlay(step, m) {
+    var g = st.game, rec = playTurn(S, g.h, m, tutReply(step, m), SGOPS.PLACE, step.mate ? SITE_RULES : 0);
+    if (!step.mate) { g.h.ended = false; g.h.streak = 0; g.h.passes = 0; rec.reason = ''; } // a lesson ends by its own steps: the engine's endings do not apply (a mate step's checkmate ends it)
+    rec.after = { k: Array.from(g.h.k), s: Array.from(g.h.s), next: g.h.next, ended: g.h.ended };
+    applyTurn(g, rec);
+  }
+  function lessonCommit(m) {
+    var g = st.game, z = g.puzzle, step = tutStep(z); if (z.phase !== 'move' || step.tryBan) return;
+    if (!tutAccepts(step, m)) { z.wrong++; st.sel = -1; render(); return; } // (not played: the hint shows)
+    z.wrong = 0; z.phase = 'after';
+    if (z.si === z.L.steps.length - 1) tutDone(z);
+    tutPlay(step, m);
+    save(); if (!st.animating) render();
+  }
+  // a click on the board in a lesson: the suicide a tryBan step asks for, or a hint; false: the click goes on as usual
+  function lessonClick(i) {
+    var g = st.game, z = g && g.puzzle; if (!z || !z.L) return false;
+    var step = tutStep(z);
+    if (z.phase !== 'move') return true;
+    if (step.tryBan) { if (i === tutPt(NS, step.tryBan)) { z.phase = 'after'; z.wrong = 0; if (z.si === z.L.steps.length - 1) tutDone(z); } else z.wrong++; render(); return true; }
+    if (i >= 0 && !g.view.k[i] && bannedAt(g, S.B, i)) { z.wrong++; render(); return false; } // (the ban's own message too)
+    return false;
+  }
+  function tutDone(z) { st.prefs.tut[z.L.id] = 1; z.state = 'solved'; }
+  function lessonNext() {
+    var g = st.game, z = g && g.puzzle; if (!z || !z.L || (z.phase !== 'after' && z.phase !== 'read')) return;
+    if (z.si + 1 >= z.L.steps.length) { if (z.li + 1 < SGOT.length) startLesson(z.li + 1, 0); else { save(); render(); } return; }
+    var next = z.L.steps[z.si + 1];
+    if (next.rows || g.ended) { startLesson(z.li, z.si + 1); return; }
+    z.si++; tutEnter();
+  }
+  function lessonMarks(k) { // rings on the points the step is about; dots on the ones its text names after the turn
+    var z = st.game.puzzle, step = tutStep(z), out = '';
+    if (z.phase === 'after' && step.dots) step.dots.forEach(function (c) { var p = tutPt(NS, c); if (p >= 0 && !k[p]) out += '<circle class="tutdot" cx="' + fx(X(p)) + '" cy="' + fx(Y(p)) + '" r="' + fx(4.5 * SC) + '"/>'; });
+    else (step.ring || []).forEach(function (c) { var p = tutPt(NS, c); if (p >= 0) out += '<circle class="puzmark" cx="' + fx(X(p)) + '" cy="' + fx(Y(p)) + '" r="' + fx((k[p] ? 5.5 : 9) * SC) + '"/>'; });
+    return out;
+  }
+  function lessonLine(g) {
+    var z = g.puzzle, step = tutStep(z);
+    return 'Lesson ' + (z.li + 1) + ' · ' + (z.phase === 'move' ? (st.sel >= 0 ? coord(st.sel) + ' selected · click it again or press Play' : step.tryBan ? 'try ' + step.tryBan : 'your move') : 'press Next');
+  }
+  function lessonResult(g) { var z = g.puzzle; return 'Lesson ' + (z.li + 1) + ' · ' + (g.reason === 'mate' ? 'you win by checkmate' : 'done'); }
+  function tutText(t) { return ruleRefs(glossHtml(esc(t))); }
+  function renderLesson() {
+    var g = st.game, box = $('tutbox'), z = g && g.puzzle && g.puzzle.L ? g.puzzle : null; box.hidden = !z; if (!z) return;
+    // the box beside the board in a wide window (under Training); under the board in a narrow one, where the column of
+    // buttons comes after the board
+    var slot = window.matchMedia && window.matchMedia('(min-width: 920px)').matches ? $('tut-side') : $('tut-slot');
+    if (box.previousElementSibling !== slot) slot.parentNode.insertBefore(box, slot.nextSibling);
+    var L = z.L, step = tutStep(z), last = z.si === L.steps.length - 1, body = '<p>' + tutText(step.say) + '</p>';
+    $('tut-head').textContent = 'Lesson ' + (z.li + 1) + ' of ' + SGOT.length + ' · ' + L.title + (L.steps.length > 1 ? ' · step ' + (z.si + 1) + ' of ' + L.steps.length : '');
+    if (z.phase === 'after') body += '<p class="tutok">' + tutText(step.ok) + '</p>';
+    else if (z.wrong && step.hint) body += '<p><b class="no">Not this one.</b> ' + tutText(step.hint) + '</p>';
+    if (last && (z.phase === 'after' || z.phase === 'read')) body += '<p><b class="ok">Lesson done.</b>' + (z.li + 1 < SGOT.length ? ' Next: ' + esc(SGOT[z.li + 1].title) + '.' : ' That was the last lesson. The puzzles, under Training, practise life and death.') + '</p>';
+    $('tut-body').innerHTML = body;
+    var more = z.phase === 'after' || z.phase === 'read';
+    $('tut-step').hidden = !more || (last && z.li + 1 >= SGOT.length); $('tut-step').textContent = last ? 'Next lesson' : 'Next';
+    $('tut-retry').hidden = z.si === 0 && z.phase !== 'after';
+  }
+  function renderTutList() {
+    var html = '', cur = st.game && st.game.puzzle && st.game.puzzle.L ? st.game.puzzle.li : -1, done = 0;
+    SGOT.forEach(function (L, i) {
+      var ok = !!st.prefs.tut[L.id]; if (ok) done++;
+      if (i === 0 || SGOT[i - 1].part !== L.part) html += '<li class="puzsec">' + (L.part === 'rules' ? 'How to play' : 'Strategy') + '</li>';
+      html += '<li' + (i === cur ? ' aria-current="true"' : '') + '><div class="gm"><span class="res">' + (i + 1) + ' · ' + esc(L.title) + (ok ? '<span class="tick" title="Done">✓</span>' : '') +
+        '</span><span class="meta">' + L.steps.length + (L.steps.length === 1 ? ' step' : ' steps') + ' · ' + L.rows.length + '×' + L.rows.length + '</span></div>' +
+        '<div class="gacts"><button type="button" class="ghostbtn" data-tut="' + i + '">' + (ok ? 'Again' : 'Start') + '</button></div></li>';
+    });
+    $('tut-list').innerHTML = html; $('tut-note').textContent = done + ' of ' + SGOT.length + ' done.';
+  }
+  function tutOpen() { renderTutList(); openDlg($('tutdlg')); }
   // ---------- saved games: every turn of a live game is written to the viewer's account (the artifact's db, under
   // games/<user id>/g/<game id>); without an account (signed out, a view-only share, a copy outside claude.ai) to this
   // browser's storage, and those games move to the account when it becomes available ----------
@@ -4308,7 +4517,7 @@ function sgoMain() {
   function renderTop() {
     var g = st.game, a = g.agent, wn = (g.watch && g.watch.names) || (botsOn(g) ? g.bots.ids : g.demo ? g.demoIds : null); // (a sandbox where bots play, the demo: their names)
     var opp = g.online || g.label ? esc(oppName(g)) + '<span class="elo">' + (g.online || g.label ? 'online' : '') + '</span>'
-      : g.puzzle ? 'White<span class="elo">' + (g.puzzle.P.forced ? (g.puzzle.P.kind === 'live' ? 'attacks' : 'defends') : 'passes') + '</span>' : a.id + '<span class="elo">' + (a.elo ? '+' + a.elo : a.elo === 0 ? '0' : '—') + '</span>';
+      : g.puzzle && g.puzzle.L ? 'White<span class="elo">lesson</span>' : g.puzzle ? 'White<span class="elo">' + (g.puzzle.P.forced ? (g.puzzle.P.kind === 'live' ? 'attacks' : 'defends') : 'passes') + '</span>' : a.id + '<span class="elo">' + (a.elo ? '+' + a.elo : a.elo === 0 ? '0' : '—') + '</span>';
     $('pl-b').innerHTML = stoneIcon(1) + (wn ? esc(wn[0]) : g.userColor === S.B ? 'You' : opp) + '<span class="clk" id="clk-b" hidden></span>';
     $('pl-w').innerHTML = stoneIcon(2) + (wn ? esc(wn[1]) : g.userColor === S.W || g.self ? 'You' : opp) + '<span class="clk" id="clk-w" hidden></span>';
     $('pl-b').className = 'pl' + (!wn && g.userColor === S.B ? ' you' : '');
@@ -4357,12 +4566,12 @@ function sgoMain() {
     if (g.demo && st.rv === null) msg = demoLine(g); // (the demo, 08d-demo.js)
     if ($('msg').textContent !== msg) $('msg').textContent = msg; // (a live region: rewritten only when it changed)
     if (rec) $('last').innerHTML = turnLine(rec, g);
-    else $('last').textContent = st.rv !== null ? 'Step forward to see the first turn.' : g.watch ? 'A turn is shown when both players have made their move.' : g.puzzle ? (g.puzzle.P.kind === 'judge' ? 'A group is safe when the other side, moving alone, can never capture it.' : (g.puzzle.P.forced ? 'White ' + (g.puzzle.P.kind === 'live' ? 'attacks' : 'defends') + ': he answers at the same moment, with his best move.' : 'White only passes: your stone is placed at once.')) : g.self ? 'Sandbox: you choose both moves of a turn, Black’s first.' : 'Your choice stays hidden until both are in.';
+    else $('last').textContent = st.rv !== null ? 'Step forward to see the first turn.' : g.watch ? 'A turn is shown when both players have made their move.' : g.puzzle && g.puzzle.L ? 'White’s moves are set by the lesson.' : g.puzzle ? (g.puzzle.P.kind === 'judge' ? 'A group is safe when the other side, moving alone, can never capture it.' : (g.puzzle.P.forced ? 'White ' + (g.puzzle.P.kind === 'live' ? 'attacks' : 'defends') + ': he answers at the same moment, with his best move.' : 'White only passes: your stone is placed at once.')) : g.self ? 'Sandbox: you choose both moves of a turn, Black’s first.' : 'Your choice stays hidden until both are in.';
     var ok = canAct();
     $('play').disabled = !(ok && st.sel >= 0);
     $('play').textContent = ok && st.sel >= 0 ? 'Play ' + coord(st.sel) : 'Play';
     $('pass').disabled = !ok;
-    $('play').hidden = !!g.watch || (!!g.puzzle && g.puzzle.P.kind === 'judge'); $('pass').hidden = !!g.watch || !!g.puzzle; // a spectator has no moves; in a puzzle there is no pass, and a judge puzzle has no moves
+    $('play').hidden = !!g.watch || (!!g.puzzle && g.puzzle.P.kind === 'judge'); $('pass').hidden = !!g.watch || (!!g.puzzle && !(g.puzzle.L && (tutStep(g.puzzle).play || []).indexOf('pass') >= 0)); // a spectator has no moves; in a puzzle there is no pass, and a judge puzzle has no moves
     $('new-open').classList.toggle('nudge', (g.ended && !g.puzzle) || isStaged());
   }
   function renderReplay() {
@@ -4452,7 +4661,7 @@ function sgoMain() {
   // keeps the board, the turns, the banner and Options (body.focus) until the game ends
   function focusOn() { var g = st.game; return !!g && !st.zen && g.live && !g.ended && !g.auto && !g.self && !g.puzzle && !g.watch && g.records.length > 0; }
   function renderFocus() { var f = focusOn(); document.body.classList.toggle('focus', f); $('zen-open').hidden = !f || !zenOk(); } // (Zen mode under Options: in a game in progress, on view)
-  function renderPanels() { if (st.zen && (!st.game.live || st.game.auto || st.game.ended || st.game.scoring)) setZen(false); /* zen mode lasts while a game is in play; a count needs the page */ renderFocus(); renderTop(); renderAI(); renderMsg(); renderReplay(); renderLog(); renderSetup(); renderGames(); renderFired(); renderOnline(); renderCoach(); renderAna(); renderScore(); renderPuzzle(); renderSandbox(); }
+  function renderPanels() { if (st.zen && (!st.game.live || st.game.auto || st.game.ended || st.game.scoring)) setZen(false); /* zen mode lasts while a game is in play; a count needs the page */ renderFocus(); renderTop(); renderAI(); renderMsg(); renderReplay(); renderLog(); renderSetup(); renderGames(); renderFired(); renderOnline(); renderCoach(); renderAna(); renderScore(); renderPuzzle(); renderLesson(); renderSandbox(); }
   function render() { if (!st.game) return; drawCurrent(); drawHover(); renderPanels(); }
 
   function recordText() {
@@ -5734,6 +5943,7 @@ function sgoMain() {
     $('zen-rules').addEventListener('click', function () { zenRules(); });
     $('zen-ask').addEventListener('click', function () { zenRules(false); askCoach(); }); // (the answer takes the banner's place)
     window.addEventListener('resize', fitZen);
+    window.addEventListener('resize', function () { if (st.game && st.game.puzzle && st.game.puzzle.L) renderLesson(); }); // (the lesson's box: beside the board or under it)
     board.addEventListener('pointermove', function (e) { if (e.pointerType !== 'mouse') return; var i = pointAt(e); if (i !== st.hover) { st.hover = i; drawHover(); } });
     board.addEventListener('pointerleave', function () { st.hover = -1; drawHover(); });
     board.addEventListener('blur', function () { st.kbd = false; drawHover(); });
@@ -5775,10 +5985,18 @@ function sgoMain() {
     $('resign').addEventListener('click', resign);
     document.addEventListener('visibilitychange', attended); window.addEventListener('focus', attended);
     $('new').addEventListener('click', function () { closeNew(); startFromPrefs(); });
-    // Training, under New game: its two sub-buttons. Sandbox: self play. Puzzles: the list of the life and death puzzles
+    // Training, under New game: its sub-buttons. Tutorial: the lessons. Sandbox: self play. Puzzles: the list of the life and death puzzles
     $('train-open').addEventListener('click', function () { var sub = $('train-sub'); sub.hidden = !sub.hidden; this.setAttribute('aria-expanded', String(!sub.hidden)); });
     $('train-sandbox').addEventListener('click', startTraining);
     $('train-puzzles').addEventListener('click', puzOpen);
+    // the tutorial (08t-tutorial.js): its list of lessons, and the buttons of the lesson box
+    $('train-tutorial').addEventListener('click', tutOpen);
+    $('tutdlg-close').addEventListener('click', function () { closeDlg($('tutdlg')); });
+    $('tutdlg').addEventListener('click', function (e) { if (e.target === this) closeDlg($('tutdlg')); });
+    $('tut-list').addEventListener('click', function (e) { var b = e.target.closest('button[data-tut]'); if (b) { closeDlg($('tutdlg')); startLesson(+b.getAttribute('data-tut'), 0); } });
+    $('tut-step').addEventListener('click', lessonNext);
+    $('tut-retry').addEventListener('click', function () { var z = st.game && st.game.puzzle; if (z && z.L) startLesson(z.li, 0); });
+    $('tut-all').addEventListener('click', tutOpen);
     $('puzdlg-close').addEventListener('click', function () { closeDlg($('puzdlg')); });
     $('puzdlg').addEventListener('click', function (e) { if (e.target === this) closeDlg($('puzdlg')); });
     $('puz-list').addEventListener('click', function (e) { var b = e.target.closest('button[data-puz]'); if (b) { closeDlg($('puzdlg')); startPuzzle(+b.getAttribute('data-puz')); } });
@@ -6155,6 +6373,7 @@ function sgoMain() {
     st.prefs.color = 'black';
     if (CLOCKS.indexOf(st.prefs.clock) < 0) st.prefs.clock = 'none';
     if (!st.prefs.puz || typeof st.prefs.puz !== 'object' || Array.isArray(st.prefs.puz)) st.prefs.puz = {}; // the puzzles solved, by their names
+    if (!st.prefs.tut || typeof st.prefs.tut !== 'object' || Array.isArray(st.prefs.tut)) st.prefs.tut = {}; // the lessons done, by their names
     gpuEarly();
     { var a0 = findAgent(st.prefs.rule, st.prefs.opp, st.prefs.size); st.prefs.opp = a0.base || a0.id; // (g60+, the old choice: g60 at 800 simulations, here 400)
       st.prefs.sims = fitSims(a0.base ? a0.sims : typeof st.prefs.sims === 'number' ? st.prefs.sims : 100); }

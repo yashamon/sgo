@@ -9,7 +9,7 @@
                                     trainer's checkpoints packed by tools/znet_pack.py)
 
 The page: the template src/page.html with the engine (engine_wasm.js and wasm/engine.wasm, base64; built from engine/),
-the nets' forward pass (znet.js, zgpu.js and wasm/net.wasm, base64), life and the puzzles (life.js, puzzles.js, puzsolve.js), the coach, the bot server and the page code
+the nets' forward pass (znet.js, zgpu.js and wasm/net.wasm, base64), life, the puzzles and the tutorial (life.js, puzzles.js, puzsolve.js, lessons.js), the coach, the bot server and the page code
 (src/page/*.js, joined in the order of their names: one function, cut into files by section) inlined."""
 import base64, glob, hashlib, json, os, re, shutil, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -26,7 +26,7 @@ def page():
     p = rd('page.html')
     wasm = base64.b64encode(open(os.path.join(SRC, 'wasm', 'net.wasm'), 'rb').read()).decode()
     engine = base64.b64encode(open(os.path.join(SRC, 'wasm', 'engine.wasm'), 'rb').read()).decode()
-    parts = [('/*ENGINE*/', 'engine_wasm.js'), ('/*ZNET*/', 'znet.js'), ('/*ZGPU*/', 'zgpu.js'), ('/*LIFE*/', 'life.js+puzzles.js+puzsolve.js'),
+    parts = [('/*ENGINE*/', 'engine_wasm.js'), ('/*ZNET*/', 'znet.js'), ('/*ZGPU*/', 'zgpu.js'), ('/*LIFE*/', 'life.js+puzzles.js+puzsolve.js+lessons.js'),
              ('/*COACH*/', 'coach.js'), ('/*SERVER*/', 'server.js'), ('/*MAIN*/', None)]
     for key, f in parts:
         js = ''.join(rd(x) for x in f.split('+')) if f else ''.join(rd(os.path.relpath(x, SRC)) for x in sorted(glob.glob(os.path.join(SRC, 'page', '*.js'))))

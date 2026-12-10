@@ -74,6 +74,7 @@ a net game and the coach, the sandbox and the puzzles. They need Playwright once
 node test/run.cjs               # all; a name selects (node test/run.cjs clock); --slow adds a three-minute test; it builds first (--no-build: not)
 node test/server.test.mjs       # the server alone: Glicko-2, passkey checks, the referee (no browser needed; it builds first)
 node test/life.node.cjs         # life and the puzzles (no browser needed; "Training: life and the puzzles")
+node test/lessons.node.cjs      # the tutorial on the engine (no browser needed; "Training: the tutorial")
 node test/mate.node.cjs         # checkmate: its properties, and the engine's count against the JavaScript reference
 node test/net.node.cjs          # the nets' forward pass (src/wasm/net.wasm): the stored hash of its numbers
 sh engine/test/run.sh src/wasm/engine.wasm      # the engine (needs Rust; see "The Rust engine")
@@ -254,7 +255,7 @@ is taken by keyboard extensions of browsers (there r reloads the page), and the 
 Alt+R and Alt+Z; a combination another program holds never reaches the page. The board's own keys and Esc are
 refused, and so is a key another action has. The browser tests run with the option off, except the tests of zen mode. Stored prefs carry the version of the defaults (`pv`): prefs stored before zen mode went off by default (pv 3) take the new default.
 
-Training is a button under New game with two sub-buttons, Sandbox and Puzzles ("Training" below).
+Training is a button under New game with three sub-buttons, Tutorial, Sandbox and Puzzles ("Training" below).
 
 The sandbox is self play on the board last chosen in New game: the user chooses both moves of every turn, Black's first, and the
 turn is played in the page (`selfCommit`, 08-games.js); no bot is asked, there is no clock and nothing to resign. The
@@ -318,6 +319,26 @@ every group has a liberty (4×4 to 6×6), that every black stone outside the set
 of the engine found by search; and for every puzzle, that its solution solves it, that no shorter one exists (every
 shorter sequence is tried), and that the groups outside the alive sets of a judge puzzle are captured by the other
 side alone.
+
+## Training: the tutorial
+
+The tutorial (`src/lessons.js`, played by `src/page/08t-tutorial.js`) is for players new to Go: lessons of a few
+steps on a small board, the rules first (How to play), then a little strategy. The user is Black; White's move on
+each turn is the lesson's (`white` of a step). A lesson runs as a puzzle does (`g.puzzle`, with `L` the lesson: not
+saved, no count, no clock, no bot), under the puzzles' rules (level 5 without checkmate; a step marked `mate` is
+played with it). A step asks for a move (`play`), for a suicide that is then refused (`tryBan`), or nothing (a step to
+read). A wrong move is not played: the step's hint shows, and the user tries again. After the turn the step's text
+says what happened, the banner names the rules, and Next goes on; a step with `rows` starts from a position of its
+own. The lesson's box stands under Training in a wide window, under the board in a narrow one. The lessons done are
+kept with the options (`prefs.tut`).
+
+    node test/lessons.node.cjs   # needs no browser
+
+replays every lesson on the engine: each accepted move is legal, the rules the banner names for each turn are the
+ones the step's text names, and each step's claim holds over every move White could have played on that turn, not
+only the lesson's: a stone in atari is captured whatever he plays (`captured`), the diagonal step joins whatever he
+plays (`connected`), the vital point makes life (`alive`), a run keeps two liberties (`libs`), the checkmate is called
+(`mate`). `test/tutorial.test.cjs` plays every lesson through the page.
 
 ## Donations
 

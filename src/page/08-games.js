@@ -106,6 +106,7 @@
     if (g && g.demo) { demoEnd(); return; } // the demo ends: the visitor's own game (08d-demo.js)
     if (g && g.scoring && st.rv === null) { toggleDead(i); return; }
     if (g && g.puzzle && g.puzzle.P.kind === 'judge') { puzzleToggle(i); return; }
+    if (g && g.puzzle && g.puzzle.L && st.rv === null && lessonClick(i)) return; // (a lesson: the suicide its step asks for, or a click while there is nothing to play)
     if (!canAct() || i < 0 || g.view.k[i]) return;
     if (bannedAt(g, g.self ? (st.self0 === null ? S.B : S.W) : g.puzzle ? S.B : g.userColor, i)) { toast('Suicide is not allowed (1.5): a stone at ' + coord(i) + ' would trap nothing, and its group would have no liberty.'); return; }
     if (st.sel === i || (st.prefs.oneclick && !trainOK(g))) commit(i); // one-click moves; assisted mode keeps the selection, which Ask coach reads
