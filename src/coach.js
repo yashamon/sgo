@@ -19,9 +19,9 @@
 function countMoves(S, k, c) {
   return S.policyMoves(k, c).filter(function (p) { var nb = S.NBR[p]; for (var i = 0; i < nb.length; i++) if (k[nb[i]] !== c) return true; return false; });
 }
-// A playout's horizon: the game has no turn cap (S.CAP is the trainer's), so the playouts stop there, or as many turns
-// again past it (as the engine's own, play.rs)
-function horizon(S, g0) { return g0.next <= S.CAP ? S.CAP : g0.next + S.CAP; }
+// A playout's horizon: the game has no turn cap, so a playout runs as many turns again as the trainer's cap (S.CAP),
+// as the engine's own (play.rs)
+function horizon(S, g0) { return g0.next + S.CAP; }
 async function netJudge(S, net, g0, place, rng, opt) {
   var N = S.N, NA = N + 1, h = S.copyGame(g0), sims = opt.sims || 32, turns = 0, lim = horizon(S, g0);
   h.ended = h.next > lim; h.streak = 0; h.passes = 0;
