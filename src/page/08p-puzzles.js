@@ -1,7 +1,7 @@
   // ---------- training: the life and death puzzles (src/puzzles.js; life as src/life.js defines it, after the Lean
   // formalization). The user is Black. Beginner puzzles: White only passes, so a move is a whole turn, played here.
   // Intermediate puzzles (P.forced): White answers each move at the same moment with his best move (he defends his group or attacks Black's)
-  // (src/puzsolve.js), under the site's rules (the clause of 2.2 and the decoherence of 5.5; no checkmate). A puzzle starts from stones set on the
+  // (src/puzsolve.js), under the site's rules (the clause of 5.1 and the decoherence of 5.6; no checkmate). A puzzle starts from stones set on the
   // board (the game's init). Three kinds: capture the marked groups, make the marked group alive, each within a number
   // of turns; judge which groups are safe (a click marks a group). The puzzles solved are kept with the options
   // (prefs.puz); a puzzle in progress is not kept: a reload leaves it ----------

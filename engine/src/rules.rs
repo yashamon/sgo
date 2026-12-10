@@ -9,7 +9,7 @@
 //! classical suicide, and one of the other color would not, places the other color's stone; the trainer's sgo.cpp
 //! has the same clause), and the site's decoherence as the flag 64 (not the paper's either: at the end of a turn, a
 //! q-group without liberties next to stones of one color only, none of them in a component without liberties, takes
-//! that color; rule 5.5 of the site's rules sheet).
+//! that color; rule 5.6 of the site's rules sheet).
 //!
 //! A turn can record what the rules did (`Ev`): the conflict and the rule that decided it, every capture with its
 //! condition and stage, the q-stones that took a color, the components left trapped, and the end of the game.
@@ -21,9 +21,9 @@ pub const W: i8 = 2;
 pub const R: i8 = 3;
 /// The flag of the extra capture route (rule D).
 pub const ORPHAN: i32 = 16;
-/// The flag of the site's suicide clause (rule 2.2 of the site's rules sheet; not the paper's).
+/// The flag of the site's suicide clause (rule 5.1 of the site's rules sheet; not the paper's).
 pub const CLAUSE: i32 = 32;
-/// The flag of the site's decoherence (rule 5.5 of the site's rules sheet; not the paper's).
+/// The flag of the site's decoherence (rule 5.6 of the site's rules sheet; not the paper's).
 pub const DECO: i32 = 64;
 /// The flag of the game's ending by turns that change nothing (rule 6.3 of the game's rules sheet; not the paper's): a
 /// turn that is a double pass, or that leaves the display unchanged (stamps included), ends the game (the count opens,
@@ -38,7 +38,7 @@ pub const PASS2: i32 = 128;
 /// defender (Lean SgoCluster.cluster_run, mate_safe_clu). Read by the count only.
 pub const FROZEN: i32 = 256;
 /// The flag of the game's capture rule (rule 4 of the game's rules sheet; not the paper's): Condition 2 is not read,
-/// and a q-stone next to captured components of both colors stays a q-stone (5.2); next to captured white components only
+/// and a q-stone next to captured components of both colors stays a q-stone (5.3); next to captured white components only
 /// it turns black, next to captured black components only white. Lean SgoSimp (the rule, its color symmetry, its
 /// fixpoint), and every checkmate theorem of SgoLife … SgoCount, proved under it.
 pub const NOC2: i32 = 512;

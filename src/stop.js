@@ -1,6 +1,6 @@
 // The unilateral end of the game (a draft): the play-out of the side that did not stop, computed.
 // A player stops: from then on he passes. The other side moves alone for as long as he likes; then every stone of his
-// that the stopper, moving alone, could capture is removed as in a capture (rule 5.2 for the q-stones next to it),
+// that the stopper, moving alone, could capture is removed as in a capture (rule 5.3 for the q-stones next to it),
 // and the area is counted. The play-out is not played by the players: this file plays it, through the engine, so
 // what it returns is a play-out the rules allow, move by move. It is the mover's best effort, not always his best:
 //   1. capture. Every stone of the stopper outside his largest alive set (life.js) is attacked. In a position without

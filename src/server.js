@@ -5,10 +5,10 @@
 
 // one turn of the game g (mutated), with the record the page shows: the display right after placement, the stones
 // removed by kind, the q-stones that took a color, why the game ended, and what the rules did (fired: the engine's log).
-// mate: the level of the site's rules the game is played with (placeOf; true: 1): the suicide clause (2.2) and
-// checkmate (6.4; the engine's count, engine/src/mate.rs): after the turn, a player whose checkmate count wins wins; 2 the decoherence (5.5) too; 3 the
+// mate: the level of the site's rules the game is played with (placeOf; true: 1): the suicide clause (5.1) and
+// checkmate (6.4; the engine's count, engine/src/mate.rs): after the turn, a player whose checkmate count wins wins; 2 the decoherence (5.6) too; 3 the
 // ending by two pseudo passes in a row (6.3: double passes, or turns that change nothing) as well; 4 the simplified
-// captures as well (rule 4 without the paper's Condition 2; 5.2).
+// captures as well (rule 4 without the paper's Condition 2; 5.3).
 // The game then ends ('mate'), and the record says by whom: mate = { by, margin (Black's), dead: the stones the count
 // takes off, k: the board of the count }
 function playTurn(SGO, g, m0, m1, place, mate) {
@@ -40,8 +40,8 @@ function playTurn(SGO, g, m0, m1, place, mate) {
 // the engine's place argument for a rule letter: D, the paper's rules (three-tier placement with the extra capture
 // route); A (three-tier alone) and B (one-tier) are the engine's variants, shown by the rules sheet's examples only.
 // cm, the level of the site's rules: 1 the suicide clause too (the engine's flag 32; rule 2.2 of the sheet), 2 the
-// decoherence as well (the flag 64; rule 5.5), 3 and the ending by two pseudo passes in a row (the flag 128; rule 6.3: turns that are double passes or change nothing),
-// 4 and the simplified captures (the flag 512: no Condition 2 of the paper's rule 4; a q-stone next to captured groups of both colors stays a q-stone, 5.2).
+// decoherence as well (the flag 64; rule 5.6), 3 and the ending by two pseudo passes in a row (the flag 128; rule 6.3: turns that are double passes or change nothing),
+// 4 and the simplified captures (the flag 512: no Condition 2 of the paper's rule 4; a q-stone next to captured groups of both colors stays a q-stone, 5.3).
 // 0 (false): the paper's rules (a game from before checkmate, a puzzle).
 var SITE_RULES = 4;
 function placeOf(rule, cm) { return (rule === 'B' ? 1 : rule === 'D' ? (4 | 16) : 4) | (cm ? 32 : 0) | (cm >= 2 ? 64 : 0) | (cm >= 3 ? 128 | 256 : 0) | (cm >= 4 ? 512 : 0); }

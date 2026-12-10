@@ -89,7 +89,7 @@ After every turn the game makes the count twice, once with each player as the at
 4. **Open zones go to the defender**, whole.
 
    **Frozen zones count as they stand.** A zone is frozen when it holds no empty point, no group in it can be captured,
-   on this turn or on any turn the stages read later (4.2, 4.3 and 4.4b), and no q-group in it can
+   on this turn or on any turn the stages read later (4.2, 4.3 and 4.4), and no q-group in it can
    decohere. Each stone there counts for its owner; a q-stone counts for neither. Such a zone arises when a player has
    filled his own area, and his stones stand only by the trapped stones and q-stones among them. The defender cannot
    play there, and nothing there can change: the rules read the zone, the points next to it, and whether the groups
@@ -158,7 +158,7 @@ is the attacker and Black the defender.
 | What | Theorem | File |
 |---|---|---|
 | An alive set survives the other player moving alone | `SgoLife.alive_white_run` | `SgoLife.lean` |
-| The same, with decoherence (rule 5.5) | `SgoDeco.alive_white_run_app` | `SgoDeco.lean` |
+| The same, with decoherence (rule 5.6) | `SgoDeco.alive_white_run_app` | `SgoDeco.lean` |
 | Safe is alive, in a legal position without q-stones | `SgoSolo.safe_iff_alive` | `SgoSolo.lean` |
 | Safe is alive, in a clean zone sealed by the attacker's alive stones | `SgoSafeZ.zsafe_alive`, `SgoDeco.zsafe_alive_app` | `SgoSafeZ.lean`, `SgoDeco.lean` |
 | **The theorem**: a stone the defender could keep lies in an open zone | `SgoDeco.noRobZ_app`, on `SgoMateZ.noRobZ` and `SgoMate.noRobQ_run` | `SgoDeco.lean`, `SgoMateZ.lean`, `SgoMateQ.lean` |

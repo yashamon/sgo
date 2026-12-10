@@ -324,13 +324,13 @@ impl Fast {
         true
     }
     /// The black or white chain of `rep`, without liberties, stands at every reading of the turn: rule 4 takes it
-    /// neither at the turn it is trapped on (4.2, 4.4b) nor at any other (4.3, the extra route). Read on p as it is.
+    /// neither at the turn it is trapped on (4.2, 4.4) nor at any other (4.3, the extra route). Read on p as it is.
     pub(crate) fn chain_stands(&mut self, p: &Pos, rep: usize) -> bool {
         if self.mark > 30000 - 2 * MAXC as i32 - 8 { self.seen = [0; MAXC]; self.mark = 0; }
         let m = self.fresh(); let t = self.max_stamp_around(p, rep, m) as i32; let c = p.k[rep];
         !self.is_captured(p, rep, c, t) && !self.is_captured(p, rep, c, t + 1)
     }
-    /// The q-group of `r`, without liberties, would take a color at the decoherence (5.5): the stones next to it are of
+    /// The q-group of `r`, without liberties, would take a color at the decoherence (5.6): the stones next to it are of
     /// one color, none in a chain without liberties.
     pub(crate) fn q_would_decohere(&self, p: &Pos, r: usize) -> bool {
         let mut col = 0i8; let mut s = r;

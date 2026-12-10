@@ -148,7 +148,7 @@ module.exports = {
     const num = line.locator('.rn'); ok((await num.innerText()) === '4.2', 'the capture rule leads the line (' + (await line.innerText()) + ')');
     ok((await H.locator('.rulepop:visible').count()) === 0, 'no popup by itself');
     await num.hover(); await until(async () => (await H.locator('.rulepop:visible').count()) === 1, 'the popup on hover');
-    has(await H.locator('.rulepop').innerText(), /4 · CAPTURES[\s\S]*captured on this turn when 4\.1 holds, and at least one of 4\.2, 4\.3 and 4\.4b holds[\s\S]*4\.2\s*The group is trapped on this turn/i, 'the section, how its rules combine, and the rule');
+    has(await H.locator('.rulepop').innerText(), /4 · CAPTURES[\s\S]*captured on this turn when 4\.1 holds, and at least one of 4\.2, 4\.3 and 4\.4 holds[\s\S]*4\.2\s*The group is trapped on this turn/i, 'the section, how its rules combine, and the rule');
     await H.mouse.move(5, 5); await until(async () => (await H.locator('.rulepop:visible').count()) === 0, 'gone when the pointer leaves');
     await num.click(); await until(async () => await H.locator('#sheet #r-4\\.2.hit').isVisible(), 'a click opens the rule in the sheet');
     ok((await H.locator('.rulepop:visible').count()) === 0, 'and the popup is away');

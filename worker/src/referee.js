@@ -14,7 +14,7 @@
 //     pseudo passes in a row end the game, counted as it stands (rule 6.3);
 //   - the game ends by the rules (the board unchanged twice, full, or the turn cap: counted as it stands), by checkmate
 //     (rule 6.4: after a turn, a player whose checkmate count wins wins, by that count; ref.cm: a game with the site's
-//     rules, every rated game since, which also have the suicide clause of rule 2.2), by a count
+//     rules, every rated game since, which also have the suicide clause of rule 5.1), by a count
 //     both players agree to (the same dead stones, both ok), by resignation, on time, or by a move that breaks the
 //     protocol (a reveal that does not match its seal, a changed seal, an occupied point);
 //   - before the first turn is complete nothing is rated: a resignation, a time-out or a player away for ABORT_MS
