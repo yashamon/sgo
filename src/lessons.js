@@ -93,6 +93,18 @@ var SGOT = [
       ok: 'White chose D3, to close his area. He could not answer your stone on this turn, so it is placed. Had he chosen D4 too, a q-stone would be placed (2.2c): D4 touches no stone. At C4, next to his stones only, the same conflict would have placed his stone (2.2b). So a point that touches none of his stones is the safer invasion.', hint: 'Play D4, the middle of the four white stones.',
       expect: { k: { D4: 'B' }, claim: 'notwhite D4', also: [['C4', 'C4', 'C4', 'W']] } },
     { say: 'An invading group needs room for two eyes. Look for the vital point, the point that makes two eyes. If it touches only your stones, it is yours even if he chooses it too (2.2b), as in the lesson on two eyes. Invade early, while the area is still open: then your stones can also run out to join your others.' }
+  ] },
+  { id: 'defend', part: 'strategy', title: 'Defend before the invasion', rows: ['.BBW.B...', 'W.BW.BWW.', 'WBBWWBBq.', 'W.qW.B...', 'Bq.WBBBB.', 'BBW.WBWB.', '.BBWWW.W.', '...B.W.W.', '....B.W..'], steps: [
+    { say: 'A position from a game. Your corner group on the lower left has three liberties: A3, B2 and C2. White has no stone in your corner yet. Play B2 now, before he invades.', play: ['B2'], white: 'J8', ring: ['B2', 'C2'],
+      ok: 'White played J8, elsewhere. Now you can make the corner alive whatever White does: the next steps show how. Had you played elsewhere, White could have invaded at C2. Then neither of you could force the corner in the next four turns: it would come down to guessing. In SGo the answer to an invasion comes a turn late. So defend before it comes.',
+      hint: 'Play B2, inside your corner.', expect: { forced: 'A4 3', guess: ['J9', 'C2', 'A4', 4], region: ['A1', 'B1', 'C1', 'D1', 'A2', 'B2', 'C2', 'E2', 'A3'] } },
+    { say: 'Make the corner alive. Start with B1.', play: ['B1'], white: 'A2', ring: ['B1'],
+      ok: 'White went inside, to A2.', hint: 'Play B1, below B2.', expect: { forced: 'A4 2', region: ['A1', 'B1', 'C1', 'D1', 'A2', 'B2', 'C2', 'E2', 'A3'] } },
+    { say: 'Play C1.', play: ['C1'], white: 'A1', ring: ['C1'],
+      ok: 'White added A1.', hint: 'Play C1, next to B1.', expect: { forced: 'A4 1', region: ['A1', 'B1', 'C1', 'D1', 'A2', 'B2', 'C2', 'E2', 'A3'] } },
+    { say: 'Play D1.', play: ['D1'], white: 'E2', ring: ['D1'],
+      ok: 'Your group is alive. It has two holes: C2, and A3 with White’s A1 and A2. Every empty point of each hole is next to your group. A white stone at A3 would be a suicide, so White’s two stones can never get out.',
+      hint: 'Play D1, next to C1.', expect: { claim: 'alive A4' } }
   ] }
 ];
 if (typeof module !== 'undefined' && module.exports) module.exports = SGOT;

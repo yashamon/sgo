@@ -151,7 +151,11 @@ function makeServer(ROOT, post) {
     if (mixed && mixed.mode === 3) { // the double oracle's rounds come on top of the search: DO_CHECK more simulations (an eighth at 1600), half a round each
       var check = Math.max(DO_CHECK, Math.round(sims / 8)); s.rm = Object.assign({}, mixed, { first: Math.round(1000 * sims / (sims + check)), rounds: 2 }); sims += check;
     }
-    try { r = await s.run(cur.g, sims, function (x, k) {
+    // the bot sees the board from its own side: as Black. Its color matters only to the rules, which treat the colors
+    // alike, so the net is shown the game with the colors exchanged when the bot plays White, and its Black move is the
+    // bot's. The bot then plays alike with either color, whatever leaning the net has (g60-9n leans to Black)
+    var mine = c === SGO.B ? cur.g : SGO.swapped(cur.g);
+    try { r = await s.run(mine, sims, function (x, k) {
       var p = gpu ? gpuEval(x, k) : evaluate(x, k);
       if (Date.now() - t0 > 40) { t0 = Date.now(); return p.then(function (v) { return tick().then(function () { return v; }); }); } // let messages in
       return p;
@@ -166,17 +170,17 @@ function makeServer(ROOT, post) {
     if (!r.root.L) return -1; // (a root with no move to search: the game stands at its turn cap; a pass)
     // a search whose net gave no numbers (NaN): its policy has no positive share, or its value is not one. The move
     // picker would make that a pass without a word: on the GPU the move is searched again on the CPU, else it is said
-    var sane = r.value >= -1.001 && r.value <= 1.001, pc = c === SGO.B ? r.polB : r.polW, ps = 0;
+    var sane = r.value >= -1.001 && r.value <= 1.001, pc = r.polB, ps = 0;
     for (var a4 = 0; a4 < SGO.NA; a4++) if (pc[a4] > 0) ps += pc[a4];
     if (!sane || !(ps > 0.5)) {
       if (gpu) { me.gpu = false; if (me.sims > SIMS0) me.sims = SIMS0; post({ type: 'gpufail', id: id, message: 'the GPU gave no numbers' }); return netMove(c, me, opp); }
       post({ type: 'error', id: id, message: 'the net gave no numbers' }); return null;
     }
-    var pol = c === SGO.B ? r.polB : r.polW, val = c === SGO.B ? r.value : -r.value;
+    var pol = r.polB, val = r.value; // (the bot's own: it is Black in the search)
     // the log of the move (the page keeps it in the game's record, 'bl'): the turn, the color, GPU or CPU, the
     // simulations, the value for the bot, mixed or not, the pass's share in the policy and in the visits, the top
     // moves, why, and the move
-    var nv = c === SGO.B ? r.root.N0 : r.root.N1, sims = 0, pv = 0;
+    var nv = r.root.N0, sims = 0, pv = 0;
     for (var a5 = 0; a5 < r.root.L; a5++) { sims += nv[a5]; if (r.root.legal[a5] === SGO.PASS) pv = nv[a5]; }
     var nm = function (a) { return a === SGO.PASS || a < 0 ? 'pass' : 'ABCDEFGHJKLMNOPQRST'[a % SGO.size] + (Math.floor(a / SGO.size) + 1); };
     var top = Array.from(pol).map(function (p, a) { return [a, p]; }).filter(function (q) { return q[1] > 0.01; }).sort(function (x, y) { return y[1] - x[1]; }).slice(0, 5)
@@ -186,7 +190,7 @@ function makeServer(ROOT, post) {
     var decided = val < -0.9 || val > 0.9;
     if (userPassed(c) && (leads(c) || val < -0.9)) return logged(-1, 'answers-pass');
     if (mixed && (val < -0.9 || val > 0.9)) { // a decided game: the visit shares, as without mixed play (below)
-      pol = new Float32Array(SGO.NA); var nv = c === SGO.B ? r.root.N0 : r.root.N1, nt = 0;
+      pol = new Float32Array(SGO.NA); nv = r.root.N0; var nt = 0;
       for (var a1 = 0; a1 < r.root.L; a1++) nt += nv[a1];
       for (var a0 = 0; a0 < r.root.L; a0++) pol[r.root.legal[a0]] = nv[a0] / Math.max(1, nt);
       mixed = null;

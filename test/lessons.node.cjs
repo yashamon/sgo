@@ -50,6 +50,19 @@ function claimHolds(E, n, k, claim, rec) {
   if (a[0] === 'libs') return k[p(a[1])] === 1 && libs(E, k, SGOL.chain(k, E.NBR, p(a[1]))) >= +a[2];
   throw new Error('unknown claim ' + claim);
 }
+// Black forces life of the group at X (Benson) within d turns, his moves in the region working whatever White plays there;
+// White forces its capture likewise (the puzzles' search, src/puzsolve.js, with these goals)
+function forcer(E, region, target, black) {
+  const memo = new Map(), step = (g, a, b) => { const h = E.copyGame(g); h.ended = false; h.streak = 0; E.turn(h, a, b, PLACE); h.ended = false; h.streak = 0; return h; };
+  const goal = (k) => black ? k[target] === 1 && !!SGOL.alive(k, E.NBR, 1, true).F[target] : k[target] !== 1;
+  const mv = (g, c) => region.filter((p) => !g.k[p] && !E.banned(g.k, c, p));
+  const win = (g, d) => { if (goal(g.k)) return true; if (d <= 0 || (black && g.k[target] !== 1)) return false;
+    const kk = d + '|' + g.k.join('') + g.s.join(','); if (memo.has(kk)) return memo.get(kk);
+    const me = mv(g, black ? 1 : 2), them = mv(g, black ? 2 : 1).concat([-1]); let res = false;
+    for (const a of me) { if (them.every((b) => win(black ? step(g, a, b) : step(g, b, a), d - 1))) { res = true; break; } }
+    memo.set(kk, res); return res; };
+  return win;
+}
 function replyTo(st, m) { const w = st.white === undefined ? 'pass' : st.white; return typeof w === 'string' ? w : (w[m] || w['*'] || 'pass'); }
 function rows(E, n, k) { const o = []; for (let y = n - 1; y >= 0; y--) { let s = ''; for (let x = 0; x < n; x++) s += '.BWq'[k[y * n + x]]; o.push(s); } return o.join(' '); }
 
@@ -89,6 +102,10 @@ SGOT.forEach((L, li) => {
         for (let w = -1; w < n * n; w++) { if (w >= 0 && (g.k[w] || E.banned(g.k, 2, w))) continue; const h2 = E.copyGame(g), rec2 = SRV.playTurn(E, h2, m, w, PLACE, st.mate ? LEVEL : 0); if (!claimHolds(E, n, h2.k, ex.claim, rec2)) bad.push(nm(n, w)); }
         ok(!bad.length, where + ' (' + mc + '): "' + ex.claim + '" whatever White plays; it fails after White ' + bad.join(' '));
       }
+      if (ex.forced && mi === 0) { const [x, d] = ex.forced.split(' '), R = ex.region.map((c) => pt(n, c)), h4 = E.copyGame(h); h4.ended = false;
+        ok(forcer(E, R, pt(n, x), true)(h4, +d), where + ': from here Black forces the life of ' + x + ' within ' + d + ' turns, whatever White plays'); }
+      if (ex.guess && mi === 0) { const [b, w, x, d] = ex.guess, R = ex.region.map((c) => pt(n, c)), h5 = E.copyGame(g); SRV.playTurn(E, h5, pt(n, b), pt(n, w), PLACE, 0); h5.ended = false;
+        ok(!forcer(E, R, pt(n, x), true)(h5, d) && !forcer(E, R, pt(n, x), false)(h5, d), where + ': after ' + b + '/' + w + ' neither side forces ' + x + ' within ' + d + ' turns'); }
       (ex.also || []).forEach(([b, w, at, v]) => { if (mi) return; const h3 = E.copyGame(g); SRV.playTurn(E, h3, pt(n, b), pt(n, w), PLACE, 0); ok('.BWq'[h3.k[pt(n, at)]] === v, where + ': had it been ' + b + '/' + w + ', ' + at + ' would hold ' + v); });
       if (mi === 0) { h.ended = false; h.streak = 0; h.passes = 0; next = h; }
     });

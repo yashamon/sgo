@@ -8,6 +8,9 @@
 // the search visited none of them (the net would pass), the one its policy rates highest; after a turn that changed
 // nothing the moves are drawn by the visits, so that the two sides do not meet on one point for ever.
 // Returns the final owner of each point (Black +1, White -1, nobody 0), in the form of the engine's ownership().
+// Each side sees the board from its own side, as Black (S.swapped: the colors exchanged for White): a side's move is
+// the Black move of a search, or of the policy, on the board as it sees it. So the judgment treats the colors alike,
+// whatever leaning the net has.
 //   net.search(g, sims) -> Promise of { polB, polW } (visit shares over the points and the pass), or null when stopped
 //   net.logits(g) -> Promise of the policy logits (Black's N + 1, then White's)
 //   opt: sims (a turn, at the start), ms (when given, the simulations follow this device: about ms a turn, between
@@ -28,15 +31,17 @@ async function netJudge(S, net, g0, place, rng, opt) {
   while (!h.ended && h.next <= lim) {
     var cand = [countMoves(S, h.k, S.B), countMoves(S, h.k, S.W)], mv = [-1, -1];
     if (cand[0].length || cand[1].length) {
-      var t0 = Date.now(), r = await net.search(h, sims), lg = null, ci;
-      if (!r) return null;
+      var t0 = Date.now(), ci;
       for (ci = 0; ci < 2; ci++) {
-        var c = cand[ci], pol = ci ? r.polW : r.polB, best = -1, tot = 0, j;
+        var c = cand[ci], best = -1, tot = 0, j;
         if (!c.length) continue;
+        var seen = ci ? S.swapped(h) : h, r = await net.search(seen, sims); // (the side's own view: it is Black there)
+        if (!r) return null;
+        var pol = r.polB;
         for (j = 0; j < c.length; j++) { tot += pol[c[j]]; if (best < 0 || pol[c[j]] > pol[best]) best = c[j]; }
         if (!(tot > 0)) { // no visit on a move: the policy's choice
-          if (!lg) lg = await net.logits(h);
-          for (best = c[0], j = 1; j < c.length; j++) if (lg[ci * NA + c[j]] > lg[ci * NA + best]) best = c[j];
+          var lg = await net.logits(seen);
+          for (best = c[0], j = 1; j < c.length; j++) if (lg[c[j]] > lg[best]) best = c[j];
         } else if (h.streak > 0 || (opt.draw && rng.below(4) === 0)) { var u = rng.unit() * tot; for (j = 0; j < c.length; j++) { u -= pol[c[j]]; if (u < 0) { best = c[j]; break; } } }
         mv[ci] = best;
       }
@@ -51,24 +56,26 @@ async function netJudge(S, net, g0, place, rng, opt) {
 }
 // The same judgment by the net's policy alone, without search: n playouts at once. Each side plays the playout move
 // its policy rates highest (in all but the first playout, one time in six the second highest); after a turn that
-// changed nothing the moves are drawn by the policy. Returns the mean final owner of each point.
+// changed nothing the moves are drawn by the policy. Each side's policy is the Black policy on the board as it sees it
+// (White's: the colors exchanged). Returns the mean final owner of each point.
 // evaluate(x, k) -> Promise of { logits, value } for k positions.
 async function policyJudge(S, ZS, evaluate, g0, place, rng, n) {
   var N = S.N, NA = N + 1, F = ZS.NF * N, games = [], own = new Float32Array(N), j, lim = horizon(S, g0);
+  var s0 = rng.below(0x40000000), rngs = [new S.Rng(s0), new S.Rng(s0)]; // (each side draws from its own stream, the two alike: the colors exchanged, the draws are too)
   for (j = 0; j < n; j++) { var h0 = S.copyGame(g0); h0.ended = h0.next > lim; h0.streak = 0; h0.passes = 0; games.push(h0); }
   for (;;) {
     var live = games.filter(function (h) { return !h.ended && h.next <= lim; }); if (!live.length) break;
-    var xs = new Float32Array(live.length * F); live.forEach(function (h, i) { ZS.features(S, h, xs, i * F); });
-    var ev = await evaluate(xs, live.length);
+    var m = live.length, xs = new Float32Array(2 * m * F); live.forEach(function (h, i) { ZS.features(S, h, xs, i * F); ZS.features(S, S.swapped(h), xs, (m + i) * F); });
+    var ev = await evaluate(xs, 2 * m);
     live.forEach(function (h, i) {
       var first = h === games[0], stuck = h.streak > 0, mv = [S.B, S.W].map(function (c, ci) {
         var cand = countMoves(S, h.k, c); if (!cand.length) return -1;
-        var base = i * 2 * NA + ci * NA, best = -1, second = -1;
+        var base = (ci * m + i) * 2 * NA, best = -1, second = -1, rs = rngs[ci]; // (the Black policy of the side's own view)
         cand.forEach(function (a) { var l = ev.logits[base + a];
           if (best < 0 || l > ev.logits[base + best]) { second = best; best = a; } else if (second < 0 || l > ev.logits[base + second]) second = a; });
         if (stuck) { var mx = ev.logits[base + best], w = cand.map(function (a) { return Math.exp(ev.logits[base + a] - mx); }), tot = 0, u, q;
-          w.forEach(function (x) { tot += x; }); u = rng.unit() * tot; for (q = 0; q < cand.length; q++) { u -= w[q]; if (u < 0) return cand[q]; } return best; }
-        return !first && second >= 0 && rng.below(6) === 0 ? second : best; });
+          w.forEach(function (x) { tot += x; }); u = rs.unit() * tot; for (q = 0; q < cand.length; q++) { u -= w[q]; if (u < 0) return cand[q]; } return best; }
+        return !first && second >= 0 && rs.below(6) === 0 ? second : best; });
       S.turn(h, mv[0], mv[1], place);
     });
   }
@@ -123,24 +130,27 @@ function makeCoach(post) {
     var r2 = await search(g, Math.max(48, sims >> 1), place, rng, { c: c, a: a });
     var e2 = byA(stats(r2, c), a); return e2 && e2.n ? e2.q : null;
   }
+  // The coach sees the board from the user's side, as Black (S.swapped when the user is White): his moves are Black's
+  // in its searches, and the values are his. So it advises alike with either color, whatever leaning the net has.
+  function viewOf(g, c) { return c ? S.swapped(g) : g; }
   async function advise(msg) {
     var place = msg.place, c = msg.color === S.B ? 0 : 1, rng = new S.Rng(msg.seed >>> 0);
-    var g = stateAt(msg.history, msg.history.length, place, msg.resumes), sims = msg.sims;
-    var r = await search(g, sims, place, rng), mine = stats(r, c), best = bestOf(mine);
-    var qMove = msg.move === best.a ? best.q : await moveValue(g, r, c, msg.move, sims, place, rng);
+    var g = stateAt(msg.history, msg.history.length, place, msg.resumes), sims = msg.sims, gv = viewOf(g, c);
+    var r = await search(gv, sims, place, rng), mine = stats(r, 0), best = bestOf(mine);
+    var qMove = msg.move === best.a ? best.q : await moveValue(gv, r, 0, msg.move, sims, place, rng);
     // the opponent's likely moves (its visit shares), and each pair played out by the rules
-    var theirs = stats(r, 1 - c).filter(function (x) { return x.n > 0; }).sort(function (x, y) { return y.n - x.n; }), tot = 0;
+    var theirs = stats(r, 1).filter(function (x) { return x.n > 0; }).sort(function (x, y) { return y.n - x.n; }), tot = 0;
     theirs.forEach(function (x) { tot += x.n; });
     var top = theirs.slice(0, 3), xs = new Float32Array(top.length * F), outs = [];
     top.forEach(function (o, j) {
       var h = S.copyGame(g), log = [], m0 = c === 0 ? msg.move : o.a, m1 = c === 0 ? o.a : msg.move;
-      S.turn(h, m0, m1, place, log); ZS.features(S, h, xs, j * F);
+      S.turn(h, m0, m1, place, log); ZS.features(S, viewOf(h, c), xs, j * F);
       outs.push({ a: o.a, share: o.n / tot, m0: m0, m1: m1, fired: log, after: { k: Array.from(h.k), s: Array.from(h.s), next: h.next, ended: h.ended }, margin: S.margin(h.k), g: h });
     });
     if (top.length) {
       var ev = await evaluate(xs, top.length);
       outs.forEach(function (o, j) {
-        var vB = o.g.ended ? Math.sign(o.margin) : ev.value[j]; o.q = c === 0 ? vB : -vB; delete o.g; });
+        o.q = o.g.ended ? (c === 0 ? 1 : -1) * Math.sign(o.margin) : ev.value[j]; delete o.g; }); // (the user's value)
     }
     return { qBest: best.q, qMove: qMove, isBest: msg.move === best.a, opp: outs, sims: sims };
   }
@@ -149,24 +159,27 @@ function makeCoach(post) {
     for (var t = 0; t < H.length; t++) {
       if (msg.alive && !msg.alive()) return null;
       var g = stateAt(H, t, place, msg.resumes); if (g.ended) break;
-      var r = await search(g, msg.sims, place, rng), mine = stats(r, c), best = bestOf(mine), played = H[t][c];
-      var q = played === best.a ? best.q : await moveValue(g, r, c, played, msg.sims, place, rng);
-      var root = c === 0 ? r.value : -r.value;
+      var gv = viewOf(g, c), r = await search(gv, msg.sims, place, rng), mine = stats(r, 0), best = bestOf(mine), played = H[t][c];
+      var q = played === best.a ? best.q : await moveValue(gv, r, 0, played, msg.sims, place, rng);
+      var root = r.value;
       out.push({ t: t + 1, best: best.a, qBest: best.q, qPlayed: q, qRoot: root });
       post({ type: 'progress', id: msg.id, frac: (t + 1) / H.length });
     }
     return out;
   }
   // analysis mode (finished games and records only): both sides' visit spreads at one position, each move with its
-  // mover's winning value, and the root value from Black's side
+  // mover's winning value, and the root value from Black's side. Each side's spread comes from a search on the board
+  // as that side sees it (as Black; half the simulations each, from the same seed), and the value is the mean of the
+  // two sides' own: the colors are treated alike, so a position and its color exchange get mirrored answers
   async function analyse(msg) {
-    var place = msg.place, rng = new S.Rng(msg.seed >>> 0), g = stateAt(msg.history, msg.upto, place, msg.resumes);
+    var place = msg.place, g = stateAt(msg.history, msg.upto, place, msg.resumes), half = Math.max(16, Math.round(msg.sims / 2));
     if (g.ended) return { ended: true };
-    var r = await search(g, msg.sims, place, rng), side = function (c) {
-      var l = stats(r, c).filter(function (x) { return x.n > 0; }), tot = 0; l.forEach(function (x) { tot += x.n; });
+    var rB = await search(g, half, place, new S.Rng(msg.seed >>> 0)), rW = await search(S.swapped(g), half, place, new S.Rng(msg.seed >>> 0)), side = function (r) {
+      var l = stats(r, 0).filter(function (x) { return x.n > 0; }), tot = 0; l.forEach(function (x) { tot += x.n; });
       return l.sort(function (x, y) { return y.n - x.n; }).map(function (x) { return { a: x.a, share: x.n / tot, q: x.q }; });
     };
-    return { value: r.value, B: side(0), W: side(1), sims: msg.sims };
+    if (!rB || !rW) return null;
+    return { value: (rB.value - rW.value) / 2, B: side(rB), W: side(rW), sims: 2 * half };
   }
   var cur = 0;
   return { handle: function (msg) {

@@ -75,6 +75,7 @@ node test/run.cjs               # all; a name selects (node test/run.cjs clock);
 node test/server.test.mjs       # the server alone: Glicko-2, passkey checks, the referee (no browser needed; it builds first)
 node test/life.node.cjs         # life and the puzzles (no browser needed; "Training: life and the puzzles")
 node test/lessons.node.cjs      # the tutorial on the engine (no browser needed; "Training: the tutorial")
+node test/frame.node.cjs        # the nets' agents see the board from their own side (no browser needed)
 node test/mate.node.cjs         # checkmate: its properties, and the engine's count against the JavaScript reference
 node test/net.node.cjs          # the nets' forward pass (src/wasm/net.wasm): the stored hash of its numbers
 sh engine/test/run.sh src/wasm/engine.wasm      # the engine (needs Rust; see "The Rust engine")
@@ -338,7 +339,9 @@ replays every lesson on the engine: each accepted move is legal, the rules the b
 ones the step's text names, and each step's claim holds over every move White could have played on that turn, not
 only the lesson's: a stone in atari is captured whatever he plays (`captured`), the diagonal step joins whatever he
 plays (`connected`), the vital point makes life (`alive`), a run keeps two liberties (`libs`), the checkmate is called
-(`mate`). `test/tutorial.test.cjs` plays every lesson through the page.
+(`mate`). In the lesson on defending before an invasion it searches the corner: after the defense Black forces life
+whatever White plays (`forced`), and after an invasion left unanswered neither side forces anything for four turns
+(`guess`). `test/tutorial.test.cjs` plays every lesson through the page.
 
 ## Donations
 
@@ -553,6 +556,18 @@ away 0.09. The theory, the Nash bots and the references: [nash.md](nash.md).
   bots) the rounds come on top of the search, so it keeps all of its simulations: 100 + 100 at the default (Search 400:
   400 + 100; 1600: 1600 + 200), Black's round then White's, each round one leaf at a time, and each stage ending at
   its planned size (12-10; before, the site's batches of 8 to 12 leaves let no round admit a move at 100 simulations).
+
+The nets' agents see the board from their own side (12-11). The rules treat the colors alike, and a net needs no colors:
+only its own stones and the other side's. So a bot is shown the board as Black, the colors exchanged when it plays White
+(`SGO.swapped`), and its Black move is its move (src/server.js `netMove`). The coach does the same for the user's
+color (advice, review); its analysis searches the board once from each side, half the simulations each, and its value
+is the mean of the two sides' own; the count's playouts give each side's move from its own view. A net trained with
+colors swapped at random (the trainer's `train.py`) still leans one way or the other by generation: the sum of its
+values for a position and for the same position with the colors exchanged, over the openings of g60's self-play, is
+-0.21 at g4 of the 9×9 line, +0.24 at g32, +0.44 at g60 (0 would be no leaning), and g60 values the empty board at
++0.28 for Black. Seen from its own side, a bot plays alike with either color whatever its net's leaning:
+`node test/frame.node.cjs` checks it with a net of made-up weights (the bot, the coach's advice and analysis, the
+count's playouts, on positions and their color exchange).
 
 g60 with mixed play against g60 as it played (the most visited move), 100 simulations each, colors alternating:
 

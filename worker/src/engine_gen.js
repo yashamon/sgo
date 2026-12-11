@@ -65,6 +65,9 @@ var SGOW = (function () {
         size: n, make: make, EMPTY: 0, B: 1, W: 2, R: 3, N: N, NA: NA, PASS: N, CAP: X.sgo_cap(n), NBR: NBR, ORPHAN: 16, BAN: 1024, Rng: Rng,
         opp: function (k) { return k === 1 ? 2 : (k === 2 ? 1 : 3); },
         newGame: newGame, copyGame: copyGame, _putG: putG,
+        // the game with the colors exchanged (stamps, turn and the rest kept): the rules treat the colors alike, so a
+        // player may see the board from its own side, as Black. The nets' agents do (src/server.js, src/coach.js)
+        swapped: function (g) { var h = copyGame(g); for (var i = 0; i < N; i++) { var v = h.k[i]; if (v === 1 || v === 2) h.k[i] = 3 - v; } return h; },
         // one turn (-1: a pass; m0 Black, m1 White); `log`, when an array, receives what the rules did
         turn: function (g, m0, m1, place, log) {
           mv(m0); mv(m1); putG(g); var len = X.sgo_turn(n, m0, m1, place, log ? 1 : 0);
