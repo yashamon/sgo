@@ -49,9 +49,9 @@ var SGOT = [
   ] },
   { id: 'red-turns', part: 'rules', title: 'Red stones change color', rows: ['.....', '.B...', 'BWq..', '.....', '.....'], steps: [
     { say: 'The white stone B3 is in atari: its last liberty is B2. The q-stone C3 is next to it. Capture B3.', play: ['B2'], white: 'E5', ring: ['B2'],
-      ok: 'B3 is captured. A q-stone next to a captured white group, and to no captured black group, turns black (5.2).', hint: 'The last liberty of B3 is B2.', expect: { rules: ['4.1', '5.2'], k: { B3: '.', C3: 'B' } } },
+      ok: 'B3 is captured. A q-stone next to a captured white group, and to no captured black group, turns black (4.5).', hint: 'The last liberty of B3 is B2.', expect: { rules: ['4.1', '4.5'], k: { B3: '.', C3: 'B' } } },
     { rows: ['.....', '.....', 'B....', 'qB...', '.....'], say: 'The q-stone A2 has one liberty, A1. Play A1.', play: ['A1'], white: 'E5', ring: ['A1'],
-      ok: 'A2 has no liberty now. Every stone next to it is black and has liberties. So it turns black (5.5). Nothing is captured.', hint: 'Play A1, the corner.', expect: { rules: ['5.5'], k: { A2: 'B', A1: 'B' } } }
+      ok: 'A2 has no liberty now. Every stone next to it is black and has liberties. So it turns black (5.2). Nothing is captured.', hint: 'Play A1, the corner.', expect: { rules: ['5.2'], k: { A2: 'B', A1: 'B' } } }
   ] },
   { id: 'suicide', part: 'rules', title: 'No suicide', rows: ['.....', '.....', '.....', 'WW...', '.W...'], steps: [
     { say: 'Try to play A1, in the corner.', tryBan: 'A1', ring: ['A1'],
@@ -74,7 +74,7 @@ var SGOT = [
     { say: 'The white stone D4 has two liberties, D3 and E4. Put it in atari: play E4.', play: ['E4'], white: 'D3', ring: ['E4'],
       ok: 'White ran at the same moment, to D3. His group has three liberties again. In SGo you run while you still have two liberties.', hint: 'Play E4.', expect: { k: { D3: 'W', E4: 'B' } } },
     { rows: ['.......', '.......', '...B...', '..BWB..', '.......', '.......', '.......'], say: 'Now D4 is in atari: its last liberty is D3. Play D3. White runs to D3 too.', play: ['D3'], white: 'D3', ring: ['D3'],
-      ok: 'A black stone at D3 would take the last liberty of D4, so a q-stone is placed (2.2a). D4 is captured all the same (4.1), and the q-stone turns black (5.2). A stone in atari cannot escape by extending: here D3 captures it whatever White plays.', hint: 'Play the last liberty, D3.', expect: { rules: ['2.2a', '4.1', '5.2'], claim: 'captured D4' } },
+      ok: 'A black stone at D3 would take the last liberty of D4, so a q-stone is placed (2.2a). D4 is captured all the same (4.1), and the q-stone turns black (4.5). A stone in atari cannot escape by extending: here D3 captures it whatever White plays.', hint: 'Play the last liberty, D3.', expect: { rules: ['2.2a', '4.1', '4.5'], claim: 'captured D4' } },
     { rows: ['.......', '.......', '.......', '...W...', '..WB...', '.......', '.......'], say: 'Your stone D3 has two liberties: D2 and E3. Two liberties is a semi atari: one more white stone next to it would be atari, and a stone in atari is lost. To keep it, run now: play one of them.', play: ['D2', 'E3'], white: { D2: 'E3', E3: 'D2' }, ring: ['D2', 'E3'],
       ok: 'White took the other liberty at the same moment, too late: your group has three liberties. Had you waited, his atari would have come first, and the stone would be lost.', hint: 'Play D2 or E3, the liberties of D3.', expect: { claim: 'libs D3 2' } }
   ] },

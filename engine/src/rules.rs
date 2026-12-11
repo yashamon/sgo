@@ -9,7 +9,7 @@
 //! classical suicide, and one of the other color would not, places the other color's stone; the trainer's sgo.cpp
 //! has the same clause), and the site's decoherence as the flag 64 (not the paper's either: at the end of a turn, a
 //! q-group without liberties next to stones of one color only, none of them in a component without liberties, takes
-//! that color; rule 5.5 of the site's rules sheet).
+//! that color; rule 5.2 of the site's rules sheet).
 //!
 //! A turn can record what the rules did (`Ev`): the conflict and the rule that decided it, every capture with its
 //! condition and stage, the q-stones that took a color, the components left trapped, and the end of the game.
@@ -23,7 +23,7 @@ pub const R: i8 = 3;
 pub const ORPHAN: i32 = 16;
 /// The flag of the site's suicide clause (the old rule 5.1 of the site's rules sheet, before the ban on suicide; not the paper's).
 pub const CLAUSE: i32 = 32;
-/// The flag of the site's decoherence (rule 5.5 of the site's rules sheet; not the paper's).
+/// The flag of the site's decoherence (rule 5.2 of the site's rules sheet; not the paper's).
 pub const DECO: i32 = 64;
 /// The flag of the game's ending by turns that change nothing (rule 6.3 of the game's rules sheet; not the paper's): a
 /// turn that is a double pass, or that leaves the display unchanged (stamps included), ends the game (the count opens,
@@ -38,7 +38,7 @@ pub const PASS2: i32 = 128;
 /// defender (Lean SgoCluster.cluster_run, mate_safe_clu). Read by the count only.
 pub const FROZEN: i32 = 256;
 /// The flag of the game's capture rule (rule 4 of the game's rules sheet; not the paper's): Condition 2 is not read,
-/// and a q-stone next to captured components of both colors stays a q-stone (5.2); next to captured white components only
+/// and a q-stone next to captured components of both colors stays a q-stone (4.5); next to captured white components only
 /// it turns black, next to captured black components only white. Lean SgoSimp (the rule, its color symmetry, its
 /// fixpoint), and every checkmate theorem of SgoLife … SgoCount, proved under it.
 pub const NOC2: i32 = 512;
@@ -95,6 +95,9 @@ pub enum Ev {
     /// A q-stone took the color `k` at stage `st` (0: the decoherence); `k` is R when it stayed a q-stone, next to
     /// captured components of both colors (NOC2).
     Q { st: i32, i: i32, k: i8 },
+    /// A round of the capture resolution that captures (rule 4.6 of the sheet): stage `st`, round `r` (from 1), logged
+    /// before its captures. Not part of the engine's test traces (src/bin/sgo_lock.rs): it only marks where a round begins.
+    Round { st: i32, r: i32 },
     Stand { c: i8, cells: Vec<i16>, why: WhyNot },
     Left { c: i8, cells: Vec<i16> },
     /// 0 both passed (with PASS2: two pseudo passes in a row), 1 the display stood still, 2 the board is full, 3 a game
@@ -283,7 +286,7 @@ impl Engine {
         self.why = 5; true
     }
     /// One simultaneous round of the basic capture reduction at turn t, in place; whether anything changed.
-    fn basic_cap(&mut self, k: &mut [i8], s: &mut [i16], t: i32) -> bool {
+    fn basic_cap(&mut self, k: &mut [i8], s: &mut [i16], t: i32, round: i32) -> bool {
         self.capb.fill(0); self.capw.fill(0);
         let mut any = false;
         for kind in [B, W] {
@@ -293,6 +296,7 @@ impl Engine {
                 self.component(k, p, CA);
                 for u in 0..self.comp[CA].sz { let q = self.comp[CA].cells[u] as usize; self.seen[q] = 1; }
                 if self.is_captured(k, s, kind, t) {
+                    if !any && self.log.is_some() { let ev = Ev::Round { st: self.logstage, r: round }; self.log.as_mut().unwrap().push(ev); }
                     any = true;
                     for u in 0..self.comp[CA].sz { let q = self.comp[CA].cells[u] as usize; if kind == B { self.capb[q] = 1; } else { self.capw[q] = 1; } }
                     if self.log.is_some() { let ev = Ev::Cap { st: self.logstage, t, c: kind, cells: self.cells_of(CA), how: self.why }; self.log.as_mut().unwrap().push(ev); }
@@ -314,7 +318,7 @@ impl Engine {
     }
     fn cap_fix(&mut self, k: &mut [i8], s: &mut [i16], t: i32) -> bool {
         let mut any = false;
-        for _ in 0..=self.nn { if !self.basic_cap(k, s, t) { break; } any = true; }
+        for r in 1..=self.nn as i32 + 1 { if !self.basic_cap(k, s, t, r) { break; } any = true; }
         any
     }
     /// Would a stone of color c at the empty i leave a component of the other color next to it without liberties?

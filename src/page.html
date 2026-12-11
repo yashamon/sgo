@@ -393,13 +393,16 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .body { transform-box: fill-box; transform-origin: center; }
 .body.pop { animation: pop 260ms cubic-bezier(.2, .9, .3, 1.25) both; }
 .body.gone { animation: gone 460ms ease-in forwards; }
+.body.rmv { opacity: .28; transform: scale(.82); animation: rmv 460ms ease-in; }
+.rring { fill: none; stroke: var(--accent); stroke-width: 2.4; stroke-dasharray: 4 3; }
 .body.flip { animation: flip 480ms ease-in-out; }
 .burst { fill: none; stroke: var(--accent); stroke-width: 3; transform-box: fill-box; transform-origin: center; animation: burst 720ms ease-out forwards; }
 @keyframes pop { from { transform: scale(.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes rmv { from { opacity: 1; transform: scale(1); } to { opacity: .28; transform: scale(.82); } }
 @keyframes gone { from { opacity: 1; transform: scale(1); } to { opacity: 0; transform: scale(.6); } }
 @keyframes flip { 0% { transform: scaleX(1); } 50% { transform: scaleX(.08); } 100% { transform: scaleX(1); } }
 @keyframes burst { from { transform: scale(.7); opacity: .95; } to { transform: scale(1.9); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .body.pop, .body.gone, .body.flip, .burst, .mini .ms, .mini .mburst { animation: none; } .meter span { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .body.pop, .body.gone, .body.rmv, .body.flip, .burst, .mini .ms, .mini .mburst { animation: none; } .meter span { transition: none; } }
 /* the header's rules button */
 .brand { flex-wrap: wrap; }
 .titlebtn { appearance: none; border: 1px solid var(--line); background: var(--surface); color: inherit; font: inherit; letter-spacing: inherit; display: inline-flex; align-items: center; gap: 10px; padding: 5px 6px 5px 7px; border-radius: 12px; cursor: pointer; }
@@ -464,6 +467,9 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .fired-head { margin: 0 0 4px; font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .fired-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; }
 .fired-list li { display: flex; gap: 8px; align-items: baseline; font-size: 14px; line-height: 1.45; min-width: 0; }
+.fired-list li.rhead { font-weight: 600; margin-top: 3px; }
+.fired-list li.inround { padding-left: 14px; }
+.fl-ctl { margin-top: 8px; } .fl-ctl[hidden] { display: none; }
 .rn { appearance: none; flex: none; font-family: var(--font-mono); font-size: 12px; font-weight: 600; min-width: 3.3em; text-align: center; padding: 1px 6px; border-radius: 6px; border: 1px solid var(--accent); background: var(--accent-soft); color: var(--fg); cursor: pointer; line-height: 1.5; }
 .rn:hover { filter: brightness(1.05); }
 .rn.static { cursor: default; }
@@ -594,7 +600,7 @@ body.zen .firedpop { position: static; border: 0; padding: 0; box-shadow: none; 
         <div class="btns"><button type="button" id="assist" class="btn coachbtn" aria-pressed="false" title="The coach’s search at this position: the moves it would play for each side, and Black’s winning chance" hidden>AI assist</button><button type="button" id="ask" class="btn coachbtn" hidden disabled>Ask coach</button><button type="button" id="resign" class="btn" title="Give the game up: your opponent wins" hidden>Resign</button><button type="button" id="endbtn" class="btn" title="Offer to end the game: mark the dead stones and count" hidden>End game</button><button type="button" id="pass" class="btn">Pass</button><button type="button" id="play" class="btn primary" disabled>Play</button></div>
       </div>
     </div>
-    <div class="fired firedbar" id="fired" hidden aria-live="polite"><button type="button" class="fl-open" id="fired-open" aria-expanded="false" aria-controls="fired-pop"><span id="fired-sum"></span><span class="fl-more" aria-hidden="true">▾</span></button><div class="firedpop" id="fired-pop"><p class="fired-head" id="fired-head"></p><ul class="fired-list" id="fired-list"></ul></div></div>
+    <div class="fired firedbar" id="fired" hidden aria-live="polite"><button type="button" class="fl-open" id="fired-open" aria-expanded="false" aria-controls="fired-pop"><span id="fired-sum"></span><span class="fl-more" aria-hidden="true">▾</span></button><div class="firedpop" id="fired-pop"><p class="fired-head" id="fired-head"></p><ul class="fired-list" id="fired-list"></ul><div class="loadrow fl-ctl" id="fired-ctl" hidden><button type="button" class="btn" id="fired-replay" title="Replay this turn’s resolution on the board, step by step: the stones placed, each round of the capture resolution, the decoherence">Replay the resolution</button><button type="button" class="btn" id="fired-prev" hidden>Back</button><button type="button" class="btn primary" id="fired-next" hidden>Next</button><button type="button" class="btn" id="fired-done" hidden>Done</button></div></div></div>
     <div class="fired coachbox scorebox" id="scorebox" hidden aria-live="polite"><p class="fired-head" id="sc-head"></p><div id="sc-body"></div><div class="loadrow sc-acts"><button type="button" id="sc-agree" class="btn primary">Agree</button><button type="button" id="sc-resume" class="btn">Resume play</button></div></div>
     <div class="fired coachbox puzbox" id="puzbox" hidden aria-live="polite"><p class="fired-head" id="puz-head"></p><div id="puz-body"></div><div class="loadrow sc-acts"><button type="button" id="puz-check" class="btn primary" hidden>Check</button><button type="button" id="puz-kill" class="btn" hidden title="White alone, you passing: watch how he captures the group from here">Show how White kills</button><button type="button" id="puz-retry" class="btn">Retry</button><button type="button" id="puz-next" class="btn">Next puzzle</button><button type="button" id="puz-all" class="btn" aria-haspopup="dialog">All puzzles</button></div></div>
     <div id="tut-slot"></div>
@@ -888,15 +894,15 @@ body.zen .firedpop { position: static; border: 0; padding: 0; box-shadow: none; 
     <div class="ex" data-ex="e22b"></div>
     <p class="rl sub" id="r-2.2c"><b>2.2c</b> Otherwise a q-stone is placed. This covers a point next to both colors, a point next to a q-stone, and a point next to no stone.</p>
     <div class="ex" data-ex="e22c"></div>
-    <p class="rl" id="r-2.3"><b>2.3</b> A q-stone is a stone, so its point is a liberty for no group. Only black and white groups are captured (rule 4), so a q-stone is never removed directly. But it can be converted to black or white: by a capture next to it (5.2), or by stones of one color around it (5.5). Converted, it is captured as any stone of its new color. From then on it is an ordinary stone.</p>
+    <p class="rl" id="r-2.3"><b>2.3</b> A q-stone is a stone, so its point is a liberty for no group. Only black and white groups are captured (rule 4), so a q-stone is never removed directly. But it can be converted to black or white: by a capture next to it (4.5), or by stones of one color around it (5.2). Converted, it is captured as any stone of its new color. From then on it is an ordinary stone.</p>
 
     <h3>3 · Trapped</h3>
     <p class="rl" id="r-3.1"><b>3.1</b> As in Go, the stones of one color fall into groups: two stones are in the same group when a path of neighboring stones of that color joins them. The q-stones fall into q-groups in the same way. A liberty of a group or q-group is an empty point next to it. A group or q-group with no liberty is trapped, and so is each of its stones.</p>
     <p class="rl" id="r-3.2"><b>3.2</b> Take a trapped group or q-group. Let t be the largest stamp among its stones and the stones of any kind next to it. The group is trapped on turn t, and so are its stones. For the turn just played this means: a stone of that turn is in the group or next to it.</p>
     <p class="rl" id="r-3.3"><b>3.3</b> A black stone is trapped by White when it is trapped. A q-stone is trapped by White when it would be trapped if it alone were a black stone, with the same stamp. Swap the colors for trapped by Black. The same with “on turn t” throughout defines trapped by White on turn t. A q-stone can be trapped by White, by Black, by both or by neither.</p>
 
-    <h3>4 · Captures</h3>
-    <p id="r-4"><span class="rlead">A white group is captured on this turn when at least one of 4.1, 4.2 and 4.3 holds. For a black group swap the colors.</span> “This turn” is the turn being resolved; later stages read it as earlier turns (5.4). 4.1 is the plain capture. 4.2 takes a group left standing earlier. 4.3 is the suicidal capture.</p>
+    <h3>4 · Capture and capture resolution</h3>
+    <p id="r-4"><span class="rlead">A white group is captured on this turn when at least one of 4.1, 4.2 and 4.3 holds. For a black group swap the colors.</span> “This turn” is the turn being resolved; later stages read it as earlier turns (5.1). 4.1 is the plain capture. 4.2 takes a group left standing earlier. 4.3 is the suicidal capture. The capture resolution applies them in rounds, and removes what they capture (4.4 to 4.6).</p>
     <p class="rl" id="r-4.1"><b>4.1</b> The group is trapped on this turn, and no black stone or q-stone next to it is trapped by White on this turn.</p>
     <div class="ex" data-ex="e43"></div>
     <p class="note" id="r-4.1s">Two groups of different colors next to each other can both be trapped on the same turn. While both stay trapped, 4.1 fails for both, and so does 4.2 below. Only 4.3 can then capture one of them. This is a standoff: each group blocks the capture of the other.</p>
@@ -908,15 +914,16 @@ body.zen .firedpop { position: static; border: 0; padding: 0; box-shadow: none; 
     <p class="note">A q-stone can block a capture too. Next to a trapped group, it can make 4.1 or 4.2 fail. When it is trapped on this turn, 4.3 fails as well: its q-group holds q-stones only. The diagram below shows this. Options can draw such a q-stone cyan.</p>
     <div class="ex" data-ex="eqblock"></div>
 
-    <h3>5 · Resolving a turn</h3>
-    <p class="rl" id="r-5.1"><b>5.1</b> All groups that rule 4 captures are removed at the same moment.</p>
-    <p class="rl" id="r-5.2"><b>5.2</b> Then each q-stone next to a removed white group, and to no removed black group, turns black. Each q-stone next to a removed black group, and to no removed white group, turns white. A q-stone next to removed groups of both colors stays a q-stone. The stone keeps its stamp.</p>
+    <p class="rl" id="r-4.4"><b>4.4</b> All groups that 4.1–4.3 capture are removed at the same moment.</p>
+    <p class="rl" id="r-4.5"><b>4.5</b> Then each q-stone next to a removed white group, and to no removed black group, turns black. Each q-stone next to a removed black group, and to no removed white group, turns white. A q-stone next to removed groups of both colors stays a q-stone. The stone keeps its stamp.</p>
     <div class="ex" data-ex="e52"></div>
     <div class="ex" data-ex="e52b"></div>
-    <p class="rl" id="r-5.3"><b>5.3</b> Rule 4 and 5.1–5.2 are applied again until nothing changes.</p>
-    <p class="rl" id="r-5.4"><b>5.4</b> Stages. So far this is stage 1. Stage 2 repeats rule 4 and 5.1–5.3 with every “this turn” read as the turn before. Stage 3 reads it as the turn before that, and so on, each stage once. The first stage that removes nothing ends the turn. The diagram replays the turn of the 4.2 example without 4.2, to show a stage at work: stage 2 takes the stone instead.</p>
+    <p class="rl" id="r-4.6"><b>4.6</b> Rounds. A round of the capture resolution is 4.1–4.3, read on the board as it stands, then 4.4 and 4.5. The rounds are repeated until a round captures nothing. A capture can need a second round. In the diagram White plays A5, taking the last liberty of B5, and Black plays A4, taking the last liberty of A5. Round 1 captures B5 (4.3). A4 stands: the white stone next to it is trapped. In round 2 A5 has a liberty again, and A4 is captured (4.1).</p>
+    <div class="ex" data-ex="e46"></div>
+    <h3>5 · Resolving a turn</h3>
+    <p class="rl" id="r-5.1"><b>5.1</b> Stages. The rounds of 4.6 are stage 1. Stage 2 repeats the rounds with every “this turn” read as the turn before. Stage 3 reads it as the turn before that, and so on, each stage once. The first stage that removes nothing ends the turn. The diagram replays the turn of the 4.2 example without 4.2, to show a stage at work: stage 2 takes the stone instead.</p>
     <div class="ex" data-ex="e44" data-rule="A"></div>
-    <p class="rl" id="r-5.5"><b>5.5</b> Decoherence. At the end of the turn, take a trapped q-group. If every stone next to it has the same color, and none of these stones is trapped, the q-group turns that color. The stones keep their stamps. Nothing is removed and no empty point is filled.</p>
+    <p class="rl" id="r-5.2"><b>5.2</b> Decoherence. At the end of the turn, take a trapped q-group. If every stone next to it has the same color, and none of these stones is trapped, the q-group turns that color. The stones keep their stamps. Nothing is removed and no empty point is filled.</p>
     <div class="ex" data-ex="e55"></div>
 
     <h3>6 · The end and the score</h3>
@@ -928,10 +935,10 @@ body.zen .firedpop { position: static; border: 0; padding: 0; box-shadow: none; 
     <h3 id="r-7">7 · More complex examples</h3>
     <p class="note">A turn’s moves are written Black/White. Stones without a number were on the board before turn 1.</p>
     <h4>A cascade through the stages</h4>
-    <p>Turn 1 is C3/C4. Black tries to capture at C3, White at C4. Each move traps stones, but nothing is captured: a standoff (4.1). Turn 2 is B6/C6, a second standoff. The captures are now blocked across turns. Turn 3 is F6/F6. It is not a capture for White: the q-stone F6 blocks the capture of D6 E6. Turn 4 is F2/F2. It is a capture for White, since 4.1 holds. Its resolution cascades through the stages (5.4). Stage 1 removes F3 F4 F5, and F2 and F6 turn white. Stage 2 reads turn 3 as this turn. F6 blocks no more, and D6 E6 are captured. Stage 3 reads turn 2 and removes nothing: C5 and B5 block each other’s capture. So B5, C5, C4 and D4 stay trapped yet uncaptured: each capture is blocked by the others. This is an entangled analogue of seki, impossible in classical Go.</p>
+    <p>Turn 1 is C3/C4. Black tries to capture at C3, White at C4. Each move traps stones, but nothing is captured: a standoff (4.1). Turn 2 is B6/C6, a second standoff. The captures are now blocked across turns. Turn 3 is F6/F6. It is not a capture for White: the q-stone F6 blocks the capture of D6 E6. Turn 4 is F2/F2. It is a capture for White, since 4.1 holds. Its resolution cascades through the stages (5.1). Stage 1 removes F3 F4 F5, and F2 and F6 turn white. Stage 2 reads turn 3 as this turn. F6 blocks no more, and D6 E6 are captured. Stage 3 reads turn 2 and removes nothing: C5 and B5 block each other’s capture. So B5, C5, C4 and D4 stay trapped yet uncaptured: each capture is blocked by the others. This is an entangled analogue of seki, impossible in classical Go.</p>
     <div class="ex" data-ex="p_cascade"></div>
     <h4>A Ko</h4>
-    <p>SGo has no Ko rule. Turn 1 is F7/D6. White’s D6 captures D7. Black may recapture at D7. White can meet this on the same turn by playing D7 too. Turn 2 is D7/D7. The conflict is trapping, so it gives a q-stone (2.2a). The q-stone D7 blocks Black’s recapture of D6. Turn 3 is C5/C5. A white stone at C5 would take the last liberty of C6, so this conflict gives a q-stone too. Nothing blocks this capture: C6 is captured (4.1), and C5 turns white (5.2). D6 has a liberty again, so D7 blocks nothing now. By 5.5 it then turns white: it is trapped, every stone next to it is white, and none of them is trapped. White need not defend this way. Then repetition is possible, as in Go without a Ko rule. The Ko fight remains open.</p>
+    <p>SGo has no Ko rule. Turn 1 is F7/D6. White’s D6 captures D7. Black may recapture at D7. White can meet this on the same turn by playing D7 too. Turn 2 is D7/D7. The conflict is trapping, so it gives a q-stone (2.2a). The q-stone D7 blocks Black’s recapture of D6. Turn 3 is C5/C5. A white stone at C5 would take the last liberty of C6, so this conflict gives a q-stone too. Nothing blocks this capture: C6 is captured (4.1), and C5 turns white (4.5). D6 has a liberty again, so D7 blocks nothing now. By 5.2 it then turns white: it is trapped, every stone next to it is white, and none of them is trapped. White need not defend this way. Then repetition is possible, as in Go without a Ko rule. The Ko fight remains open.</p>
     <div class="ex" data-ex="p_ko"></div>
     <h4>The group clause of 4.3</h4>
     <p>4.3 tests the whole group next to the captured one, not its single stones. On the 4×4 board the turns A2/A4, A3/B4, C4/A1, C2/C3 have no conflict. Now B3/B2. Black’s B3 takes the last liberty of the old white pair A4 B4. White’s B2 takes the last liberty of the black group A2 A3 B3. That group is trapped by White on this turn, so 4.1 fails for the pair, and 4.3 decides. The pair is next to the group at two stones. A3 is old. B3 has this turn’s stamp. A test stone by stone would fail at A3. But 4.3 tests the group, and the group holds B3. So 4.3 holds, and the pair is captured. Classical Go agrees: in either order of the two moves the pair is captured.</p>

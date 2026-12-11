@@ -27,6 +27,7 @@ function logText(log) {
     else if (ev.e === 'stand') o += ev.why.r === 'c2' ? ` S:${ev.c}:${ev.cells.join(',')}:c2:${ev.why.q}:${ev.why.o}:${ev.why.oc.join(',')}` : ` S:${ev.c}:${ev.cells.join(',')}:block:${ev.why.f5}:${ev.why.by.join(',')}`;
     else if (ev.e === 'left') o += ` L:${ev.c}:${ev.cells.join(',')}`;
     else if (ev.e === 'end') o += ` E:${ev.why}`;
+    // (ev.e === 'round': where a round begins, not in the trace)
   }
   return o;
 }

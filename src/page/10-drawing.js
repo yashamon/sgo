@@ -23,7 +23,7 @@
   function drawBoard(disp, fxo) {
     var fx_ = fxo || {};
     var g = st.game, k = disp.k, s = disp.s, html = '', marks = '', area = '', i;
-    var lastT = fx_.lastT !== undefined ? fx_.lastT : disp.next - 1, still = !fx_.fresh && !fx_.gone;
+    var lastT = fx_.lastT !== undefined ? fx_.lastT : disp.next - 1, still = !fx_.fresh && !fx_.gone && !fx_.step; // step: a step of the replay of a turn's resolution (12-rules.js)
     var dead = still ? deadShown() : null, deadAt = {}; if (dead) dead.forEach(function (p) { deadAt[p] = 1; });
     var mt = still ? mateShown() : null;
     if (still && (st.prefs.area || disp.ended || dead)) {
@@ -41,6 +41,8 @@
       else if (still && lastT > 0 && s[i] === lastT) marks += '<circle class="lastm on' + kk + '" cx="' + fx(X(i)) + '" cy="' + fx(Y(i)) + '" r="' + fx(5.5 * SC) + '"/>';
     }
     (fx_.gone || []).forEach(function (gi) { html += stone(gi[0], gi[1], 'gone'); });
+    (fx_.rmv || []).forEach(function (gi) { html += stone(gi[0], gi[1], 'rmv'); }); // (the replay: the stones a step removed, left faint)
+    (fx_.ring || []).forEach(function (f) { marks += '<circle class="rring" cx="' + fx(X(f[0])) + '" cy="' + fx(Y(f[0])) + '" r="' + fx(22 * SC) + '"/>'; }); // (the q-stones it recolored)
     if (fx_.burst >= 0) marks += '<circle class="burst" cx="' + fx(X(fx_.burst)) + '" cy="' + fx(Y(fx_.burst)) + '" r="' + fx(20 * SC) + '"/>';
     if (still && st.rv === null && g.live && !g.ended && !g.scoring) {
       if (g.self) { // training: Black's held move, and the point selected for the side being chosen
@@ -66,7 +68,11 @@
     $('area').innerHTML = area; $('stones').innerHTML = html; $('marks').innerHTML = marks;
     if (still) { $('lg-cy').hidden = !nCy; $('legend').hidden = !nCy; }
   }
-  function drawCurrent() { if (st.rv === null) drawBoard(st.game.view); else drawBoard(displayAt(st.rv), { lastT: st.rv }); }
+  function drawCurrent() {
+    var R = resolShown(); if (R) { var sp = R.steps[R.i], t = st.rv === null ? st.game.records.length : st.rv; // the replay of a turn's resolution
+      drawBoard(sp.disp, sp.placed ? { step: true, fresh: t, lastT: t } : { step: true, lastT: t, rmv: sp.gone, flip: sp.flip, ring: sp.flip }); return; }
+    if (st.rv === null) drawBoard(st.game.view); else drawBoard(displayAt(st.rv), { lastT: st.rv });
+  }
   function drawHover() {
     var g = st.game, out = '';
     if (g && canAct()) {

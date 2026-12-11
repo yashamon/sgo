@@ -24,6 +24,7 @@ fn log_text(log: &[Ev]) -> String {
             },
             Ev::Left { c, cells: cs } => write!(o, " L:{}:{}", c, cells(cs)).unwrap(),
             Ev::End { why } => write!(o, " E:{}", ["pass", "still", "full", "cap"][*why as usize]).unwrap(),
+            Ev::Round { .. } => {} // (where a round begins: not in the trace)
         }
     }
     o

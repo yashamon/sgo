@@ -303,6 +303,12 @@
     $('fired-list').addEventListener('click', function (e) { var b = e.target.closest('.rn, .rref'); if (b) openSheet(b.getAttribute('data-rule')); });
     // the banner's line: a click opens the banner over the page, or closes it; so do Esc and a click elsewhere
     $('fired-open').addEventListener('click', function () { st.firedOpen = !st.firedOpen; renderFired(); });
+    // the replay of the turn's resolution, in the open banner: Back and Next (or the arrow keys) step, Done ends it
+    $('fired-replay').addEventListener('click', startResol);
+    $('fired-prev').addEventListener('click', function () { stepResol(-1); });
+    $('fired-next').addEventListener('click', function () { stepResol(1); });
+    $('fired-done').addEventListener('click', function () { endResol(); renderFired(); try { $('fired-replay').focus({ preventScroll: true }); } catch (e) {} });
+    document.addEventListener('keydown', function (e) { if (st.resol && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.altKey && !e.ctrlKey && !e.metaKey && !document.querySelector('dialog[open]') && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) { e.preventDefault(); e.stopImmediatePropagation(); stepResol(e.key === 'ArrowRight' ? 1 : -1); } }, true);
     document.addEventListener('click', function (e) { if (st.firedOpen && !$('fired').contains(e.target) && !e.target.closest('.rulepop, dialog')) { st.firedOpen = false; renderFired(); } }, true);
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && st.firedOpen && !document.querySelector('dialog[open]')) { e.preventDefault(); e.stopImmediatePropagation(); st.firedOpen = false; renderFired(); $('fired-open').focus(); } }, true);
     (function () { // a rule number in a banner (under the board, or under an example of the sheet): the rule itself pops

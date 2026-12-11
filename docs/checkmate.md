@@ -175,7 +175,7 @@ is the attacker and Black the defender.
 | What | Theorem | File |
 |---|---|---|
 | An alive set survives the other player moving alone | `SgoLife.alive_white_run` | `SgoLife.lean` |
-| The same, with decoherence (rule 5.5) | `SgoDeco.alive_white_run_app` | `SgoDeco.lean` |
+| The same, with decoherence (rule 5.2) | `SgoDeco.alive_white_run_app` | `SgoDeco.lean` |
 | Safe is alive, in a legal position without q-stones | `SgoSolo.safe_iff_alive` | `SgoSolo.lean` |
 | Safe is alive, in a clean zone sealed by the attacker's alive stones | `SgoSafeZ.zsafe_alive`, `SgoDeco.zsafe_alive_app` | `SgoSafeZ.lean`, `SgoDeco.lean` |
 | **The theorem**: a stone the defender could keep lies in an open zone | `SgoDeco.noRobZ_app`, on `SgoMateZ.noRobZ` and `SgoMate.noRobQ_run` | `SgoDeco.lean`, `SgoMateZ.lean`, `SgoMateQ.lean` |

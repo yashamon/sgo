@@ -77,7 +77,7 @@ module.exports = {
     const p = await open(t); await p.locator('#rules-open').click(); await until(async () => p.locator('#r-2\\.2a').isVisible(), 'the rules sheet');
     has(await p.locator('#r-2\\.2a').innerText(), /^2\.2a A trapping conflict gives a q-stone\. A conflict is trapping when/, 'the rule');
     has(await p.locator('#r-2\\.2').innerText(), /in decreasing priority: 2\.2a, 2\.2b and 2\.2c\.$/, '2.2 names the order'); has(await p.locator('#r-1\\.5').innerText(), /^1\.5 There is no Ko rule and no komi\. Suicide is not allowed: a player may not choose a point where his stone would trap no group of the other color, while its own group would have no liberty \(3\.1\)\. Any other empty point may be chosen\.$/, '1.5 bans suicide');
-    has(await p.locator('#r-5\\.1').innerText(), /^5\.1 All groups that rule 4 captures are removed at the same moment\.$/, '5.1 removes the captured groups: no clause');
+    has(await p.locator('#r-4\\.4').innerText(), /^4\.4 All groups that 4\.1–4\.3 capture are removed at the same moment\.$/, '4.4 removes the captured groups: no clause');
     for (const [key, re] of [['e22a', /2\.2a[\s\S]*Both played C4\.[\s\S]*q-stone is placed[\s\S]*White C3 captured[\s\S]*C4 turns black/], ['eqblock', /2\.2a[\s\S]*Both played E1\.[\s\S]*q-stone is placed/]]) {
       const ex = p.locator('.ex[data-ex="' + key + '"]'), b = ex.locator('.exboard'); await b.scrollIntoViewIfNeeded(); await b.click();
       await until(async () => /Click the board to play it again/.test(await ex.locator('.exmove').innerText()), 'the turn of ' + key + ' has played', 5000);
@@ -116,14 +116,60 @@ module.exports = {
     await p.keyboard.press('Escape');
     ok(await p.locator('.ex[data-ex="e45a"], .ex[data-ex="e22s"]').count() === 0, 'no example of a suicide played, nor of the old clause');
   },
-  'the rules sheet: 5.5\'s example: the q-stone walled in by black stones that have liberties turns black (decoherence)': async (t) => {
-    const p = await open(t); await p.locator('#rules-open').click(); await until(async () => p.locator('#r-5\\.5').isVisible(), 'the rules sheet');
-    has(await p.locator('#r-5\\.5').innerText(), /^5\.5\s*Decoherence\. At the end of the turn, take a trapped q-group\./, 'the rule opens with what it does');
+  'the rules sheet: 5.2\'s example: the q-stone walled in by black stones that have liberties turns black (decoherence)': async (t) => {
+    const p = await open(t); await p.locator('#rules-open').click(); await until(async () => p.locator('#r-5\\.2').isVisible(), 'the rules sheet');
+    has(await p.locator('#r-5\\.2').innerText(), /^5\.2\s*Decoherence\. At the end of the turn, take a trapped q-group\./, 'the rule opens with what it does');
     const ex = p.locator('.ex[data-ex="e55"]'); await ex.locator('.exboard').scrollIntoViewIfNeeded();
     has(await ex.locator('.exmove').innerText(), /Turn 5: Black C4, White pass/, 'the move');
     await ex.locator('.exboard').click(); await until(async () => p.locator('#exzoom').isVisible(), 'enlarged');
     await until(async () => /play it again/.test(await ex.locator('.exmove').innerText()), 'the turn has played', 5000);
-    has(await ex.locator('.fired-list').innerText(), /^5\.5\s+The q-stone C3 turns black: trapped, next to black stones only, none of them trapped\./, 'the q-stone turns black by 5.5');
+    has(await ex.locator('.fired-list').innerText(), /^5\.2\s+The q-stone C3 turns black: trapped, next to black stones only, none of them trapped\./, 'the q-stone turns black by 5.2');
+  },
+  'the capture resolution in rounds (4.6): the banner names each round; the replay steps through the resolution on the board; the sheet\'s example plays the rounds': async (t) => {
+    const p = await open(t), N = 9;
+    const rec = 'SGo 9x9, with checkmate, decoherence, two pseudo passes to end, simplified captures and no suicide.\n1 B9 C9\n2 pass B8\n3 pass A7\n4 A8 A9';
+    await p.locator('#loadbtn').click(); await p.locator('#loadtext').fill(rec); await p.locator('#loadgo').click();
+    await until(async () => /Loaded record/.test(await msg(p)), 'the record loaded');
+    has(await p.locator('#fired-sum').innerText(), /Turn 4 · what the rules did: round 1: 4\.3 · round 2: 4\.1 · 4\.1$/, 'the banner\'s line names the two rounds (and then why A9 stays)');
+    await p.locator('#fired-open').click(); await until(async () => p.locator('#fired-pop').isVisible(), 'the banner open');
+    has(await p.locator('#fired-list').innerText(), /^4\.6\s+Round 1 of the capture resolution\s+4\.3\s+Black B9 captured by a suicidal capture[\s\S]*4\.6\s+Round 2 of the capture resolution\s+4\.1\s+Black A8 captured: trapped on this turn/, 'each round has its heading, and its captures under it');
+    ok(await p.locator('#fired-list .gl[data-gl="round"]').count() >= 1, 'round is a term of the sheet');
+    const occ = async () => (await board(p)).occ, at = (c) => pt(N, c);
+    { const b = await occ(); ok(!(at('B9') in b) && !(at('A8') in b) && b[at('A9')] === '2', 'after the turn: B9 and A8 gone, A9 White: ' + JSON.stringify(b)); }
+    ok(await p.locator('#fired-replay').isVisible(), 'the banner offers the replay'); await p.locator('#fired-replay').click();
+    const head = () => p.locator('#fired-head').innerText();
+    has(await head(), /Turn 4 · step 1 of 4: The stones are placed/i, 'step 1: the stones placed');
+    { const b = await occ(); ok(b[at('B9')] === '1' && b[at('A8')] === '1' && b[at('A9')] === '2', 'the board shows them placed, nothing removed: ' + JSON.stringify(b)); }
+    ok(await p.locator('#fired-prev').isDisabled(), 'no step before the first');
+    await p.locator('#fired-next').click(); has(await head(), /step 2 of 4: Round 1 of the capture resolution/i, 'step 2: round 1');
+    has(await p.locator('#fired-list').innerText(), /^4\.3\s+Black B9 captured by a suicidal capture/, 'its capture');
+    { const b = await occ(); ok(b[at('A8')] === '1' && await p.locator('#stones .body.rmv').count() === 1, 'A8 still on the board; B9 drawn faint, removed: ' + JSON.stringify(b)); }
+    await p.keyboard.press('ArrowRight'); has(await head(), /step 3 of 4: Round 2 of the capture resolution/i, 'the arrow key steps: round 2');
+    has(await p.locator('#fired-list').innerText(), /^4\.1\s+Black A8 captured/, 'its capture');
+    await p.locator('#fired-next').click(); has(await head(), /step 4 of 4: After the turn/i, 'the last step');
+    has(await p.locator('#fired-list').innerText(), /^4\.6\s+No further round captures anything: the capture resolution ends\.\s+4\.1\s+Black’s A8 took the last liberty of White A9, which is not captured/, 'the end of the resolution, and why A9 stays');
+    ok(await p.locator('#fired-next').isDisabled(), 'no step after the last');
+    await p.keyboard.press('ArrowLeft'); has(await head(), /step 3 of 4/i, 'back one step');
+    await p.locator('#fired-done').click(); has(await head(), /^Turn 4 · what the rules did$/i, 'Done: the banner as before');
+    { const b = await occ(); ok(!(at('B9') in b) && !(at('A8') in b) && await p.locator('#stones .body.rmv').count() === 0, 'the board after the turn again'); }
+    await p.locator('#fired-replay').click(); await p.locator('#fired-next').click();
+    await p.keyboard.press('Escape'); await until(async () => !(await p.locator('#fired-pop').isVisible()), 'Esc closes the banner');
+    { const b = await occ(); ok(!(at('B9') in b) && await p.locator('#stones .body.rmv').count() === 0, 'and ends the replay: ' + JSON.stringify(b)); }
+    // a turn of one round: no headings; the replay has three steps
+    await p.locator('#loadbtn').click(); await p.locator('#loadtext').fill(rec.replace(/\n4 A8 A9$/, '\n4 pass A9')); await p.locator('#loadgo').click();
+    await until(async () => /after turn 4 of 4/.test(await msg(p)), 'the record without the second round');
+    has(await p.locator('#fired-sum').innerText(), /what the rules did: 4\.1$/, 'one round: the rule alone');
+    await p.locator('#fired-open').click(); ok(!/Round 1/.test(await p.locator('#fired-list').innerText()), 'no heading');
+    await p.locator('#fired-replay').click(); has(await head(), /step 1 of 3/i, 'three steps');
+    await p.locator('#fired-done').click();
+    // the sheet: 4.6 coins the round, and its example plays the two rounds
+    await p.locator('#rules-open').click(); await until(async () => p.locator('#r-4\\.6').isVisible(), 'the rules sheet');
+    has(await p.locator('#r-4\\.6').innerText(), /^4\.6 Rounds\. A round of the capture resolution is 4\.1–4\.3, read on the board as it stands, then 4\.4 and 4\.5\. The rounds are repeated until a round captures nothing\./, '4.6');
+    has(await p.locator('#sheet-body h3').filter({ hasText: /^4 · / }).innerText(), /^4 · Capture and capture resolution$/, 'section 4\'s title');
+    has(await p.locator('#r-5\\.1').innerText(), /^5\.1 Stages\. The rounds of 4\.6 are stage 1\./, '5.1: the stages');
+    const ex = p.locator('.ex[data-ex="e46"]'); await ex.locator('.exboard').scrollIntoViewIfNeeded(); await ex.locator('.exboard').click();
+    await until(async () => /play it again/.test(await ex.locator('.exmove').innerText()), 'the example has played', 6000);
+    has(await ex.locator('.fired-list').innerText(), /^4\.6\s+Round 1 of the capture resolution\s+4\.3\s+Black B5 captured[\s\S]*4\.6\s+Round 2 of the capture resolution\s+4\.1\s+Black A4 captured/, 'the example\'s banner: two rounds');
   },
   'the rules sheet has rule 6.4, and the banner\'s number opens it': async (t) => {
     const p = await open(t); await sandbox(p, 5);

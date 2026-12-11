@@ -1,7 +1,7 @@
 // The forced puzzles (src/puzzles.js, kinds 'capture' and 'live'): the user is Black; White answers every move with
 // its best answer (it defends its group, or attacks Black's). Both move at once, as in a game: a move solves only if it works whatever White plays on that
 // turn, the same point included (a conflict: rule 2.2). The turns are the site's rules without checkmate (the ban on
-// suicide, 1.5: neither side plays one; the decoherence, 5.5; the simplified captures, rule 4). Life is by Benson's
+// suicide, 1.5: neither side plays one; the decoherence, 5.2; the simplified captures, rule 4). Life is by Benson's
 // condition (src/life.js with `benson`: life under the ban). The search is over the points of the puzzle (P.region; else every empty point).
 //   moves(E, z, g, c): the points of the region color c may play (empty, and no suicide)
 //   win(E, z, g, d): Black can force the goal within d turns from g

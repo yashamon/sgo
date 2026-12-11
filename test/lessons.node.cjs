@@ -33,7 +33,7 @@ function rulesOf(rec) {
   (rec.fired || []).forEach((e) => {
     if (e.e === 'conflict') out.push(e.why === 'trap' ? '2.2a' : e.why === 'one' ? '2.2b' : e.why === 'clause' ? '2.2' : '2.2c');
     else if (e.e === 'cap') out.push(e.how === 3 ? '4.1' : e.how === 5 ? '4.3' : '4.2');
-    else if (e.e === 'q') out.push(e.st === 0 ? '5.5' : '5.2');
+    else if (e.e === 'q') out.push(e.st === 0 ? '5.2' : '4.5');
     else if (e.e === 'stand') out.push('4.1');
     else if (e.e === 'left') out.push('4.2');
   });

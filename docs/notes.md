@@ -15,11 +15,11 @@ SGo comes in three forms, built from the same source:
 On an iPhone or a desktop, open the website; it can be added to the home screen and then works offline against the bots.
 
 The game is the paper's rules, which the code calls rule D, with the game's five changes: the ban on suicide (1.5: a
-move that would be a classical suicide is not legal; Lean SgoBan), the decoherence (5.5), the ending by two pseudo
+move that would be a classical suicide is not legal; Lean SgoBan), the decoherence (5.2), the ending by two pseudo
 passes in a row (6.3: a pseudo pass is a double pass, or a turn that leaves the board, stamps included, as it was; the
 game ends, counted as it stands), checkmate (6.4; under the ban the attacker's alive sets are read by Benson's
 condition, Lean SgoCountB), and the simplified captures (rule 4 without the paper's Condition 2; a q-stone next to
-removed groups of both colors stays a q-stone, 5.2; Lean SgoSimp); the level `cm` 5, the engine's flags 64, 128, 256,
+removed groups of both colors stays a q-stone, 4.5; Lean SgoSimp); the level `cm` 5, the engine's flags 64, 128, 256,
 512 and 1024 with checkmate after every turn. Games of the levels before keep their rules: levels 1 to 4 had the
 suicide clause (the engine's flag 32: a conflict where one stone would be a suicide and the other not gives the
 other's) in place of the ban. The page does not name rule D. The paper's variants A and B
@@ -462,6 +462,17 @@ JavaScript engine the app first ran on (a port of `sgo.cpp`, since removed). The
 engine and the built module, through the page's binding, must both reproduce them:
 
     sh engine/test/run.sh src/wasm/engine.wasm
+
+The record of a turn marks where each round of the capture resolution begins (rule 4.6 of the sheet: 4.1–4.3 read on
+the board as it stands, the captured groups removed, the q-stones next to them recolored; repeated until a round
+captures nothing): the event `round` (stage, round), tag 7 of the module's log, written before the round's captures.
+It is not in the traces, so it left the hashes as they were; `engine/tests/rounds.rs` checks it on a turn of two
+rounds. The banner heads each round of such a turn ("round 1: 4.3 · round 2: 4.1"), and its button Replay the
+resolution steps through the turn on the board (`resolSteps` in `src/page/12-rules.js`): the stones placed, each round
+with the stones it removed drawn faint and the q-stones it recolored ringed, the decoherence, and the board after the
+turn; the replay is offered only when its steps end on that board. The rules sheet's examples play the rounds one after
+the other. A record from a game server older than the marker splits its captures by stage, and at a capture after a
+recolor.
 
 A change of the rules changes the hashes; they are then taken again (`sgo_lock <part> <scale> hash`) once the new
 behavior is checked against `sgo.cpp` or the Lean test sheets.

@@ -25,6 +25,7 @@ var SGOW = (function () {
         log.push(ev); }
       else if (tag === 5) { ev = { e: 'left', c: a[i++], cells: null }; ev.cells = cells(); log.push(ev); }
       else if (tag === 6) { log.push({ e: 'end', why: ENDS[a[i++]] }); }
+      else if (tag === 7) { log.push({ e: 'round', st: a[i], r: a[i + 1] }); i += 2; } // (a round of the capture resolution that captures begins: rule 4.6)
       else throw new Error('engine: unknown event ' + tag);
     }
     return log;

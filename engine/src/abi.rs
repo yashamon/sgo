@@ -20,6 +20,7 @@
 //!   1 conflict: i, kind, why (0 rule B, 1 trap, 2 one, 3 q, 4 both, 5 none, 6 the suicide clause)
 //!   2 capture: stage, turn, color, condition, count, cells
 //!   3 q-stone takes a color: stage, i, kind (3, with NOC2: it stayed a q-stone)
+//!   7 a round of the capture resolution begins (it captures): stage, round
 //!   4 stands: color, count, cells, then 0 (Condition 2): q, color, count, cells; or 1 (blocked): f5, count, stones
 //!   5 left over: color, count, cells
 //!   6 end: 0 pass, 1 still, 2 full, 3 a game already over (the turn cap is gone)
@@ -87,6 +88,7 @@ pub fn encode_log(log: &[Ev], out: &mut Vec<i32>) {
             }
             Ev::Left { c, cells: cs } => { out.extend([5, *c as i32]); cells(out, cs); }
             Ev::End { why } => out.extend([6, *why as i32]),
+            Ev::Round { st, r } => out.extend([7, *st, *r]),
         }
     }
 }
