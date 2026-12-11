@@ -49,6 +49,11 @@ pub const NOC2: i32 = 512;
 /// count reads the attacker's alive set by Benson's condition and leaves empty no defender's stone (mate.rs; Lean
 /// SgoCountB.mate_certB).
 pub const BAN: i32 = 1024;
+/// The flag of the game's single stage (from level 6; not the paper's): a turn's captures are read with the turn itself
+/// as "this turn" only. The capture rounds of stage 1 (rule 4.6 of the sheet) end the resolution; the later stages, which
+/// read an earlier turn as "this turn", are not run. The decoherence follows. Lean SgoSimp (the turn with stage fuel 1),
+/// and the checkmate theorems, proved for every fuel.
+pub const STAGE1: i32 = 2048;
 /// A pass, as a move of a turn. (The page's `PASS` is another thing: the pass's index, n * n, in a policy array.)
 pub const PASS: i32 = -1;
 
@@ -402,13 +407,14 @@ impl Engine {
         } else if m0 >= 0 { k[m0 as usize] = B; s[m0 as usize] = t as i16; }
         else if m1 >= 0 { k[m1 as usize] = W; s[m1 as usize] = t as i16; }
     }
-    /// The stage recursion: the capture fixpoint at descending turns, stopping when a stage changes nothing.
+    /// The stage recursion: the capture fixpoint at descending turns, stopping when a stage changes nothing (with STAGE1,
+    /// after the first).
     pub fn resolve_turn(&mut self, k: &mut [i8], s: &mut [i16], t: i32, m0: i32, m1: i32, place: i32) {
         self.extra_route = (place & ORPHAN) != 0;
         self.noc2 = (place & NOC2) != 0;
         self.place_joint(k, s, t, m0, m1, place);
         let mut st = t;
-        while st >= 1 { self.logstage = t - st + 1; if !self.cap_fix(k, s, st) { break; } st -= 1; }
+        while st >= 1 { self.logstage = t - st + 1; if !self.cap_fix(k, s, st) || (place & STAGE1) != 0 { break; } st -= 1; }
         if (place & DECO) != 0 { self.decohere(k); }
     }
     /// The site's decoherence, after the stages: a q-group without liberties whose neighbours are stones of one color

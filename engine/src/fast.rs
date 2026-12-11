@@ -7,7 +7,7 @@
 //! turn against the plain display rules (`rules`) by `tests/fast.rs`.
 
 use crate::mt::Mt64;
-use crate::rules::{opp, Engine, B, BAN, DECO, EMPTY, NOC2, ORPHAN, PASS2, R, W};
+use crate::rules::{opp, Engine, B, BAN, DECO, EMPTY, NOC2, ORPHAN, PASS2, R, STAGE1, W};
 use std::collections::HashSet;
 
 pub const MAXC: usize = 361;
@@ -411,7 +411,7 @@ impl Fast {
         } else if m0 >= 0 { p.place(&self.g, m0 as usize, B, t); }
         else if m1 >= 0 { p.place(&self.g, m1 as usize, W, t); }
         let mut s = t;
-        while s >= 1 { if !self.cap_fix(p, s) { break; } self.depth += 1; s -= 1; }
+        while s >= 1 { if !self.cap_fix(p, s) { break; } self.depth += 1; if (self.place & STAGE1) != 0 { break; } s -= 1; }
         if (self.place & DECO) != 0 { self.decohere(p); }
     }
     /// One classical move (captures, then suicide); false if i is occupied. Returns (stones captured, the point
