@@ -337,11 +337,11 @@ kept with the options (`prefs.tut`).
 
 replays every lesson on the engine: each accepted move is legal, the rules the banner names for each turn are the
 ones the step's text names, and each step's claim holds over every move White could have played on that turn, not
-only the lesson's: a stone in atari is captured whatever he plays (`captured`), the diagonal step joins whatever he
-plays (`connected`), the vital point makes life (`alive`), a run keeps two liberties (`libs`), the checkmate is called
-(`mate`). In the lesson on defending before an invasion it searches the corner: after the defense Black forces life
-whatever White plays (`forced`), and after an invasion left unanswered neither side forces anything for four turns
-(`guess`). `test/tutorial.test.cjs` plays every lesson through the page.
+only the lesson's: a stone in atari is captured whatever he plays (`captured`), the diagonal step away from a red stone joins whatever
+he plays (`connected`), the vital point makes life (`alive`), a run keeps two liberties (`libs`), the checkmate is called
+(`mate`). In the lesson on anticipating invasions it searches the corner: after the defense Black forces life whatever
+White plays (`forced`), also when White invades on the same turn, and after an invasion left unanswered neither side
+forces anything for four turns (`guess`). A ring on the board marks where the step asks you to play, nothing else. `test/tutorial.test.cjs` plays every lesson through the page.
 
 ## Donations
 

@@ -8,7 +8,8 @@
 //     alive by Benson's condition, src/life.js under the ban), 'libs X n' (the black group of X has at least n liberties),
 //     'mate' (Black checkmates: 6.4, the engine's count), 'notwhite X' (X does not hold a white stone); expect.also: turns the
 //     text says would have gone otherwise ([Black, White, point, what it would hold]);
-//   - a tryBan step names a point where Black's stone would be a suicide; a mate step ends in Black's checkmate (6.4).
+//   - a tryBan step names a point where Black's stone would be a suicide; a mate step ends in Black's checkmate (6.4);
+//   - a ring marks where the step asks you to play, nothing else.
 // The path through a lesson is the first accepted move of each step.
 const fs = require('fs'), path = require('path');
 const load = (f, name) => new Function(fs.readFileSync(path.join(__dirname, '..', 'src', f), 'utf8') + '\nreturn ' + name + ';')();
@@ -78,6 +79,7 @@ SGOT.forEach((L, li) => {
     if (st.rows) { ok(st.rows.length === cur.n, where + ': the board keeps its size'); const nx = position(st.rows); nx.g.next = cur.g.next; cur = nx; }
     const { n, E, g } = cur;
     (st.ring || []).concat(st.dots || []).forEach((c) => ok(pt(n, c) >= 0 && pt(n, c) < n * n, where + ': ' + c + ' is a point'));
+    (st.ring || []).forEach((c) => ok((st.play || []).includes(c) || st.tryBan === c, where + ': the ring at ' + c + ' marks where the step asks you to play'));
     if (st.tryBan) { ok(!!st.ok && !st.play, where + ': a tryBan step explains, and asks for nothing else'); ok(!g.k[pt(n, st.tryBan)] && E.banned(g.k, 1, pt(n, st.tryBan)), where + ': Black at ' + st.tryBan + ' is a suicide'); return; }
     if (!st.play) { ok(!st.white && !st.expect, where + ': a step to read'); return; }
     if (st.mate) ok(si === L.steps.length - 1, where + ': a checkmate ends the lesson: its step is the last');
@@ -104,6 +106,8 @@ SGOT.forEach((L, li) => {
       }
       if (ex.forced && mi === 0) { const [x, d] = ex.forced.split(' '), R = ex.region.map((c) => pt(n, c)), h4 = E.copyGame(h); h4.ended = false;
         ok(forcer(E, R, pt(n, x), true)(h4, +d), where + ': from here Black forces the life of ' + x + ' within ' + d + ' turns, whatever White plays'); }
+      if (ex.forcedAfter && mi === 0) { const [b, w, x, d] = ex.forcedAfter, R = ex.region.map((c) => pt(n, c)), h6 = E.copyGame(g); SRV.playTurn(E, h6, pt(n, b), pt(n, w), PLACE, 0); h6.ended = false;
+        ok(forcer(E, R, pt(n, x), true)(h6, d), where + ': after ' + b + '/' + w + ' Black forces the life of ' + x + ' within ' + d + ' turns'); }
       if (ex.guess && mi === 0) { const [b, w, x, d] = ex.guess, R = ex.region.map((c) => pt(n, c)), h5 = E.copyGame(g); SRV.playTurn(E, h5, pt(n, b), pt(n, w), PLACE, 0); h5.ended = false;
         ok(!forcer(E, R, pt(n, x), true)(h5, d) && !forcer(E, R, pt(n, x), false)(h5, d), where + ': after ' + b + '/' + w + ' neither side forces ' + x + ' within ' + d + ' turns'); }
       (ex.also || []).forEach(([b, w, at, v]) => { if (mi) return; const h3 = E.copyGame(g); SRV.playTurn(E, h3, pt(n, b), pt(n, w), PLACE, 0); ok('.BWq'[h3.k[pt(n, at)]] === v, where + ': had it been ' + b + '/' + w + ', ' + at + ' would hold ' + v); });
