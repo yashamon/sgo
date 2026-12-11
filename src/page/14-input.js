@@ -221,7 +221,11 @@
     $('th-light').addEventListener('click', function () { setTheme('light'); });
     // the options: the theme (kept apart, read before the first paint) and the on/off choices of st.prefs
     var OPTS = Array.prototype.slice.call($('optdlg').querySelectorAll('.tog[data-pref]'));
-    function renderOpts() { OPTS.forEach(function (b) { var on = !!st.prefs[b.getAttribute('data-pref')]; b.setAttribute('aria-pressed', String(on)); b.textContent = on ? 'On' : 'Off'; }); }
+    function renderOpts() { OPTS.forEach(function (b) { var on = !!st.prefs[b.getAttribute('data-pref')]; b.setAttribute('aria-pressed', String(on)); b.textContent = on ? 'On' : 'Off'; });
+      ['stamps-q', 'zen-stamps'].forEach(function (id) { $(id).setAttribute('aria-pressed', String(!!st.prefs.stamps)); }); } // (the Stamps buttons of a game in play and of zen mode)
+    renderOpts();
+    function toggleStamps() { st.prefs.stamps = !st.prefs.stamps; save(); renderOpts(); if (st.game && !st.animating) drawCurrent(); }
+    $('stamps-q').addEventListener('click', toggleStamps); $('zen-stamps').addEventListener('click', toggleStamps);
     function closeOpts() { closeDlg($('optdlg')); }
     $('opt-open').addEventListener('click', function () { renderOpts(); openDlg($('optdlg')); });
     $('optdlg-close').addEventListener('click', closeOpts);

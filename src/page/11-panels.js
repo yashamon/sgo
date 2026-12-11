@@ -195,7 +195,7 @@
   // a game in progress (against a bot or a person, started or resumed by the user, a turn played, not ended): the page
   // keeps the board, the turns, the banner and Options (body.focus) until the game ends
   function focusOn() { var g = st.game; return !!g && !st.zen && g.live && !g.ended && !g.auto && !g.self && !g.puzzle && !g.watch && g.records.length > 0; }
-  function renderFocus() { var f = focusOn(); document.body.classList.toggle('focus', f); $('zen-open').hidden = !f || !zenOk(); } // (Zen mode under Options: in a game in progress, on view)
+  function renderFocus() { var f = focusOn(); document.body.classList.toggle('focus', f); $('zen-open').hidden = !f || !zenOk(); $('stamps-q').hidden = !f; } // (Zen mode under Options: in a game in progress, on view)
   function renderPanels() { if (st.zen && (!st.game.live || st.game.auto || st.game.ended || st.game.scoring)) setZen(false); /* zen mode lasts while a game is in play; a count needs the page */ renderFocus(); renderTop(); renderAI(); renderMsg(); renderReplay(); renderLog(); renderSetup(); renderGames(); renderFired(); renderOnline(); renderCoach(); renderAna(); renderScore(); renderPuzzle(); renderLesson(); renderSandbox(); }
   function render() { if (!st.game) return; drawCurrent(); drawHover(); renderPanels(); }
 

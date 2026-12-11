@@ -147,6 +147,23 @@ module.exports = {
     await play(p, [18]); ok(!(await zen()), 'a click on the board: still the page');
     await p.locator('#opt-open').click(); has(await p.locator('#opt-zen').innerText(), /^Auto zen$/, 'the option is Auto zen'); ok((await p.locator('.tog[data-pref="zen"]').getAttribute('aria-pressed')) === 'false', 'off');
   },
+  'a game in play has a Stamps button under Zen mode, and zen mode one under Exit zen mode: both show the stamps, as the option does': async (t) => {
+    const p = await open(t); await p.setViewportSize({ width: 1400, height: 900 }); await newBot(p, { size: 5 });
+    const sq = p.locator('#stamps-q'), zs = p.locator('#zen-stamps'), stamps = () => p.locator('#marks text.stamp').count();
+    ok(!(await sq.isVisible()), 'no Stamps button before the first move');
+    await play(p, [12]); await until(async () => sq.isVisible(), 'the Stamps button in the game');
+    const z = await p.locator('#zen-open').boundingBox(), b = await sq.boundingBox();
+    ok(b.y >= z.y + z.height && Math.abs(b.x - z.x) < 2, 'under Zen mode, in line with it: ' + JSON.stringify([z, b]));
+    ok((await sq.getAttribute('aria-pressed')) === 'false' && (await stamps()) === 0, 'off: no stamps');
+    await sq.click(); ok((await sq.getAttribute('aria-pressed')) === 'true' && (await stamps()) >= 1, 'on: the stamps');
+    await p.locator('#opt-open').click(); ok((await p.locator('.tog[data-pref="stamps"]').getAttribute('aria-pressed')) === 'true', 'the option follows'); await p.locator('#optdlg-close').click();
+    await p.locator('#zen-open').click(); ok(await p.evaluate(() => document.body.classList.contains('zen')), 'zen mode');
+    const e = await p.locator('#zen-exit').boundingBox(), w = await zs.boundingBox();
+    ok(w.y >= e.y + e.height - 1 && Math.abs(w.x - e.x) < 2, 'beside the board: zen mode\'s Stamps under Exit zen mode: ' + JSON.stringify([e, w]));
+    ok((await zs.getAttribute('aria-pressed')) === 'true', 'on there too');
+    await zs.click(); ok((await zs.getAttribute('aria-pressed')) === 'false' && (await stamps()) === 0, 'off in zen mode: no stamps');
+    await p.keyboard.press('Escape'); ok((await sq.getAttribute('aria-pressed')) === 'false', 'and off on the page');
+  },
   'zen mode has a Sandbox button: the sandbox is not zen mode, and Exit sandbox comes back to it': async (t) => {
     const p = await open(t, { zen: true }); await p.setViewportSize({ width: 1000, height: 900 }); await newBot(p, { size: 5 });
     const zen = () => p.evaluate(() => document.body.classList.contains('zen'));
@@ -171,9 +188,9 @@ module.exports = {
     ok(w1 > w0 + 200, 'the board grew: ' + w0 + ' -> ' + w1); ok(b1.y >= 0 && b1.y + b1.height <= 900 && b1.x >= 0 && b1.x + b1.width <= 1000, 'and fits the window');
     ok(x1.y >= b1.y + b1.height && x1.y + x1.height <= 900 && x1.x + x1.width <= 1000 && x1.x > 500 && r1.x + r1.width <= x1.x && Math.abs(r1.y - x1.y) < 2, 'no room beside the board: the buttons in a row under it, at the right');
     await p.keyboard.press('r'); ok((await zen()) && !(await p.locator('#fired').isVisible()), 'a bare R does nothing'); await p.keyboard.press('Alt+w'); ok(await p.locator('#fired').isVisible(), 'Alt+W: the banner'); has(await p.locator('#fired').innerText(), /TURN 1 · WHAT THE RULES DID/i, 'of the last turn');
-    const tt = await bx('#zen-title'); ok(tt.y + tt.height <= x1.y && tt.x + tt.width <= 1000 && Math.abs(tt.x + tt.width - (x1.x + x1.width)) < 2, 'the title above them, on a line of its own');
+    const tt = await bx('#zen-title'), s1 = await bx('#zen-stamps'); ok(Math.abs(s1.y - x1.y) < 2 && s1.x >= x1.x + x1.width, 'Stamps last in the row'); ok(tt.y + tt.height <= x1.y && tt.x + tt.width <= 1000 && Math.abs(tt.x + tt.width - (s1.x + s1.width)) < 2, 'the title above them, on a line of its own');
     const op = (id) => p.locator(id).evaluate((e) => +getComputedStyle(e).opacity); await until(async () => (await op('#zen-title')) < 0.6 && (await op('#zen-exit')) < 0.6, 'the title and Exit faded (What the rules did is on here, by the Alt+W above, and so not faded)', 3000);
-    const f = await bx('#fired'); ok(Math.abs(f.x + f.width - (x1.x + x1.width)) < 2 && f.y >= 0 && f.y + f.height <= tt.y + 2, 'on the right, above the buttons');
+    const f = await bx('#fired'); ok(Math.abs(f.x + f.width - (s1.x + s1.width)) < 2 && f.y >= 0 && f.y + f.height <= tt.y + 2, 'on the right, above the buttons');
     await sleep(300); ok((await op('#zen-rules')) === 1 && (await op('#zen-exit')) < 0.6, 'What the rules did, on: not faded');
     await p.keyboard.press('Alt+w'); ok(!(await p.locator('#fired').isVisible()), 'Alt+W again: gone'); const opt = () => p.evaluate(() => { document.dispatchEvent(new KeyboardEvent('keydown', { key: '\u2211', code: 'KeyW', altKey: true, bubbles: true })); });
     await opt(); ok(await p.locator('#fired').isVisible(), 'Option+W on a Mac, where the letter arrives as another character'); await opt(); ok(!(await p.locator('#fired').isVisible()), 'and again'); await p.locator('#zen-rules').click(); ok(await p.locator('#fired').isVisible(), 'the button does the same');

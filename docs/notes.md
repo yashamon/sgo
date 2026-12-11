@@ -239,7 +239,7 @@ a casual game are read from `bk` and the server's stamps, as the players' pages 
 An option, off by default (the page of a game in progress is plain already; zen mode is mostly for a phone, the Android app). A click on the board of a game in play (the click still plays its move) leaves the board
 alone: the header, the side panel, the players' line with the clocks and the score, the message and the buttons under
 the board all go. The board takes the window: its height or its width, whichever is less (`fitZen` in
-`src/page/14-input.js`). Small buttons stay at the right (Sandbox, What the rules did, Exit zen mode, and in assisted mode Ask coach), under the title (its Rules). The title and the buttons are faded until the pointer is on one; What the rules did, while on, is not. Where the window is wide enough for the board and the
+`src/page/14-input.js`). Small buttons stay at the right (Sandbox, What the rules did, Exit zen mode, Stamps, and in assisted mode Ask coach), under the title (its Rules). Stamps, as in play the button under Zen mode, turns the stamps on the stones on or off (the option Stamps). The title and the buttons are faded until the pointer is on one; What the rules did, while on, is not. Where the window is wide enough for the board and the
 buttons side by side, they are a column at mid height; the board stays in the middle if they fit at its right, and
 otherwise moves left by what they need. In a narrower window they are a row under the board, at its right end. They
 are not in a corner of a wide window: other programs draw their own overlays there. "What the rules did", or its key, shows the banner of the last turn

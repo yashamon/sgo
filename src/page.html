@@ -106,7 +106,8 @@ body.focus .brand { flex-direction: column; flex-wrap: nowrap; align-items: flex
 body.focus .brand .mark { width: 22px; height: 22px; } body.focus .titlebtn { gap: 7px; padding: 3px 4px 3px 6px; border-radius: 10px; }
 body.focus .titlebtn .tsub { font-size: 13px; min-height: 24px; padding: 0 8px 0 9px; } body.focus .titlebtn .tsub::after { font-size: 15px; }
 body.focus .alpha { top: -6px; left: 7px; font-size: 8px; } body.focus .brand .optbtn { padding-block: 4px; min-height: 0; }
-.zenopen[hidden] { display: none; } /* (the Zen mode button: in a game in progress, under Options) */
+.zenopen[hidden], .stampsq[hidden] { display: none; } /* (the Zen mode button: in a game in progress, under Options; Stamps under it) */
+.stampsq[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
 .fclk { display: none; align-items: center; gap: 8px; }
 @media (min-width: 920px) {
   body.focus .arena, body.focus .table { --bw: max(300px, calc(100vh - 170px)); } /* (no bar above the board: a larger board, the game's buttons still in view; on .arena too: the right column's parts take shares of it) */
@@ -566,6 +567,7 @@ body.zen .firedpop { position: static; border: 0; padding: 0; box-shadow: none; 
       <h1 id="arena-title"><button type="button" id="rules-open" class="titlebtn" aria-haspopup="dialog" title="Open the rules of SGo"><svg class="mark" viewBox="-20 -20 40 40" aria-hidden="true"><circle r="18.4" fill="url(#gQ)"/></svg><span>SGo</span><span class="tsub">Rules</span></button><span class="alpha" title="An early version: the rules, the bots and the site may still change">alpha</span></h1>
       <button type="button" id="opt-open" class="btn optbtn" aria-haspopup="dialog">Options</button>
       <button type="button" id="zen-open" class="btn optbtn zenopen" title="Zen mode: the board alone, as large as the window allows (Esc brings the page back)" hidden>Zen mode</button>
+      <button type="button" id="stamps-q" class="btn optbtn stampsq" aria-pressed="false" title="Stamps: show on each stone the turn it was placed (also in Options)" hidden>Stamps</button>
       <button type="button" id="acct-open" class="btn acctbtn" aria-haspopup="dialog" hidden>Sign in</button>
     </div>
   </header>
@@ -626,7 +628,7 @@ body.zen .firedpop { position: static; border: 0; padding: 0; box-shadow: none; 
       <span id="lg-cy" hidden><i class="st cy"></i>a q-stone that blocks a capture (section 4)</span>
     </div>
     <div class="zenclock" id="zenclock" role="timer" aria-label="Time left" hidden><div class="zrow op"><span class="zc" id="zc-op" hidden></span><span class="zn" id="zn-op"></span></div><div class="zrow my"><span class="zc" id="zc-my" hidden></span><span class="zn" id="zn-my"></span></div></div>
-    <div class="zenbar" id="zenbar" hidden><button type="button" id="zen-title" class="titlebtn zentitle" aria-haspopup="dialog" title="Open the rules of SGo"><svg class="mark" viewBox="-20 -20 40 40" aria-hidden="true"><circle r="18.4" fill="url(#gQ)"/></svg><span>SGo</span><span class="tsub">Rules</span></button><span class="zbreak" aria-hidden="true"></span><button type="button" id="zen-ask" class="btn zenbtn coachbtn" title="Ask the coach about the point you selected" hidden disabled>Ask coach</button><button type="button" id="zen-sandbox" class="btn zenbtn" title="Explore the position in a sandbox (the sandbox is not zen mode; Exit sandbox comes back here)" hidden>Sandbox</button><button type="button" id="zen-rules" class="btn zenbtn" aria-pressed="false" title="What the rules did on the last turn">What the rules did</button><button type="button" id="zen-exit" class="btn zenbtn" title="Leave zen mode (Esc)">Exit zen mode<span class="zk"> (Esc)</span></button></div>
+    <div class="zenbar" id="zenbar" hidden><button type="button" id="zen-title" class="titlebtn zentitle" aria-haspopup="dialog" title="Open the rules of SGo"><svg class="mark" viewBox="-20 -20 40 40" aria-hidden="true"><circle r="18.4" fill="url(#gQ)"/></svg><span>SGo</span><span class="tsub">Rules</span></button><span class="zbreak" aria-hidden="true"></span><button type="button" id="zen-ask" class="btn zenbtn coachbtn" title="Ask the coach about the point you selected" hidden disabled>Ask coach</button><button type="button" id="zen-sandbox" class="btn zenbtn" title="Explore the position in a sandbox (the sandbox is not zen mode; Exit sandbox comes back here)" hidden>Sandbox</button><button type="button" id="zen-rules" class="btn zenbtn" aria-pressed="false" title="What the rules did on the last turn">What the rules did</button><button type="button" id="zen-exit" class="btn zenbtn" title="Leave zen mode (Esc)">Exit zen mode<span class="zk"> (Esc)</span></button><button type="button" id="zen-stamps" class="btn zenbtn" aria-pressed="false" title="Stamps: show on each stone the turn it was placed">Stamps</button></div>
   </section>
 
   <section class="play" aria-label="Play">

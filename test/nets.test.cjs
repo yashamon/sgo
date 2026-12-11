@@ -221,8 +221,8 @@ module.exports = {
     ok(await p.evaluate(() => document.body.classList.contains('zen')), 'the click selects the point and enters zen mode'); ok((await rows(p)) === 0, 'nothing played yet');
     const a = p.locator('#zen-ask'); ok((await a.isVisible()) && !(await a.isDisabled()), 'the Ask coach button, with the other two'); has(await a.innerText(), /^Ask coach \(Alt\+A\) · 2 left$/, 'two questions, and its keys');
     const ab = await a.boundingBox(), rb = await p.locator('#zen-rules').boundingBox(), xb = await p.locator('#zen-exit').boundingBox(), bb = await p.locator('#board').boundingBox();
-    const tb = await p.locator('#zen-title').boundingBox();
-    ok(tb.y + tb.height <= ab.y && ab.y + ab.height <= rb.y && rb.y + rb.height <= xb.y && Math.abs(ab.x - rb.x) < 2 && ab.x >= bb.x + bb.width && Math.abs((tb.y + xb.y + xb.height) / 2 - 450) < 12, 'the three in a column at mid height, beside the board, under the title');
+    const tb = await p.locator('#zen-title').boundingBox(), sb = await p.locator('#zen-stamps').boundingBox();
+    ok(tb.y + tb.height <= ab.y && ab.y + ab.height <= rb.y && rb.y + rb.height <= xb.y && xb.y + xb.height <= sb.y && Math.abs(ab.x - rb.x) < 2 && ab.x >= bb.x + bb.width && Math.abs((tb.y + sb.y + sb.height) / 2 - 450) < 12, 'the three in a column at mid height, beside the board, under the title (Stamps last)');
     await p.keyboard.press('a'); await sleep(300); has(await a.innerText(), /2 left/, 'a bare A asks nothing');
     await p.keyboard.press('Alt+a');
     await until(async () => /winning chance/i.test(await p.locator('#coach').innerText()), 'the coach\'s answer, asked with Alt+A', 180000);
