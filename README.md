@@ -102,7 +102,7 @@ source. `src/qr.js` keeps the MIT notice of Project Nayuki's QR Code generator.
 
 [^rules]: The game's rules change the paper's in six ways, to make the resolution more intuitive and to end games
     sooner. The captures (rule 4 of the rules sheet): the paper's Condition 2 is dropped, and a q-stone next to removed groups of both
-    colors stays a q-stone (rule 4.5). No suicide (rule 1.5): a move where the player's stone would trap nothing and its
+    colors stays a q-stone (rule 4.4). No suicide (rule 1.4): a move where the player's stone would trap nothing and its
     group would have no liberty is not allowed (before, a suicide was allowed, and at a conflict where one player's stone
     would be a suicide and the other's would not, the stone there became the other's). Decoherence (rule 5.1): at the end
     of a turn, a q-group without liberties next to stones of one color only, none of them without liberties, takes that

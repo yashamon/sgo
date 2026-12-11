@@ -1,5 +1,5 @@
-//! The rounds of the capture resolution (rule 4.6 of the sheet) in the turn's record: each round that captures is
-//! marked (Ev::Round) before its captures. The example of the sheet's 4.6 (5x5): after B5/C5, pass/B4, pass/A3, the turn
+//! The rounds of the capture resolution (rule 4.5 of the sheet) in the turn's record: each round that captures is
+//! marked (Ev::Round) before its captures. The example of the sheet's 4.5 (5x5): after B5/C5, pass/B4, pass/A3, the turn
 //! A4/A5 captures B5 in round 1 (4.3) and A4 in round 2 (4.1): with B5 gone, A5 has a liberty again.
 use sgo_engine::rules::{Engine, Ev, Game, B};
 

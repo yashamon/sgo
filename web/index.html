@@ -1205,7 +1205,7 @@ body.zen .firedpop { position: static; border: 0; padding: 0; box-shadow: none; 
 <dialog id="puzdlg" class="sheet newdlg" aria-labelledby="puzdlg-title">
   <div class="sheet-head"><h2 id="puzdlg-title">Puzzles</h2><button type="button" id="puzdlg-close" class="btn">Close</button></div>
   <div class="sheet-body setup">
-    <p class="hint">Life and death. You are Black. In the beginner puzzles White only passes. In the intermediate ones White answers each move at the same moment, with his best move: he defends his group, or attacks yours. So a move must work whatever he plays, the same point included. A group is safe when the other side, moving alone, can never capture it. It is safe when it is alive: it has two holes, and every empty point of each hole is next to it. Neither side may play a suicide (1.5).</p>
+    <p class="hint">Life and death. You are Black. In the beginner puzzles White only passes. In the intermediate ones White answers each move at the same moment, with his best move: he defends his group, or attacks yours. So a move must work whatever he plays, the same point included. A group is safe when the other side, moving alone, can never capture it. It is safe when it is alive: it has two holes, and every empty point of each hole is next to it. Neither side may play a suicide (1.4).</p>
     <ol class="glist" id="puz-list"></ol>
     <p class="hint" id="puz-note"></p>
   </div>
@@ -1235,9 +1235,8 @@ body.zen .firedpop { position: static; border: 0; padding: 0; box-shadow: none; 
     <h3>1 · The board, the turn and the stones</h3>
     <p class="rl" id="r-1.1"><b>1.1</b> Black and White play on an empty square board. Two points are next to each other when a line of the board joins them directly. Groups and liberties are as in Go (3.1).</p>
     <p class="rl" id="r-1.2"><b>1.2</b> Each turn both players choose an empty point, or pass, without seeing the other’s choice. Then both moves take effect at once.</p>
-    <p class="rl" id="r-1.3"><b>1.3</b> Every stone keeps the number of the turn it was placed on: its stamp. The capture rules read the stamps.</p>
-    <p class="rl" id="r-1.4"><b>1.4</b> There are three kinds of displayed stone: black, white and red.</p>
-    <p class="rl" id="r-1.5"><b>1.5</b> There is no Ko rule and no komi. Suicide is not allowed: a player may not choose a point where his stone would trap no group of the other color, while its own group would have no liberty (3.1). Any other empty point may be chosen.</p>
+    <p class="rl" id="r-1.3"><b>1.3</b> There are three kinds of displayed stone: black, white and red.</p>
+    <p class="rl" id="r-1.4"><b>1.4</b> There is no Ko rule and no komi. Suicide is not allowed: a player may not choose a point where his stone would trap no group of the other color, while its own group would have no liberty (3.1). Any other empty point may be chosen.</p>
 
     <h3>2 · Placing the stones</h3>
     <p class="rl" id="r-2.1"><b>2.1</b> If the players do not choose the same point, each chosen stone is placed. A pass places nothing.</p>
@@ -1249,55 +1248,54 @@ body.zen .firedpop { position: static; border: 0; padding: 0; box-shadow: none; 
     <div class="ex" data-ex="e22b"></div>
     <p class="rl sub" id="r-2.2c"><b>2.2c</b> Otherwise a q-stone is placed. This covers a point next to both colors, a point next to a q-stone, and a point next to no stone.</p>
     <div class="ex" data-ex="e22c"></div>
-    <p class="rl" id="r-2.3"><b>2.3</b> A q-stone is a stone, so its point is a liberty for no group. Only black and white groups are captured (rule 4), so a q-stone is never removed directly. But it can be converted to black or white: by a capture next to it (4.5), or by stones of one color around it (5.1). Converted, it is captured as any stone of its new color. From then on it is an ordinary stone.</p>
+    <p class="rl" id="r-2.3"><b>2.3</b> A q-stone is a stone, so its point is a liberty for no group. Only black and white groups are captured (rule 4), so a q-stone is never removed directly. But it can be converted to black or white: by a capture next to it (4.4), or by stones of one color around it (5.1). Converted, it is captured as any stone of its new color. From then on it is an ordinary stone.</p>
 
     <h3>3 · Trapped</h3>
     <p class="rl" id="r-3.1"><b>3.1</b> As in Go, the stones of one color fall into groups: two stones are in the same group when a path of neighboring stones of that color joins them. The q-stones fall into q-groups in the same way. A liberty of a group or q-group is an empty point next to it. A group or q-group with no liberty is trapped, and so is each of its stones.</p>
-    <p class="rl" id="r-3.2"><b>3.2</b> Take a trapped group or q-group. Let t be the largest stamp among its stones and the stones of any kind next to it. The group is trapped on turn t, and so are its stones. For the turn just played this means: a stone of that turn is in the group or next to it.</p>
-    <p class="rl" id="r-3.3"><b>3.3</b> A black stone is trapped by White when it is trapped. A q-stone is trapped by White when it would be trapped if it alone were a black stone, with the same stamp. Swap the colors for trapped by Black. The same with “on turn t” throughout defines trapped by White on turn t. A q-stone can be trapped by White, by Black, by both or by neither.</p>
+    <p class="rl" id="r-3.2"><b>3.2</b> A trapped group or q-group is trapped on this turn when a stone placed this turn is in it or next to it. So are its stones.</p>
+    <p class="rl" id="r-3.3"><b>3.3</b> A black stone is trapped by White when it is trapped. A q-stone is trapped by White when it would be trapped if it alone were a black stone. Swap the colors for trapped by Black. Add “on this turn” throughout for trapped by White on this turn. A q-stone can be trapped by White, by Black, by both or by neither.</p>
 
     <h3>4 · Capture and capture resolution</h3>
-    <p id="r-4"><span class="rlead">A white group is captured on this turn when at least one of 4.1, 4.2 and 4.3 holds. For a black group swap the colors.</span> “This turn” is the turn being resolved. 4.1 is the plain capture. 4.2 takes a group left standing earlier. 4.3 is the suicidal capture. The capture resolution applies them in rounds, and removes what they capture (4.4 to 4.6).</p>
+    <p id="r-4"><span class="rlead">A white group is captured on this turn when at least one of 4.1, 4.2 and 4.3 holds. For a black group swap the colors.</span> “This turn” is the turn being resolved. 4.1 is the plain capture. 4.2 takes a group left standing earlier. 4.3 is the suicidal capture. The capture resolution removes what they capture, in capture rounds (4.4, 4.5).</p>
     <p class="rl" id="r-4.1"><b>4.1</b> The group is trapped on this turn, and no black stone or q-stone next to it is trapped by White on this turn.</p>
     <div class="ex" data-ex="e43"></div>
     <p class="note" id="r-4.1s">Two groups of different colors next to each other can both be trapped on the same turn. While both stay trapped, 4.1 fails for both, and so does 4.2 below. Only 4.3 can then capture one of them. This is a standoff: each group blocks the capture of the other.</p>
     <div class="ex" data-ex="estand"></div>
     <p class="rl" id="r-4.2"><b>4.2</b> The group is trapped, and no black stone or q-stone next to it is trapped by White. Unlike 4.1, this names no turn. It takes a group left without liberties on an earlier turn, once no stone next to it blocks the capture.</p>
     <div class="ex" data-ex="e44" data-rule="D"></div>
-    <p class="rl" id="r-4.3"><b>4.3</b> Suicidal capture. The group is trapped on this turn, and none of its stones has this turn’s stamp. If a stone next to it is trapped on this turn, the group or q-group of that stone holds a stone with this turn’s stamp that is not a q-stone. As in Go, a black stone placed where it has no liberty captures this way. It takes the last liberty of the white group, so it is no suicide. It is trapped on this turn itself, so 4.1 fails, and 4.3 decides.</p>
+    <p class="rl" id="r-4.3"><b>4.3</b> Suicidal capture. The group is trapped on this turn, and none of its stones was placed this turn. If a stone next to it is trapped on this turn, the group or q-group of that stone holds a stone placed this turn that is not a q-stone. As in Go, a black stone placed where it has no liberty captures this way. It takes the last liberty of the white group, so it is no suicide. It is trapped on this turn itself, so 4.1 fails, and 4.3 decides.</p>
     <div class="ex" data-ex="e45"></div>
     <p class="note">A q-stone can block a capture too. Next to a trapped group, it can make 4.1 or 4.2 fail. When it is trapped on this turn, 4.3 fails as well: its q-group holds q-stones only. The diagram below shows this. Options can draw such a q-stone cyan.</p>
     <div class="ex" data-ex="eqblock"></div>
 
-    <p class="rl" id="r-4.4"><b>4.4</b> All groups that 4.1–4.3 capture are removed at the same moment.</p>
-    <p class="rl" id="r-4.5"><b>4.5</b> Then each q-stone next to a removed white group, and to no removed black group, turns black. Each q-stone next to a removed black group, and to no removed white group, turns white. A q-stone next to removed groups of both colors stays a q-stone. The stone keeps its stamp.</p>
+    <p class="rl" id="r-4.4"><b>4.4</b> All captured groups are removed at the same moment. Then each q-stone next to a removed white group, and to no removed black group, turns black. Each q-stone next to a removed black group, and to no removed white group, turns white. A q-stone next to removed groups of both colors stays a q-stone. The above is called a capture round.</p>
     <div class="ex" data-ex="e52"></div>
     <div class="ex" data-ex="e52b"></div>
-    <p class="rl" id="r-4.6"><b>4.6</b> Rounds. A round of the capture resolution is 4.1–4.3, read on the board as it stands, then 4.4 and 4.5. The rounds are repeated until a round captures nothing. A capture can need a second round. In the diagram White plays A5, taking the last liberty of B5, and Black plays A4, taking the last liberty of A5. Round 1 captures B5 (4.3). A4 stands: the white stone next to it is trapped. In round 2 A5 has a liberty again, and A4 is captured (4.1).</p>
+    <p class="rl" id="r-4.5"><b>4.5</b> Capture rounds are applied again and again, each on the board the last one left, until a round removes no stone. Usually one round is enough. A capture can need a second round. In the diagram White plays A5, taking the last liberty of B5, and Black plays A4, taking the last liberty of A5. Round 1 captures B5 (4.3). A4 stands: the white stone next to it is trapped. In round 2 A5 has a liberty again, and A4 is captured (4.1).</p>
     <div class="ex" data-ex="e46"></div>
     <h3>5 · Decoherence</h3>
-    <p class="rl" id="r-5.1"><b>5.1</b> At the end of the turn, take a trapped q-group. If every stone next to it has the same color, and none of these stones is trapped, the q-group turns that color. The stones keep their stamps. Nothing is removed and no empty point is filled.</p>
+    <p class="rl" id="r-5.1"><b>5.1</b> At the end of the turn, take a trapped q-group. If every stone next to it has the same color, and none of these stones is trapped, the q-group turns that color. Nothing is removed and no empty point is filled.</p>
     <div class="ex" data-ex="e55"></div>
 
     <h3>6 · The end and the score</h3>
     <p class="rl" id="r-6.1"><b>6.1</b> The game ends when the players agree to end it. This is the main way to end the game. As in Go, they may also agree to remove some black or white stones as dead. It also ends when the board is full.</p>
     <p class="rl" id="r-6.2"><b>6.2</b> The winner is decided by area, as under Chinese rules. The empty points fall into regions, as stones fall into groups (3.1). A region counts for Black when it is next to a black stone and to no white stone. It may be next to q-stones. Black’s area is the number of black stones plus the number of points in the regions that count for Black. Likewise for White. A q-stone counts for neither player. The larger area wins. Equal areas are a draw.</p>
-    <p class="rl" id="r-6.3"><b>6.3</b> Either player may offer to end the game (End game). A count then opens. The game marks the stones it judges dead, and either player may change the marks. q-stones cannot be marked. The dead stones come off, and the area is counted as in 6.2. If both players agree, the game ends with that count. If not, play resumes, and End game is no longer offered. A second way to end the game is by passing, as in Go. A pseudo pass is a turn after which the board, stamps included, is as it was. A double pass is a pseudo pass too. Two pseudo passes in a row end the game, and the scoring is automatic: the board is counted as it stands (6.2), with no stone taken off. So capture dead stones before you pass. A player may also resign: the other player wins.</p>
+    <p class="rl" id="r-6.3"><b>6.3</b> Either player may offer to end the game (End game). A count then opens. The game marks the stones it judges dead, and either player may change the marks. q-stones cannot be marked. The dead stones come off, and the area is counted as in 6.2. If both players agree, the game ends with that count. If not, play resumes, and End game is no longer offered. A second way to end the game is by passing, as in Go. A pseudo pass is a turn after which the board is as it was. A double pass is a pseudo pass too. Two pseudo passes in a row end the game, and the scoring is automatic: the board is counted as it stands (6.2), with no stone taken off. So capture dead stones before you pass. A player may also resign: the other player wins.</p>
     <p class="rl" id="r-6.4"><b>6.4</b> Checkmate. Call one player the attacker and the other the defender. Suppose the attacker passes on every turn from now on, and the defender plays on alone, in any way. When the defender stops, his stones that the attacker, playing alone, could capture come off, and the areas are counted as in 6.2. The defender is checkmated when the attacker’s area is then the larger, however the defender played. The game then ends at once, and the attacker wins. After every turn each player is tested as the attacker, by a fixed count. The count can miss a checkmate, but it never calls a false one: this is verified in Lean. Both players are never checkmated at once. The count and its proof: <a href="https://github.com/yashamon/sgo/blob/main/docs/checkmate.md" target="_blank" rel="noopener">checkmate in detail</a>.</p>
     <p class="rl" id="r-6.5"><b>6.5</b> The clock. A game may be played with a clock. Each player then has a bank of time, and a few seconds are added after every turn. Both clocks run from the start of a turn until the player’s move is played. A count stops both clocks. If a player offered the count and play resumes, its time is taken from that player’s clock. A player whose time runs out loses. A game without a clock goes on until the players end it.</p>
     <h3 id="r-7">7 · More complex examples</h3>
     <p class="note">A turn’s moves are written Black/White. Stones without a number were on the board before turn 1.</p>
     <h4>A Ko</h4>
-    <p>SGo has no Ko rule. Turn 1 is F7/D6. White’s D6 captures D7. Black may recapture at D7. White can meet this on the same turn by playing D7 too. Turn 2 is D7/D7. The conflict is trapping, so it gives a q-stone (2.2a). The q-stone D7 blocks Black’s recapture of D6. Turn 3 is C5/C5. A white stone at C5 would take the last liberty of C6, so this conflict gives a q-stone too. Nothing blocks this capture: C6 is captured (4.1), and C5 turns white (4.5). D6 has a liberty again, so D7 blocks nothing now. By 5.1 it then turns white: it is trapped, every stone next to it is white, and none of them is trapped. White need not defend this way. Then repetition is possible, as in Go without a Ko rule. The Ko fight remains open.</p>
+    <p>SGo has no Ko rule. Turn 1 is F7/D6. White’s D6 captures D7. Black may recapture at D7. White can meet this on the same turn by playing D7 too. Turn 2 is D7/D7. The conflict is trapping, so it gives a q-stone (2.2a). The q-stone D7 blocks Black’s recapture of D6. Turn 3 is C5/C5. A white stone at C5 would take the last liberty of C6, so this conflict gives a q-stone too. Nothing blocks this capture: C6 is captured (4.1), and C5 turns white (4.4). D6 has a liberty again, so D7 blocks nothing now. By 5.1 it then turns white: it is trapped, every stone next to it is white, and none of them is trapped. White need not defend this way. Then repetition is possible, as in Go without a Ko rule. The Ko fight remains open.</p>
     <div class="ex" data-ex="p_ko"></div>
     <h4>The group clause of 4.3</h4>
-    <p>4.3 tests the whole group next to the captured one, not its single stones. On the 4×4 board the turns A2/A4, A3/B4, C4/A1, C2/C3 have no conflict. Now B3/B2. Black’s B3 takes the last liberty of the old white pair A4 B4. White’s B2 takes the last liberty of the black group A2 A3 B3. That group is trapped by White on this turn, so 4.1 fails for the pair, and 4.3 decides. The pair is next to the group at two stones. A3 is old. B3 has this turn’s stamp. A test stone by stone would fail at A3. But 4.3 tests the group, and the group holds B3. So 4.3 holds, and the pair is captured. Classical Go agrees: in either order of the two moves the pair is captured.</p>
+    <p>4.3 tests the whole group next to the captured one, not its single stones. On the 4×4 board the turns A2/A4, A3/B4, C4/A1, C2/C3 have no conflict. Now B3/B2. Black’s B3 takes the last liberty of the old white pair A4 B4. White’s B2 takes the last liberty of the black group A2 A3 B3. That group is trapped by White on this turn, so 4.1 fails for the pair, and 4.3 decides. The pair is next to the group at two stones. A3 was placed earlier. B3 was placed this turn. A test stone by stone would fail at A3. But 4.3 tests the group, and the group holds B3. So 4.3 holds, and the pair is captured. Classical Go agrees: in either order of the two moves the pair is captured.</p>
     <div class="ex" data-ex="p_comp"></div>
     <h4>Quantum effects</h4>
     <p>The standoff of 4.1 again, after pass/C3, C2/C1 and B3/B2. C3 and C2 are trapped yet uncaptured, with no q-stone anywhere. Call the two orders of the moves B3 and B2 the branches. In one branch Black’s B3 has captured C3. In the other White’s B2 has captured C2. Now B1/A3. The resolution captures both B3 and C1 (4.1). In the first branch only C1 would be captured, in the second only B3. So the resolution makes a joint capture that no order of the moves makes.</p>
     <div class="ex" data-ex="p_quantum"></div>
     <h4>Life and death</h4>
-    <p>The black group is alive: White, playing alone, cannot capture it. It has two eyes, A4 and A6, beside the q-stones A3 and A5. A white stone in either eye would trap nothing and have no liberty: a suicide, which is not allowed (1.5). In the diagram White tries A4: the move counts as a pass.</p>
+    <p>The black group is alive: White, playing alone, cannot capture it. It has two eyes, A4 and A6, beside the q-stones A3 and A5. A white stone in either eye would trap nothing and have no liberty: a suicide, which is not allowed (1.4). In the diagram White tries A4: the move counts as a pass.</p>
     <div class="ex" data-ex="p_life"></div>
     <h4>The count at the end</h4>
     <p>The players have agreed to end the game, with the white stone E6 dead. It comes off before the count. White has 7 stones and 3 empty points: 10. The five q-stones count for neither player. No empty point is neutral, so Black has the rest: 7 × 7 − 10 − 5 = 34.</p>
@@ -1339,7 +1337,7 @@ var SGOW = (function () {
         log.push(ev); }
       else if (tag === 5) { ev = { e: 'left', c: a[i++], cells: null }; ev.cells = cells(); log.push(ev); }
       else if (tag === 6) { log.push({ e: 'end', why: ENDS[a[i++]] }); }
-      else if (tag === 7) { log.push({ e: 'round', st: a[i], r: a[i + 1] }); i += 2; } // (a round of the capture resolution that captures begins: rule 4.6)
+      else if (tag === 7) { log.push({ e: 'round', st: a[i], r: a[i + 1] }); i += 2; } // (a round of the capture resolution that captures begins: rule 4.5)
       else throw new Error('engine: unknown event ' + tag);
     }
     return log;
@@ -1401,7 +1399,7 @@ var SGOW = (function () {
         // margin, k: the board after its count }
         mateCheck: function (g, place) { putG(g); var by = X.sgo_mate_check(n, place); return by ? { by: by, m: i32(P[3], 1)[0], k: new Int8Array(i8(P[9], N)) } : null; },
         territory: function (K) { putK(K); X.sgo_territory(n); return new Int8Array(i8(P[9], N)); },
-        banned: function (K, c, i) { pt(i); putK(K); return !!X.sgo_banned(n, c, i); }, // (the ban on suicide, rule 1.5: a stone of c at the empty i would be a classical suicide)
+        banned: function (K, c, i) { pt(i); putK(K); return !!X.sgo_banned(n, c, i); }, // (the ban on suicide, rule 1.4: a stone of c at the empty i would be a classical suicide)
         legalPolicy: function (K, c, i) { pt(i); putK(K); return !!X.sgo_legal_policy(n, c, i); },
         policyMoves: function (K, c) { putK(K); var cnt = X.sgo_policy_moves(n, c); return Array.from(i32(P[3], cnt)); },
         randomMove: function (K, c, rng) { putK(K); putR(rng); var m = X.sgo_random_move(n, c); getR(rng); return m; },
@@ -1765,7 +1763,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = ZGpu;
 //   SGOL.chain(k, NBR, i)   the group of the stone at i (the points of its kind joined to it)
 //   SGOL.alive(k, NBR, c)   the largest alive set of color c: { F (1: in the set), H (the hole of a point, 0: none),
 //                           holes (the number of holes) }
-//   SGOL.alive(k, NBR, c, true)  the same by Benson's condition, life under the ban on suicide (rule 1.5; Lean
+//   SGOL.alive(k, NBR, c, true)  the same by Benson's condition, life under the ban on suicide (rule 1.4; Lean
 //                           SgoAliveB.AliveB, SgoAliveGB.aliveGB): only the EMPTY points of a hole must be next to the
 //                           group (or q-stone), and each group of the other color in a hole has a liberty. Under the ban
 //                           its stones are never captured by the other side alone, and in a position where every group
@@ -1831,7 +1829,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = SGOL;
 // The life and death puzzles of Training (src/page/08p-puzzles.js plays them; test/life.node.cjs checks every one).
 // Two levels. Beginner (no `forced`): the user is Black and moves alone: White only passes. Intermediate (`forced`):
 // White answers every move at the same moment with his best move (src/puzsolve.js, a search over the points of
-// `region`), under the site's rules (no suicide, rule 1.5, for either side): he defends his group in a capture puzzle and attacks Black's in a life puzzle.
+// `region`), under the site's rules (no suicide, rule 1.4, for either side): he defends his group in a capture puzzle and attacks Black's in a life puzzle.
 // Life is as src/life.js defines it under the ban, by Benson's condition: two holes, every empty point of each next to the group.
 //   rows: the position, from the top row down ('.' empty, B, W, q a q-stone)
 //   kind 'judge':   mark every safe group; safe: one point of each safe group (the answer)
@@ -1874,24 +1872,24 @@ var SGOP = [
     after: 'None. The q-stone joins nothing: each black half is a group of its own, with one eye. The next puzzle captures such halves.' },
   { id: 'two-halves', kind: 'capture', title: 'Two halves', rows: ['.WB..', 'WWB..', 'qB...', 'WWB..', '.WB..'], mark: ['B4', 'B2'], moves: 2, sol: ['A5', 'A1'],
     text: 'White only passes. Capture both marked groups in two moves.',
-    after: 'When the first half is removed, the q-stone next to it turns black (rule 4.5).' },
+    after: 'When the first half is removed, the q-stone next to it turns black (rule 4.4).' },
   { id: 'corner-life', kind: 'live', title: 'Life in the corner', rows: ['.....', '.....', '.....', '.....', '.....'], mark: [], moves: 6, sol: ['B1', 'B2', 'A2', 'B3', 'B4', 'A4'],
     text: 'The board is empty and White only passes. Build an alive group with six stones.',
     after: 'Six stones and two eyes: eight points. No alive group is smaller, and only a corner allows it.' },
   { id: 'shared-point', kind: 'capture', forced: true, title: 'A shared point', rows: ['...WBBB', '.BBWBBB', 'WWWWBBB', 'WWWWBBB', 'BBBBBBB', '.BB.B.B', 'BBBBBBB'], mark: ['D5'], region: ['A6', 'A7', 'B7', 'C7'], moves: 2, sol: ['A6', 'C7'], line: [['A6', 'A7'], ['C7', 'C7']], text: 'White defends: he answers each move at the same moment, with his best move. Capture the marked group in two turns.', after: 'A6 first. Main line: A6/A7, C7/C7. At C7 a black stone would take the last liberty of the white group, so a q-stone is placed there (2.2a). The group is trapped, and the q-stone, read as a black stone, joins A6 B6 C6, which still have B7: nothing blocks the capture (4.1). If White plays A6 too, the point is next to both colors, and a q-stone is placed there (2.2c). Then C7 captures the group on the next turn, whatever White plays.' },
-  { id: 'last-eye', kind: 'capture', forced: true, title: 'The last eye', rows: ['...WBBB', '.BWWBBB', 'qWWWBBB', 'WWWWBBB', 'BBBBBBB', '.BB.B.B', 'BBBBBBB'], mark: ['D5'], region: ['A6', 'A7', 'B7', 'C7'], moves: 3, sol: ['C7', 'A7', 'C7'], line: [['C7', 'A6'], ['A7', 'B7'], ['C7', 'pass']], text: 'White defends: he answers each move at the same moment, with his best move. Capture the marked group in three turns.', after: 'C7 is the eye White needs. Main line: C7/A6, A7/B7, C7/pass. White’s B7 captures Black’s C7 (4.3), but C7 is then White’s last eye: a white stone there would be a suicide, which is not allowed (1.5). So White cannot fill it, and Black’s C7 captures the group.' },
-  { id: 'red-point', kind: 'capture', forced: true, title: 'A red point', rows: ['..qWBBB', '.BWWBBB', '.WWWBBB', 'WWWWBBB', 'BBBBBBB', '.BB.B.B', 'BBBBBBB'], mark: ['D5'], region: ['A5', 'A6', 'A7', 'B7'], moves: 3, sol: ['A5', 'A7', 'A5'], line: [['A5', 'B7'], ['A7', 'A6'], ['A5', 'pass']], text: 'White defends: he answers each move at the same moment, with his best move. Capture the marked group in three turns.', after: 'A5 first. Main line: A5/B7, A7/A6, A5/pass. White’s A6 captures Black’s A5 (4.3), but A5 is then White’s last eye: a white stone there would be a suicide, which is not allowed (1.5). So Black plays A5 again, and the group is captured.' },
+  { id: 'last-eye', kind: 'capture', forced: true, title: 'The last eye', rows: ['...WBBB', '.BWWBBB', 'qWWWBBB', 'WWWWBBB', 'BBBBBBB', '.BB.B.B', 'BBBBBBB'], mark: ['D5'], region: ['A6', 'A7', 'B7', 'C7'], moves: 3, sol: ['C7', 'A7', 'C7'], line: [['C7', 'A6'], ['A7', 'B7'], ['C7', 'pass']], text: 'White defends: he answers each move at the same moment, with his best move. Capture the marked group in three turns.', after: 'C7 is the eye White needs. Main line: C7/A6, A7/B7, C7/pass. White’s B7 captures Black’s C7 (4.3), but C7 is then White’s last eye: a white stone there would be a suicide, which is not allowed (1.4). So White cannot fill it, and Black’s C7 captures the group.' },
+  { id: 'red-point', kind: 'capture', forced: true, title: 'A red point', rows: ['..qWBBB', '.BWWBBB', '.WWWBBB', 'WWWWBBB', 'BBBBBBB', '.BB.B.B', 'BBBBBBB'], mark: ['D5'], region: ['A5', 'A6', 'A7', 'B7'], moves: 3, sol: ['A5', 'A7', 'A5'], line: [['A5', 'B7'], ['A7', 'A6'], ['A5', 'pass']], text: 'White defends: he answers each move at the same moment, with his best move. Capture the marked group in three turns.', after: 'A5 first. Main line: A5/B7, A7/A6, A5/pass. White’s A6 captures Black’s A5 (4.3), but A5 is then White’s last eye: a white stone there would be a suicide, which is not allowed (1.4). So Black plays A5 again, and the group is captured.' },
   { id: 'split-space', kind: 'capture', forced: true, title: 'Splitting the space', rows: ['...WBBB', '..BWBBB', '.BWWBBB', '.WWWBBB', 'BBBBBBB', '.BB.B.B', 'BBBBBBB'], mark: ['D5'], region: ['A4', 'A5', 'A6', 'A7', 'B6', 'B7', 'C7'], moves: 3, sol: ['B6', 'A5', 'C7'], line: [['B6', 'A4'], ['A5', 'A6'], ['C7', 'A7']], text: 'White defends: he answers each move at the same moment, with his best move. Capture the marked group in three turns.', after: 'B6 splits White’s space. Main line: B6/A4, A5/A6, C7/A7. The last move takes the last liberty of the group, and it is captured (4.1).' },
-  { id: 'divide', kind: 'live', forced: true, title: 'Dividing the corner', rows: ['...BWWW', '...BWWW', '.B.BWWW', 'BBBBWWW', 'WWWWWWW', '.WW.W.W', 'WWWWWWW'], mark: ['D7'], region: ['A7', 'B7', 'C7', 'A6', 'B6', 'C6', 'A5', 'C5'], moves: 2, sol: ['B6', 'B7'], line: [['B6', 'A7'], ['B7', 'C7']], text: 'White attacks: he answers each move at the same moment, with his best move. Make the marked group alive in two turns.', after: 'B6 divides the corner. Main line: B6/A7, B7/C7. The group now has two holes, every empty point of each next to it, so it is alive. The white stones inside the holes change nothing: White cannot fill either hole, as his last stone there would be a suicide (1.5).' },
-  { id: 'red-ally', kind: 'live', forced: true, title: 'A red ally', rows: ['q.BBWWW', '...BWWW', '.BBBWWW', 'BBBBWWW', 'WWWWWWW', '.WW.W.W', 'WWWWWWW'], mark: ['D7'], region: ['B7', 'A6', 'B6', 'C6', 'A5'], moves: 2, sol: ['B6', 'B7'], line: [['B6', 'A6'], ['B7', 'pass']], text: 'White attacks: he answers each move at the same moment, with his best move. Make the marked group alive in two turns.', after: 'B6 first. Main line: B6/A6, B7/pass. Next to the q-stone A7, a white stone at B7 would be a suicide, which is not allowed (1.5). So White cannot stop B7, and the group is alive.' },
-  { id: 'two-conflicts', kind: 'live', forced: true, title: 'Two red stones', rows: ['..qBWWW', '..BBWWW', '.B.BWWW', 'WBBBWWW', 'WWWWWWW', '.WW.W.W', 'WWWWWWW'], mark: ['D7'], region: ['A7', 'B7', 'A6', 'B6', 'A5', 'C5'], moves: 3, sol: ['A6', 'B6', 'A7'], line: [['A6', 'B7'], ['B6', 'B6'], ['A7', 'A5']], text: 'White attacks: he answers each move at the same moment, with his best move. Make the marked group alive in three turns.', after: 'A6 first. Main line: A6/B7, B6/B6, A7/A5. When both play B6, the point is next to both colors, and a q-stone is placed (2.2c). Black’s A7 then captures White’s B7 (4.3), and the q-stones B6 and C7 next to it turn black (4.5).' },
+  { id: 'divide', kind: 'live', forced: true, title: 'Dividing the corner', rows: ['...BWWW', '...BWWW', '.B.BWWW', 'BBBBWWW', 'WWWWWWW', '.WW.W.W', 'WWWWWWW'], mark: ['D7'], region: ['A7', 'B7', 'C7', 'A6', 'B6', 'C6', 'A5', 'C5'], moves: 2, sol: ['B6', 'B7'], line: [['B6', 'A7'], ['B7', 'C7']], text: 'White attacks: he answers each move at the same moment, with his best move. Make the marked group alive in two turns.', after: 'B6 divides the corner. Main line: B6/A7, B7/C7. The group now has two holes, every empty point of each next to it, so it is alive. The white stones inside the holes change nothing: White cannot fill either hole, as his last stone there would be a suicide (1.4).' },
+  { id: 'red-ally', kind: 'live', forced: true, title: 'A red ally', rows: ['q.BBWWW', '...BWWW', '.BBBWWW', 'BBBBWWW', 'WWWWWWW', '.WW.W.W', 'WWWWWWW'], mark: ['D7'], region: ['B7', 'A6', 'B6', 'C6', 'A5'], moves: 2, sol: ['B6', 'B7'], line: [['B6', 'A6'], ['B7', 'pass']], text: 'White attacks: he answers each move at the same moment, with his best move. Make the marked group alive in two turns.', after: 'B6 first. Main line: B6/A6, B7/pass. Next to the q-stone A7, a white stone at B7 would be a suicide, which is not allowed (1.4). So White cannot stop B7, and the group is alive.' },
+  { id: 'two-conflicts', kind: 'live', forced: true, title: 'Two red stones', rows: ['..qBWWW', '..BBWWW', '.B.BWWW', 'WBBBWWW', 'WWWWWWW', '.WW.W.W', 'WWWWWWW'], mark: ['D7'], region: ['A7', 'B7', 'A6', 'B6', 'A5', 'C5'], moves: 3, sol: ['A6', 'B6', 'A7'], line: [['A6', 'B7'], ['B6', 'B6'], ['A7', 'A5']], text: 'White attacks: he answers each move at the same moment, with his best move. Make the marked group alive in three turns.', after: 'A6 first. Main line: A6/B7, B6/B6, A7/A5. When both play B6, the point is next to both colors, and a q-stone is placed (2.2c). Black’s A7 then captures White’s B7 (4.3), and the q-stones B6 and C7 next to it turn black (4.4).' },
   { id: 'three-steps', kind: 'live', forced: true, title: 'Three steps', rows: ['..BBWWW', '..BBWWW', '.BB.WWW', '.BBBWWW', 'WWWWWWW', '.WW.W.W', 'WWWWWWW'], mark: ['D7'], region: ['A7', 'B7', 'A6', 'B6', 'A5', 'D5', 'A4'], moves: 3, sol: ['A6', 'A4', 'A7'], line: [['A6', 'B7'], ['A4', 'B6'], ['A7', 'D5']], text: 'White attacks: he answers each move at the same moment, with his best move. Make the marked group alive in three turns.', after: 'A6, then A4 and A7. Main line: A6/B7, A4/B6, A7/D5. Black’s A7 captures the two white stones inside (4.1), and two holes remain.' }
 ];
 if (typeof module !== 'undefined' && module.exports) module.exports = SGOP;
 // The forced puzzles (src/puzzles.js, kinds 'capture' and 'live'): the user is Black; White answers every move with
 // its best answer (it defends its group, or attacks Black's). Both move at once, as in a game: a move solves only if it works whatever White plays on that
 // turn, the same point included (a conflict: rule 2.2). The turns are the site's rules without checkmate (the ban on
-// suicide, 1.5: neither side plays one; the decoherence, 5.1; the simplified captures, rule 4). Life is by Benson's
+// suicide, 1.4: neither side plays one; the decoherence, 5.1; the simplified captures, rule 4). Life is by Benson's
 // condition (src/life.js with `benson`: life under the ban). The search is over the points of the puzzle (P.region; else every empty point).
 //   moves(E, z, g, c): the points of the region color c may play (empty, and no suicide)
 //   win(E, z, g, d): Black can force the goal within d turns from g
@@ -1961,7 +1959,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = SGOPS;
 //   say:   what to do; ok: what happened, shown after the turn; hint: shown on a wrong move (it is not played)
 //   play:  the moves that do it ('pass' for a pass; '*' any legal move but those in `not`); no `play`: a step to read
 //   white: White's move on that turn: a point, 'pass', or one per Black move ({ C3: 'D3', '*': 'pass' })
-//   tryBan: the step asks for a suicide (rule 1.5): the click at that point is refused, and `ok` explains
+//   tryBan: the step asks for a suicide (rule 1.4): the click at that point is refused, and `ok` explains
 //   ring:  where the step asks you to play (the points its text names for your move; none when the step asks you to
 //          find the point); dots: points dotted once the turn is played (liberties, eyes)
 //   mate:  the turn is played with checkmate (6.4)
@@ -1989,7 +1987,7 @@ var SGOT = [
   { id: 'at-once', part: 'rules', title: 'Both move at once', rows: ['.....', '.....', '.....', '.....', '.....'], steps: [
     { say: 'From now on White moves too. Each turn, both players choose a point without seeing the other’s choice. Then both moves take effect at once (1.2). Play C3.', play: ['C3'], white: 'C4', ring: ['C3'],
       ok: 'White chose C4 at the same moment. Both stones are placed (2.1).', hint: 'Play C3.', expect: { k: { C3: 'B', C4: 'W' } } },
-    { say: 'Each stone keeps the number of the turn it was placed on: its stamp (1.3). The capture rules read the stamps. Options can show them. Now play D4, next to White’s stone.', play: ['D4'], white: 'B4', ring: ['D4'],
+    { say: 'Now play D4, next to White’s stone.', play: ['D4'], white: 'B4', ring: ['D4'],
       ok: 'You see White’s choice only after you made yours. So you cannot answer a move on the same turn: you answer it on the next one.', hint: 'Play D4.', expect: { k: { D4: 'B', B4: 'W' } } },
     { say: 'You may also pass: you place nothing on that turn. Press Pass.', play: ['pass'], white: 'C5',
       ok: 'You passed and White played C5. If both players pass on two turns in a row, the game ends (6.3).', hint: 'Press the Pass button under the board.', expect: { k: { C5: 'W' } } }
@@ -2005,19 +2003,19 @@ var SGOT = [
   ] },
   { id: 'red-turns', part: 'rules', title: 'Red stones change color', rows: ['.....', '.B...', 'BWq..', '.....', '.....'], steps: [
     { say: 'The white stone B3 is in atari: its last liberty is B2. The q-stone C3 is next to it. Capture B3.', play: ['B2'], white: 'E5', ring: ['B2'],
-      ok: 'B3 is captured. A q-stone next to a captured white group, and to no captured black group, turns black (4.5).', hint: 'The last liberty of B3 is B2.', expect: { rules: ['4.1', '4.5'], k: { B3: '.', C3: 'B' } } },
+      ok: 'B3 is captured. A q-stone next to a captured white group, and to no captured black group, turns black (4.4).', hint: 'The last liberty of B3 is B2.', expect: { rules: ['4.1', '4.4'], k: { B3: '.', C3: 'B' } } },
     { rows: ['.....', '.....', 'B....', 'qB...', '.....'], say: 'The q-stone A2 has one liberty, A1. Play A1.', play: ['A1'], white: 'E5', ring: ['A1'],
       ok: 'A2 has no liberty now. Every stone next to it is black and has liberties. So it turns black (5.1). Nothing is captured.', hint: 'Play A1, the corner.', expect: { rules: ['5.1'], k: { A2: 'B', A1: 'B' } } }
   ] },
   { id: 'suicide', part: 'rules', title: 'No suicide', rows: ['.....', '.....', '.....', 'WW...', '.W...'], steps: [
     { say: 'Try to play A1, in the corner.', tryBan: 'A1', ring: ['A1'],
-      ok: 'A1 is refused. A black stone there would take the last liberty of no white group, and its own group would have no liberty. That is a suicide, which is not allowed (1.5).', hint: 'Click A1, the corner.' },
+      ok: 'A1 is refused. A black stone there would take the last liberty of no white group, and its own group would have no liberty. That is a suicide, which is not allowed (1.4).', hint: 'Click A1, the corner.' },
     { rows: ['.....', '.....', 'BB...', 'WWB..', '.WB..'], say: 'Now Black surrounds the white group from outside. Its last liberty is A1. Play A1.', play: ['A1'], white: 'A1', ring: ['A1'],
-      ok: 'Your stone has no liberty at A1, but it takes the last liberty of the white group. That is a capture, not a suicide: the white stones are removed (4.3). White tried A1 too. For him it would be a suicide, so his move counts as a pass (1.5).', hint: 'Play A1.', expect: { rules: ['1.5', '4.3'], k: { A2: '.', B2: '.', B1: '.', A1: 'B' } } }
+      ok: 'Your stone has no liberty at A1, but it takes the last liberty of the white group. That is a capture, not a suicide: the white stones are removed (4.3). White tried A1 too. For him it would be a suicide, so his move counts as a pass (1.4).', hint: 'Play A1.', expect: { rules: ['1.4', '4.3'], k: { A2: '.', B2: '.', B1: '.', A1: 'B' } } }
   ] },
   { id: 'two-eyes', part: 'rules', title: 'Two eyes', rows: ['.....', '.....', 'WWWWW', 'BBBBB', '.B.BB'], steps: [
     { say: 'The black group has two eyes: the empty points A1 and C1. Play anywhere else. White tries C1.', play: ['*'], not: ['A1', 'C1'], white: 'C1',
-      ok: 'A white stone at C1 would take the last liberty of no black group, and it would have no liberty itself: a suicide (1.5). His move counts as a pass. White can never play in either eye, so the group can never be captured. It is alive.', hint: 'Keep both eyes empty: play on the top two rows.', expect: { rules: ['1.5'], k: { C1: '.' } } },
+      ok: 'A white stone at C1 would take the last liberty of no black group, and it would have no liberty itself: a suicide (1.4). His move counts as a pass. White can never play in either eye, so the group can never be captured. It is alive.', hint: 'Keep both eyes empty: play on the top two rows.', expect: { rules: ['1.4'], k: { C1: '.' } } },
     { rows: ['.....', '.....', 'WWWWW', 'BBBBW', '...BW'], say: 'This group has one hole of three points. One more stone, at the middle point B1, makes two eyes. White plays B1 too.', play: ['B1'], white: 'B1', ring: ['B1'],
       ok: 'B1 is next to your stones and to no white stone, so your stone is placed (2.2b). The group now has two eyes, A1 and C1: it is alive. In a hole, the point that makes two eyes is the vital point.', hint: 'The middle point of the hole is B1.', expect: { rules: ['2.2b'], claim: 'alive A2' } }
   ] },
@@ -2030,7 +2028,7 @@ var SGOT = [
     { say: 'The white stone D4 has two liberties, D3 and E4. Put it in atari: play E4.', play: ['E4'], white: 'D3', ring: ['E4'],
       ok: 'White ran at the same moment, to D3. His group has three liberties again. In SGo you run while you still have two liberties.', hint: 'Play E4.', expect: { k: { D3: 'W', E4: 'B' } } },
     { rows: ['.......', '.......', '...B...', '..BWB..', '.......', '.......', '.......'], say: 'Now D4 is in atari: its last liberty is D3. Play D3. White runs to D3 too.', play: ['D3'], white: 'D3', ring: ['D3'],
-      ok: 'A black stone at D3 would take the last liberty of D4, so a q-stone is placed (2.2a). D4 is captured all the same (4.1), and the q-stone turns black (4.5). A stone in atari cannot escape by extending: here D3 captures it whatever White plays.', hint: 'Play the last liberty, D3.', expect: { rules: ['2.2a', '4.1', '4.5'], claim: 'captured D4' } },
+      ok: 'A black stone at D3 would take the last liberty of D4, so a q-stone is placed (2.2a). D4 is captured all the same (4.1), and the q-stone turns black (4.4). A stone in atari cannot escape by extending: here D3 captures it whatever White plays.', hint: 'Play the last liberty, D3.', expect: { rules: ['2.2a', '4.1', '4.4'], claim: 'captured D4' } },
     { rows: ['.......', '.......', '.......', '...W...', '..WB...', '.......', '.......'], say: 'Your stone D3 has two liberties: D2 and E3. Two liberties is a semi atari: one more white stone next to it would be atari, and a stone in atari is lost. To keep it, run now: play one of them.', play: ['D2', 'E3'], white: { D2: 'E3', E3: 'D2' }, ring: ['D2', 'E3'],
       ok: 'White took the other liberty at the same moment, too late: your group has three liberties. Had you waited, his atari would have come first, and the stone would be lost.', hint: 'Play D2 or E3, the liberties of D3.', expect: { claim: 'libs D3 2' } }
   ] },
@@ -2302,7 +2300,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { makeCoac
 // mate: the level of the site's rules the game is played with (placeOf; true: 1): the suicide clause (the old rule 5.1) and
 // checkmate (6.4; the engine's count, engine/src/mate.rs): after the turn, a player whose checkmate count wins wins; 2 the decoherence (5.1) too; 3 the
 // ending by two pseudo passes in a row (6.3: double passes, or turns that change nothing) as well; 4 the simplified
-// captures as well (rule 4 without the paper's Condition 2; 4.5); 5 the ban on suicide in place of the clause (1.5:
+// captures as well (rule 4 without the paper's Condition 2; 4.4); 5 the ban on suicide in place of the clause (1.4:
 // a move that would be a suicide is not legal; the engine's flag 1024); 6 the single stage as well (the engine's flag 2048: a
 // turn's captures read the turn itself as "this turn" only).
 // The game then ends ('mate'), and the record says by whom: mate = { by, margin (Black's), dead: the stones the count
@@ -2310,7 +2308,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { makeCoac
 function playTurn(SGO, g, m0, m1, place, mate) {
   if (mate) place |= ((place & 1024) || mate >= 5 ? 1024 : 32) | (mate >= 2 ? 64 : 0) | (mate >= 3 ? 128 | 256 : 0) | (mate >= 4 ? 512 : 0) | (mate >= 6 ? 2048 : 0); // the site's rules come together, by their level (placeOf): checkmate and the suicide clause; the decoherence; the ending by two pseudo passes and the count's frozen zones and clusters; the simplified captures; the ban on suicide in place of the clause; the single stage
   var t = g.next, placed = SGO.copyGame(g), fired = [];
-  // a move the ban forbids (1.5: a suicide) counts as a pass; the record keeps it (banned), and the banner says so
+  // a move the ban forbids (1.4: a suicide) counts as a pass; the record keeps it (banned), and the banner says so
   var b0 = m0 >= 0 && (place & 1024) !== 0 && SGO.banned(g.k, SGO.B, m0), b1 = m1 >= 0 && (place & 1024) !== 0 && SGO.banned(g.k, SGO.W, m1);
   SGO.placeJoint(placed.k, placed.s, t, b0 ? -1 : m0, b1 ? -1 : m1, place);
   SGO.turn(g, m0, m1, place, fired);
@@ -2341,8 +2339,8 @@ function playTurn(SGO, g, m0, m1, place, mate) {
 // cm, the level of the site's rules: 1 checkmate and the suicide clause too (the engine's flag 32; the old rule 5.1 of the sheet), 2 the
 // decoherence as well (the flag 64; rule 5.1), 3 and the ending by two pseudo passes in a row (the flag 128; rule 6.3: turns that are double passes or change nothing)
 // and the checkmate count's frozen zones and clusters (the flag 256; rule 6.4),
-// 4 and the simplified captures (the flag 512: no Condition 2 of the paper's rule 4; a q-stone next to captured groups of both colors stays a q-stone, 4.5),
-// 5 and the ban on suicide in place of the clause (the flag 1024, rule 1.5: a move that would be a suicide is not legal; under
+// 4 and the simplified captures (the flag 512: no Condition 2 of the paper's rule 4; a q-stone next to captured groups of both colors stays a q-stone, 4.4),
+// 5 and the ban on suicide in place of the clause (the flag 1024, rule 1.4: a move that would be a suicide is not legal; under
 // the ban the clause never acts, Lean SgoBan; the count reads the attacker's walls by Benson's condition, Lean SgoCountB),
 // 6 and the single stage (the flag 2048: a turn's captures read the turn itself as "this turn" only, no later stages;
 // Lean SgoSimp.resolveTurnS1, SgoSite.resolveTurnSite1).
@@ -3582,11 +3580,11 @@ function sgoMain() {
     if (g && g.puzzle && g.puzzle.P.kind === 'judge') { puzzleToggle(i); return; }
     if (g && g.puzzle && g.puzzle.L && st.rv === null && lessonClick(i)) return; // (a lesson: the suicide its step asks for, or a click while there is nothing to play)
     if (!canAct() || i < 0 || g.view.k[i]) return;
-    if (bannedAt(g, g.self ? (st.self0 === null ? S.B : S.W) : g.puzzle ? S.B : g.userColor, i)) { toast('Suicide is not allowed (1.5): a stone at ' + coord(i) + ' would trap nothing, and its group would have no liberty.'); return; }
+    if (bannedAt(g, g.self ? (st.self0 === null ? S.B : S.W) : g.puzzle ? S.B : g.userColor, i)) { toast('Suicide is not allowed (1.4): a stone at ' + coord(i) + ' would trap nothing, and its group would have no liberty.'); return; }
     if (st.sel === i || (st.prefs.oneclick && !trainOK(g))) commit(i); // one-click moves; assisted mode keeps the selection, which Ask coach reads
     else { st.sel = i; drawCurrent(); drawHover(); renderMsg(); renderCoach(); }
   }
-  // the ban on suicide (rule 1.5; the engine's flag 1024, from level 5): a stone of color c at the empty i would be a suicide
+  // the ban on suicide (rule 1.4; the engine's flag 1024, from level 5): a stone of color c at the empty i would be a suicide
   function bannedAt(g, c, i) { return !!g && i >= 0 && !!((placeOf(g.rule, g.cm) | (g.px || 0)) & 1024) && S.banned(g.view.k, c, i); }
   function commit(m) {
     var g = st.game; if (!canAct()) return;
@@ -3691,7 +3689,7 @@ function sgoMain() {
   // ---------- training: the life and death puzzles (src/puzzles.js; life as src/life.js defines it under the ban on
   // suicide, by Benson's condition, after the Lean formalization). The user is Black. Beginner puzzles: White only passes, so a move is a whole turn, played here.
   // Intermediate puzzles (P.forced): White answers each move at the same moment with his best move (he defends his group or attacks Black's)
-  // (src/puzsolve.js), under the site's rules (the ban on suicide of 1.5 and the decoherence of 5.1; no checkmate). A puzzle starts from stones set on the
+  // (src/puzsolve.js), under the site's rules (the ban on suicide of 1.4 and the decoherence of 5.1; no checkmate). A puzzle starts from stones set on the
   // board (the game's init). Three kinds: capture the marked groups, make the marked group alive, each within a number
   // of turns; judge which groups are safe (a click marks a group). The puzzles solved are kept with the options
   // (prefs.puz); a puzzle in progress is not kept: a reload leaves it ----------
@@ -4219,7 +4217,7 @@ function sgoMain() {
     if (g.reason === 'time' || g.reason === 'resign') r.tl = g.tloser;
     if (g.online) { r.opp = 'online'; r.oppName = (g.agent.name || 'Opponent').slice(0, 60); }
     if (g.botlog && g.botlog.length) r.bl = g.botlog.slice(); // the log of the net's moves (server.js netMove): for the record of what the bot saw
-    if (g.cm) r.cm = +g.cm; // the level of the site's rules: 1 checkmate (6.4) and the suicide clause (the old 5.1), 2 the decoherence (5.1) too, 3 the ending by two pseudo passes in a row (6.3) as well, 4 the simplified captures (rule 4) as well, 5 the ban on suicide (1.5) in place of the clause, 6 the single stage; a record without it is from before
+    if (g.cm) r.cm = +g.cm; // the level of the site's rules: 1 checkmate (6.4) and the suicide clause (the old 5.1), 2 the decoherence (5.1) too, 3 the ending by two pseudo passes in a row (6.3) as well, 4 the simplified captures (rule 4) as well, 5 the ban on suicide (1.4) in place of the clause, 6 the single stage; a record without it is from before
     return r;
   }
   function historyOf(rec) { var h = []; for (var i = 0; i + 1 < rec.moves.length; i += 2) h.push([rec.moves[i], rec.moves[i + 1]]); return h; }
@@ -4798,14 +4796,14 @@ function sgoMain() {
     return out;
   }
   // the lines of a turn's log: { r: the rule number of the sheet, t: plain text }; a turn whose captures took two rounds or
-  // more (4.6) has a heading line for each round (head), and the lines of a round carry its name (rd)
+  // more (4.5) has a heading line for each round (head), and the lines of a round carry its name (rd)
   function roundName(e) { return (e.st > 1 ? 'stage ' + e.st + ', ' : '') + 'round ' + e.r; }
   function firedLines(ev, n, after, rec, simp) { // rec, simp: the turn's record, and whether it was played under the simplified captures (heldLines)
     var out = [], stands = [], deco = {}, k = after && after.k, rd = '';
     var heads = (ev || []).filter(function (e) { return e.e === 'round'; }).length > 1;
-    if (rec && rec.banned) rec.banned.forEach(function (m, c) { if (m >= 0) out.push({ r: '1.5', t: (c ? 'White' : 'Black') + '’s ' + coordN(m, n) + ' would be a suicide, which is not allowed: the move counts as a pass.' }); }); // (an example, or an opponent's page that sent one)
+    if (rec && rec.banned) rec.banned.forEach(function (m, c) { if (m >= 0) out.push({ r: '1.4', t: (c ? 'White' : 'Black') + '’s ' + coordN(m, n) + ' would be a suicide, which is not allowed: the move counts as a pass.' }); }); // (an example, or an opponent's page that sent one)
     (ev || []).forEach(function (e) {
-      if (e.e === 'round') { if (heads) { rd = roundName(e); out.push({ r: '4.6', head: true, rd: rd, t: (e.st > 1 ? 'Stage ' + e.st + ' (a game before level 6), round ' : 'Round ') + e.r + ' of the capture resolution' }); } return; }
+      if (e.e === 'round') { if (heads) { rd = roundName(e); out.push({ r: '4.5', head: true, rd: rd, t: (e.st > 1 ? 'Stage ' + e.st + ' (a game before level 6), capture round ' : 'Capture round ') + e.r }); } return; }
       var n0 = out.length;
       if (e.e === 'conflict') {
         var at = coordN(e.i, n);
@@ -4819,7 +4817,7 @@ function sgoMain() {
         else if (e.how === 5) out.push({ r: '4.3', t: who + ' captured by a suicidal capture: it holds no stone placed this turn, and each stone next to it that is trapped on this turn is in a group or q-group that holds a stone placed this turn that is not a q-stone.' + stg });
         else out.push({ r: '4.2', t: who + ' captured: it has no liberties, and none of the ' + CL[3 - e.c] + ' stones or q-stones next to it is trapped by ' + CN[e.c] + '.' + stg });
       } else if (e.e === 'q' && e.st === 0) deco[e.k] = (deco[e.k] || []).concat([e.i]);
-      else if (e.e === 'q') out.push({ r: '4.5', t: 'The q-stone ' + coordN(e.i, n) + (e.k === 3 ? ' stays a q-stone: it was next to captured stones of both colors.' : ' turns ' + CL[e.k] + ': it was next to captured ' + CL[3 - e.k] + ' stones only.') });
+      else if (e.e === 'q') out.push({ r: '4.4', t: 'The q-stone ' + coordN(e.i, n) + (e.k === 3 ? ' stays a q-stone: it was next to captured stones of both colors.' : ' turns ' + CL[e.k] + ': it was next to captured ' + CL[3 - e.k] + ' stones only.') });
       else if (e.e === 'stand') {
         if (e.why.r === 'c2') out.push({ r: '4', t: CN[e.c] + ' ' + pts(e.cells, n) + ' has no liberties but stays: the q-stone ' + coordN(e.why.q, n) + ' next to it is also next to the trapped ' + CN[e.why.o] + ' ' + pts(e.why.oc, n) + ' (a rule of the games before the simplified captures).' });
         else stands.push(e);
@@ -4843,7 +4841,7 @@ function sgoMain() {
     });
     return rec && simp ? out.concat(heldLines(rec, n, stands)) : out;
   }
-  // ---------- the resolution of a turn, step by step: the stones placed, each round of the capture resolution (4.6) with
+  // ---------- the resolution of a turn, step by step: the stones placed, each round of the capture resolution (4.5) with
   // what it removed and recolored, the decoherence (5.1), and the board after the turn. A step: { title, disp: { k, s },
   // gone: [point, kind] of the stones it removed, flip: [point, color] of the q-stones it recolored, lines }. Read from the
   // record's placed board and its events; null when the record has no placed board, or when the steps do not end on
@@ -4869,7 +4867,8 @@ function sgoMain() {
       gone.forEach(function (gi) { k[gi[0]] = 0; });
       x.ev.forEach(function (e) { if (e.e === 'q' && e.k !== 3) { k[e.i] = e.k; flip.push([e.i, e.k]); } });
       var name = x.r ? roundName(x) : (many ? 'stage ' + x.st + ', step ' + (j + 1) : 'round 1');
-      steps.push({ title: name.charAt(0).toUpperCase() + name.slice(1) + ' of the capture resolution', disp: { k: k.slice(), s: s }, gone: gone, flip: flip,
+      name = name.replace('round', 'capture round');
+      steps.push({ title: name.charAt(0).toUpperCase() + name.slice(1), disp: { k: k.slice(), s: s }, gone: gone, flip: flip,
         lines: firedLines(x.ev.filter(function (e) { return e.e !== 'round'; }), n, null) });
     });
     if (deco.length) {
@@ -4878,7 +4877,7 @@ function sgoMain() {
     }
     for (var i = 0; i < k.length; i++) if (k[i] !== rec.after.k[i]) return null;
     var rest = firedLines(ev.filter(function (e) { return e.e === 'stand' || e.e === 'left' || e.e === 'end'; }), n, rec.after, { placed: rec.placed, after: rec.after, t: rec.t, m0: rec.m0, m1: rec.m1 }, simp);
-    if (rounds.length) rest.unshift({ r: '4.6', t: 'No further round captures anything: the capture resolution ends.' });
+    if (rounds.length) rest.unshift({ r: '4.5', t: 'The next capture round removes no stone: the capture resolution ends.' });
     steps.push({ title: 'After the turn', disp: { k: rec.after.k, s: rec.after.s }, gone: [], flip: [], lines: rest.concat(extra || []) });
     steps.rounds = rounds.length; steps.deco = deco.length;
     return steps;
@@ -4902,23 +4901,22 @@ function sgoMain() {
   // ---------- the terms of the rules sheet: each one shows its definition when the pointer rests on it, and a click
   // goes to the rule that defines it. at: the element that defines it (no link there). The longest forms come first. ----------
   var GLOSS = [
-    { k: 'trappedby', f: 'trapped by (?:White|Black)(?: on (?:this turn|turn t))?', at: 'r-3.3', d: 'A black stone is trapped by White when it is trapped. A q-stone is trapped by White when it would be trapped if it alone were a black stone, with the same stamp. Swap the colors for trapped by Black; add “on turn t” throughout for trapped by White on turn t.' },
-    { k: 'trappedon', f: 'trapped on (?:this turn|turn t|the same turn)', at: 'r-3.2', d: 'Trapped, where t is the largest stamp among the stones of the group or q-group and the stones of any kind next to it.' },
+    { k: 'trappedby', f: 'trapped by (?:White|Black)(?: on this turn)?', at: 'r-3.3', d: 'A black stone is trapped by White when it is trapped. A q-stone is trapped by White when it would be trapped if it alone were a black stone. Swap the colors for trapped by Black; add “on this turn” throughout for trapped by White on this turn.' },
+    { k: 'trappedon', f: 'trapped on (?:this turn|the same turn)', at: 'r-3.2', d: 'Trapped, with a stone placed this turn in the group or q-group or next to it.' },
     { k: 'trapped', f: 'trapped', at: 'r-3.1', d: 'A group or q-group with no liberty is trapped, and so is each of its stones.' },
     { k: 'trapconf', f: 'trapping conflicts?', at: 'r-2.2a', d: 'A conflict at a point where a black stone would take the last liberty of a white group, or a white stone the last liberty of a black group. It gives a q-stone.' },
-    { k: 'pseudo', f: 'pseudo pass(?:es)?', at: 'r-6.3', d: 'A turn after which the board, stamps included, is as it was; a double pass is one too. Two in a row end the game, counted as it stands.' },
+    { k: 'pseudo', f: 'pseudo pass(?:es)?', at: 'r-6.3', d: 'A turn after which the board is as it was; a double pass is one too. Two in a row end the game, counted as it stands.' },
     { k: 'conflict', f: 'conflicts?', at: 'r-2.2', d: 'Both players choose the same point. One stone is placed there, by 2.2a, 2.2b and 2.2c in decreasing priority.' },
     { k: 'suicap', f: 'suicidal capture', at: 'r-4.3', d: 'A capture by 4.3. As in Go, a stone placed where it has no liberty captures this way: it is trapped on this turn too, and its group holds a stone of this turn.' },
-    { k: 'suicide', f: 'suicides?', at: 'r-1.5', d: 'A move to a point where the player’s stone would trap no group of the other color, while its own group would have no liberty. It is not allowed (1.5).' },
+    { k: 'suicide', f: 'suicides?', at: 'r-1.4', d: 'A move to a point where the player’s stone would trap no group of the other color, while its own group would have no liberty. It is not allowed (1.4).' },
     { k: 'qgroup', f: 'q-groups?', at: 'r-3.1', d: 'q-stones joined by a path of neighboring q-stones.' },
     { k: 'qstone', f: 'q-stones?', at: 'r-2.3', d: 'A kind of quantum stone, thought of as simultaneously black and white. It appears only when both players choose the same point (2.2). It is drawn red.' },
     { k: 'group', f: 'groups?', at: 'r-3.1', d: 'Stones of one color joined by a path of neighboring stones of that color.' },
     { k: 'liberty', f: 'liberty|liberties', at: 'r-3.1', d: 'An empty point next to a group.' },
-    { k: 'stamp', f: 'stamps?', at: 'r-1.3', d: 'The number of the turn a stone was placed on. The stone keeps it.' },
     { k: 'standoff', f: 'standoffs?', at: 'r-4.1s', d: 'Groups of different colors next to each other, all trapped on the same turn: each blocks the capture of the other. Only 4.3 can capture one of them.' },
-    { k: 'capres', f: 'capture resolution', at: 'r-4', d: 'Rules 4.1 to 4.5 applied in rounds, until a round captures nothing (4.6).' },
-    { k: 'round', f: 'rounds?', at: 'r-4.6', d: 'One round of the capture resolution: 4.1–4.3 read on the board as it stands, then the captured groups removed (4.4) and the q-stones next to them recolored (4.5). The rounds are repeated until a round captures nothing.' },
-    { k: 'thisturn', f: 'this turn', at: 'r-4', d: 'The turn being resolved. Its stones carry its number as their stamp.' },
+    { k: 'capres', f: 'capture resolution', at: 'r-4', d: 'The capture rounds of a turn (4.4), applied again and again until a round removes no stone (4.5).' },
+    { k: 'round', f: 'capture rounds?|rounds?', at: 'r-4.4', d: 'The groups captured on the board as it stands (4.1–4.3) removed at once, and the q-stones next to them recolored. Capture rounds are applied until a round removes no stone (4.5).' },
+    { k: 'thisturn', f: 'this turn', at: 'r-4', d: 'The turn being resolved.' },
     { k: 'region', f: 'regions?', at: 'r-6.2', d: 'Empty points joined by a path of neighboring empty points. A region counts for Black when it is next to a black stone and to no white stone.' },
     { k: 'area', f: 'areas?', at: 'r-6.2', d: 'A player’s stones plus the points of the regions that count for him. The larger area wins.' },
     { k: 'alone', f: 'moves alone|moving alone|plays? alone|playing alone', at: 'r-6.4', d: 'Playing every turn while the other player passes.' },
@@ -5109,7 +5107,7 @@ function sgoMain() {
     });
     return html + '</g></svg>';
   }
-  // an example's turns as the live game plays them (server.js playTurn), by the site's rules (the ban on suicide of 1.5; no
+  // an example's turns as the live game plays them (server.js playTurn), by the site's rules (the ban on suicide of 1.4; no
   // checkmate): the display before each, and its record
   function playExample(ex, rule) {
     var E = SGO.make(ex.n), g = E.newGame(), place = placeOf(rule, SITE_RULES), n = ex.n, kinds = { B: 1, W: 2, Q: 3 };
@@ -5147,7 +5145,7 @@ function sgoMain() {
     }
     var i = x.at, rec = x.r.recs[i], d = i === 0 ? x.r.start : x.r.recs[i - 1].after, marks = moveMarks(rec);
     btn.innerHTML = miniBoard(n, d.k, d.s, marks, 'Before turn ' + rec.t, { tri: i === 0 ? x.tri : [] });
-    var many = x.r.recs.length > 1, text = esc(exMoveText(x, i)) + (x.rule !== 'D' ? ' · without 4.2' : '') + '. Numbers are stamps.';
+    var many = x.r.recs.length > 1, text = esc(exMoveText(x, i)) + (x.rule !== 'D' ? ' · without 4.2' : '') + '. Numbers are the turns the stones were placed on.';
     btn.setAttribute('aria-label', exMoveText(x, i) + '. Play the turn.');
     mv.innerHTML = text + ' <span class="exhint">' + (many ? 'Click the board to play turn ' + rec.t + (i ? '' : ' (of ' + x.r.recs.length + ')') : 'Click the board to play the turn') + '.</span>';
   }

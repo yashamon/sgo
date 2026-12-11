@@ -14,17 +14,20 @@ SGo comes in three forms, built from the same source:
 
 On an iPhone or a desktop, open the website; it can be added to the home screen and then works offline against the bots.
 
-The game is the paper's rules, which the code calls rule D, with the game's six changes: the ban on suicide (1.5: a
+The game is the paper's rules, which the code calls rule D, with the game's six changes: the ban on suicide (1.4: a
 move that would be a classical suicide is not legal; Lean SgoBan), the decoherence (5.1), the ending by two pseudo
 passes in a row (6.3: a pseudo pass is a double pass, or a turn that leaves the board, stamps included, as it was; the
 game ends, counted as it stands), checkmate (6.4; under the ban the attacker's alive sets are read by Benson's
 condition, Lean SgoCountB), and the simplified captures (rule 4 without the paper's Condition 2; a q-stone next to
-removed groups of both colors stays a q-stone, 4.5; Lean SgoSimp), and the single stage (a turn's captures read the
+removed groups of both colors stays a q-stone, 4.4; Lean SgoSimp), and the single stage (a turn's captures read the
 turn itself as "this turn" only; the paper's later stages, which read earlier turns, are gone; Lean SgoSimp.resolveTurnS1,
 SgoSite.resolveTurnSite1, every checkmate theorem stated for it); the level `cm` 6, the engine's flags 64, 128, 256,
 512, 1024 and 2048 with checkmate after every turn. Games of the levels before keep their rules: levels 1 to 4 had the
 suicide clause (the engine's flag 32: a conflict where one stone would be a suicide and the other not gives the
-other's) in place of the ban, and levels 1 to 5 the later stages. The page does not name rule D. The paper's variants A and B
+other's) in place of the ban, and levels 1 to 5 the later stages. With a single stage the rules sheet no longer speaks of
+stamps: the rules read only which stones were placed this turn (the same thing, as no stamp exceeds the turn's
+number; a pseudo pass compares the board alone, as a stone keeps its stamp and a point emptied this turn is not filled
+again on it). The engine keeps the stamps: the records of older levels read them, and the option Stamps shows them. The page does not name rule D. The paper's variants A and B
 (section 8) are not played: the page offers no choice of rule, a record of another rule is refused, saved games of
 those rules are not listed, and the game server takes rule D only. The engine keeps them. A record that names no
 rule is read under D.
@@ -465,7 +468,7 @@ engine and the built module, through the page's binding, must both reproduce the
 
     sh engine/test/run.sh src/wasm/engine.wasm
 
-The record of a turn marks where each round of the capture resolution begins (rule 4.6 of the sheet: 4.1–4.3 read on
+The record of a turn marks where each round of the capture resolution begins (rule 4.5 of the sheet: 4.1–4.3 read on
 the board as it stands, the captured groups removed, the q-stones next to them recolored; repeated until a round
 captures nothing): the event `round` (stage, round), tag 7 of the module's log, written before the round's captures.
 It is not in the traces, so it left the hashes as they were; `engine/tests/rounds.rs` checks it on a turn of two

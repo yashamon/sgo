@@ -47,14 +47,14 @@
     return out;
   }
   // the lines of a turn's log: { r: the rule number of the sheet, t: plain text }; a turn whose captures took two rounds or
-  // more (4.6) has a heading line for each round (head), and the lines of a round carry its name (rd)
+  // more (4.5) has a heading line for each round (head), and the lines of a round carry its name (rd)
   function roundName(e) { return (e.st > 1 ? 'stage ' + e.st + ', ' : '') + 'round ' + e.r; }
   function firedLines(ev, n, after, rec, simp) { // rec, simp: the turn's record, and whether it was played under the simplified captures (heldLines)
     var out = [], stands = [], deco = {}, k = after && after.k, rd = '';
     var heads = (ev || []).filter(function (e) { return e.e === 'round'; }).length > 1;
-    if (rec && rec.banned) rec.banned.forEach(function (m, c) { if (m >= 0) out.push({ r: '1.5', t: (c ? 'White' : 'Black') + '’s ' + coordN(m, n) + ' would be a suicide, which is not allowed: the move counts as a pass.' }); }); // (an example, or an opponent's page that sent one)
+    if (rec && rec.banned) rec.banned.forEach(function (m, c) { if (m >= 0) out.push({ r: '1.4', t: (c ? 'White' : 'Black') + '’s ' + coordN(m, n) + ' would be a suicide, which is not allowed: the move counts as a pass.' }); }); // (an example, or an opponent's page that sent one)
     (ev || []).forEach(function (e) {
-      if (e.e === 'round') { if (heads) { rd = roundName(e); out.push({ r: '4.6', head: true, rd: rd, t: (e.st > 1 ? 'Stage ' + e.st + ' (a game before level 6), round ' : 'Round ') + e.r + ' of the capture resolution' }); } return; }
+      if (e.e === 'round') { if (heads) { rd = roundName(e); out.push({ r: '4.5', head: true, rd: rd, t: (e.st > 1 ? 'Stage ' + e.st + ' (a game before level 6), capture round ' : 'Capture round ') + e.r }); } return; }
       var n0 = out.length;
       if (e.e === 'conflict') {
         var at = coordN(e.i, n);
@@ -68,7 +68,7 @@
         else if (e.how === 5) out.push({ r: '4.3', t: who + ' captured by a suicidal capture: it holds no stone placed this turn, and each stone next to it that is trapped on this turn is in a group or q-group that holds a stone placed this turn that is not a q-stone.' + stg });
         else out.push({ r: '4.2', t: who + ' captured: it has no liberties, and none of the ' + CL[3 - e.c] + ' stones or q-stones next to it is trapped by ' + CN[e.c] + '.' + stg });
       } else if (e.e === 'q' && e.st === 0) deco[e.k] = (deco[e.k] || []).concat([e.i]);
-      else if (e.e === 'q') out.push({ r: '4.5', t: 'The q-stone ' + coordN(e.i, n) + (e.k === 3 ? ' stays a q-stone: it was next to captured stones of both colors.' : ' turns ' + CL[e.k] + ': it was next to captured ' + CL[3 - e.k] + ' stones only.') });
+      else if (e.e === 'q') out.push({ r: '4.4', t: 'The q-stone ' + coordN(e.i, n) + (e.k === 3 ? ' stays a q-stone: it was next to captured stones of both colors.' : ' turns ' + CL[e.k] + ': it was next to captured ' + CL[3 - e.k] + ' stones only.') });
       else if (e.e === 'stand') {
         if (e.why.r === 'c2') out.push({ r: '4', t: CN[e.c] + ' ' + pts(e.cells, n) + ' has no liberties but stays: the q-stone ' + coordN(e.why.q, n) + ' next to it is also next to the trapped ' + CN[e.why.o] + ' ' + pts(e.why.oc, n) + ' (a rule of the games before the simplified captures).' });
         else stands.push(e);
@@ -92,7 +92,7 @@
     });
     return rec && simp ? out.concat(heldLines(rec, n, stands)) : out;
   }
-  // ---------- the resolution of a turn, step by step: the stones placed, each round of the capture resolution (4.6) with
+  // ---------- the resolution of a turn, step by step: the stones placed, each round of the capture resolution (4.5) with
   // what it removed and recolored, the decoherence (5.1), and the board after the turn. A step: { title, disp: { k, s },
   // gone: [point, kind] of the stones it removed, flip: [point, color] of the q-stones it recolored, lines }. Read from the
   // record's placed board and its events; null when the record has no placed board, or when the steps do not end on
@@ -118,7 +118,8 @@
       gone.forEach(function (gi) { k[gi[0]] = 0; });
       x.ev.forEach(function (e) { if (e.e === 'q' && e.k !== 3) { k[e.i] = e.k; flip.push([e.i, e.k]); } });
       var name = x.r ? roundName(x) : (many ? 'stage ' + x.st + ', step ' + (j + 1) : 'round 1');
-      steps.push({ title: name.charAt(0).toUpperCase() + name.slice(1) + ' of the capture resolution', disp: { k: k.slice(), s: s }, gone: gone, flip: flip,
+      name = name.replace('round', 'capture round');
+      steps.push({ title: name.charAt(0).toUpperCase() + name.slice(1), disp: { k: k.slice(), s: s }, gone: gone, flip: flip,
         lines: firedLines(x.ev.filter(function (e) { return e.e !== 'round'; }), n, null) });
     });
     if (deco.length) {
@@ -127,7 +128,7 @@
     }
     for (var i = 0; i < k.length; i++) if (k[i] !== rec.after.k[i]) return null;
     var rest = firedLines(ev.filter(function (e) { return e.e === 'stand' || e.e === 'left' || e.e === 'end'; }), n, rec.after, { placed: rec.placed, after: rec.after, t: rec.t, m0: rec.m0, m1: rec.m1 }, simp);
-    if (rounds.length) rest.unshift({ r: '4.6', t: 'No further round captures anything: the capture resolution ends.' });
+    if (rounds.length) rest.unshift({ r: '4.5', t: 'The next capture round removes no stone: the capture resolution ends.' });
     steps.push({ title: 'After the turn', disp: { k: rec.after.k, s: rec.after.s }, gone: [], flip: [], lines: rest.concat(extra || []) });
     steps.rounds = rounds.length; steps.deco = deco.length;
     return steps;
@@ -151,23 +152,22 @@
   // ---------- the terms of the rules sheet: each one shows its definition when the pointer rests on it, and a click
   // goes to the rule that defines it. at: the element that defines it (no link there). The longest forms come first. ----------
   var GLOSS = [
-    { k: 'trappedby', f: 'trapped by (?:White|Black)(?: on (?:this turn|turn t))?', at: 'r-3.3', d: 'A black stone is trapped by White when it is trapped. A q-stone is trapped by White when it would be trapped if it alone were a black stone, with the same stamp. Swap the colors for trapped by Black; add “on turn t” throughout for trapped by White on turn t.' },
-    { k: 'trappedon', f: 'trapped on (?:this turn|turn t|the same turn)', at: 'r-3.2', d: 'Trapped, where t is the largest stamp among the stones of the group or q-group and the stones of any kind next to it.' },
+    { k: 'trappedby', f: 'trapped by (?:White|Black)(?: on this turn)?', at: 'r-3.3', d: 'A black stone is trapped by White when it is trapped. A q-stone is trapped by White when it would be trapped if it alone were a black stone. Swap the colors for trapped by Black; add “on this turn” throughout for trapped by White on this turn.' },
+    { k: 'trappedon', f: 'trapped on (?:this turn|the same turn)', at: 'r-3.2', d: 'Trapped, with a stone placed this turn in the group or q-group or next to it.' },
     { k: 'trapped', f: 'trapped', at: 'r-3.1', d: 'A group or q-group with no liberty is trapped, and so is each of its stones.' },
     { k: 'trapconf', f: 'trapping conflicts?', at: 'r-2.2a', d: 'A conflict at a point where a black stone would take the last liberty of a white group, or a white stone the last liberty of a black group. It gives a q-stone.' },
-    { k: 'pseudo', f: 'pseudo pass(?:es)?', at: 'r-6.3', d: 'A turn after which the board, stamps included, is as it was; a double pass is one too. Two in a row end the game, counted as it stands.' },
+    { k: 'pseudo', f: 'pseudo pass(?:es)?', at: 'r-6.3', d: 'A turn after which the board is as it was; a double pass is one too. Two in a row end the game, counted as it stands.' },
     { k: 'conflict', f: 'conflicts?', at: 'r-2.2', d: 'Both players choose the same point. One stone is placed there, by 2.2a, 2.2b and 2.2c in decreasing priority.' },
     { k: 'suicap', f: 'suicidal capture', at: 'r-4.3', d: 'A capture by 4.3. As in Go, a stone placed where it has no liberty captures this way: it is trapped on this turn too, and its group holds a stone of this turn.' },
-    { k: 'suicide', f: 'suicides?', at: 'r-1.5', d: 'A move to a point where the player’s stone would trap no group of the other color, while its own group would have no liberty. It is not allowed (1.5).' },
+    { k: 'suicide', f: 'suicides?', at: 'r-1.4', d: 'A move to a point where the player’s stone would trap no group of the other color, while its own group would have no liberty. It is not allowed (1.4).' },
     { k: 'qgroup', f: 'q-groups?', at: 'r-3.1', d: 'q-stones joined by a path of neighboring q-stones.' },
     { k: 'qstone', f: 'q-stones?', at: 'r-2.3', d: 'A kind of quantum stone, thought of as simultaneously black and white. It appears only when both players choose the same point (2.2). It is drawn red.' },
     { k: 'group', f: 'groups?', at: 'r-3.1', d: 'Stones of one color joined by a path of neighboring stones of that color.' },
     { k: 'liberty', f: 'liberty|liberties', at: 'r-3.1', d: 'An empty point next to a group.' },
-    { k: 'stamp', f: 'stamps?', at: 'r-1.3', d: 'The number of the turn a stone was placed on. The stone keeps it.' },
     { k: 'standoff', f: 'standoffs?', at: 'r-4.1s', d: 'Groups of different colors next to each other, all trapped on the same turn: each blocks the capture of the other. Only 4.3 can capture one of them.' },
-    { k: 'capres', f: 'capture resolution', at: 'r-4', d: 'Rules 4.1 to 4.5 applied in rounds, until a round captures nothing (4.6).' },
-    { k: 'round', f: 'rounds?', at: 'r-4.6', d: 'One round of the capture resolution: 4.1–4.3 read on the board as it stands, then the captured groups removed (4.4) and the q-stones next to them recolored (4.5). The rounds are repeated until a round captures nothing.' },
-    { k: 'thisturn', f: 'this turn', at: 'r-4', d: 'The turn being resolved. Its stones carry its number as their stamp.' },
+    { k: 'capres', f: 'capture resolution', at: 'r-4', d: 'The capture rounds of a turn (4.4), applied again and again until a round removes no stone (4.5).' },
+    { k: 'round', f: 'capture rounds?|rounds?', at: 'r-4.4', d: 'The groups captured on the board as it stands (4.1–4.3) removed at once, and the q-stones next to them recolored. Capture rounds are applied until a round removes no stone (4.5).' },
+    { k: 'thisturn', f: 'this turn', at: 'r-4', d: 'The turn being resolved.' },
     { k: 'region', f: 'regions?', at: 'r-6.2', d: 'Empty points joined by a path of neighboring empty points. A region counts for Black when it is next to a black stone and to no white stone.' },
     { k: 'area', f: 'areas?', at: 'r-6.2', d: 'A player’s stones plus the points of the regions that count for him. The larger area wins.' },
     { k: 'alone', f: 'moves alone|moving alone|plays? alone|playing alone', at: 'r-6.4', d: 'Playing every turn while the other player passes.' },
@@ -358,7 +358,7 @@
     });
     return html + '</g></svg>';
   }
-  // an example's turns as the live game plays them (server.js playTurn), by the site's rules (the ban on suicide of 1.5; no
+  // an example's turns as the live game plays them (server.js playTurn), by the site's rules (the ban on suicide of 1.4; no
   // checkmate): the display before each, and its record
   function playExample(ex, rule) {
     var E = SGO.make(ex.n), g = E.newGame(), place = placeOf(rule, SITE_RULES), n = ex.n, kinds = { B: 1, W: 2, Q: 3 };
@@ -396,7 +396,7 @@
     }
     var i = x.at, rec = x.r.recs[i], d = i === 0 ? x.r.start : x.r.recs[i - 1].after, marks = moveMarks(rec);
     btn.innerHTML = miniBoard(n, d.k, d.s, marks, 'Before turn ' + rec.t, { tri: i === 0 ? x.tri : [] });
-    var many = x.r.recs.length > 1, text = esc(exMoveText(x, i)) + (x.rule !== 'D' ? ' · without 4.2' : '') + '. Numbers are stamps.';
+    var many = x.r.recs.length > 1, text = esc(exMoveText(x, i)) + (x.rule !== 'D' ? ' · without 4.2' : '') + '. Numbers are the turns the stones were placed on.';
     btn.setAttribute('aria-label', exMoveText(x, i) + '. Play the turn.');
     mv.innerHTML = text + ' <span class="exhint">' + (many ? 'Click the board to play turn ' + rec.t + (i ? '' : ' (of ' + x.r.recs.length + ')') : 'Click the board to play the turn') + '.</span>';
   }

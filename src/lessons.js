@@ -5,7 +5,7 @@
 //   say:   what to do; ok: what happened, shown after the turn; hint: shown on a wrong move (it is not played)
 //   play:  the moves that do it ('pass' for a pass; '*' any legal move but those in `not`); no `play`: a step to read
 //   white: White's move on that turn: a point, 'pass', or one per Black move ({ C3: 'D3', '*': 'pass' })
-//   tryBan: the step asks for a suicide (rule 1.5): the click at that point is refused, and `ok` explains
+//   tryBan: the step asks for a suicide (rule 1.4): the click at that point is refused, and `ok` explains
 //   ring:  where the step asks you to play (the points its text names for your move; none when the step asks you to
 //          find the point); dots: points dotted once the turn is played (liberties, eyes)
 //   mate:  the turn is played with checkmate (6.4)
@@ -33,7 +33,7 @@ var SGOT = [
   { id: 'at-once', part: 'rules', title: 'Both move at once', rows: ['.....', '.....', '.....', '.....', '.....'], steps: [
     { say: 'From now on White moves too. Each turn, both players choose a point without seeing the other’s choice. Then both moves take effect at once (1.2). Play C3.', play: ['C3'], white: 'C4', ring: ['C3'],
       ok: 'White chose C4 at the same moment. Both stones are placed (2.1).', hint: 'Play C3.', expect: { k: { C3: 'B', C4: 'W' } } },
-    { say: 'Each stone keeps the number of the turn it was placed on: its stamp (1.3). The capture rules read the stamps. Options can show them. Now play D4, next to White’s stone.', play: ['D4'], white: 'B4', ring: ['D4'],
+    { say: 'Now play D4, next to White’s stone.', play: ['D4'], white: 'B4', ring: ['D4'],
       ok: 'You see White’s choice only after you made yours. So you cannot answer a move on the same turn: you answer it on the next one.', hint: 'Play D4.', expect: { k: { D4: 'B', B4: 'W' } } },
     { say: 'You may also pass: you place nothing on that turn. Press Pass.', play: ['pass'], white: 'C5',
       ok: 'You passed and White played C5. If both players pass on two turns in a row, the game ends (6.3).', hint: 'Press the Pass button under the board.', expect: { k: { C5: 'W' } } }
@@ -49,19 +49,19 @@ var SGOT = [
   ] },
   { id: 'red-turns', part: 'rules', title: 'Red stones change color', rows: ['.....', '.B...', 'BWq..', '.....', '.....'], steps: [
     { say: 'The white stone B3 is in atari: its last liberty is B2. The q-stone C3 is next to it. Capture B3.', play: ['B2'], white: 'E5', ring: ['B2'],
-      ok: 'B3 is captured. A q-stone next to a captured white group, and to no captured black group, turns black (4.5).', hint: 'The last liberty of B3 is B2.', expect: { rules: ['4.1', '4.5'], k: { B3: '.', C3: 'B' } } },
+      ok: 'B3 is captured. A q-stone next to a captured white group, and to no captured black group, turns black (4.4).', hint: 'The last liberty of B3 is B2.', expect: { rules: ['4.1', '4.4'], k: { B3: '.', C3: 'B' } } },
     { rows: ['.....', '.....', 'B....', 'qB...', '.....'], say: 'The q-stone A2 has one liberty, A1. Play A1.', play: ['A1'], white: 'E5', ring: ['A1'],
       ok: 'A2 has no liberty now. Every stone next to it is black and has liberties. So it turns black (5.1). Nothing is captured.', hint: 'Play A1, the corner.', expect: { rules: ['5.1'], k: { A2: 'B', A1: 'B' } } }
   ] },
   { id: 'suicide', part: 'rules', title: 'No suicide', rows: ['.....', '.....', '.....', 'WW...', '.W...'], steps: [
     { say: 'Try to play A1, in the corner.', tryBan: 'A1', ring: ['A1'],
-      ok: 'A1 is refused. A black stone there would take the last liberty of no white group, and its own group would have no liberty. That is a suicide, which is not allowed (1.5).', hint: 'Click A1, the corner.' },
+      ok: 'A1 is refused. A black stone there would take the last liberty of no white group, and its own group would have no liberty. That is a suicide, which is not allowed (1.4).', hint: 'Click A1, the corner.' },
     { rows: ['.....', '.....', 'BB...', 'WWB..', '.WB..'], say: 'Now Black surrounds the white group from outside. Its last liberty is A1. Play A1.', play: ['A1'], white: 'A1', ring: ['A1'],
-      ok: 'Your stone has no liberty at A1, but it takes the last liberty of the white group. That is a capture, not a suicide: the white stones are removed (4.3). White tried A1 too. For him it would be a suicide, so his move counts as a pass (1.5).', hint: 'Play A1.', expect: { rules: ['1.5', '4.3'], k: { A2: '.', B2: '.', B1: '.', A1: 'B' } } }
+      ok: 'Your stone has no liberty at A1, but it takes the last liberty of the white group. That is a capture, not a suicide: the white stones are removed (4.3). White tried A1 too. For him it would be a suicide, so his move counts as a pass (1.4).', hint: 'Play A1.', expect: { rules: ['1.4', '4.3'], k: { A2: '.', B2: '.', B1: '.', A1: 'B' } } }
   ] },
   { id: 'two-eyes', part: 'rules', title: 'Two eyes', rows: ['.....', '.....', 'WWWWW', 'BBBBB', '.B.BB'], steps: [
     { say: 'The black group has two eyes: the empty points A1 and C1. Play anywhere else. White tries C1.', play: ['*'], not: ['A1', 'C1'], white: 'C1',
-      ok: 'A white stone at C1 would take the last liberty of no black group, and it would have no liberty itself: a suicide (1.5). His move counts as a pass. White can never play in either eye, so the group can never be captured. It is alive.', hint: 'Keep both eyes empty: play on the top two rows.', expect: { rules: ['1.5'], k: { C1: '.' } } },
+      ok: 'A white stone at C1 would take the last liberty of no black group, and it would have no liberty itself: a suicide (1.4). His move counts as a pass. White can never play in either eye, so the group can never be captured. It is alive.', hint: 'Keep both eyes empty: play on the top two rows.', expect: { rules: ['1.4'], k: { C1: '.' } } },
     { rows: ['.....', '.....', 'WWWWW', 'BBBBW', '...BW'], say: 'This group has one hole of three points. One more stone, at the middle point B1, makes two eyes. White plays B1 too.', play: ['B1'], white: 'B1', ring: ['B1'],
       ok: 'B1 is next to your stones and to no white stone, so your stone is placed (2.2b). The group now has two eyes, A1 and C1: it is alive. In a hole, the point that makes two eyes is the vital point.', hint: 'The middle point of the hole is B1.', expect: { rules: ['2.2b'], claim: 'alive A2' } }
   ] },
@@ -74,7 +74,7 @@ var SGOT = [
     { say: 'The white stone D4 has two liberties, D3 and E4. Put it in atari: play E4.', play: ['E4'], white: 'D3', ring: ['E4'],
       ok: 'White ran at the same moment, to D3. His group has three liberties again. In SGo you run while you still have two liberties.', hint: 'Play E4.', expect: { k: { D3: 'W', E4: 'B' } } },
     { rows: ['.......', '.......', '...B...', '..BWB..', '.......', '.......', '.......'], say: 'Now D4 is in atari: its last liberty is D3. Play D3. White runs to D3 too.', play: ['D3'], white: 'D3', ring: ['D3'],
-      ok: 'A black stone at D3 would take the last liberty of D4, so a q-stone is placed (2.2a). D4 is captured all the same (4.1), and the q-stone turns black (4.5). A stone in atari cannot escape by extending: here D3 captures it whatever White plays.', hint: 'Play the last liberty, D3.', expect: { rules: ['2.2a', '4.1', '4.5'], claim: 'captured D4' } },
+      ok: 'A black stone at D3 would take the last liberty of D4, so a q-stone is placed (2.2a). D4 is captured all the same (4.1), and the q-stone turns black (4.4). A stone in atari cannot escape by extending: here D3 captures it whatever White plays.', hint: 'Play the last liberty, D3.', expect: { rules: ['2.2a', '4.1', '4.4'], claim: 'captured D4' } },
     { rows: ['.......', '.......', '.......', '...W...', '..WB...', '.......', '.......'], say: 'Your stone D3 has two liberties: D2 and E3. Two liberties is a semi atari: one more white stone next to it would be atari, and a stone in atari is lost. To keep it, run now: play one of them.', play: ['D2', 'E3'], white: { D2: 'E3', E3: 'D2' }, ring: ['D2', 'E3'],
       ok: 'White took the other liberty at the same moment, too late: your group has three liberties. Had you waited, his atari would have come first, and the stone would be lost.', hint: 'Play D2 or E3, the liberties of D3.', expect: { claim: 'libs D3 2' } }
   ] },

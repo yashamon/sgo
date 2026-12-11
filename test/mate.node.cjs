@@ -50,7 +50,7 @@ for (const [name, rows, c, want, mates] of HAND) {
 }
 { const r = mate(HAND[5][1], 1); ok(r.kept.length === 1 && r.kept[0].why === 'seki', 'hand, seki inside: the white stone is kept as a seki'); }
 // q-stones are the defender's to fill: here White, moving alone from the position below, gives up a group next to the
-// q-stones (E1, a suicide), they turn black (4.5), he captures them and lives in the corner (B2 A4 C2 B4 E1 B2 C1 C2 B5;
+// q-stones (E1, a suicide), they turn black (4.4), he captures them and lives in the corner (B2 A4 C2 B4 E1 B2 C1 C2 B5;
 // found by search). The count may not checkmate for Black (before q-stones were fillable it did, by 21)
 { const r = mate(['..qB.', '..q.B', 'WqBBB', 'q..BW', 'qqWW.'], 1); ok(!(r.m > 0), 'q-stones fillable: no checkmate by Black where White can still live, margin ' + r.m); }
 

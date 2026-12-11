@@ -108,11 +108,11 @@
     if (g && g.puzzle && g.puzzle.P.kind === 'judge') { puzzleToggle(i); return; }
     if (g && g.puzzle && g.puzzle.L && st.rv === null && lessonClick(i)) return; // (a lesson: the suicide its step asks for, or a click while there is nothing to play)
     if (!canAct() || i < 0 || g.view.k[i]) return;
-    if (bannedAt(g, g.self ? (st.self0 === null ? S.B : S.W) : g.puzzle ? S.B : g.userColor, i)) { toast('Suicide is not allowed (1.5): a stone at ' + coord(i) + ' would trap nothing, and its group would have no liberty.'); return; }
+    if (bannedAt(g, g.self ? (st.self0 === null ? S.B : S.W) : g.puzzle ? S.B : g.userColor, i)) { toast('Suicide is not allowed (1.4): a stone at ' + coord(i) + ' would trap nothing, and its group would have no liberty.'); return; }
     if (st.sel === i || (st.prefs.oneclick && !trainOK(g))) commit(i); // one-click moves; assisted mode keeps the selection, which Ask coach reads
     else { st.sel = i; drawCurrent(); drawHover(); renderMsg(); renderCoach(); }
   }
-  // the ban on suicide (rule 1.5; the engine's flag 1024, from level 5): a stone of color c at the empty i would be a suicide
+  // the ban on suicide (rule 1.4; the engine's flag 1024, from level 5): a stone of color c at the empty i would be a suicide
   function bannedAt(g, c, i) { return !!g && i >= 0 && !!((placeOf(g.rule, g.cm) | (g.px || 0)) & 1024) && S.banned(g.view.k, c, i); }
   function commit(m) {
     var g = st.game; if (!canAct()) return;

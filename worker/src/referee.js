@@ -15,7 +15,7 @@
 //   - the game ends by the rules (the board unchanged twice, full, or the turn cap: counted as it stands), by checkmate
 //     (rule 6.4: after a turn, a player whose checkmate count wins wins, by that count; ref.cm: a game with the site's
 //     rules, every rated game since: up to level 4 with the suicide clause (the old rule 5.1), from level 5 with the ban
-//     on suicide of rule 1.5 in its place, from level 6 a single stage), by a count
+//     on suicide of rule 1.4 in its place, from level 6 a single stage), by a count
 //     both players agree to (the same dead stones, both ok), by resignation, on time, or by a move that breaks the
 //     protocol (a reveal that does not match its seal, a changed seal, an occupied point, from level 5 a suicide);
 //   - before the first turn is complete nothing is rated: a resignation, a time-out or a player away for ABORT_MS
@@ -34,7 +34,7 @@ export const LATE = 1000, REVEAL_GRACE = 2000, ABORT_MS = 20000, AWAY_MS = 12000
 const HEX32 = /^[0-9a-f]{32}$/, MV = /^([0-9a-z]{2}|--)$/, SALT = /^[0-9a-f]{16}$/, TC = /^(\d{1,3})\+(\d{1,3})$/;
 const dec = (s) => (s === '--' ? -1 : parseInt(s, 36));
 export const CM = 6; // the level of the site's rules a rated game is played with (a page of older rules plays unrated)
-const placeOf = (ref) => (ref.cm ? PLACE | (ref.cm >= 5 ? 1024 : 32) : PLACE) | (ref.cm >= 2 ? 64 : 0) | (ref.cm >= 3 ? 128 | 256 : 0) | (ref.cm >= 4 ? 512 : 0) | (ref.cm >= 6 ? 2048 : 0); // the site's rules (ref.cm, a level): 1 the suicide clause (32) too, 2 the decoherence (64) as well, 3 the ending by two pseudo passes in a row (128) and the checkmate count's frozen zones and clusters (256), 4 the simplified captures (512: no Condition 2 of the paper's rule 4), 5 the ban on suicide (1024, rule 1.5) in place of the clause, 6 the single stage (2048)
+const placeOf = (ref) => (ref.cm ? PLACE | (ref.cm >= 5 ? 1024 : 32) : PLACE) | (ref.cm >= 2 ? 64 : 0) | (ref.cm >= 3 ? 128 | 256 : 0) | (ref.cm >= 4 ? 512 : 0) | (ref.cm >= 6 ? 2048 : 0); // the site's rules (ref.cm, a level): 1 the suicide clause (32) too, 2 the decoherence (64) as well, 3 the ending by two pseudo passes in a row (128) and the checkmate count's frozen zones and clusters (256), 4 the simplified captures (512: no Condition 2 of the paper's rule 4), 5 the ban on suicide (1024, rule 1.4) in place of the clause, 6 the single stage (2048)
 async function digest(str) { // as the pages seal: SHA-256, the first 128 bits in hex
   const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
   return Array.from(new Uint8Array(d).slice(0, 16), (b) => b.toString(16).padStart(2, '0')).join('');
@@ -137,7 +137,7 @@ export async function step(ref, i, p, now, E) {
     if (ref.rev[0] && ref.rev[1]) {
       const g = board(ref, E), mv = [dec(ref.rev[0].m), dec(ref.rev[1].m)], ban = (placeOf(ref) & 1024) !== 0;
       const bad = mv.map((m, j) => !(m === -1 || (m >= 0 && m < E.N && g.k[m] === 0 && !(ban && E.banned(g.k, j + 1, m)))));
-      if (bad[0] || bad[1]) return bad[0] && bad[1] ? finish(ref, null, 'abort', 0, now) : lose(ref, bad[0] ? 0 : 1, 'illegal', now); // an occupied point; a suicide under the ban (1.5)
+      if (bad[0] || bad[1]) return bad[0] && bad[1] ? finish(ref, null, 'abort', 0, now) : lose(ref, bad[0] ? 0 : 1, 'illegal', now); // an occupied point; a suicide under the ban (1.4)
       const ev = []; E.turn(g, mv[0], mv[1], placeOf(ref), ev);
       ref.ms[0] += ref.rev[0].m; ref.ms[1] += ref.rev[1].m; ref.k++;
       for (let j = 0; j < 2; j++) ref.bank[j] = Math.max(0, ref.bank[j] - used(ref, j, now)) + ref.inc;

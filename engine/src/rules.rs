@@ -38,11 +38,11 @@ pub const PASS2: i32 = 128;
 /// defender (Lean SgoCluster.cluster_run, mate_safe_clu). Read by the count only.
 pub const FROZEN: i32 = 256;
 /// The flag of the game's capture rule (rule 4 of the game's rules sheet; not the paper's): Condition 2 is not read,
-/// and a q-stone next to captured components of both colors stays a q-stone (4.5); next to captured white components only
+/// and a q-stone next to captured components of both colors stays a q-stone (4.4); next to captured white components only
 /// it turns black, next to captured black components only white. Lean SgoSimp (the rule, its color symmetry, its
 /// fixpoint), and every checkmate theorem of SgoLife … SgoCount, proved under it.
 pub const NOC2: i32 = 512;
-/// The flag of the ban on suicide (rule 1.5 of the game's rules sheet; not the paper's; Lean SgoBan): a move to an
+/// The flag of the ban on suicide (rule 1.4 of the game's rules sheet; not the paper's; Lean SgoBan): a move to an
 /// empty point where the player's stone would be a classical suicide on the display as it stands (it would trap no
 /// component of the other color, and its own component would have no liberty) is not legal. A turn takes such a move as
 /// a pass. Under the ban the suicide clause (CLAUSE) never acts (Lean SgoBan.resolveTurnSite_ban), and the checkmate
@@ -50,7 +50,7 @@ pub const NOC2: i32 = 512;
 /// SgoCountB.mate_certB).
 pub const BAN: i32 = 1024;
 /// The flag of the game's single stage (from level 6; not the paper's): a turn's captures are read with the turn itself
-/// as "this turn" only. The capture rounds of stage 1 (rule 4.6 of the sheet) end the resolution; the later stages, which
+/// as "this turn" only. The capture rounds of stage 1 (rule 4.5 of the sheet) end the resolution; the later stages, which
 /// read an earlier turn as "this turn", are not run. The decoherence follows. Lean SgoSimp (the turn with stage fuel 1),
 /// and the checkmate theorems, proved for every fuel.
 pub const STAGE1: i32 = 2048;
@@ -100,7 +100,7 @@ pub enum Ev {
     /// A q-stone took the color `k` at stage `st` (0: the decoherence); `k` is R when it stayed a q-stone, next to
     /// captured components of both colors (NOC2).
     Q { st: i32, i: i32, k: i8 },
-    /// A round of the capture resolution that captures (rule 4.6 of the sheet): stage `st`, round `r` (from 1), logged
+    /// A round of the capture resolution that captures (rule 4.5 of the sheet): stage `st`, round `r` (from 1), logged
     /// before its captures. Not part of the engine's test traces (src/bin/sgo_lock.rs): it only marks where a round begins.
     Round { st: i32, r: i32 },
     Stand { c: i8, cells: Vec<i16>, why: WhyNot },

@@ -4,7 +4,7 @@
 //    SgoLife.lean does), for both colors, with and without q-stones. So its stones are safe (SgoLife.alive_white_run).
 // 3. Random positions without q-stones where every group has a liberty, on 4x4 to 6x6: every black stone outside the
 //    set is captured by White alone (Black passing), by moves of the engine found by search (SgoSolo.safe_iff_alive).
-// 3b. Life under the ban on suicide (rule 1.5; `benson`: Benson's condition, Lean SgoAliveB/SgoAliveGB): the set meets its
+// 3b. Life under the ban on suicide (rule 1.4; `benson`: Benson's condition, Lean SgoAliveB/SgoAliveGB): the set meets its
 //    definition word for word, and in positions without q-stones where every group has a liberty every black stone
 //    outside it is captured by White alone under the ban (SgoBenson.ban_converse); its own stones never are (life).
 // 4. The puzzles (src/puzzles.js; played under the ban, life by Benson's condition): the solution given solves it in the stated number of moves, no shorter one (a forced
@@ -127,7 +127,7 @@ function sweepB(n, games, pb, pw, pq) {
 }
 sweepB(4, 3000 * Q, 0.45, 0.25, 0); sweepB(5, 2000 * Q, 0.5, 0.25, 0); sweepB(6, 1000 * Q, 0.5, 0.28, 0); sweepB(5, 2000 * Q, 0.45, 0.2, 0.08);
 
-// ---------- the puzzles (played under the site's rules: the ban on suicide of 1.5 and the decoherence of 5.1; life by Benson's condition) ----------
+// ---------- the puzzles (played under the site's rules: the ban on suicide of 1.4 and the decoherence of 5.1; life by Benson's condition) ----------
 const SITE = SGOPS.PLACE;
 const COLS = 'ABCDEFGHJKLMNOPQRST', pt = (n, c) => (+c.slice(1) - 1) * n + COLS.indexOf(c[0]);
 // color c moves alone from k0 (the other passes); the least number of moves, up to max, after which goal(k) holds; -1: none

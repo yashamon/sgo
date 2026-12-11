@@ -7,7 +7,7 @@ Rule 6.4 of the rules of SGo says:
 > capture come off, and the areas are counted as in 6.2. The defender is checkmated when the attacker's area is then
 > the larger, however the defender played. The game then ends at once, and the attacker wins.
 
-Both players play by the rules: neither plays a suicide (1.5), the attacker's captures included. This is what Lean
+Both players play by the rules: neither plays a suicide (1.4), the attacker's captures included. This is what Lean
 proves (`SgoScoreB.mate_safe_ban`: the end `endAppB`, the stones taken off `SafeB`; for the rules before the ban on
 suicide, `SgoScore.mate_safe`). It is a test, not an
 ending of the game: a game that ends by passing (6.3) is counted as it stands. This page explains
@@ -52,7 +52,7 @@ in the same zone when a path of such points joins them. So a q-stone of the set 
 **Seki.** Stones of the defender in a zone of the attacker that share a liberty with stones of the attacker there
 that are not in his alive set.
 
-Groups, liberties, q-stones and areas are as in the rules sheet (1.4, 3.1 and 6.2).
+Groups, liberties, q-stones and areas are as in the rules sheet (1.3, 3.1 and 6.2).
 
 ## The idea
 
@@ -156,7 +156,7 @@ Go, sealed off by the attacker's alive stones. There safe and alive are the same
 
 ## In Lean
 
-The proofs below are for the game's rules now (level 6: the ban on suicide of 1.5, the simplified captures of rule 4,
+The proofs below are for the game's rules now (level 6: the ban on suicide of 1.4, the simplified captures of rule 4,
 and the single stage), in the second table. The first table is the same chain without the ban: suicide allowed, the
 suicide clause at a conflict, the thin alive sets (every point of a hole next to the group). Both are stated for the
 single stage. Games recorded at levels 4 and 5 replay with the later stages, and their count rests on the same chains

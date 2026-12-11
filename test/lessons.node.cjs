@@ -29,11 +29,11 @@ function position(rows) {
 // the rules the banner names for a turn (src/page/12-rules.js firedLines, the numbers only)
 function rulesOf(rec) {
   const out = [];
-  if (rec.banned) rec.banned.forEach((m) => { if (m >= 0) out.push('1.5'); });
+  if (rec.banned) rec.banned.forEach((m) => { if (m >= 0) out.push('1.4'); });
   (rec.fired || []).forEach((e) => {
     if (e.e === 'conflict') out.push(e.why === 'trap' ? '2.2a' : e.why === 'one' ? '2.2b' : e.why === 'clause' ? '2.2' : '2.2c');
     else if (e.e === 'cap') out.push(e.how === 3 ? '4.1' : e.how === 5 ? '4.3' : '4.2');
-    else if (e.e === 'q') out.push(e.st === 0 ? '5.1' : '4.5');
+    else if (e.e === 'q') out.push(e.st === 0 ? '5.1' : '4.4');
     else if (e.e === 'stand') out.push('4.1');
     else if (e.e === 'left') out.push('4.2');
   });

@@ -24,7 +24,7 @@ var SGOW = (function () {
         log.push(ev); }
       else if (tag === 5) { ev = { e: 'left', c: a[i++], cells: null }; ev.cells = cells(); log.push(ev); }
       else if (tag === 6) { log.push({ e: 'end', why: ENDS[a[i++]] }); }
-      else if (tag === 7) { log.push({ e: 'round', st: a[i], r: a[i + 1] }); i += 2; } // (a round of the capture resolution that captures begins: rule 4.6)
+      else if (tag === 7) { log.push({ e: 'round', st: a[i], r: a[i + 1] }); i += 2; } // (a round of the capture resolution that captures begins: rule 4.5)
       else throw new Error('engine: unknown event ' + tag);
     }
     return log;
@@ -86,7 +86,7 @@ var SGOW = (function () {
         // margin, k: the board after its count }
         mateCheck: function (g, place) { putG(g); var by = X.sgo_mate_check(n, place); return by ? { by: by, m: i32(P[3], 1)[0], k: new Int8Array(i8(P[9], N)) } : null; },
         territory: function (K) { putK(K); X.sgo_territory(n); return new Int8Array(i8(P[9], N)); },
-        banned: function (K, c, i) { pt(i); putK(K); return !!X.sgo_banned(n, c, i); }, // (the ban on suicide, rule 1.5: a stone of c at the empty i would be a classical suicide)
+        banned: function (K, c, i) { pt(i); putK(K); return !!X.sgo_banned(n, c, i); }, // (the ban on suicide, rule 1.4: a stone of c at the empty i would be a classical suicide)
         legalPolicy: function (K, c, i) { pt(i); putK(K); return !!X.sgo_legal_policy(n, c, i); },
         policyMoves: function (K, c) { putK(K); var cnt = X.sgo_policy_moves(n, c); return Array.from(i32(P[3], cnt)); },
         randomMove: function (K, c, rng) { putK(K); putR(rng); var m = X.sgo_random_move(n, c); getR(rng); return m; },

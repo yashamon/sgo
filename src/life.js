@@ -11,7 +11,7 @@
 //   SGOL.chain(k, NBR, i)   the group of the stone at i (the points of its kind joined to it)
 //   SGOL.alive(k, NBR, c)   the largest alive set of color c: { F (1: in the set), H (the hole of a point, 0: none),
 //                           holes (the number of holes) }
-//   SGOL.alive(k, NBR, c, true)  the same by Benson's condition, life under the ban on suicide (rule 1.5; Lean
+//   SGOL.alive(k, NBR, c, true)  the same by Benson's condition, life under the ban on suicide (rule 1.4; Lean
 //                           SgoAliveB.AliveB, SgoAliveGB.aliveGB): only the EMPTY points of a hole must be next to the
 //                           group (or q-stone), and each group of the other color in a hole has a liberty. Under the ban
 //                           its stones are never captured by the other side alone, and in a position where every group
