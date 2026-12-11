@@ -7,7 +7,7 @@
 //     'captured X' (no white stone at X), 'connected X Y' (X and Y in one black group), 'alive X' (the black group of X
 //     alive by Benson's condition, src/life.js under the ban), 'libs X n' (the black group of X has at least n liberties),
 //     'mate' (Black checkmates: 6.4, the engine's count), 'notwhite X' (X does not hold a white stone); expect.also: turns the
-//     text says would have gone otherwise ([Black, White, point, what it would hold]);
+//     text says would have gone otherwise ([Black, White, point, what it would hold, the liberties of its group]);
 //   - a tryBan step names a point where Black's stone would be a suicide; a mate step ends in Black's checkmate (6.4);
 //   - a ring marks where the step asks you to play, nothing else.
 // The path through a lesson is the first accepted move of each step.
@@ -110,7 +110,8 @@ SGOT.forEach((L, li) => {
         ok(forcer(E, R, pt(n, x), true)(h6, d), where + ': after ' + b + '/' + w + ' Black forces the life of ' + x + ' within ' + d + ' turns'); }
       if (ex.guess && mi === 0) { const [b, w, x, d] = ex.guess, R = ex.region.map((c) => pt(n, c)), h5 = E.copyGame(g); SRV.playTurn(E, h5, pt(n, b), pt(n, w), PLACE, 0); h5.ended = false;
         ok(!forcer(E, R, pt(n, x), true)(h5, d) && !forcer(E, R, pt(n, x), false)(h5, d), where + ': after ' + b + '/' + w + ' neither side forces ' + x + ' within ' + d + ' turns'); }
-      (ex.also || []).forEach(([b, w, at, v]) => { if (mi) return; const h3 = E.copyGame(g); SRV.playTurn(E, h3, pt(n, b), pt(n, w), PLACE, 0); ok('.BWq'[h3.k[pt(n, at)]] === v, where + ': had it been ' + b + '/' + w + ', ' + at + ' would hold ' + v); });
+      (ex.also || []).forEach(([b, w, at, v, l]) => { if (mi) return; const h3 = E.copyGame(g); SRV.playTurn(E, h3, pt(n, b), pt(n, w), PLACE, 0); ok('.BWq'[h3.k[pt(n, at)]] === v, where + ': had it been ' + b + '/' + w + ', ' + at + ' would hold ' + v);
+        if (l !== undefined) ok(libs(E, h3.k, SGOL.chain(h3.k, E.NBR, pt(n, at))) === l, where + ': had it been ' + b + '/' + w + ', the group of ' + at + ' would have ' + l + ' liberties'); });
       if (mi === 0) { h.ended = false; h.streak = 0; h.passes = 0; next = h; }
     });
     cur = { n, E, g: next };
