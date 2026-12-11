@@ -100,12 +100,13 @@ SGo is free and has no ads. You can support its development through PayPal, in [
 AGPL-3.0 (see `LICENSE`). Whoever runs a changed version of the site or of its server for others must offer them its
 source. `src/qr.js` keeps the MIT notice of Project Nayuki's QR Code generator.
 
-[^rules]: The game's rules change the paper's in five ways, to make the resolution more intuitive and to end games
+[^rules]: The game's rules change the paper's in six ways, to make the resolution more intuitive and to end games
     sooner. The captures (rule 4 of the rules sheet): the paper's Condition 2 is dropped, and a q-stone next to removed groups of both
     colors stays a q-stone (rule 4.5). No suicide (rule 1.5): a move where the player's stone would trap nothing and its
     group would have no liberty is not allowed (before, a suicide was allowed, and at a conflict where one player's stone
-    would be a suicide and the other's would not, the stone there became the other's). Decoherence (rule 5.2): at the end
+    would be a suicide and the other's would not, the stone there became the other's). Decoherence (rule 5.1): at the end
     of a turn, a q-group without liberties next to stones of one color only, none of them without liberties, takes that
-    color. The ending (rule 6.3): two pseudo passes in a row end the game, counted as it stands; End game opens a count, once. Checkmate
+    color. A single stage: a turn's captures read the turn itself as "this turn" only (the paper's later stages, which
+    read earlier turns, are gone). The ending (rule 6.3): two pseudo passes in a row end the game, counted as it stands; End game opens a count, once. Checkmate
     (rule 6.4): after every turn each player's count is made, harsh on him; a count that wins ends the game. The count
     and its proof: [docs/checkmate.md](docs/checkmate.md).

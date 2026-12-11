@@ -127,7 +127,7 @@ function sweepB(n, games, pb, pw, pq) {
 }
 sweepB(4, 3000 * Q, 0.45, 0.25, 0); sweepB(5, 2000 * Q, 0.5, 0.25, 0); sweepB(6, 1000 * Q, 0.5, 0.28, 0); sweepB(5, 2000 * Q, 0.45, 0.2, 0.08);
 
-// ---------- the puzzles (played under the site's rules: the ban on suicide of 1.5 and the decoherence of 5.2; life by Benson's condition) ----------
+// ---------- the puzzles (played under the site's rules: the ban on suicide of 1.5 and the decoherence of 5.1; life by Benson's condition) ----------
 const SITE = SGOPS.PLACE;
 const COLS = 'ABCDEFGHJKLMNOPQRST', pt = (n, c) => (+c.slice(1) - 1) * n + COLS.indexOf(c[0]);
 // color c moves alone from k0 (the other passes); the least number of moves, up to max, after which goal(k) holds; -1: none

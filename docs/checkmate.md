@@ -99,7 +99,7 @@ After every turn the game makes the count twice, once with each player as the at
 4. **Open zones go to the defender**, whole.
 
    **Frozen zones count as they stand.** A zone is frozen when it holds no empty point, no group in it can be captured,
-   on this turn or on any turn the stages read later (4.1, 4.2 and 4.3), and no q-group in it can
+   with any turn read as this turn (4.1, 4.2 and 4.3), and no q-group in it can
    decohere. Each stone there counts for its owner; a q-stone counts for neither. Such a zone arises when a player has
    filled his own area, and his stones stand only by the trapped stones and q-stones among them. The defender cannot
    play there, and nothing there can change: the rules read the zone, the points next to it, and whether the groups
@@ -156,10 +156,11 @@ Go, sealed off by the attacker's alive stones. There safe and alive are the same
 
 ## In Lean
 
-The proofs below are for the game's rules now (level 5: the ban on suicide of 1.5, and the simplified captures of
-rule 4), in the second table. The first table is the same chain for level 4, before the ban: suicide allowed, the
-suicide clause at a conflict, the thin alive sets (every point of a hole next to the group). Games recorded at level 4
-replay by those rules and their count rests on that chain. Games recorded at
+The proofs below are for the game's rules now (level 6: the ban on suicide of 1.5, the simplified captures of rule 4,
+and the single stage), in the second table. The first table is the same chain without the ban: suicide allowed, the
+suicide clause at a conflict, the thin alive sets (every point of a hole next to the group). Both are stated for the
+single stage. Games recorded at levels 4 and 5 replay with the later stages, and their count rests on the same chains
+for those turns: sgolean's tag `level5`. Games recorded at
 levels 1 to 3, before the simplified captures, still replay with the paper's Condition 2, and their count rests on the proofs of releases
 1.7 and 1.8 (tag v1.8), which were made for that rule.
 
@@ -170,12 +171,14 @@ of rule 4, `SgoSimp.lean`: since 1.8, not yet in a release)
 [The game's rules: checkmate](https://yashamon.github.io/web2/papers/sgoleanformalization/#the-games-rules-checkmate)
 maps every file). They use only Lean's standard axioms
 (`propext`, `Classical.choice`, `Quot.sound`); `Audit.lean` prints them for every theorem below. In the files, White
-is the attacker and Black the defender.
+is the attacker and Black the defender. The theorems speak of the game's turn of level 6, with a single stage
+(`SgoSimp.resolveTurnS1`, `SgoSite.resolveTurnSite1`); those for the later stages of levels 1 to 5 are in sgolean's
+tag `level5`.
 
 | What | Theorem | File |
 |---|---|---|
 | An alive set survives the other player moving alone | `SgoLife.alive_white_run` | `SgoLife.lean` |
-| The same, with decoherence (rule 5.2) | `SgoDeco.alive_white_run_app` | `SgoDeco.lean` |
+| The same, with decoherence (rule 5.1) | `SgoDeco.alive_white_run_app` | `SgoDeco.lean` |
 | Safe is alive, in a legal position without q-stones | `SgoSolo.safe_iff_alive` | `SgoSolo.lean` |
 | Safe is alive, in a clean zone sealed by the attacker's alive stones | `SgoSafeZ.zsafe_alive`, `SgoDeco.zsafe_alive_app` | `SgoSafeZ.lean`, `SgoDeco.lean` |
 | **The theorem**: a stone the defender could keep lies in an open zone | `SgoDeco.noRobZ_app`, on `SgoMateZ.noRobZ` and `SgoMate.noRobQ_run` | `SgoDeco.lean`, `SgoMateZ.lean`, `SgoMateQ.lean` |

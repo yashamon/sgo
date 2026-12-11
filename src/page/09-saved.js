@@ -27,7 +27,7 @@
     if (g.reason === 'time' || g.reason === 'resign') r.tl = g.tloser;
     if (g.online) { r.opp = 'online'; r.oppName = (g.agent.name || 'Opponent').slice(0, 60); }
     if (g.botlog && g.botlog.length) r.bl = g.botlog.slice(); // the log of the net's moves (server.js netMove): for the record of what the bot saw
-    if (g.cm) r.cm = +g.cm; // the level of the site's rules: 1 checkmate (6.4) and the suicide clause (the old 5.1), 2 the decoherence (5.2) too, 3 the ending by two pseudo passes in a row (6.3) as well, 4 the simplified captures (rule 4) as well, 5 the ban on suicide (1.5) in place of the clause; a record without it is from before
+    if (g.cm) r.cm = +g.cm; // the level of the site's rules: 1 checkmate (6.4) and the suicide clause (the old 5.1), 2 the decoherence (5.1) too, 3 the ending by two pseudo passes in a row (6.3) as well, 4 the simplified captures (rule 4) as well, 5 the ban on suicide (1.5) in place of the clause, 6 the single stage; a record without it is from before
     return r;
   }
   function historyOf(rec) { var h = []; for (var i = 0; i + 1 < rec.moves.length; i += 2) h.push([rec.moves[i], rec.moves[i + 1]]); return h; }
@@ -175,7 +175,7 @@
     return c >= 0 && c < n && r >= 0 && r < n ? r * n + c : null;
   }
   function parseRecord(text) { // the format of Copy record; the header line and the result line are optional
-    var out = { rule: null, size: null, black: null, white: null, hist: [], resumes: [], dead: null, time: 0, err: null, cm: /^\s*sgo\b(?:(?!black:)[^\n])*\bno suicide\b/im.test(text) ? 5 : /^\s*sgo\b(?:(?!black:)[^\n])*\bsimplified captures\b/im.test(text) ? 4 : /^\s*sgo\b(?:(?!black:)[^\n])*\btwo (double|pseudo) passes\b/im.test(text) ? 3 : /^\s*sgo\b(?:(?!black:)[^\n])*\bdecoherence\b/im.test(text) ? 2 : /^\s*sgo\b(?:(?!black:)[^\n])*\bcheckmate\b/im.test(text) ? 1 : 0 }, lines = text.split(/\r?\n/); // cm: the header names checkmate (6.4)
+    var out = { rule: null, size: null, black: null, white: null, hist: [], resumes: [], dead: null, time: 0, err: null, cm: /^\s*sgo\b(?:(?!black:)[^\n])*\bone stage\b/im.test(text) ? 6 : /^\s*sgo\b(?:(?!black:)[^\n])*\bno suicide\b/im.test(text) ? 5 : /^\s*sgo\b(?:(?!black:)[^\n])*\bsimplified captures\b/im.test(text) ? 4 : /^\s*sgo\b(?:(?!black:)[^\n])*\btwo (double|pseudo) passes\b/im.test(text) ? 3 : /^\s*sgo\b(?:(?!black:)[^\n])*\bdecoherence\b/im.test(text) ? 2 : /^\s*sgo\b(?:(?!black:)[^\n])*\bcheckmate\b/im.test(text) ? 1 : 0 }, lines = text.split(/\r?\n/); // cm: the header names checkmate (6.4)
     var ms = /\bsgo\s+(\d{1,2})\s*[x×]\s*(\d{1,2})/i.exec(text);
     if (ms && ms[1] === ms[2] && SIZES.indexOf(+ms[1]) >= 0) out.size = +ms[1];
     var n = out.size || st.prefs.size;

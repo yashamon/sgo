@@ -1249,7 +1249,7 @@ body.zen .firedpop { position: static; border: 0; padding: 0; box-shadow: none; 
     <div class="ex" data-ex="e22b"></div>
     <p class="rl sub" id="r-2.2c"><b>2.2c</b> Otherwise a q-stone is placed. This covers a point next to both colors, a point next to a q-stone, and a point next to no stone.</p>
     <div class="ex" data-ex="e22c"></div>
-    <p class="rl" id="r-2.3"><b>2.3</b> A q-stone is a stone, so its point is a liberty for no group. Only black and white groups are captured (rule 4), so a q-stone is never removed directly. But it can be converted to black or white: by a capture next to it (4.5), or by stones of one color around it (5.2). Converted, it is captured as any stone of its new color. From then on it is an ordinary stone.</p>
+    <p class="rl" id="r-2.3"><b>2.3</b> A q-stone is a stone, so its point is a liberty for no group. Only black and white groups are captured (rule 4), so a q-stone is never removed directly. But it can be converted to black or white: by a capture next to it (4.5), or by stones of one color around it (5.1). Converted, it is captured as any stone of its new color. From then on it is an ordinary stone.</p>
 
     <h3>3 · Trapped</h3>
     <p class="rl" id="r-3.1"><b>3.1</b> As in Go, the stones of one color fall into groups: two stones are in the same group when a path of neighboring stones of that color joins them. The q-stones fall into q-groups in the same way. A liberty of a group or q-group is an empty point next to it. A group or q-group with no liberty is trapped, and so is each of its stones.</p>
@@ -1257,12 +1257,12 @@ body.zen .firedpop { position: static; border: 0; padding: 0; box-shadow: none; 
     <p class="rl" id="r-3.3"><b>3.3</b> A black stone is trapped by White when it is trapped. A q-stone is trapped by White when it would be trapped if it alone were a black stone, with the same stamp. Swap the colors for trapped by Black. The same with “on turn t” throughout defines trapped by White on turn t. A q-stone can be trapped by White, by Black, by both or by neither.</p>
 
     <h3>4 · Capture and capture resolution</h3>
-    <p id="r-4"><span class="rlead">A white group is captured on this turn when at least one of 4.1, 4.2 and 4.3 holds. For a black group swap the colors.</span> “This turn” is the turn being resolved; later stages read it as earlier turns (5.1). 4.1 is the plain capture. 4.2 takes a group left standing earlier. 4.3 is the suicidal capture. The capture resolution applies them in rounds, and removes what they capture (4.4 to 4.6).</p>
+    <p id="r-4"><span class="rlead">A white group is captured on this turn when at least one of 4.1, 4.2 and 4.3 holds. For a black group swap the colors.</span> “This turn” is the turn being resolved. 4.1 is the plain capture. 4.2 takes a group left standing earlier. 4.3 is the suicidal capture. The capture resolution applies them in rounds, and removes what they capture (4.4 to 4.6).</p>
     <p class="rl" id="r-4.1"><b>4.1</b> The group is trapped on this turn, and no black stone or q-stone next to it is trapped by White on this turn.</p>
     <div class="ex" data-ex="e43"></div>
     <p class="note" id="r-4.1s">Two groups of different colors next to each other can both be trapped on the same turn. While both stay trapped, 4.1 fails for both, and so does 4.2 below. Only 4.3 can then capture one of them. This is a standoff: each group blocks the capture of the other.</p>
     <div class="ex" data-ex="estand"></div>
-    <p class="rl" id="r-4.2"><b>4.2</b> The group is trapped, and no black stone or q-stone next to it is trapped by White. Unlike 4.1, this names no turn. It takes a group left without liberties on an earlier turn or stage, once no stone next to it blocks the capture.</p>
+    <p class="rl" id="r-4.2"><b>4.2</b> The group is trapped, and no black stone or q-stone next to it is trapped by White. Unlike 4.1, this names no turn. It takes a group left without liberties on an earlier turn, once no stone next to it blocks the capture.</p>
     <div class="ex" data-ex="e44" data-rule="D"></div>
     <p class="rl" id="r-4.3"><b>4.3</b> Suicidal capture. The group is trapped on this turn, and none of its stones has this turn’s stamp. If a stone next to it is trapped on this turn, the group or q-group of that stone holds a stone with this turn’s stamp that is not a q-stone. As in Go, a black stone placed where it has no liberty captures this way. It takes the last liberty of the white group, so it is no suicide. It is trapped on this turn itself, so 4.1 fails, and 4.3 decides.</p>
     <div class="ex" data-ex="e45"></div>
@@ -1275,10 +1275,8 @@ body.zen .firedpop { position: static; border: 0; padding: 0; box-shadow: none; 
     <div class="ex" data-ex="e52b"></div>
     <p class="rl" id="r-4.6"><b>4.6</b> Rounds. A round of the capture resolution is 4.1–4.3, read on the board as it stands, then 4.4 and 4.5. The rounds are repeated until a round captures nothing. A capture can need a second round. In the diagram White plays A5, taking the last liberty of B5, and Black plays A4, taking the last liberty of A5. Round 1 captures B5 (4.3). A4 stands: the white stone next to it is trapped. In round 2 A5 has a liberty again, and A4 is captured (4.1).</p>
     <div class="ex" data-ex="e46"></div>
-    <h3>5 · Resolving a turn</h3>
-    <p class="rl" id="r-5.1"><b>5.1</b> Stages. The rounds of 4.6 are stage 1. Stage 2 repeats the rounds with every “this turn” read as the turn before. Stage 3 reads it as the turn before that, and so on, each stage once. The first stage that removes nothing ends the turn. The diagram replays the turn of the 4.2 example without 4.2, to show a stage at work: stage 2 takes the stone instead.</p>
-    <div class="ex" data-ex="e44" data-rule="A"></div>
-    <p class="rl" id="r-5.2"><b>5.2</b> Decoherence. At the end of the turn, take a trapped q-group. If every stone next to it has the same color, and none of these stones is trapped, the q-group turns that color. The stones keep their stamps. Nothing is removed and no empty point is filled.</p>
+    <h3>5 · Decoherence</h3>
+    <p class="rl" id="r-5.1"><b>5.1</b> At the end of the turn, take a trapped q-group. If every stone next to it has the same color, and none of these stones is trapped, the q-group turns that color. The stones keep their stamps. Nothing is removed and no empty point is filled.</p>
     <div class="ex" data-ex="e55"></div>
 
     <h3>6 · The end and the score</h3>
@@ -1289,11 +1287,8 @@ body.zen .firedpop { position: static; border: 0; padding: 0; box-shadow: none; 
     <p class="rl" id="r-6.5"><b>6.5</b> The clock. A game may be played with a clock. Each player then has a bank of time, and a few seconds are added after every turn. Both clocks run from the start of a turn until the player’s move is played. A count stops both clocks. If a player offered the count and play resumes, its time is taken from that player’s clock. A player whose time runs out loses. A game without a clock goes on until the players end it.</p>
     <h3 id="r-7">7 · More complex examples</h3>
     <p class="note">A turn’s moves are written Black/White. Stones without a number were on the board before turn 1.</p>
-    <h4>A cascade through the stages</h4>
-    <p>Turn 1 is C3/C4. Black tries to capture at C3, White at C4. Each move traps stones, but nothing is captured: a standoff (4.1). Turn 2 is B6/C6, a second standoff. The captures are now blocked across turns. Turn 3 is F6/F6. It is not a capture for White: the q-stone F6 blocks the capture of D6 E6. Turn 4 is F2/F2. It is a capture for White, since 4.1 holds. Its resolution cascades through the stages (5.1). Stage 1 removes F3 F4 F5, and F2 and F6 turn white. Stage 2 reads turn 3 as this turn. F6 blocks no more, and D6 E6 are captured. Stage 3 reads turn 2 and removes nothing: C5 and B5 block each other’s capture. So B5, C5, C4 and D4 stay trapped yet uncaptured: each capture is blocked by the others. This is an entangled analogue of seki, impossible in classical Go.</p>
-    <div class="ex" data-ex="p_cascade"></div>
     <h4>A Ko</h4>
-    <p>SGo has no Ko rule. Turn 1 is F7/D6. White’s D6 captures D7. Black may recapture at D7. White can meet this on the same turn by playing D7 too. Turn 2 is D7/D7. The conflict is trapping, so it gives a q-stone (2.2a). The q-stone D7 blocks Black’s recapture of D6. Turn 3 is C5/C5. A white stone at C5 would take the last liberty of C6, so this conflict gives a q-stone too. Nothing blocks this capture: C6 is captured (4.1), and C5 turns white (4.5). D6 has a liberty again, so D7 blocks nothing now. By 5.2 it then turns white: it is trapped, every stone next to it is white, and none of them is trapped. White need not defend this way. Then repetition is possible, as in Go without a Ko rule. The Ko fight remains open.</p>
+    <p>SGo has no Ko rule. Turn 1 is F7/D6. White’s D6 captures D7. Black may recapture at D7. White can meet this on the same turn by playing D7 too. Turn 2 is D7/D7. The conflict is trapping, so it gives a q-stone (2.2a). The q-stone D7 blocks Black’s recapture of D6. Turn 3 is C5/C5. A white stone at C5 would take the last liberty of C6, so this conflict gives a q-stone too. Nothing blocks this capture: C6 is captured (4.1), and C5 turns white (4.5). D6 has a liberty again, so D7 blocks nothing now. By 5.1 it then turns white: it is trapped, every stone next to it is white, and none of them is trapped. White need not defend this way. Then repetition is possible, as in Go without a Ko rule. The Ko fight remains open.</p>
     <div class="ex" data-ex="p_ko"></div>
     <h4>The group clause of 4.3</h4>
     <p>4.3 tests the whole group next to the captured one, not its single stones. On the 4×4 board the turns A2/A4, A3/B4, C4/A1, C2/C3 have no conflict. Now B3/B2. Black’s B3 takes the last liberty of the old white pair A4 B4. White’s B2 takes the last liberty of the black group A2 A3 B3. That group is trapped by White on this turn, so 4.1 fails for the pair, and 4.3 decides. The pair is next to the group at two stones. A3 is old. B3 has this turn’s stamp. A test stone by stone would fail at A3. But 4.3 tests the group, and the group holds B3. So 4.3 holds, and the pair is captured. Classical Go agrees: in either order of the two moves the pair is captured.</p>
@@ -1382,7 +1377,7 @@ var SGOW = (function () {
       function pt(i) { if (!(Number.isInteger(i) && i >= 0 && i < N)) throw new RangeError('engine: ' + i + ' is no point of this board'); }
       function copyGame(g) { return { k: g.k.slice(), s: g.s.slice(), next: g.next, streak: g.streak, ended: g.ended, passes: g.passes | 0 }; }
       var E = {
-        size: n, make: make, EMPTY: 0, B: 1, W: 2, R: 3, N: N, NA: NA, PASS: N, CAP: X.sgo_cap(n), NBR: NBR, ORPHAN: 16, BAN: 1024, Rng: Rng,
+        size: n, make: make, EMPTY: 0, B: 1, W: 2, R: 3, N: N, NA: NA, PASS: N, CAP: X.sgo_cap(n), NBR: NBR, ORPHAN: 16, BAN: 1024, STAGE1: 2048, Rng: Rng,
         opp: function (k) { return k === 1 ? 2 : (k === 2 ? 1 : 3); },
         newGame: newGame, copyGame: copyGame, _putG: putG,
         // the game with the colors exchanged (stamps, turn and the rest kept): the rules treat the colors alike, so a
@@ -1896,7 +1891,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = SGOP;
 // The forced puzzles (src/puzzles.js, kinds 'capture' and 'live'): the user is Black; White answers every move with
 // its best answer (it defends its group, or attacks Black's). Both move at once, as in a game: a move solves only if it works whatever White plays on that
 // turn, the same point included (a conflict: rule 2.2). The turns are the site's rules without checkmate (the ban on
-// suicide, 1.5: neither side plays one; the decoherence, 5.2; the simplified captures, rule 4). Life is by Benson's
+// suicide, 1.5: neither side plays one; the decoherence, 5.1; the simplified captures, rule 4). Life is by Benson's
 // condition (src/life.js with `benson`: life under the ban). The search is over the points of the puzzle (P.region; else every empty point).
 //   moves(E, z, g, c): the points of the region color c may play (empty, and no suicide)
 //   win(E, z, g, d): Black can force the goal within d turns from g
@@ -1908,7 +1903,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = SGOP;
 // z = SGOPS.setup(E, P): { k, targets, region } for a puzzle P; goal(z, k) says whether the goal is reached.
 var SGOPS = (function () {
   'use strict';
-  var PLACE = 4 | 16 | 64 | 512 | 1024, COLS = 'ABCDEFGHJKLMNOPQRST'; // (512: the simplified captures; 1024: the ban on suicide)
+  var PLACE = 4 | 16 | 64 | 512 | 1024 | 2048, COLS = 'ABCDEFGHJKLMNOPQRST'; // (512: the simplified captures; 1024: the ban on suicide; 2048: the single stage)
   function pt(n, c) { return (+c.slice(1) - 1) * n + COLS.indexOf(c[0]); }
   function setup(E, P, SGOL) {
     var n = P.rows.length, k = new Int8Array(n * n), at = {}, i;
@@ -2012,7 +2007,7 @@ var SGOT = [
     { say: 'The white stone B3 is in atari: its last liberty is B2. The q-stone C3 is next to it. Capture B3.', play: ['B2'], white: 'E5', ring: ['B2'],
       ok: 'B3 is captured. A q-stone next to a captured white group, and to no captured black group, turns black (4.5).', hint: 'The last liberty of B3 is B2.', expect: { rules: ['4.1', '4.5'], k: { B3: '.', C3: 'B' } } },
     { rows: ['.....', '.....', 'B....', 'qB...', '.....'], say: 'The q-stone A2 has one liberty, A1. Play A1.', play: ['A1'], white: 'E5', ring: ['A1'],
-      ok: 'A2 has no liberty now. Every stone next to it is black and has liberties. So it turns black (5.2). Nothing is captured.', hint: 'Play A1, the corner.', expect: { rules: ['5.2'], k: { A2: 'B', A1: 'B' } } }
+      ok: 'A2 has no liberty now. Every stone next to it is black and has liberties. So it turns black (5.1). Nothing is captured.', hint: 'Play A1, the corner.', expect: { rules: ['5.1'], k: { A2: 'B', A1: 'B' } } }
   ] },
   { id: 'suicide', part: 'rules', title: 'No suicide', rows: ['.....', '.....', '.....', 'WW...', '.W...'], steps: [
     { say: 'Try to play A1, in the corner.', tryBan: 'A1', ring: ['A1'],
@@ -2305,14 +2300,15 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { makeCoac
 // one turn of the game g (mutated), with the record the page shows: the display right after placement, the stones
 // removed by kind, the q-stones that took a color, why the game ended, and what the rules did (fired: the engine's log).
 // mate: the level of the site's rules the game is played with (placeOf; true: 1): the suicide clause (the old rule 5.1) and
-// checkmate (6.4; the engine's count, engine/src/mate.rs): after the turn, a player whose checkmate count wins wins; 2 the decoherence (5.2) too; 3 the
+// checkmate (6.4; the engine's count, engine/src/mate.rs): after the turn, a player whose checkmate count wins wins; 2 the decoherence (5.1) too; 3 the
 // ending by two pseudo passes in a row (6.3: double passes, or turns that change nothing) as well; 4 the simplified
 // captures as well (rule 4 without the paper's Condition 2; 4.5); 5 the ban on suicide in place of the clause (1.5:
-// a move that would be a suicide is not legal; the engine's flag 1024).
+// a move that would be a suicide is not legal; the engine's flag 1024); 6 the single stage as well (the engine's flag 2048: a
+// turn's captures read the turn itself as "this turn" only).
 // The game then ends ('mate'), and the record says by whom: mate = { by, margin (Black's), dead: the stones the count
 // takes off, k: the board of the count }
 function playTurn(SGO, g, m0, m1, place, mate) {
-  if (mate) place |= ((place & 1024) || mate >= 5 ? 1024 : 32) | (mate >= 2 ? 64 : 0) | (mate >= 3 ? 128 | 256 : 0) | (mate >= 4 ? 512 : 0); // the site's rules come together, by their level (placeOf): checkmate and the suicide clause; the decoherence; the ending by two pseudo passes and the count's frozen zones and clusters; the simplified captures; the ban on suicide in place of the clause
+  if (mate) place |= ((place & 1024) || mate >= 5 ? 1024 : 32) | (mate >= 2 ? 64 : 0) | (mate >= 3 ? 128 | 256 : 0) | (mate >= 4 ? 512 : 0) | (mate >= 6 ? 2048 : 0); // the site's rules come together, by their level (placeOf): checkmate and the suicide clause; the decoherence; the ending by two pseudo passes and the count's frozen zones and clusters; the simplified captures; the ban on suicide in place of the clause; the single stage
   var t = g.next, placed = SGO.copyGame(g), fired = [];
   // a move the ban forbids (1.5: a suicide) counts as a pass; the record keeps it (banned), and the banner says so
   var b0 = m0 >= 0 && (place & 1024) !== 0 && SGO.banned(g.k, SGO.B, m0), b1 = m1 >= 0 && (place & 1024) !== 0 && SGO.banned(g.k, SGO.W, m1);
@@ -2343,14 +2339,16 @@ function playTurn(SGO, g, m0, m1, place, mate) {
 // the engine's place argument for a rule letter: D, the paper's rules (three-tier placement with the extra capture
 // route); A (three-tier alone) and B (one-tier) are the engine's variants, shown by the rules sheet's examples only.
 // cm, the level of the site's rules: 1 checkmate and the suicide clause too (the engine's flag 32; the old rule 5.1 of the sheet), 2 the
-// decoherence as well (the flag 64; rule 5.2), 3 and the ending by two pseudo passes in a row (the flag 128; rule 6.3: turns that are double passes or change nothing)
+// decoherence as well (the flag 64; rule 5.1), 3 and the ending by two pseudo passes in a row (the flag 128; rule 6.3: turns that are double passes or change nothing)
 // and the checkmate count's frozen zones and clusters (the flag 256; rule 6.4),
 // 4 and the simplified captures (the flag 512: no Condition 2 of the paper's rule 4; a q-stone next to captured groups of both colors stays a q-stone, 4.5),
 // 5 and the ban on suicide in place of the clause (the flag 1024, rule 1.5: a move that would be a suicide is not legal; under
-// the ban the clause never acts, Lean SgoBan; the count reads the attacker's walls by Benson's condition, Lean SgoCountB).
+// the ban the clause never acts, Lean SgoBan; the count reads the attacker's walls by Benson's condition, Lean SgoCountB),
+// 6 and the single stage (the flag 2048: a turn's captures read the turn itself as "this turn" only, no later stages;
+// Lean SgoSimp.resolveTurnS1, SgoSite.resolveTurnSite1).
 // 0 (false): the paper's rules (a game from before checkmate, a puzzle).
-var SITE_RULES = 5;
-function placeOf(rule, cm) { return (rule === 'B' ? 1 : rule === 'D' ? (4 | 16) : 4) | (cm && cm < 5 ? 32 : 0) | (cm >= 2 ? 64 : 0) | (cm >= 3 ? 128 | 256 : 0) | (cm >= 4 ? 512 : 0) | (cm >= 5 ? 1024 : 0); }
+var SITE_RULES = 6;
+function placeOf(rule, cm) { return (rule === 'B' ? 1 : rule === 'D' ? (4 | 16) : 4) | (cm && cm < 5 ? 32 : 0) | (cm >= 2 ? 64 : 0) | (cm >= 3 ? 128 | 256 : 0) | (cm >= 4 ? 512 : 0) | (cm >= 5 ? 1024 : 0) | (cm >= 6 ? 2048 : 0); }
 
 function makeServer(ROOT, post) {
   var SGO = ROOT; // the engine of the board side in play (ROOT.make(size))
@@ -3693,7 +3691,7 @@ function sgoMain() {
   // ---------- training: the life and death puzzles (src/puzzles.js; life as src/life.js defines it under the ban on
   // suicide, by Benson's condition, after the Lean formalization). The user is Black. Beginner puzzles: White only passes, so a move is a whole turn, played here.
   // Intermediate puzzles (P.forced): White answers each move at the same moment with his best move (he defends his group or attacks Black's)
-  // (src/puzsolve.js), under the site's rules (the ban on suicide of 1.5 and the decoherence of 5.2; no checkmate). A puzzle starts from stones set on the
+  // (src/puzsolve.js), under the site's rules (the ban on suicide of 1.5 and the decoherence of 5.1; no checkmate). A puzzle starts from stones set on the
   // board (the game's init). Three kinds: capture the marked groups, make the marked group alive, each within a number
   // of turns; judge which groups are safe (a click marks a group). The puzzles solved are kept with the options
   // (prefs.puz); a puzzle in progress is not kept: a reload leaves it ----------
@@ -4099,7 +4097,7 @@ function sgoMain() {
   // ---------- training: the tutorial (src/lessons.js, SGOT; test/lessons.node.cjs checks it on the engine). Guided turns
   // for players new to Go: the user is Black, White's move on each turn is the lesson's. A lesson runs as a puzzle does
   // (g.puzzle, with z.L the lesson: no saving, no count, no clock), under the same rules (the puzzles' place flags:
-  // level 5 without checkmate; a step marked mate is played with it). A step asks for a move; a wrong move is not played:
+  // level 6 without checkmate; a step marked mate is played with it). A step asks for a move; a wrong move is not played:
   // its hint shows, and the user tries again. After the turn the step's text says what happened, and Next goes on. A
   // step with rows starts from a position of its own. The lessons done are kept with the options (prefs.tut) ----------
   function tutPt(n, c) { return c === 'pass' ? -1 : (+c.slice(1) - 1) * n + COLS.indexOf(c[0]); }
@@ -4221,7 +4219,7 @@ function sgoMain() {
     if (g.reason === 'time' || g.reason === 'resign') r.tl = g.tloser;
     if (g.online) { r.opp = 'online'; r.oppName = (g.agent.name || 'Opponent').slice(0, 60); }
     if (g.botlog && g.botlog.length) r.bl = g.botlog.slice(); // the log of the net's moves (server.js netMove): for the record of what the bot saw
-    if (g.cm) r.cm = +g.cm; // the level of the site's rules: 1 checkmate (6.4) and the suicide clause (the old 5.1), 2 the decoherence (5.2) too, 3 the ending by two pseudo passes in a row (6.3) as well, 4 the simplified captures (rule 4) as well, 5 the ban on suicide (1.5) in place of the clause; a record without it is from before
+    if (g.cm) r.cm = +g.cm; // the level of the site's rules: 1 checkmate (6.4) and the suicide clause (the old 5.1), 2 the decoherence (5.1) too, 3 the ending by two pseudo passes in a row (6.3) as well, 4 the simplified captures (rule 4) as well, 5 the ban on suicide (1.5) in place of the clause, 6 the single stage; a record without it is from before
     return r;
   }
   function historyOf(rec) { var h = []; for (var i = 0; i + 1 < rec.moves.length; i += 2) h.push([rec.moves[i], rec.moves[i + 1]]); return h; }
@@ -4369,7 +4367,7 @@ function sgoMain() {
     return c >= 0 && c < n && r >= 0 && r < n ? r * n + c : null;
   }
   function parseRecord(text) { // the format of Copy record; the header line and the result line are optional
-    var out = { rule: null, size: null, black: null, white: null, hist: [], resumes: [], dead: null, time: 0, err: null, cm: /^\s*sgo\b(?:(?!black:)[^\n])*\bno suicide\b/im.test(text) ? 5 : /^\s*sgo\b(?:(?!black:)[^\n])*\bsimplified captures\b/im.test(text) ? 4 : /^\s*sgo\b(?:(?!black:)[^\n])*\btwo (double|pseudo) passes\b/im.test(text) ? 3 : /^\s*sgo\b(?:(?!black:)[^\n])*\bdecoherence\b/im.test(text) ? 2 : /^\s*sgo\b(?:(?!black:)[^\n])*\bcheckmate\b/im.test(text) ? 1 : 0 }, lines = text.split(/\r?\n/); // cm: the header names checkmate (6.4)
+    var out = { rule: null, size: null, black: null, white: null, hist: [], resumes: [], dead: null, time: 0, err: null, cm: /^\s*sgo\b(?:(?!black:)[^\n])*\bone stage\b/im.test(text) ? 6 : /^\s*sgo\b(?:(?!black:)[^\n])*\bno suicide\b/im.test(text) ? 5 : /^\s*sgo\b(?:(?!black:)[^\n])*\bsimplified captures\b/im.test(text) ? 4 : /^\s*sgo\b(?:(?!black:)[^\n])*\btwo (double|pseudo) passes\b/im.test(text) ? 3 : /^\s*sgo\b(?:(?!black:)[^\n])*\bdecoherence\b/im.test(text) ? 2 : /^\s*sgo\b(?:(?!black:)[^\n])*\bcheckmate\b/im.test(text) ? 1 : 0 }, lines = text.split(/\r?\n/); // cm: the header names checkmate (6.4)
     var ms = /\bsgo\s+(\d{1,2})\s*[x×]\s*(\d{1,2})/i.exec(text);
     if (ms && ms[1] === ms[2] && SIZES.indexOf(+ms[1]) >= 0) out.size = +ms[1];
     var n = out.size || st.prefs.size;
@@ -4717,7 +4715,7 @@ function sgoMain() {
     var g = st.game, on = (!g.online && !g.label && g.agent.base ? g.agent.base + 's' + g.agent.sims : oppName(g)).replace(/[^A-Za-z0-9]+/g, '') || 'opponent'; // (a net with a search of its own: g60s400, read back by loadRecord)
     var b = g.userColor === S.B ? 'you' : on, w = g.userColor === S.W ? 'you' : on;
     if (g.watch) { b = watchSide(g, S.B).replace(/[^A-Za-z0-9]+/g, '') || 'Black'; w = watchSide(g, S.W).replace(/[^A-Za-z0-9]+/g, '') || 'White'; }
-    var lines = ['SGo ' + g.size + 'x' + g.size + (g.cm >= 5 ? ', with checkmate, decoherence, two pseudo passes to end, simplified captures and no suicide' : g.cm >= 4 ? ', with checkmate, decoherence, two pseudo passes to end and simplified captures' : g.cm >= 3 ? ', with checkmate, decoherence and two pseudo passes to end' : g.cm >= 2 ? ', with checkmate and decoherence' : g.cm ? ', with checkmate' : '') + '. Black: ' + b + '. White: ' + w + '. Turn, Black, White:'];
+    var lines = ['SGo ' + g.size + 'x' + g.size + (g.cm >= 6 ? ', with checkmate, decoherence, two pseudo passes to end, simplified captures, no suicide and one stage' : g.cm >= 5 ? ', with checkmate, decoherence, two pseudo passes to end, simplified captures and no suicide' : g.cm >= 4 ? ', with checkmate, decoherence, two pseudo passes to end and simplified captures' : g.cm >= 3 ? ', with checkmate, decoherence and two pseudo passes to end' : g.cm >= 2 ? ', with checkmate and decoherence' : g.cm ? ', with checkmate' : '') + '. Black: ' + b + '. White: ' + w + '. Turn, Black, White:'];
     if (g.disp === 0) lines.push('Disputed');
     g.records.forEach(function (r) { lines.push(r.t + ' ' + coord(r.m0) + ' ' + coord(r.m1)); if ((g.resumes || []).indexOf(r.t) >= 0) lines.push('Resume'); if (g.disp === r.t) lines.push('Disputed'); });
     if (g.agreed) lines.push('Dead: ' + (g.agreed.dead.length ? g.agreed.dead.map(coord).join(' ') : 'none'));
@@ -4807,7 +4805,7 @@ function sgoMain() {
     var heads = (ev || []).filter(function (e) { return e.e === 'round'; }).length > 1;
     if (rec && rec.banned) rec.banned.forEach(function (m, c) { if (m >= 0) out.push({ r: '1.5', t: (c ? 'White' : 'Black') + '’s ' + coordN(m, n) + ' would be a suicide, which is not allowed: the move counts as a pass.' }); }); // (an example, or an opponent's page that sent one)
     (ev || []).forEach(function (e) {
-      if (e.e === 'round') { if (heads) { rd = roundName(e); out.push({ r: '4.6', head: true, rd: rd, t: (e.st > 1 ? 'Stage ' + e.st + ' (5.1), round ' : 'Round ') + e.r + ' of the capture resolution' }); } return; }
+      if (e.e === 'round') { if (heads) { rd = roundName(e); out.push({ r: '4.6', head: true, rd: rd, t: (e.st > 1 ? 'Stage ' + e.st + ' (a game before level 6), round ' : 'Round ') + e.r + ' of the capture resolution' }); } return; }
       var n0 = out.length;
       if (e.e === 'conflict') {
         var at = coordN(e.i, n);
@@ -4816,7 +4814,7 @@ function sgoMain() {
         else if (e.why === 'one') out.push({ r: '2.2b', t: 'Both played ' + at + '. It is next to ' + CL[e.k] + ' stones, and to no ' + CL[3 - e.k] + ' stone or q-stone, so a ' + CL[e.k] + ' stone is placed.' });
         else out.push({ r: '2.2c', t: 'Both played ' + at + '. It is next to ' + (e.why === 'q' ? 'a q-stone' : e.why === 'both' ? 'stones of both colors' : 'no stone') + ', so a q-stone is placed.' });
       } else if (e.e === 'cap') {
-        var who = CN[e.c] + ' ' + pts(e.cells, n), stg = e.st > 1 ? ' This is stage ' + e.st + ': the conditions read with turn ' + e.t + ' as this turn (5.1).' : '';
+        var who = CN[e.c] + ' ' + pts(e.cells, n), stg = e.st > 1 ? ' This is stage ' + e.st + ' of a game before level 6: the conditions read with turn ' + e.t + ' as this turn.' : '';
         if (e.how === 3) out.push({ r: '4.1', t: who + ' captured: trapped on this turn, and no ' + CL[3 - e.c] + ' stone or q-stone next to it trapped by ' + CN[e.c] + ' on this turn.' + stg });
         else if (e.how === 5) out.push({ r: '4.3', t: who + ' captured by a suicidal capture: it holds no stone placed this turn, and each stone next to it that is trapped on this turn is in a group or q-group that holds a stone placed this turn that is not a q-stone.' + stg });
         else out.push({ r: '4.2', t: who + ' captured: it has no liberties, and none of the ' + CL[3 - e.c] + ' stones or q-stones next to it is trapped by ' + CN[e.c] + '.' + stg });
@@ -4829,9 +4827,9 @@ function sgoMain() {
       else if (e.e === 'end') out.push({ r: e.why === 'full' ? '6.1' : '6.3', t: 'Game over: ' + ({ pass: 'both passed', still: 'the board stayed the same for two turns', full: 'the board is full' }[e.why] || 'the end') + '.' });
       if (rd && (e.e === 'cap' || (e.e === 'q' && e.st > 0))) for (var j = n0; j < out.length; j++) out[j].rd = rd;
     });
-    // the site's decoherence (5.2), after the stages: one line per color
+    // the site's decoherence (5.1), after the stages: one line per color
     [1, 2].forEach(function (c) { var d = deco[c]; if (!d) return;
-      out.push({ r: '5.2', t: (d.length > 1 ? 'The q-stones ' : 'The q-stone ') + pts(d, n) + ' turn' + (d.length > 1 ? '' : 's') + ' ' + CL[c] + ': trapped, next to ' + CL[c] + ' stones only, none of them trapped. A ' + CL[3 - c] + ' stone there would be a suicide.' }); });
+      out.push({ r: '5.1', t: (d.length > 1 ? 'The q-stones ' : 'The q-stone ') + pts(d, n) + ' turn' + (d.length > 1 ? '' : 's') + ' ' + CL[c] + ': trapped, next to ' + CL[c] + ' stones only, none of them trapped. A ' + CL[3 - c] + ' stone there would be a suicide.' }); });
     // components trapped on this turn that block each other: one standoff line; the others one line each
     var inStand = {}; stands.forEach(function (e) { e.cells.forEach(function (c) { inStand[c] = 1; }); });
     var mutual = stands.filter(function (e) { return e.why.by.length && e.why.by.every(function (c) { return inStand[c]; }); });
@@ -4846,7 +4844,7 @@ function sgoMain() {
     return rec && simp ? out.concat(heldLines(rec, n, stands)) : out;
   }
   // ---------- the resolution of a turn, step by step: the stones placed, each round of the capture resolution (4.6) with
-  // what it removed and recolored, the decoherence (5.2), and the board after the turn. A step: { title, disp: { k, s },
+  // what it removed and recolored, the decoherence (5.1), and the board after the turn. A step: { title, disp: { k, s },
   // gone: [point, kind] of the stones it removed, flip: [point, color] of the q-stones it recolored, lines }. Read from the
   // record's placed board and its events; null when the record has no placed board, or when the steps do not end on
   // the board after the turn. extra: lines for the last step (the checkmate, a pass that ends the game).
@@ -4920,8 +4918,7 @@ function sgoMain() {
     { k: 'standoff', f: 'standoffs?', at: 'r-4.1s', d: 'Groups of different colors next to each other, all trapped on the same turn: each blocks the capture of the other. Only 4.3 can capture one of them.' },
     { k: 'capres', f: 'capture resolution', at: 'r-4', d: 'Rules 4.1 to 4.5 applied in rounds, until a round captures nothing (4.6).' },
     { k: 'round', f: 'rounds?', at: 'r-4.6', d: 'One round of the capture resolution: 4.1–4.3 read on the board as it stands, then the captured groups removed (4.4) and the q-stones next to them recolored (4.5). The rounds are repeated until a round captures nothing.' },
-    { k: 'stage', f: 'stages?', at: 'r-5.1', d: 'The rounds of the capture resolution (4.6), with “this turn” read as one turn. Stage 1 reads it as the turn played, stage 2 as the turn before, and so on. The first stage that removes nothing ends the turn.' },
-    { k: 'thisturn', f: 'this turn', at: 'r-4', d: 'The turn being resolved. Later stages read it as earlier turns (5.1).' },
+    { k: 'thisturn', f: 'this turn', at: 'r-4', d: 'The turn being resolved. Its stones carry its number as their stamp.' },
     { k: 'region', f: 'regions?', at: 'r-6.2', d: 'Empty points joined by a path of neighboring empty points. A region counts for Black when it is next to a black stone and to no white stone.' },
     { k: 'area', f: 'areas?', at: 'r-6.2', d: 'A player’s stones plus the points of the regions that count for him. The larger area wins.' },
     { k: 'alone', f: 'moves alone|moving alone|plays? alone|playing alone', at: 'r-6.4', d: 'Playing every turn while the other player passes.' },
@@ -5057,7 +5054,6 @@ function sgoMain() {
     e55: { n: 5, setup: [['C3', 'C3'], ['B3', 'E5'], ['D3', 'A5'], ['C2', 'E1']], turn: ['C4', 'pass'] }, // (the site's decoherence)
     // the paper's examples (section 3 of the paper): stones = the position before turn 1 (stamp 0, drawn without a
     // number), tri = the stones the paper marks, count = an agreed end with dead stones, counted on click
-    p_cascade: { n: 6, stones: { B: 'B3 D4 D2 F4 D6 F3 F5 C5 E6 B4 A5', W: 'D5 D3 E4 E3 E5 B5', Q: 'E2' }, turns: [['C3', 'C4'], ['B6', 'C6'], ['F6', 'F6'], ['F2', 'F2']] },
     p_ko: { n: 8, stones: { B: 'C6 D5 E6 F6 D7 A7', W: 'B3 B6 C7 C8 D8 E7' }, tri: ['D7'], turns: [['F7', 'D6'], ['D7', 'D7'], ['C5', 'C5']] },
     p_comp: { n: 4, setup: [['A2', 'A4'], ['A3', 'B4'], ['C4', 'A1'], ['C2', 'C3']], turns: [['B3', 'B2']] },
     p_quantum: { n: 3, setup: [['pass', 'C3'], ['C2', 'C1'], ['B3', 'B2']], turns: [['B1', 'A3']] },

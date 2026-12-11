@@ -51,7 +51,7 @@ var SGOT = [
     { say: 'The white stone B3 is in atari: its last liberty is B2. The q-stone C3 is next to it. Capture B3.', play: ['B2'], white: 'E5', ring: ['B2'],
       ok: 'B3 is captured. A q-stone next to a captured white group, and to no captured black group, turns black (4.5).', hint: 'The last liberty of B3 is B2.', expect: { rules: ['4.1', '4.5'], k: { B3: '.', C3: 'B' } } },
     { rows: ['.....', '.....', 'B....', 'qB...', '.....'], say: 'The q-stone A2 has one liberty, A1. Play A1.', play: ['A1'], white: 'E5', ring: ['A1'],
-      ok: 'A2 has no liberty now. Every stone next to it is black and has liberties. So it turns black (5.2). Nothing is captured.', hint: 'Play A1, the corner.', expect: { rules: ['5.2'], k: { A2: 'B', A1: 'B' } } }
+      ok: 'A2 has no liberty now. Every stone next to it is black and has liberties. So it turns black (5.1). Nothing is captured.', hint: 'Play A1, the corner.', expect: { rules: ['5.1'], k: { A2: 'B', A1: 'B' } } }
   ] },
   { id: 'suicide', part: 'rules', title: 'No suicide', rows: ['.....', '.....', '.....', 'WW...', '.W...'], steps: [
     { say: 'Try to play A1, in the corner.', tryBan: 'A1', ring: ['A1'],

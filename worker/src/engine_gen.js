@@ -63,7 +63,7 @@ var SGOW = (function () {
       function pt(i) { if (!(Number.isInteger(i) && i >= 0 && i < N)) throw new RangeError('engine: ' + i + ' is no point of this board'); }
       function copyGame(g) { return { k: g.k.slice(), s: g.s.slice(), next: g.next, streak: g.streak, ended: g.ended, passes: g.passes | 0 }; }
       var E = {
-        size: n, make: make, EMPTY: 0, B: 1, W: 2, R: 3, N: N, NA: NA, PASS: N, CAP: X.sgo_cap(n), NBR: NBR, ORPHAN: 16, BAN: 1024, Rng: Rng,
+        size: n, make: make, EMPTY: 0, B: 1, W: 2, R: 3, N: N, NA: NA, PASS: N, CAP: X.sgo_cap(n), NBR: NBR, ORPHAN: 16, BAN: 1024, STAGE1: 2048, Rng: Rng,
         opp: function (k) { return k === 1 ? 2 : (k === 2 ? 1 : 3); },
         newGame: newGame, copyGame: copyGame, _putG: putG,
         // the game with the colors exchanged (stamps, turn and the rest kept): the rules treat the colors alike, so a

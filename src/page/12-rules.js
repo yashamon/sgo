@@ -54,7 +54,7 @@
     var heads = (ev || []).filter(function (e) { return e.e === 'round'; }).length > 1;
     if (rec && rec.banned) rec.banned.forEach(function (m, c) { if (m >= 0) out.push({ r: '1.5', t: (c ? 'White' : 'Black') + '’s ' + coordN(m, n) + ' would be a suicide, which is not allowed: the move counts as a pass.' }); }); // (an example, or an opponent's page that sent one)
     (ev || []).forEach(function (e) {
-      if (e.e === 'round') { if (heads) { rd = roundName(e); out.push({ r: '4.6', head: true, rd: rd, t: (e.st > 1 ? 'Stage ' + e.st + ' (5.1), round ' : 'Round ') + e.r + ' of the capture resolution' }); } return; }
+      if (e.e === 'round') { if (heads) { rd = roundName(e); out.push({ r: '4.6', head: true, rd: rd, t: (e.st > 1 ? 'Stage ' + e.st + ' (a game before level 6), round ' : 'Round ') + e.r + ' of the capture resolution' }); } return; }
       var n0 = out.length;
       if (e.e === 'conflict') {
         var at = coordN(e.i, n);
@@ -63,7 +63,7 @@
         else if (e.why === 'one') out.push({ r: '2.2b', t: 'Both played ' + at + '. It is next to ' + CL[e.k] + ' stones, and to no ' + CL[3 - e.k] + ' stone or q-stone, so a ' + CL[e.k] + ' stone is placed.' });
         else out.push({ r: '2.2c', t: 'Both played ' + at + '. It is next to ' + (e.why === 'q' ? 'a q-stone' : e.why === 'both' ? 'stones of both colors' : 'no stone') + ', so a q-stone is placed.' });
       } else if (e.e === 'cap') {
-        var who = CN[e.c] + ' ' + pts(e.cells, n), stg = e.st > 1 ? ' This is stage ' + e.st + ': the conditions read with turn ' + e.t + ' as this turn (5.1).' : '';
+        var who = CN[e.c] + ' ' + pts(e.cells, n), stg = e.st > 1 ? ' This is stage ' + e.st + ' of a game before level 6: the conditions read with turn ' + e.t + ' as this turn.' : '';
         if (e.how === 3) out.push({ r: '4.1', t: who + ' captured: trapped on this turn, and no ' + CL[3 - e.c] + ' stone or q-stone next to it trapped by ' + CN[e.c] + ' on this turn.' + stg });
         else if (e.how === 5) out.push({ r: '4.3', t: who + ' captured by a suicidal capture: it holds no stone placed this turn, and each stone next to it that is trapped on this turn is in a group or q-group that holds a stone placed this turn that is not a q-stone.' + stg });
         else out.push({ r: '4.2', t: who + ' captured: it has no liberties, and none of the ' + CL[3 - e.c] + ' stones or q-stones next to it is trapped by ' + CN[e.c] + '.' + stg });
@@ -76,9 +76,9 @@
       else if (e.e === 'end') out.push({ r: e.why === 'full' ? '6.1' : '6.3', t: 'Game over: ' + ({ pass: 'both passed', still: 'the board stayed the same for two turns', full: 'the board is full' }[e.why] || 'the end') + '.' });
       if (rd && (e.e === 'cap' || (e.e === 'q' && e.st > 0))) for (var j = n0; j < out.length; j++) out[j].rd = rd;
     });
-    // the site's decoherence (5.2), after the stages: one line per color
+    // the site's decoherence (5.1), after the stages: one line per color
     [1, 2].forEach(function (c) { var d = deco[c]; if (!d) return;
-      out.push({ r: '5.2', t: (d.length > 1 ? 'The q-stones ' : 'The q-stone ') + pts(d, n) + ' turn' + (d.length > 1 ? '' : 's') + ' ' + CL[c] + ': trapped, next to ' + CL[c] + ' stones only, none of them trapped. A ' + CL[3 - c] + ' stone there would be a suicide.' }); });
+      out.push({ r: '5.1', t: (d.length > 1 ? 'The q-stones ' : 'The q-stone ') + pts(d, n) + ' turn' + (d.length > 1 ? '' : 's') + ' ' + CL[c] + ': trapped, next to ' + CL[c] + ' stones only, none of them trapped. A ' + CL[3 - c] + ' stone there would be a suicide.' }); });
     // components trapped on this turn that block each other: one standoff line; the others one line each
     var inStand = {}; stands.forEach(function (e) { e.cells.forEach(function (c) { inStand[c] = 1; }); });
     var mutual = stands.filter(function (e) { return e.why.by.length && e.why.by.every(function (c) { return inStand[c]; }); });
@@ -93,7 +93,7 @@
     return rec && simp ? out.concat(heldLines(rec, n, stands)) : out;
   }
   // ---------- the resolution of a turn, step by step: the stones placed, each round of the capture resolution (4.6) with
-  // what it removed and recolored, the decoherence (5.2), and the board after the turn. A step: { title, disp: { k, s },
+  // what it removed and recolored, the decoherence (5.1), and the board after the turn. A step: { title, disp: { k, s },
   // gone: [point, kind] of the stones it removed, flip: [point, color] of the q-stones it recolored, lines }. Read from the
   // record's placed board and its events; null when the record has no placed board, or when the steps do not end on
   // the board after the turn. extra: lines for the last step (the checkmate, a pass that ends the game).
@@ -167,8 +167,7 @@
     { k: 'standoff', f: 'standoffs?', at: 'r-4.1s', d: 'Groups of different colors next to each other, all trapped on the same turn: each blocks the capture of the other. Only 4.3 can capture one of them.' },
     { k: 'capres', f: 'capture resolution', at: 'r-4', d: 'Rules 4.1 to 4.5 applied in rounds, until a round captures nothing (4.6).' },
     { k: 'round', f: 'rounds?', at: 'r-4.6', d: 'One round of the capture resolution: 4.1–4.3 read on the board as it stands, then the captured groups removed (4.4) and the q-stones next to them recolored (4.5). The rounds are repeated until a round captures nothing.' },
-    { k: 'stage', f: 'stages?', at: 'r-5.1', d: 'The rounds of the capture resolution (4.6), with “this turn” read as one turn. Stage 1 reads it as the turn played, stage 2 as the turn before, and so on. The first stage that removes nothing ends the turn.' },
-    { k: 'thisturn', f: 'this turn', at: 'r-4', d: 'The turn being resolved. Later stages read it as earlier turns (5.1).' },
+    { k: 'thisturn', f: 'this turn', at: 'r-4', d: 'The turn being resolved. Its stones carry its number as their stamp.' },
     { k: 'region', f: 'regions?', at: 'r-6.2', d: 'Empty points joined by a path of neighboring empty points. A region counts for Black when it is next to a black stone and to no white stone.' },
     { k: 'area', f: 'areas?', at: 'r-6.2', d: 'A player’s stones plus the points of the regions that count for him. The larger area wins.' },
     { k: 'alone', f: 'moves alone|moving alone|plays? alone|playing alone', at: 'r-6.4', d: 'Playing every turn while the other player passes.' },
@@ -304,7 +303,6 @@
     e55: { n: 5, setup: [['C3', 'C3'], ['B3', 'E5'], ['D3', 'A5'], ['C2', 'E1']], turn: ['C4', 'pass'] }, // (the site's decoherence)
     // the paper's examples (section 3 of the paper): stones = the position before turn 1 (stamp 0, drawn without a
     // number), tri = the stones the paper marks, count = an agreed end with dead stones, counted on click
-    p_cascade: { n: 6, stones: { B: 'B3 D4 D2 F4 D6 F3 F5 C5 E6 B4 A5', W: 'D5 D3 E4 E3 E5 B5', Q: 'E2' }, turns: [['C3', 'C4'], ['B6', 'C6'], ['F6', 'F6'], ['F2', 'F2']] },
     p_ko: { n: 8, stones: { B: 'C6 D5 E6 F6 D7 A7', W: 'B3 B6 C7 C8 D8 E7' }, tri: ['D7'], turns: [['F7', 'D6'], ['D7', 'D7'], ['C5', 'C5']] },
     p_comp: { n: 4, setup: [['A2', 'A4'], ['A3', 'B4'], ['C4', 'A1'], ['C2', 'C3']], turns: [['B3', 'B2']] },
     p_quantum: { n: 3, setup: [['pass', 'C3'], ['C2', 'C1'], ['B3', 'B2']], turns: [['B1', 'A3']] },

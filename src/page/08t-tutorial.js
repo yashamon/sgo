@@ -1,7 +1,7 @@
   // ---------- training: the tutorial (src/lessons.js, SGOT; test/lessons.node.cjs checks it on the engine). Guided turns
   // for players new to Go: the user is Black, White's move on each turn is the lesson's. A lesson runs as a puzzle does
   // (g.puzzle, with z.L the lesson: no saving, no count, no clock), under the same rules (the puzzles' place flags:
-  // level 5 without checkmate; a step marked mate is played with it). A step asks for a move; a wrong move is not played:
+  // level 6 without checkmate; a step marked mate is played with it). A step asks for a move; a wrong move is not played:
   // its hint shows, and the user tries again. After the turn the step's text says what happened, and Next goes on. A
   // step with rows starts from a position of its own. The lessons done are kept with the options (prefs.tut) ----------
   function tutPt(n, c) { return c === 'pass' ? -1 : (+c.slice(1) - 1) * n + COLS.indexOf(c[0]); }

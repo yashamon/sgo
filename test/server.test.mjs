@@ -228,7 +228,7 @@ await test('referee: turns, the clock, a count both agree to', async () => {
 });
 await test('referee: checkmate ends a rated game, by the count (rule 6.4)', async () => {
   const ref = fresh(), pl = players(ref);
-  ok(ref.cm === 5, 'a new rated game has the site\'s rules: checkmate, the decoherence of 5.2, the ending of 6.3, the simplified captures of rule 4, the ban on suicide of 1.5');
+  ok(ref.cm === 6, 'a new rated game has the site\'s rules: checkmate, the decoherence of 5.1, the ending of 6.3, the simplified captures of rule 4, the ban on suicide of 1.5, the single stage');
   const black = [10, 11, 12, 13, 14, 5, 6, 7, 8, 9, 1]; let t = 2000; // Black builds three rows with two eyes, White passes
   for (const m of black) { ok(!ref.result, 'no end before turn ' + (ref.k + 1)); await pl.turn(m, -1, t += 2000); }
   ok(ref.result && ref.result.why === 'mate' && ref.result.w === 0 && ref.result.margin === 5 && ref.k === 11,
@@ -353,7 +353,7 @@ await test('room: a rated game from pairing to the new ratings; a casual game ha
   const h = conn('sgo-abc123'), g = conn('sgo-abc123'), say = (c, m) => handle(c, JSON.stringify(m), () => set, env);
   await say(h, { t: 'a', a: A.token }); await say(g, { t: 'a', a: B.token });
   ok(h.att.acct.name === 'Ann' && h.att.name === 'Ann' && g.att.acct.uid === B.me.uid, 'the connections carry the accounts');
-  const P = [{ v: 1, role: 'host', code: 'abc123', ms: '', ck: null, rv: null, ep: 0, sc: null, rule: 'D', cm: 5, size: 5, tc: '3+5', pair: null }, { v: 1, role: 'guest', code: 'abc123', ms: '', ck: null, rv: null, ep: 0, sc: null }];
+  const P = [{ v: 1, role: 'host', code: 'abc123', ms: '', ck: null, rv: null, ep: 0, sc: null, rule: 'D', cm: 6, size: 5, tc: '3+5', pair: null }, { v: 1, role: 'guest', code: 'abc123', ms: '', ck: null, rv: null, ep: 0, sc: null }];
   await say(g, { t: 'p', p: P[1] }); await say(h, { t: 'p', p: Object.assign(P[0], { pair: g.att.peer }) });
   ok(ref === null, 'not rated unless the host says so');
   await say(h, { t: 'p', p: Object.assign(P[0], { rt: 1 }) });
@@ -388,7 +388,8 @@ await test('room: a player of a rated game keeps its account on its connection; 
   ok(ref === null, 'a host page of older rules (cm 2): no referee, the game is not rated');
   await say(h, { t: 'p', p: Object.assign(P[0], { cm: 3 }) }); ok(ref === null, 'nor of level 3, before the simplified captures');
   await say(h, { t: 'p', p: Object.assign(P[0], { cm: 4 }) }); ok(ref === null, 'nor of level 4, before the ban on suicide');
-  await say(h, { t: 'p', p: Object.assign(P[0], { cm: 5 }) }); ok(ref && ref.cm === 5, 'the game\'s rules: the referee takes it');
+  await say(h, { t: 'p', p: Object.assign(P[0], { cm: 5 }) }); ok(ref === null, 'nor of level 5, before the single stage');
+  await say(h, { t: 'p', p: Object.assign(P[0], { cm: 6 }) }); ok(ref && ref.cm === 6, 'the game\'s rules: the referee takes it');
   await say(g, { t: 'a', a: null }); ok(g.att.acct && g.att.acct.uid === B.me.uid, 'the guest cannot sign out its connection while the game is on');
   const pl = players(ref); pl.P[0] = P[0]; pl.P[1] = P[1];
   const mv = async (i, f) => { f(); await say(i ? g : h, { t: 'p', p: pl.P[i] }); };
@@ -476,17 +477,17 @@ await test('accounts: the list of games in progress holds no more than LIVE.max;
 });
 
 // ---------- the engine's module, called as a page with a mistake in it would call it ----------
-await test('the pages\' turn (server.js playTurn) plays the site\'s rules of the game\'s level: the decoherence (5.2) from level 2, the ending by two double passes (6.3) from level 3, the simplified captures (rule 4) from level 4, the ban on suicide (1.5) at level 5', async () => {
+await test('the pages\' turn (server.js playTurn) plays the site\'s rules of the game\'s level: the decoherence (5.1) from level 2, the ending by two double passes (6.3) from level 3, the simplified captures (rule 4) from level 4, the ban on suicide (1.5) from level 5, the single stage at level 6', async () => {
   const SRV = new Function(fs.readFileSync(path.join(HERE, '..', 'src', 'server.js'), 'utf8') + '\nreturn { playTurn: playTurn, placeOf: placeOf };')();
   const S5 = E.make(5), at = (s) => (s === 'pass' ? -1 : (+s.slice(1) - 1) * 5 + 'ABCDE'.indexOf(s[0])), C3 = at('C3');
-  const turns = [['C3', 'C3'], ['B3', 'E5'], ['D3', 'A5'], ['C2', 'E1'], ['C4', 'pass']]; // (the example of 5.2)
-  for (const cm of [1, 2, 3, 4, 5]) {
+  const turns = [['C3', 'C3'], ['B3', 'E5'], ['D3', 'A5'], ['C2', 'E1'], ['C4', 'pass']]; // (the example of 5.1)
+  for (const cm of [1, 2, 3, 4, 5, 6]) {
     const g = S5.newGame(), h = S5.newGame();
     for (const [b, w] of turns) { SRV.playTurn(S5, g, at(b), at(w), SRV.placeOf('D'), cm); S5.turn(h, at(b), at(w), SRV.placeOf('D', cm)); }
     ok(g.k.join() === h.k.join(), 'level ' + cm + ': the board of the engine at that level');
     ok(g.k[C3] === (cm >= 2 ? 1 : 3), 'level ' + cm + ': the q-stone C3 ' + (cm >= 2 ? 'turns black' : 'stays a q-stone'));
   }
-  for (const cm of [2, 3, 4, 5]) {
+  for (const cm of [2, 3, 4, 5, 6]) {
     const g = S5.newGame(); SRV.playTurn(S5, g, at('C3'), at('D2'), SRV.placeOf('D'), cm);
     const r1 = SRV.playTurn(S5, g, -1, -1, SRV.placeOf('D'), cm);
     if (cm === 2) { ok(r1.reason === 'pass' && g.ended, 'level 2: one double pass ends the game'); continue; }
@@ -498,14 +499,22 @@ await test('the pages\' turn (server.js playTurn) plays the site\'s rules of the
   // the ban: White's A1, next to Black's B1 and A2 only, is a suicide. At level 5 it counts as a pass, and the record
   // says so; at level 4 it is played and captured. When both play A1 at level 4 the suicide clause gives Black the point;
   // at level 5 White's move is a pass, so Black's stone is placed: the same board
-  for (const cm of [4, 5]) {
+  for (const cm of [4, 5, 6]) {
     const g = S5.newGame(); SRV.playTurn(S5, g, at('B1'), -1, SRV.placeOf('D'), cm); SRV.playTurn(S5, g, at('A2'), -1, SRV.placeOf('D'), cm);
     const h = S5.newGame(); h.k.set(g.k); h.s.set(g.s); h.next = g.next;
     const r = SRV.playTurn(S5, g, -1, at('A1'), SRV.placeOf('D'), cm);
-    ok(g.k[0] === 0 && (cm === 5 ? r.banned && r.banned[1] === 0 && !r.placed.k[0] && g.passes === 1 : !r.banned && r.placed.k[0] === 2 && g.passes === 1), 'level ' + cm + ': White\'s suicide at A1 ' + (cm === 5 ? 'is a pass, recorded as banned' : 'is played and captured (a pseudo pass)'));
+    ok(g.k[0] === 0 && (cm >= 5 ? r.banned && r.banned[1] === 0 && !r.placed.k[0] && g.passes === 1 : !r.banned && r.placed.k[0] === 2 && g.passes === 1), 'level ' + cm + ': White\'s suicide at A1 ' + (cm >= 5 ? 'is a pass, recorded as banned' : 'is played and captured (a pseudo pass)'));
     const r2 = SRV.playTurn(S5, h, at('A1'), at('A1'), SRV.placeOf('D'), cm);
-    ok(h.k[0] === 1 && r2.conflict === (cm === 5 ? 0 : 1), 'level ' + cm + ': both at A1: Black\'s stone, by ' + (cm === 5 ? 'the ban (no conflict)' : 'the clause'));
+    ok(h.k[0] === 1 && r2.conflict === (cm >= 5 ? 0 : 1), 'level ' + cm + ': both at A1: Black\'s stone, by ' + (cm >= 5 ? 'the ban (no conflict)' : 'the clause'));
   }
+  // the single stage (level 6): a 9x9 game of random play (engine/tests/stage1.rs). On turn 42 Black's J4 captures J5;
+  // Black's J6 J7 have a liberty again. At level 5 stage 2 (turn 41 read as this turn) then captures White's group G6 H6
+  // G7 H7 G8 H8 J8, whose other blocker, Black's G9 H9 J9, was trapped on turn 39. At level 6 it stays
+  { const H42 = [[4, 44], [34, 40], [54, 1], [75, 11], [58, 22], [26, 70], [53, 66], [17, 55], [72, 69], [57, 51], [38, 65], [74, 16], [23, 12], [76, 37], [43, 32], [41, 8], [14, 0], [80, 29], [45, 10], [19, 5], [13, 25], [6, 31], [64, 60], [39, 56], [68, 21], [50, 47], [79, 18], [78, 20], [49, 71], [42, 28], [27, 27], [24, 46], [3, 48], [67, 36], [7, 30], [59, 63], [33, 54], [2, 39], [77, 77], [73, 61], [62, 52], [35, -1]];
+    const S9s = E.make(9), WG = [51, 52, 60, 61, 69, 70, 71], fin = {};
+    for (const cm of [5, 6]) { const g = S9s.newGame(); let r = null; for (const [b, w] of H42) r = SRV.playTurn(S9s, g, b, w, SRV.placeOf('D'), cm); fin[cm] = { g, r }; }
+    ok(WG.every((i) => fin[5].g.k[i] === 0) && fin[5].r.fired.some((e) => e.e === 'cap' && e.st === 2), 'level 5: stage 2 captures White\'s group');
+    ok(WG.every((i) => fin[6].g.k[i] === 2) && !fin[6].r.fired.some((e) => (e.e === 'cap' || e.e === 'round') && e.st > 1) && fin[6].g.k[44] === 0, 'level 6: a single stage, White\'s group stays (J5 is captured all the same)'); }
   // a game of 9x9 (Yasha's, 2026-12-08): at turn 42 White's G8 H8 J8 G9 are trapped by Black's H9, next to the q-stone H7,
   // which also touches Black's trapped J7 J6 J5 J4 (its J6 the q-stone of turn 40). At level 3 Condition 2 holds both
   // groups; at level 4 White's group is captured (4.1), H7 turns black (4.5), and J6 is black at the decoherence

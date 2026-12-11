@@ -5,7 +5,7 @@
 //! `make_site_games`. And the alive sets of the checkmate count against Lean's largest alive set (sgolean
 //! TestAlive.lean: SgoAliveG.aliveG): 222 positions.
 use sgo_engine::rng::Rng;
-use sgo_engine::rules::{ConflictWhy, Engine, Ev, Game, CLAUSE, DECO, NOC2};
+use sgo_engine::rules::{ConflictWhy, Engine, Ev, Game, B, BAN, CLAUSE, DECO, NOC2, STAGE1, W};
 
 const PLACE: i32 = 4 | 16; // rule D: rule (2) of the placement rule, the extra route of def_captured
 /// The game's turn: rule D without Condition 2, the suicide clause, the decoherence.
@@ -121,6 +121,65 @@ fn make_site_games() {
         # resolve otherwise.\n", th(turns), th(confl), th(clause), th(deco), th(c2));
     std::fs::write("tests/data/site_games.txt", head + &out).unwrap();
     eprintln!("{} turns, {} conflicts, clause {}, decoherence {}, Condition 2 differs on {}", turns, confl, clause, deco, c2);
+}
+
+/// The game's turn from level 6: rule D without Condition 2, the ban on suicide, the single stage, the decoherence.
+const SITE1: i32 = PLACE | DECO | NOC2 | BAN | STAGE1;
+
+#[test]
+fn site1_games() { assert_eq!(replay(include_str!("data/site1_games.txt"), SITE1, false), SITE1_TURNS); }
+const SITE1_TURNS: usize = 15145;
+
+/// Makes data/site1_games.txt (ignored; `cargo test --release --test lean_sheets -- --ignored make_site1_games`): games
+/// under the game's level 6 on 3x3, 4x4 and 5x5, as make_site_games, each move a legal one (no suicide, rule 1.5: Lean
+/// SgoBan.resolveTurnSite1_ban); counted, the turns where the later stages of level 5 would resolve otherwise.
+#[test]
+#[ignore]
+fn make_site1_games() {
+    let mut rng = Rng::new(20261211);
+    let (mut out, mut turns, mut confl, mut deco, mut st2) = (String::new(), 0, 0, 0, 0);
+    for (n, count) in [(3usize, 187), (4, 249), (5, 312)] {
+        let nn = n * n;
+        let mut e = Engine::new(n);
+        for _ in 0..count {
+            let mut g = e.new_game();
+            let (mut mv, mut ds) = (Vec::new(), Vec::new());
+            loop {
+                let legal = |e: &mut Engine, k: &[i8], c: i8| -> Vec<i32> { (0..nn).filter(|&i| k[i] == 0 && !e.banned(k, i, c)).map(|i| i as i32).collect() };
+                let (lb, lw) = (legal(&mut e, &g.k, B), legal(&mut e, &g.k, W));
+                let pick = |rng: &mut Rng, l: &Vec<i32>| if l.is_empty() || rng.below(10) == 0 { -1 } else { l[rng.below(l.len() as u32) as usize] };
+                let m0 = pick(&mut rng, &lb);
+                let m1 = if m0 >= 0 && lw.contains(&m0) && rng.below(5) < 2 { m0 } else { pick(&mut rng, &lw) };
+                // the turn with the later stages (level 5), for the count of turns the single stage changes
+                let mut h = g.clone();
+                e.turn(&mut h, m0, m1, SITE1 & !STAGE1, false);
+                let log = e.turn(&mut g, m0, m1, SITE1, true).unwrap();
+                if h.k != g.k || h.s != g.s { st2 += 1; }
+                for ev in &log {
+                    match ev {
+                        Ev::Conflict { .. } => confl += 1,
+                        Ev::Q { st: 0, .. } => deco += 1,
+                        _ => {}
+                    }
+                }
+                let f = |m: i32| if m < 0 { "p".to_string() } else { m.to_string() };
+                mv.push(format!("{}:{}", f(m0), f(m1)));
+                ds.push(enc(&g));
+                turns += 1;
+                if g.ended || mv.len() >= 4 * nn { break; }
+            }
+            out += &format!("{}\t{}\t{}\n", n, mv.join(";"), ds.join("|"));
+        }
+    }
+    let th = |x: usize| { let s = x.to_string(); let b = s.as_bytes(); let mut o = String::new();
+        for (i, c) in b.iter().enumerate() { if i > 0 && (b.len() - i) % 3 == 0 { o.push(','); } o.push(*c as char); } o };
+    let head = format!("# Games under the game's turn of level 6 (rule D without Condition 2, the ban on suicide, the single stage, the\n\
+        # decoherence): the side; moves Black:White, p = pass, every move legal; the display after each turn, kinds with\n\
+        # stamps. Made by this engine (make_site1_games); Lean's resolveTurnSite1 replays all 748 (sgolean TestSite1.lean,\n\
+        # theorem site1_sheet, native_decide). {} turns, {} conflicts; the decoherence turns {} q-stones; on {} turns the\n\
+        # later stages of level 5 would resolve otherwise.\n", th(turns), th(confl), th(deco), th(st2));
+    std::fs::write("tests/data/site1_games.txt", head + &out).unwrap();
+    eprintln!("{} turns, {} conflicts, decoherence {}, the later stages differ on {}", turns, confl, deco, st2);
 }
 
 #[test]

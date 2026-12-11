@@ -337,8 +337,8 @@ module.exports = {
   },
   'the rules sheet: clicks on a live example while its turn lands are ignored, and the turn plays out once': async (t) => {
     const p = await open(t); await p.locator('#rules-open').click(); await sleep(600);
-    const ex = p.locator('.ex[data-ex="p_cascade"]'), b = ex.locator('.exboard'), mv = () => ex.locator('.exmove').innerText();
-    await b.scrollIntoViewIfNeeded(); has(await mv(), /Click the board to play turn 1 \(of 4\)/, 'turn 1 waits');
+    const ex = p.locator('.ex[data-ex="p_ko"]'), b = ex.locator('.exboard'), mv = () => ex.locator('.exmove').innerText();
+    await b.scrollIntoViewIfNeeded(); has(await mv(), /Click the board to play turn 1 \(of 3\)/, 'turn 1 waits');
     // how often a turn began to land: the board is marked busy each time
     await b.evaluate((el) => { window.__starts = 0; new MutationObserver((ms) => { for (const m of ms) if (el.getAttribute('aria-busy') === 'true' && m.oldValue !== 'true') window.__starts++; }).observe(el, { attributes: true, attributeFilter: ['aria-busy'], attributeOldValue: true }); });
     for (let i = 0; i < 4; i++) { await b.click(); await sleep(220); } // four clicks while the turn lands (about a second)
