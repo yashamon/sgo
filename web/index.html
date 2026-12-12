@@ -826,7 +826,7 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .fl-ctl { margin-top: 8px; } .fl-ctl[hidden] { display: none; }
 .rn { appearance: none; flex: none; font-family: var(--font-mono); font-size: 12px; font-weight: 600; min-width: 3.3em; text-align: center; padding: 1px 6px; border-radius: 6px; border: 1px solid var(--accent); background: var(--accent-soft); color: var(--fg); cursor: pointer; line-height: 1.5; }
 .rn:hover { filter: brightness(1.05); }
-.rn.static { cursor: default; }
+.rn.static { cursor: default; } .rn.nb { visibility: hidden; }
 /* the banner of a game: one line kept for it, so that nothing moves when a rule acts; the line names the turn and the
    rules, and a click on it opens the banner itself over the page (above the line); in zen mode the banner shows whole */
 #fired.firedbar { position: relative; padding: 0; border: 0; background: none; border-radius: 0; }
@@ -4756,54 +4756,10 @@ function sgoMain() {
   var CN = ['', 'Black', 'White', 'q'], CL = ['', 'black', 'white', 'q'];
   function coordN(i, n) { return i < 0 ? 'pass' : COLS[i % n] + (((i / n) | 0) + 1); }
   function pts(cells, n) { var a = cells.map(function (i) { return coordN(i, n); }); return a.length > 6 ? a.slice(0, 6).join(' ') + ' and ' + (a.length - 6) + ' more' : a.join(' '); }
-  // a move that took the last liberty of a group of the other color, and that group not captured and free again at the end
-  // of the turn (one still without liberties has its own line, 'stand'): why 4.1 and 4.3 did not take it when it was trapped,
-  // read on the board right after placement. Under the simplified captures only (Condition 2 is not read).
-  function heldLines(rec, n, stands) {
-    var P = rec.placed, A = rec.after, t = rec.t, out = [], seen = {};
-    if (!P || !A) return out;
-    function nb(i) { var o = [], r = (i / n) | 0, c = i % n; if (r) o.push(i - n); if (r < n - 1) o.push(i + n); if (c) o.push(i - 1); if (c < n - 1) o.push(i + 1); return o; }
-    function chain(k, i) { var kk = k[i], seen = {}, st = [i], cells = []; seen[i] = 1; while (st.length) { var p = st.pop(); cells.push(p); nb(p).forEach(function (q) { if (!seen[q] && k[q] === kk) { seen[q] = 1; st.push(q); } }); } return cells; }
-    function noLib(k, cells) { return !cells.some(function (p) { return nb(p).some(function (q) { return !k[q]; }); }); }
-    function onTurn(k, s, cells) { // trapped on this turn: no liberty, and t the largest stamp of the group and the stones next to it
-      if (!noLib(k, cells)) return false;
-      var inC = {}, mx = 0; cells.forEach(function (p) { inC[p] = 1; });
-      cells.forEach(function (p) { mx = Math.max(mx, s[p]); nb(p).forEach(function (q) { if (k[q] && !inC[q]) mx = Math.max(mx, s[q]); }); });
-      return mx === t;
-    }
-    var inStand = {}; stands.forEach(function (e) { e.cells.forEach(function (c) { inStand[c] = 1; }); });
-    [[rec.m0, 1], [rec.m1, 2]].forEach(function (mv) {
-      var p = mv[0], m = mv[1]; if (p < 0 || P.k[p] === 0) return;
-      var who = P.k[p] === 3 ? 'The q-stone ' + coordN(p, n) + ' (both played it)' : rec.m0 === rec.m1 ? 'The ' + CL[P.k[p]] + ' stone ' + coordN(p, n) + ' (both played it)' : CN[m] + '’s ' + coordN(p, n);
-      var mover = P.k[p] === 3 ? 0 : P.k[p];
-      nb(p).forEach(function (q) {
-        var c = P.k[q]; if ((c !== 1 && c !== 2) || c === mover || seen[q]) return;
-        var W = chain(P.k, q); W.forEach(function (x) { seen[x] = 1; });
-        if (!noLib(P.k, W)) return; // not its last liberty
-        if (W.some(function (x) { return A.k[x] !== c; }) || W.some(function (x) { return inStand[x]; }) || noLib(A.k, chain(A.k, q))) return; // captured, or explained as standing
-        var a = 3 - c, inW = {}; W.forEach(function (x) { inW[x] = 1; });
-        var adj = []; W.forEach(function (x) { nb(x).forEach(function (z) { if (P.k[z] && !inW[z] && adj.indexOf(z) < 0) adj.push(z); }); });
-        var by = adj.filter(function (z) { // 4.1: a stone of the other color, or a q-stone read as one, trapped on this turn
-          if (P.k[z] === a) return onTurn(P.k, P.s, chain(P.k, z));
-          if (P.k[z] !== 3) return false;
-          var k2 = P.k.slice(); k2[z] = a; return onTurn(k2, P.s, chain(k2, z));
-        });
-        var fresh = W.some(function (x) { return P.s[x] === t; }), stale = -1; adj.some(function (z) { // 4.3: a stone next to it trapped on this turn whose group or q-group holds no stone of this turn but q-stones
-          var C = chain(P.k, z); if (onTurn(P.k, P.s, C) && !C.some(function (x) { return P.s[x] === t && P.k[x] !== 3; })) { stale = z; return true; } return false; });
-        if (!by.length || !(fresh || stale >= 0)) return; // (no reason found on the placed board: say nothing rather than something wrong)
-        var what = by.every(function (z) { return P.k[z] === 3; }) ? 'q-stone' : by.every(function (z) { return P.k[z] === a; }) ? CL[a] + ' stone' : 'stone', libs = [];
-        chain(A.k, q).forEach(function (x) { nb(x).forEach(function (z) { if (!A.k[z] && libs.indexOf(z) < 0) libs.push(z); }); });
-        out.push({ r: '4.1', t: who + ' took the last liberty of ' + CN[c] + ' ' + pts(W, n) + ', which is not captured: ' + 'the ' + what + (by.length > 1 ? 's ' : ' ') + pts(by, n) +
-          ' next to it ' + (by.length > 1 ? 'are' : 'is') + ' trapped by ' + CN[c] + ' on this turn (4.1 does not apply), and ' + (fresh ? 'it holds ' + pts(W.filter(function (x) { return P.s[x] === t; }), n) + ', placed this turn' : 'the ' + (P.k[stale] === 3 ? 'q-group ' : 'group ') + pts(chain(P.k, stale), n) + ' next to it is trapped on this turn and holds no stone placed this turn other than q-stones') +
-          ' (4.3 does not apply). After the captures of this turn it has ' + (libs.length > 1 ? 'the liberties ' : 'the liberty ') + pts(libs, n) + '.' });
-      });
-    });
-    return out;
-  }
   // the lines of a turn's log: { r: the rule number of the sheet, t: plain text }; a turn whose captures took two rounds or
   // more (4.5) has a heading line for each round (head), and the lines of a round carry its name (rd)
   function roundName(e) { return (e.st > 1 ? 'stage ' + e.st + ', ' : '') + 'round ' + e.r; }
-  function firedLines(ev, n, after, rec, simp) { // rec, simp: the turn's record, and whether it was played under the simplified captures (heldLines)
+  function firedLines(ev, n, after, rec) { // rec: the turn's record (its banned moves)
     var out = [], stands = [], deco = {}, k = after && after.k, rd = '';
     var heads = (ev || []).filter(function (e) { return e.e === 'round'; }).length > 1;
     if (rec && rec.banned) rec.banned.forEach(function (m, c) { if (m >= 0) out.push({ r: '1.4', t: (c ? 'White' : 'Black') + '’s ' + coordN(m, n) + ' would be a suicide, which is not allowed: the move counts as a pass.' }); }); // (an example, or an opponent's page that sent one)
@@ -4833,25 +4789,24 @@ function sgoMain() {
     // the site's decoherence (5.1), after the stages: one line per color
     [1, 2].forEach(function (c) { var d = deco[c]; if (!d) return;
       out.push({ r: '5.1', t: (d.length > 1 ? 'The q-stones ' : 'The q-stone ') + pts(d, n) + ' turn' + (d.length > 1 ? '' : 's') + ' ' + CL[c] + ': trapped, next to ' + CL[c] + ' stones only, none of them trapped. A ' + CL[3 - c] + ' stone there would be a suicide.' }); });
-    // components trapped on this turn that block each other: one standoff line; the others one line each
-    var inStand = {}; stands.forEach(function (e) { e.cells.forEach(function (c) { inStand[c] = 1; }); });
-    var mutual = stands.filter(function (e) { return e.why.by.length && e.why.by.every(function (c) { return inStand[c]; }); });
-    if (mutual.length > 1) out.push({ r: '4.1', t: 'Standoff: ' + mutual.map(function (e) { return CN[e.c] + ' ' + pts(e.cells, n); }).join(' and ') + ' have no liberties, each next to the other, all trapped on this turn. None is captured (4.1 and 4.3 do not apply).' });
+    // a group trapped on this turn and still trapped at the end of it: what blocked its capture (no rule fired: no number)
+    function kinds(list) {
+      var by = [[], [], [], []]; list.forEach(function (c) { by[k ? k[c] : 0].push(c); });
+      var parts = []; if (by[1].length) parts.push('Black ' + pts(by[1], n)); if (by[2].length) parts.push('White ' + pts(by[2], n));
+      if (by[3].length) parts.push((by[3].length > 1 ? 'the q-stones ' : 'the q-stone ') + pts(by[3], n)); if (by[0].length) parts.push(pts(by[0], n));
+      return parts.join(' and ');
+    }
     stands.forEach(function (e) {
-      if (mutual.length > 1 && mutual.indexOf(e) >= 0) return;
-      var qs = k ? e.why.by.filter(function (c) { return k[c] === 3; }) : [];
-      var by = e.why.by.length ? (qs.length === e.why.by.length ? 'the q-stone ' : 'the stones ') + pts(e.why.by, n) : 'nothing';
-      out.push({ r: '4.1', t: CN[e.c] + ' ' + pts(e.cells, n) + ' has no liberties but stays: ' + by + ' next to it ' + (e.why.by.length > 1 ? 'are' : 'is') + ' trapped by ' + CN[e.c] + ' on this turn (4.1 does not apply), and ' +
-        (e.why.f5 === 'fresh' ? 'it holds a stone placed this turn' : 'a stone next to it that is trapped on this turn is in a group or q-group with no stone placed this turn other than q-stones') + ' (4.3 does not apply).' });
+      out.push({ r: '', t: 'Capture of ' + CN[e.c] + ' ' + pts(e.cells, n) + (e.why.by.length ? ' was blocked by ' + kinds(e.why.by) + '.' : ' was blocked.') });
     });
-    return rec && simp ? out.concat(heldLines(rec, n, stands)) : out;
+    return out;
   }
   // ---------- the resolution of a turn, step by step: the stones placed, each round of the capture resolution (4.5) with
   // what it removed and recolored, the decoherence (5.1), and the board after the turn. A step: { title, disp: { k, s },
   // gone: [point, kind] of the stones it removed, flip: [point, color] of the q-stones it recolored, lines }. Read from the
   // record's placed board and its events; null when the record has no placed board, or when the steps do not end on
   // the board after the turn. extra: lines for the last step (the checkmate, a pass that ends the game).
-  function resolSteps(rec, n, simp, extra) {
+  function resolSteps(rec, n, extra) {
     if (!rec || !rec.placed || !rec.after) return null;
     var ev = rec.fired || [], k = rec.placed.k.slice(), s = rec.placed.s, steps = [], rounds = [], deco = [], cur = null;
     var first = firedLines(ev.filter(function (e) { return e.e === 'conflict'; }), n, null, { banned: rec.banned });
@@ -4881,7 +4836,7 @@ function sgoMain() {
       steps.push({ title: 'Decoherence', disp: { k: k.slice(), s: s }, gone: [], flip: flip, lines: firedLines(deco, n, null) });
     }
     for (var i = 0; i < k.length; i++) if (k[i] !== rec.after.k[i]) return null;
-    var rest = firedLines(ev.filter(function (e) { return e.e === 'stand' || e.e === 'left' || e.e === 'end'; }), n, rec.after, { placed: rec.placed, after: rec.after, t: rec.t, m0: rec.m0, m1: rec.m1 }, simp);
+    var rest = firedLines(ev.filter(function (e) { return e.e === 'stand' || e.e === 'left' || e.e === 'end'; }), n, rec.after);
     if (rounds.length) rest.unshift({ r: '4.5', t: 'The next capture round removes no stone: the capture resolution ends.' });
     steps.push({ title: 'After the turn', disp: { k: rec.after.k, s: rec.after.s }, gone: [], flip: [], lines: rest.concat(extra || []) });
     steps.rounds = rounds.length; steps.deco = deco.length;
@@ -4892,7 +4847,7 @@ function sgoMain() {
   function firedSum(lines) {
     var out = [], seg = null;
     lines.forEach(function (l) {
-      if (l.head) return;
+      if (l.head || !l.r) return;
       if (l.rd) { if (!seg || seg.rd !== l.rd) { seg = { rd: l.rd, rs: [] }; out.push(seg); } if (seg.rs.indexOf(l.r) < 0) seg.rs.push(l.r); return; }
       seg = null; if (out.indexOf(l.r) < 0) out.push(l.r);
     });
@@ -4901,7 +4856,7 @@ function sgoMain() {
   function firedHtml(lines) {
     // the rule's number leads the line; the rule numbers named inside the sentence are references too (ruleRefs), and
     // so are the terms the rules sheet defines (glossHtml)
-    return lines.map(function (l) { return '<li' + (l.head ? ' class="rhead"' : l.rd ? ' class="inround"' : '') + '><button type="button" class="rn" data-rule="' + l.r + '" aria-label="Rule ' + l.r + '">' + l.r + '</button><span>' + ruleRefs(glossHtml(esc(l.t))) + '</span></li>'; }).join('');
+    return lines.map(function (l) { return '<li' + (l.head ? ' class="rhead"' : l.rd ? ' class="inround"' : '') + '>' + (l.r ? '<button type="button" class="rn" data-rule="' + l.r + '" aria-label="Rule ' + l.r + '">' + l.r + '</button>' : '<span class="rn static nb" aria-hidden="true"></span>') + '<span>' + ruleRefs(glossHtml(esc(l.t))) + '</span></li>'; }).join('');
   }
   // ---------- the terms of the rules sheet: each one shows its definition when the pointer rests on it, and a click
   // goes to the rule that defines it. at: the element that defines it (no link there). The longest forms come first. ----------
@@ -4975,8 +4930,8 @@ function sgoMain() {
     var g = st.game, el = $('fired'); if (!g || !el) return;
     var rec = st.rv === null ? g.records[g.records.length - 1] : (st.rv ? g.records[st.rv - 1] : null);
     if (st.zen && st.animating) { el.hidden = !st.zenRules; st.resol = null; return; } // (in zen mode the banner is shown when asked for: it keeps what it says while a turn lands)
-    var simp = !!((placeOf(g.rule, g.cm) | (g.px || 0)) & 512), more = [];
-    var lines = rec && !st.animating ? firedLines(rec.fired, g.size, rec.after, rec, simp) : [];
+    var more = [];
+    var lines = rec && !st.animating ? firedLines(rec.fired, g.size, rec.after, rec) : [];
     if (rec && rec.mate && !st.animating) more.push({ r: '6.4', t: mateLine(rec.mate) });
     var kq = st.rv === null ? g.records.length : st.rv, bn = (rec && rec.banned) || [-1, -1], dbl = !!rec && (rec.m0 < 0 || bn[0] >= 0) && (rec.m1 < 0 || bn[1] >= 0); // (a banned move counts as a pass)
     var ends = rec && !st.animating && (dbl || (g.cm >= 3 && pseudoPass(kq)));
@@ -5000,7 +4955,7 @@ function sgoMain() {
     $('fired-pop').hidden = !st.zen && !st.firedOpen; $('fired-open').setAttribute('aria-expanded', String(!!st.firedOpen)); // (zen mode: the banner whole)
     // the replay of the turn's resolution (resolSteps): offered in the open banner for a turn that captured or recolored;
     // it lasts while the banner stays open on that turn
-    var steps = shown && lines.length && rec && !st.animating ? (st.resol && st.resol.key === key ? st.resol.steps : resolSteps(rec, g.size, simp, more)) : null;
+    var steps = shown && lines.length && rec && !st.animating ? (st.resol && st.resol.key === key ? st.resol.steps : resolSteps(rec, g.size, more)) : null;
     if (steps && !steps.rounds && !steps.deco) steps = null;
     if (st.resol && (!steps || st.resol.key !== key)) endResol();
     var R = st.resol;
@@ -5009,7 +4964,7 @@ function sgoMain() {
     $('fired-replay').hidden = !!R; $('fired-prev').hidden = $('fired-next').hidden = $('fired-done').hidden = !R;
     if (R) { $('fired-prev').disabled = R.i === 0; $('fired-next').disabled = R.i === R.steps.length - 1; }
     if (steps && !R) st.resolNext = { key: key, steps: steps }; else if (!R) st.resolNext = null;
-    if (lines.length) $('fired-sum').textContent = 'Turn ' + rec.t + ' · what the rules did: ' + firedSum(lines);
+    if (lines.length) { var sum = firedSum(lines); $('fired-sum').textContent = 'Turn ' + rec.t + ' · ' + (sum ? 'what the rules did: ' + sum : 'a capture was blocked'); }
     $('fired-open').title = st.firedOpen ? 'Close (Esc)' : 'What the rules did on this turn';
     // the open banner lies over the board: in the replay it moves to the board's top when the step acts on its lower half
     var pop = $('fired-pop'), up = R && !st.zen && resolLow(R.steps[R.i], g.size, rec);
@@ -5161,7 +5116,7 @@ function sgoMain() {
     if (x.ex.count) return runCount(el);
     var tok = ++x.tok, n = x.n, btn = el.querySelector('.exboard'), box = el.querySelector('.exfired'), mv = el.querySelector('.exmove');
     if (x.at >= x.r.recs.length) { x.at = 0; box.hidden = true; exIdle(el); return; } // played through: back to the start
-    var i = x.at, r = x.r.recs[i], lines = firedLines(r.fired, n, r.after, r, true);
+    var i = x.at, r = x.r.recs[i], lines = firedLines(r.fired, n, r.after, r);
     function show(d, label, fxo) { btn.innerHTML = miniBoard(n, d.k, d.s, [], label, fxo); }
     function done() {
       if (tok !== x.tok) return;
@@ -5179,7 +5134,7 @@ function sgoMain() {
     if (reduceMotion) { show(r.after, 'After turn ' + r.t); done(); return; }
     x.busy = Date.now(); el.querySelector('.exboard').setAttribute('aria-busy', 'true');
     // the stones placed, then each round of the capture resolution and the decoherence, one after the other (resolSteps)
-    var steps = resolSteps(r, n, true), mid = steps ? steps.slice(1, -1) : [];
+    var steps = resolSteps(r, n), mid = steps ? steps.slice(1, -1) : [];
     function flipOf(list) { var f = {}; list.forEach(function (x) { f[x[0]] = 1; }); return f; }
     function stepAt(j) {
       if (tok !== x.tok) return;

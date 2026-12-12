@@ -472,7 +472,9 @@ The record of a turn marks where each round of the capture resolution begins (ru
 the board as it stands, the captured groups removed, the q-stones next to them recolored; repeated until a round
 captures nothing): the event `round` (stage, round), tag 7 of the module's log, written before the round's captures.
 It is not in the traces, so it left the hashes as they were; `engine/tests/rounds.rs` checks it on a turn of two
-rounds. The banner heads each round of such a turn ("round 1: 4.3 · round 2: 4.1"), and its button Replay the
+rounds. The banner names only the rules that fired (a capture, a recolor, the decoherence, a conflict, a banned move); a
+group trapped on the turn and still trapped at its end gets a line without a number, "Capture of … was blocked by …".
+It heads each round of a turn of two rounds or more ("round 1: 4.3 · round 2: 4.1"), and its button Replay the
 resolution steps through the turn on the board (`resolSteps` in `src/page/12-rules.js`): the stones placed, each round
 with the stones it removed drawn faint and the q-stones it recolored ringed, the decoherence, and the board after the
 turn; the replay is offered only when its steps end on that board. The rules sheet's examples play the rounds one after
