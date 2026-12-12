@@ -94,9 +94,9 @@ module.exports = {
     }
     await p.locator('#puz-all').click(); has(await p.locator('#puz-note').innerText(), new RegExp('^' + list.length + ' of ' + list.length + ' solved'), 'all solved');
     await p.locator('#puzdlg-close').click();
-    // the q-stone of the two halves turned black when the first half was captured
+    // the red stone of the two halves turned black when the first half was captured
     const k = list.findIndex((P) => P.title === 'Two halves'); await puzzle(p, k); await click(p, 20); await until(async () => (await rows(p)) === 1, 'the first half');
-    ok((await board(p)).occ[10] === '1', 'the q-stone next to the captured half is black now');
+    ok((await board(p)).occ[10] === '1', 'the red stone next to the captured half is black now');
     // the replay of a puzzle starts from its set position, not from the empty board
     await p.locator('#rp-first').click(); const b0 = await board(p); ok(b0.occ[10] === '3' && b0.occ[16] === '2', 'the start of the replay is the puzzle\'s position');
     ok(!(await p.locator('#rp-play').isVisible()), 'no Play from here in a puzzle');

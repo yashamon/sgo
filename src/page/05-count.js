@@ -1,5 +1,5 @@
   // ---------- the count: a player's offer (End game) stops play (before level 3, both passing too). Either player marks
-  // dead chains of stones (black or white; q-stones cannot be marked); the engine counts the area without them; both agree
+  // dead chains of stones (black or white; red stones cannot be marked); the engine counts the area without them; both agree
   // and the game ends with that count, or play resumes from the same turn. A bot marks the stones its playouts lose (the
   // engine's ownership) and agrees to any marking that counts no better for its opponent than its own. Rule 6.3: two
   // pseudo passes in a row end the game, counted as it stands (no stone taken off), and once a count has ended in play
@@ -172,7 +172,7 @@
     $('sc-head').textContent = 'Counting · ' + (sc.from === 'pass' ? (g.cm >= 3 ? 'two pseudo passes in a row' : 'both passed') : sc.by === 'you' ? 'you offered to end the game' : opp + ' offered to end the game');
     if (sc.state === 'judging') body = '<p>Estimating which stones are dead…' + (sc.turns ? ' The net ' + TOP9_NAME + ' plays the position out' + (sc.playout ? ' with search, ' + (sc.playout === 1 ? 'once' : 'a second time') : ', many times by its policy') + ': turn ' + sc.turns + '.' : '') + '</p>';
     else {
-      body = '<p>' + (sc.how === 'net' ? 'The net ' + TOP9_NAME + ' played the position out ' + (sc.n || 50) + ' times, twice with search, as ' + TOP9_NAME + ' plays. A group is marked dead where it died in at least 98% of them. One eye does not save a group there.' : 'The dead stones are marked as random playouts judge them.') + ' Click a group to change its mark. Dead stones come off, and their points count for the side around them. q-stones stay.</p>' +
+      body = '<p>' + (sc.how === 'net' ? 'The net ' + TOP9_NAME + ' played the position out ' + (sc.n || 50) + ' times, twice with search, as ' + TOP9_NAME + ' plays. A group is marked dead where it died in at least 98% of them. One eye does not save a group there.' : 'The dead stones are marked as random playouts judge them.') + ' Click a group to change its mark. Dead stones come off, and their points count for the side around them. Red stones stay.</p>' +
         '<p><b>Black ' + a.b + ' : White ' + a.w + '</b> · ' + leadText(a.b - a.w) + '</p>';
       if (!g.self) body += '<p class="sub">If play resumes, End game is no longer offered: passing ends the game, counted as it stands, with no stone taken off.</p>';
       if (!g.online) body += '<p class="sub">' + countText(sc.suggest) + ' judged dead. ' + esc(opp) + ' agrees to any marking that counts no better for you than ' + (sc.how === 'net' ? 'that one with, besides, its own groups that died in more than half of the playouts.' : 'that one.') + '</p>';

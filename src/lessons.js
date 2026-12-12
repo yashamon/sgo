@@ -1,6 +1,6 @@
 // The tutorial of Training (src/page/08t-tutorial.js plays it; test/lessons.node.cjs checks every step on the engine).
 // For players new to Go. The user is Black; White's move on each turn is scripted. A lesson is a list of steps:
-//   rows:  the position the step starts from, from the top row down ('.' empty, B, W, q a q-stone); else the
+//   rows:  the position the step starts from, from the top row down ('.' empty, B, W, q a red stone); else the
 //          position the step before left
 //   say:   what to do; ok: what happened, shown after the turn; hint: shown on a wrong move (it is not played)
 //   play:  the moves that do it ('pass' for a pass; '*' any legal move but those in `not`); no `play`: a step to read
@@ -40,17 +40,17 @@ var SGOT = [
   ] },
   { id: 'conflict', part: 'rules', title: 'The same point', rows: ['.....', '.....', '..W..', '.B...', '.....'], steps: [
     { say: 'Sometimes both players choose the same point: a conflict (2.2). One stone is placed there. Play E5. White chooses E5 too.', play: ['E5'], white: 'E5', ring: ['E5'],
-      ok: 'E5 is next to no stone, so a red stone is placed: a q-stone (2.2c). Think of it as black and white at once. It belongs to neither player.', hint: 'Play E5, the top right corner.', expect: { rules: ['2.2c'], k: { E5: 'q' } } },
+      ok: 'E5 is next to no stone, so a red stone is placed (2.2c). Think of it as black and white at once. It belongs to neither player.', hint: 'Play E5, the top right corner.', expect: { rules: ['2.2c'], k: { E5: 'q' } } },
     { say: 'Play B1, next to your stone B2. White chooses B1 too.', play: ['B1'], white: 'B1', ring: ['B1'],
-      ok: 'B1 is next to a black stone, and to no white stone and no q-stone. So a black stone is placed (2.2b).', hint: 'Play B1, below B2.', expect: { rules: ['2.2b'], k: { B1: 'B' } } },
+      ok: 'B1 is next to a black stone, and to no white stone and no red stone. So a black stone is placed (2.2b).', hint: 'Play B1, below B2.', expect: { rules: ['2.2b'], k: { B1: 'B' } } },
     { say: 'Play C2, between your B2 and White’s C3. White chooses C2 too.', play: ['C2'], white: 'C2', ring: ['C2'],
-      ok: 'C2 is next to stones of both colors, so a q-stone is placed (2.2c).', hint: 'Play C2.', expect: { rules: ['2.2c'], k: { C2: 'q' } } },
-    { say: 'A q-stone is a stone: its point is a liberty for no group (2.3). It is never captured itself. But it can turn black or white, as the next lesson shows.' }
+      ok: 'C2 is next to stones of both colors, so a red stone is placed (2.2c).', hint: 'Play C2.', expect: { rules: ['2.2c'], k: { C2: 'q' } } },
+    { say: 'A red stone is a stone: its point is a liberty for no group (2.3). It is never captured itself. But it can turn black or white, as the next lesson shows.' }
   ] },
   { id: 'red-turns', part: 'rules', title: 'Red stones change color', rows: ['.....', '.B...', 'BWq..', '.....', '.....'], steps: [
-    { say: 'The white stone B3 is in atari: its last liberty is B2. The q-stone C3 is next to it. Capture B3.', play: ['B2'], white: 'E5', ring: ['B2'],
-      ok: 'B3 is captured. A q-stone next to a captured white group, and to no captured black group, turns black (4.4).', hint: 'The last liberty of B3 is B2.', expect: { rules: ['4.1', '4.4'], k: { B3: '.', C3: 'B' } } },
-    { rows: ['.....', '.....', 'B....', 'qB...', '.....'], say: 'The q-stone A2 has one liberty, A1. Play A1.', play: ['A1'], white: 'E5', ring: ['A1'],
+    { say: 'The white stone B3 is in atari: its last liberty is B2. The red stone C3 is next to it. Capture B3.', play: ['B2'], white: 'E5', ring: ['B2'],
+      ok: 'B3 is captured. A red stone next to a captured white group, and to no captured black group, turns black (4.4).', hint: 'The last liberty of B3 is B2.', expect: { rules: ['4.1', '4.4'], k: { B3: '.', C3: 'B' } } },
+    { rows: ['.....', '.....', 'B....', 'qB...', '.....'], say: 'The red stone A2 has one liberty, A1. Play A1.', play: ['A1'], white: 'E5', ring: ['A1'],
       ok: 'A2 has no liberty now. Every stone next to it is black and has liberties. So it turns black (5.1). Nothing is captured.', hint: 'Play A1, the corner.', expect: { rules: ['5.1'], k: { A2: 'B', A1: 'B' } } }
   ] },
   { id: 'suicide', part: 'rules', title: 'No suicide', rows: ['.....', '.....', '.....', 'WW...', '.W...'], steps: [
@@ -74,13 +74,13 @@ var SGOT = [
     { say: 'The white stone D4 has two liberties, D3 and E4. Put it in atari: play E4.', play: ['E4'], white: 'D3', ring: ['E4'],
       ok: 'White ran at the same moment, to D3. His group has three liberties again. In SGo you run while you still have two liberties.', hint: 'Play E4.', expect: { k: { D3: 'W', E4: 'B' } } },
     { rows: ['.......', '.......', '...B...', '..BWB..', '.......', '.......', '.......'], say: 'Now D4 is in atari: its last liberty is D3. Play D3. White runs to D3 too.', play: ['D3'], white: 'D3', ring: ['D3'],
-      ok: 'A black stone at D3 would take the last liberty of D4, so a q-stone is placed (2.2a). D4 is captured all the same (4.1), and the q-stone turns black (4.4). A stone in atari cannot escape by extending: here D3 captures it whatever White plays.', hint: 'Play the last liberty, D3.', expect: { rules: ['2.2a', '4.1', '4.4'], claim: 'captured D4' } },
+      ok: 'A black stone at D3 would take the last liberty of D4, so a red stone is placed (2.2a). D4 is captured all the same (4.1), and the red stone turns black (4.4). A stone in atari cannot escape by extending: here D3 captures it whatever White plays.', hint: 'Play the last liberty, D3.', expect: { rules: ['2.2a', '4.1', '4.4'], claim: 'captured D4' } },
     { rows: ['.......', '.......', '.......', '...W...', '..WB...', '.......', '.......'], say: 'Your stone D3 has two liberties: D2 and E3. Two liberties is a semi atari: one more white stone next to it would be atari, and a stone in atari is lost. To keep it, run now: play one of them.', play: ['D2', 'E3'], white: { D2: 'E3', E3: 'D2' }, ring: ['D2', 'E3'],
       ok: 'White took the other liberty at the same moment, too late: your group has three liberties. Had you waited, his atari would have come first, and the stone would be lost.', hint: 'Play D2 or E3, the liberties of D3.', expect: { claim: 'libs D3 2' } }
   ] },
   { id: 'red-stone', part: 'strategy', title: 'Next to a red stone', rows: ['.......', '.......', '..WqW..', '.WB....', '.......', '.......', '.......'], steps: [
     { say: 'Your stone C4 is in a semi atari: two liberties, C3 and D4. Run now. But D4 touches the red stone D5. Find the safe liberty, and run there.', play: ['C3'], white: 'D4',
-      ok: 'White chose D4. Had you run there too, a q-stone would be placed: the point touches a q-stone (2.2c). Your stone would be left in atari. A liberty that touches a red stone, or a stone of the other color, is only half yours. C3 touches no such stone, so it is yours even if he chooses it too (2.2b).',
+      ok: 'White chose D4. Had you run there too, a red stone would be placed: the point touches a red stone (2.2c). Your stone would be left in atari. A liberty that touches a red stone, or a stone of the other color, is only half yours. C3 touches no such stone, so it is yours even if he chooses it too (2.2b).',
       hint: 'Which liberty touches only empty points and your own stone?', expect: { claim: 'libs C4 3', also: [['D4', 'D4', 'D4', 'q']] } },
     { rows: ['.......', '.......', '.......', '.......', '..q.q..', '.......', '.......'], say: 'Two conflicts left two red stones, C3 and E3. Step diagonally from both: play D2. White chooses D2 too.', play: ['D2'], white: 'D2', ring: ['D2'],
       ok: 'D2 touches no stone, so the conflict gives a red stone (2.2c): White did not get the point. A diagonal step from a red stone touches none, and the stone keeps four liberties. At B3, next to the red stone, it would have three: the red stone takes one. Had White chosen B4 on that turn, it would have two: a semi atari, and you would have to run at once. At D3, between the two red stones, it would start with two.',
@@ -90,7 +90,7 @@ var SGOT = [
     { say: 'Take the other point, B3. White chooses B3 too.', play: ['B3'], white: 'B3', ring: ['B3'],
       ok: 'B3 touches only your stones, so your stone is placed (2.2b). Your stones are joined: White needs both points, and gets one at a time.', hint: 'Play B3.', expect: { rules: ['2.2b'], claim: 'connected C3 B4' } },
     { rows: ['.......', '.......', '.......', '..WB...', '..B.q..', '.......', '.......'], say: 'Here the step went toward the red stone instead, to D4, and White took C4. The other point is D3, next to the red stone. Play D3. White chooses D3 too.', play: ['D3'], white: 'D3', ring: ['D3'],
-      ok: 'D3 touches the red stone, so a q-stone is placed (2.2c), and your stones are cut apart. Next to a red stone, step diagonally on the side away from it: then the points that join your stones are yours.', hint: 'Play D3.', expect: { rules: ['2.2c'], k: { D3: 'q' } } }
+      ok: 'D3 touches the red stone, so a red stone is placed (2.2c), and your stones are cut apart. Next to a red stone, step diagonally on the side away from it: then the points that join your stones are yours.', hint: 'Play D3.', expect: { rules: ['2.2c'], k: { D3: 'q' } } }
   ] },
   { id: 'anticipate', part: 'strategy', title: 'Anticipate invasions', rows: ['.BBW.B...', 'W.BW.BWW.', 'WBBWWBBq.', 'W.qW.B...', 'Bq.WBBBB.', 'BBW.WBWB.', '.BBWWW.W.', '...B.W.W.', '....B.W..'], steps: [
     { say: 'In SGo an invasion is a bigger gamble than in Go: riskier, and it pays more. The defender answers a turn late, so an invasion he did not see coming is hard to stop. One he saw coming fails. A position from a game: your corner group on the lower left has three liberties, A3, B2 and C2, and White has no stone in your corner yet. Anticipate his invasion: play B2.', play: ['B2'], white: 'J8', ring: ['B2'],

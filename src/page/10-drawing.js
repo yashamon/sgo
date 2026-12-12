@@ -1,6 +1,6 @@
   // ---------- drawing ----------
   var GRAD = ['', 'gB', 'gW', 'gQ'];
-  function stone(i, k, cls, cyan) { // cyan: a q-stone that blocks a capture, when the option asks for the color
+  function stone(i, k, cls, cyan) { // cyan: a red stone that blocks a capture, when the option asks for the color
     var grad = cyan && k === 3 ? 'gCy' : GRAD[k], r = fx(18.4 * SC);
     return '<g transform="translate(' + fx(X(i)) + ' ' + fx(Y(i)) + ')"><g class="body ' + (cls || '') + '"><circle class="shade" cx="' + fx(1.2 * SC) + '" cy="' + fx(1.8 * SC) + '" r="' + r + '"/>' +
       '<circle class="face k' + k + '" r="' + r + '" fill="url(#' + grad + ')"/></g></g>';
@@ -42,7 +42,7 @@
     }
     (fx_.gone || []).forEach(function (gi) { html += stone(gi[0], gi[1], 'gone'); });
     (fx_.rmv || []).forEach(function (gi) { html += stone(gi[0], gi[1], 'rmv'); }); // (the replay: the stones a step removed, left faint)
-    (fx_.ring || []).forEach(function (f) { marks += '<circle class="rring" cx="' + fx(X(f[0])) + '" cy="' + fx(Y(f[0])) + '" r="' + fx(22 * SC) + '"/>'; }); // (the q-stones it recolored)
+    (fx_.ring || []).forEach(function (f) { marks += '<circle class="rring" cx="' + fx(X(f[0])) + '" cy="' + fx(Y(f[0])) + '" r="' + fx(22 * SC) + '"/>'; }); // (the red stones it recolored)
     if (fx_.burst >= 0) marks += '<circle class="burst" cx="' + fx(X(fx_.burst)) + '" cy="' + fx(Y(fx_.burst)) + '" r="' + fx(20 * SC) + '"/>';
     if (still && st.rv === null && g.live && !g.ended && !g.scoring) {
       if (g.self) { // training: Black's held move, and the point selected for the side being chosen
@@ -81,7 +81,7 @@
     }
     $('hover').innerHTML = out;
   }
-  function playAnim(rec, done) { // the placement, then the captures fading and the q-stones turning
+  function playAnim(rec, done) { // the placement, then the captures fading and the red stones turning
     var tok = ++st.anim; st.animating = true; st.hover = -1; drawHover();
     drawBoard(rec.placed, { fresh: rec.t, burst: rec.conflict ? rec.m0 : -1, lastT: rec.t });
     setTimeout(function () {

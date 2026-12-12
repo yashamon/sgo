@@ -14,19 +14,19 @@
       var n0 = out.length;
       if (e.e === 'conflict') {
         var at = coordN(e.i, n);
-        if (e.why === 'trap') out.push({ r: '2.2a', t: 'Both played ' + at + '. A black or a white stone there would take the last liberty of a group of the other color, so a q-stone is placed.' });
+        if (e.why === 'trap') out.push({ r: '2.2a', t: 'Both played ' + at + '. A black or a white stone there would take the last liberty of a group of the other color, so a red stone is placed.' });
         else if (e.why === 'clause') out.push({ r: '2.2', t: 'Both played ' + at + '. A ' + CL[3 - e.k] + ' stone there would be a suicide, and a ' + CL[e.k] + ' stone would not, so the stone there is ' + CL[e.k] + ' (the suicide clause of the rules before the ban on suicide).' });
-        else if (e.why === 'one') out.push({ r: '2.2b', t: 'Both played ' + at + '. It is next to ' + CL[e.k] + ' stones, and to no ' + CL[3 - e.k] + ' stone or q-stone, so a ' + CL[e.k] + ' stone is placed.' });
-        else out.push({ r: '2.2c', t: 'Both played ' + at + '. It is next to ' + (e.why === 'q' ? 'a q-stone' : e.why === 'both' ? 'stones of both colors' : 'no stone') + ', so a q-stone is placed.' });
+        else if (e.why === 'one') out.push({ r: '2.2b', t: 'Both played ' + at + '. It is next to ' + CL[e.k] + ' stones, and to no ' + CL[3 - e.k] + ' stone or red stone, so a ' + CL[e.k] + ' stone is placed.' });
+        else out.push({ r: '2.2c', t: 'Both played ' + at + '. It is next to ' + (e.why === 'q' ? 'a red stone' : e.why === 'both' ? 'stones of both colors' : 'no stone') + ', so a red stone is placed.' });
       } else if (e.e === 'cap') {
         var who = CN[e.c] + ' ' + pts(e.cells, n), stg = e.st > 1 ? ' This is stage ' + e.st + ' of a game before level 6: the conditions read with turn ' + e.t + ' as this turn.' : '';
-        if (e.how === 3) out.push({ r: '4.1', t: who + ' captured: trapped on this turn, and no ' + CL[3 - e.c] + ' stone or q-stone next to it trapped by ' + CN[e.c] + ' on this turn.' + stg });
-        else if (e.how === 5) out.push({ r: '4.3', t: who + ' captured by a suicidal capture: it holds no stone placed this turn, and each stone next to it that is trapped on this turn is in a group or q-group that holds a stone placed this turn that is not a q-stone.' + stg });
-        else out.push({ r: '4.2', t: who + ' captured: it has no liberties, and none of the ' + CL[3 - e.c] + ' stones or q-stones next to it is trapped by ' + CN[e.c] + '.' + stg });
+        if (e.how === 3) out.push({ r: '4.1', t: who + ' captured: trapped on this turn, and no ' + CL[3 - e.c] + ' stone or red stone next to it trapped by ' + CN[e.c] + ' on this turn.' + stg });
+        else if (e.how === 5) out.push({ r: '4.3', t: who + ' captured by a suicidal capture: it holds no stone placed this turn, and each stone next to it that is trapped on this turn is in a group or red group that holds a stone placed this turn that is not a red stone.' + stg });
+        else out.push({ r: '4.2', t: who + ' captured: it has no liberties, and none of the ' + CL[3 - e.c] + ' stones or red stones next to it is trapped by ' + CN[e.c] + '.' + stg });
       } else if (e.e === 'q' && e.st === 0) deco[e.k] = (deco[e.k] || []).concat([e.i]);
-      else if (e.e === 'q') out.push({ r: '4.4', t: 'The q-stone ' + coordN(e.i, n) + (e.k === 3 ? ' stays a q-stone: it was next to captured stones of both colors.' : ' turns ' + CL[e.k] + ': it was next to captured ' + CL[3 - e.k] + ' stones only.') });
+      else if (e.e === 'q') out.push({ r: '4.4', t: 'The red stone ' + coordN(e.i, n) + (e.k === 3 ? ' stays a red stone: it was next to captured stones of both colors.' : ' turns ' + CL[e.k] + ': it was next to captured ' + CL[3 - e.k] + ' stones only.') });
       else if (e.e === 'stand') {
-        if (e.why.r === 'c2') out.push({ r: '4', t: CN[e.c] + ' ' + pts(e.cells, n) + ' has no liberties but stays: the q-stone ' + coordN(e.why.q, n) + ' next to it is also next to the trapped ' + CN[e.why.o] + ' ' + pts(e.why.oc, n) + ' (a rule of the games before the simplified captures).' });
+        if (e.why.r === 'c2') out.push({ r: '4', t: CN[e.c] + ' ' + pts(e.cells, n) + ' has no liberties but stays: the red stone ' + coordN(e.why.q, n) + ' next to it is also next to the trapped ' + CN[e.why.o] + ' ' + pts(e.why.oc, n) + ' (a rule of the games before the simplified captures).' });
         else stands.push(e);
       } else if (e.e === 'left') out.push({ r: '4.2', t: CN[e.c] + ' ' + pts(e.cells, n) + ' stays without liberties for good: nothing next to it is trapped any more. Rule 4.2 would capture it.' });
       else if (e.e === 'end') out.push({ r: e.why === 'full' ? '6.1' : '6.3', t: 'Game over: ' + ({ pass: 'both passed', still: 'the board stayed the same for two turns', full: 'the board is full' }[e.why] || 'the end') + '.' });
@@ -34,12 +34,12 @@
     });
     // the site's decoherence (5.1), after the stages: one line per color
     [1, 2].forEach(function (c) { var d = deco[c]; if (!d) return;
-      out.push({ r: '5.1', t: (d.length > 1 ? 'The q-stones ' : 'The q-stone ') + pts(d, n) + ' turn' + (d.length > 1 ? '' : 's') + ' ' + CL[c] + ': trapped, next to ' + CL[c] + ' stones only, none of them trapped. A ' + CL[3 - c] + ' stone there would be a suicide.' }); });
+      out.push({ r: '5.1', t: (d.length > 1 ? 'The red stones ' : 'The red stone ') + pts(d, n) + ' turn' + (d.length > 1 ? '' : 's') + ' ' + CL[c] + ': trapped, next to ' + CL[c] + ' stones only, none of them trapped. A ' + CL[3 - c] + ' stone there would be a suicide.' }); });
     // a group trapped on this turn and still trapped at the end of it: what blocked its capture (no rule fired: no number)
     function kinds(list) {
       var by = [[], [], [], []]; list.forEach(function (c) { by[k ? k[c] : 0].push(c); });
       var parts = []; if (by[1].length) parts.push('Black ' + pts(by[1], n)); if (by[2].length) parts.push('White ' + pts(by[2], n));
-      if (by[3].length) parts.push((by[3].length > 1 ? 'the q-stones ' : 'the q-stone ') + pts(by[3], n)); if (by[0].length) parts.push(pts(by[0], n));
+      if (by[3].length) parts.push((by[3].length > 1 ? 'the red stones ' : 'the red stone ') + pts(by[3], n)); if (by[0].length) parts.push(pts(by[0], n));
       return parts.join(' and ');
     }
     stands.forEach(function (e) {
@@ -49,7 +49,7 @@
   }
   // ---------- the resolution of a turn, step by step: the stones placed, each round of the capture resolution (4.5) with
   // what it removed and recolored, the decoherence (5.1), and the board after the turn. A step: { title, disp: { k, s },
-  // gone: [point, kind] of the stones it removed, flip: [point, color] of the q-stones it recolored, lines }. Read from the
+  // gone: [point, kind] of the stones it removed, flip: [point, color] of the red stones it recolored, lines }. Read from the
   // record's placed board and its events; null when the record has no placed board, or when the steps do not end on
   // the board after the turn. extra: lines for the last step (the checkmate, a pass that ends the game).
   function resolSteps(rec, n, extra) {
@@ -107,27 +107,27 @@
   // ---------- the terms of the rules sheet: each one shows its definition when the pointer rests on it, and a click
   // goes to the rule that defines it. at: the element that defines it (no link there). The longest forms come first. ----------
   var GLOSS = [
-    { k: 'trappedby', f: 'trapped by (?:White|Black)(?: on this turn)?', at: 'r-3.3', d: 'A black stone is trapped by White when it is trapped. A q-stone is trapped by White when it would be trapped if it alone were a black stone. Swap the colors for trapped by Black; add “on this turn” throughout for trapped by White on this turn.' },
-    { k: 'trappedon', f: 'trapped on (?:this turn|the same turn)', at: 'r-3.2', d: 'Trapped, with a stone placed this turn in the group or q-group or next to it.' },
-    { k: 'trapped', f: 'trapped', at: 'r-3.1', d: 'A group or q-group with no liberty is trapped, and so is each of its stones.' },
-    { k: 'trapconf', f: 'trapping conflicts?', at: 'r-2.2a', d: 'A conflict at a point where a black stone would take the last liberty of a white group, or a white stone the last liberty of a black group. It gives a q-stone.' },
+    { k: 'trappedby', f: 'trapped by (?:White|Black)(?: on this turn)?', at: 'r-3.3', d: 'A black stone is trapped by White when it is trapped. A red stone is trapped by White when it would be trapped if it alone were a black stone. Swap the colors for trapped by Black; add “on this turn” throughout for trapped by White on this turn.' },
+    { k: 'trappedon', f: 'trapped on (?:this turn|the same turn)', at: 'r-3.2', d: 'Trapped, with a stone placed this turn in the group or red group or next to it.' },
+    { k: 'trapped', f: 'trapped', at: 'r-3.1', d: 'A group or red group with no liberty is trapped, and so is each of its stones.' },
+    { k: 'trapconf', f: 'trapping conflicts?', at: 'r-2.2a', d: 'A conflict at a point where a black stone would take the last liberty of a white group, or a white stone the last liberty of a black group. It gives a red stone.' },
     { k: 'pseudo', f: 'pseudo pass(?:es)?', at: 'r-6.3', d: 'A turn after which the board is as it was; a double pass is one too. Two in a row end the game, counted as it stands.' },
     { k: 'conflict', f: 'conflicts?', at: 'r-2.2', d: 'Both players choose the same point. One stone is placed there, by 2.2a, 2.2b and 2.2c in decreasing priority.' },
     { k: 'suicap', f: 'suicidal capture', at: 'r-4.3', d: 'A capture by 4.3. As in Go, a stone placed where it has no liberty captures this way: it is trapped on this turn too, and its group holds a stone of this turn.' },
     { k: 'suicide', f: 'suicides?', at: 'r-1.4', d: 'A move to a point where the player’s stone would trap no group of the other color, while its own group would have no liberty. It is not allowed (1.4).' },
-    { k: 'qgroup', f: 'q-groups?', at: 'r-3.1', d: 'q-stones joined by a path of neighboring q-stones.' },
-    { k: 'qstone', f: 'q-stones?', at: 'r-2.3', d: 'A kind of quantum stone, thought of as simultaneously black and white. It appears only when both players choose the same point (2.2). It is drawn red.' },
+    { k: 'qgroup', f: 'red groups?', at: 'r-3.1', d: 'Red stones joined by a path of neighboring red stones.' },
+    { k: 'qstone', f: 'red stones?', at: 'r-2.3', d: 'A stone thought of as black and white at once. It appears only when both players choose the same point (2.2).' },
     { k: 'group', f: 'groups?', at: 'r-3.1', d: 'Stones of one color joined by a path of neighboring stones of that color.' },
     { k: 'liberty', f: 'liberty|liberties', at: 'r-3.1', d: 'An empty point next to a group.' },
     { k: 'standoff', f: 'standoffs?', at: 'r-4.1s', d: 'Groups of different colors next to each other, all trapped on the same turn: each blocks the capture of the other. Only 4.3 can capture one of them.' },
     { k: 'capres', f: 'capture resolution', at: 'r-4', d: 'The capture rounds of a turn (4.4), applied again and again until a round removes no stone (4.5).' },
-    { k: 'round', f: 'capture rounds?|rounds?', at: 'r-4.4', d: 'The groups captured on the board as it stands (4.1–4.3) removed at once, and the q-stones next to them recolored. Capture rounds are applied until a round removes no stone (4.5).' },
+    { k: 'round', f: 'capture rounds?|rounds?', at: 'r-4.4', d: 'The groups captured on the board as it stands (4.1–4.3) removed at once, and the red stones next to them recolored. Capture rounds are applied until a round removes no stone (4.5).' },
     { k: 'thisturn', f: 'this turn', at: 'r-4', d: 'The turn being resolved.' },
     { k: 'region', f: 'regions?', at: 'r-6.2', d: 'Empty points joined by a path of neighboring empty points. A region counts for Black when it is next to a black stone and to no white stone.' },
     { k: 'area', f: 'areas?', at: 'r-6.2', d: 'A player’s stones plus the points of the regions that count for him. The larger area wins.' },
     { k: 'alone', f: 'moves alone|moving alone|plays? alone|playing alone', at: 'r-6.4', d: 'Playing every turn while the other player passes.' },
     { k: 'hole', f: 'holes?', at: 'r-6.4', d: 'A set of points outside a set of a player’s stones, holding empty points and the other player’s stones only, at least one point empty, all of whose neighbors lie in the hole or in the set.' },
-    { k: 'alive', f: 'alive', at: 'r-6.4', d: 'A set of a player’s groups is alive when each of its groups has two holes, every empty point of which is next to that group, and each group of the other player in a hole has a liberty (q-stones may belong to the set: see checkmate in detail, linked from 6.4). The other player, moving alone, can never capture it.' },
+    { k: 'alive', f: 'alive', at: 'r-6.4', d: 'A set of a player’s groups is alive when each of its groups has two holes, every empty point of which is next to that group, and each group of the other player in a hole has a liberty (red stones may belong to the set: see checkmate in detail, linked from 6.4). The other player, moving alone, can never capture it.' },
     { k: 'openzone', f: 'open zones?', at: 'r-6.4', d: 'In a checkmate count: a zone the defender could fill with his stones, leaving empty at least two points all of whose neighbors are in the zone and that are not his stones now, so that a stone of his there is alive. It goes to the defender, whole.' },
     { k: 'zone', f: 'zones?', at: 'r-6.4', d: 'In a checkmate count: the points outside the stones of the attacker’s largest alive set, joined by paths of such points.' },
     { k: 'seki', f: 'seki', at: 'r-6.4', d: 'As in Go: groups of both colors that share liberties neither player can fill, so both stay. In a checkmate count: the defender’s stones in a zone of the attacker, sharing a liberty with stones of the attacker there that are not in his alive set. They stay.' },
@@ -245,7 +245,7 @@
   var EXAMPLES = {
     e21: { n: 5, setup: [], turn: ['C3', 'D3'] },
     e22a: { n: 5, setup: [['B3', 'C3'], ['D3', 'pass'], ['C2', 'pass']], turn: ['C4', 'C4'] }, // (an atari: both play the last liberty of C3)
-    eqblock: { n: 5, setup: [['B1', 'C1'], ['C2', 'D1'], ['D2', 'E2']], turn: ['E1', 'E1'] }, // (a trapping conflict whose q-stone blocks the capture)
+    eqblock: { n: 5, setup: [['B1', 'C1'], ['C2', 'D1'], ['D2', 'E2']], turn: ['E1', 'E1'] }, // (a trapping conflict whose red stone blocks the capture)
     e22b: { n: 5, setup: [['B2', 'D4'], ['C3', 'E5']], turn: ['C2', 'C2'] },
     e22c: { n: 5, setup: [['B3', 'D3']], turn: ['C3', 'C3'] },
     e43: { n: 5, setup: [['B3', 'C3'], ['C4', 'E5'], ['D3', 'E4']], turn: ['C2', 'A5'] },
@@ -254,7 +254,7 @@
     e45: { n: 5, setup: [['A3', 'A1'], ['C1', 'A2'], ['E5', 'B1'], ['E4', 'C2'], ['D5', 'B3']], turn: ['B2', 'E1'] },
     e46: { n: 5, setup: [['B5', 'C5'], ['pass', 'B4'], ['pass', 'A3']], turn: ['A4', 'A5'] }, // (a capture in a second round)
     e52: { n: 5, setup: [['B1', 'A1']], turn: ['A2', 'A2'] },
-    e52b: { n: 5, setup: [['A2', 'A1'], ['C1', 'D1'], ['E5', 'C2']], turn: ['B1', 'B1'] }, // (a q-stone next to removed groups of both colors)
+    e52b: { n: 5, setup: [['A2', 'A1'], ['C1', 'D1'], ['E5', 'C2']], turn: ['B1', 'B1'] }, // (a red stone next to removed groups of both colors)
     e55: { n: 5, setup: [['C3', 'C3'], ['B3', 'E5'], ['D3', 'A5'], ['C2', 'E1']], turn: ['C4', 'pass'] }, // (the site's decoherence)
     // the paper's examples (section 3 of the paper): stones = the position before turn 1 (stamp 0, drawn without a
     // number), tri = the stones the paper marks, count = an agreed end with dead stones, counted on click
@@ -266,8 +266,8 @@
   };
   function ptN(n, s) { return s === 'pass' ? -1 : (+s.slice(1) - 1) * n + COLS.indexOf(s[0]); }
   // fxo (the live examples): pop = the stamp of the stones just placed, burst = a conflict point, gone = [point, kind] of
-  // stones leaving, flip = { point: 1 } of q-stones taking a color
-  // the q-stones a capture is blocked through, drawn cyan when the option is on (st.prefs.cyan): a q-stone next
+  // stones leaving, flip = { point: 1 } of red stones taking a color
+  // the red stones a capture is blocked through, drawn cyan when the option is on (st.prefs.cyan): a red stone next
   // to a black or white group without liberties, when as a stone of the other color it would be trapped too (it fails
   // 4.1 and 4.2 for the group); in a game before the simplified captures (c2), also when it is next to a group of the
   // other color without liberties as well
@@ -288,7 +288,7 @@
     return out;
   }
   function miniBoard(n, k, s, marks, label, fxo) {
-    fxo = fxo || {}; var hi = st.prefs.cyan ? blockedQ(n, k) : {}; // an option: off, every q-stone is red
+    fxo = fxo || {}; var hi = st.prefs.cyan ? blockedQ(n, k) : {}; // an option: off, no stone is drawn cyan
     var d = 26, m = 22, w = 2 * m + d * (n - 1), html = '<svg class="mini" viewBox="0 0 ' + (w + 14) + ' ' + (w + 12) + '" role="img" aria-label="' + esc(label) + '"><g transform="translate(14 0)">';
     function px(i) { return m + d * (i % n); } function py(i) { return m + d * (n - 1 - ((i / n) | 0)); }
     html += '<rect width="' + w + '" height="' + w + '" rx="5" fill="url(#gWood)"/>';
@@ -409,7 +409,7 @@
     btn.innerHTML = miniBoard(n, k, x.r.start.s, [], 'The count', { gone: reduceMotion ? [] : gone, terr: own });
     box.querySelector('.fired-head').textContent = 'The count';
     box.querySelector('.fired-list').innerHTML = '<li><span class="rn static">6.2</span><span>' + esc(dead.map(function (p) { return coordN(p, n); }).join(' ')) + ' ' + (dead.length > 1 ? 'are' : 'is') + ' dead and ' + (dead.length > 1 ? 'come' : 'comes') + ' off. ' +
-      'Black ' + (cnt[1] + terr[1]) + ': ' + cnt[1] + ' stones and ' + terr[1] + ' points. White ' + (cnt[2] + terr[2]) + ': ' + cnt[2] + ' stones and ' + terr[2] + ' points. The ' + q + ' q-stones count for nobody.</span></li>';
+      'Black ' + (cnt[1] + terr[1]) + ': ' + cnt[1] + ' stones and ' + terr[1] + ' points. White ' + (cnt[2] + terr[2]) + ': ' + cnt[2] + ' stones and ' + terr[2] + ' points. The ' + q + ' red stones count for nobody.</span></li>';
     box.hidden = false; x.at = 1; btn.setAttribute('aria-label', 'The count. Show the final position again.');
     mv.innerHTML = '<span class="exhint">Click the board to show the position again.</span>';
   }
