@@ -70,7 +70,7 @@ module.exports = {
     const p = await open(t); await p.locator('#rules-open').click(); await until(async () => p.locator('#r-4\\.3').isVisible(), 'the rules sheet');
     const n = await p.locator('#sheet-body .gl').count(); ok(n > 100, 'many terms are linked: ' + n);
     ok(await p.locator('#r-4\\.3 .gl[data-gl="qgroup"]').count() >= 1, 'q-group in 4.3');
-    ok(await p.locator('#r-4\\.3 .gl[data-gl="suicide"]').count() >= 1 && (await p.locator('#r-1\\.4 .gl[data-gl="suicide"]').count()) === 0, 'suicide: linked in 4.3, defined in 1.4');
+    ok(await p.locator('#r-4\\.3 + p .gl[data-gl="suicide"]').count() >= 1 && (await p.locator('#r-1\\.4 .gl[data-gl="suicide"]').count()) === 0, 'suicide: linked under 4.3, defined in 1.4');
     ok((await p.locator('#r-3\\.1 .gl[data-gl="group"], #r-3\\.1 .gl[data-gl="qgroup"], #r-3\\.1 .gl[data-gl="liberty"]').count()) === 0, 'no link where 3.1 defines group, q-group, liberty');
     ok((await p.locator('#r-6\\.2 .gl[data-gl="region"]').count()) === 0 && (await p.locator('#r-6\\.4 .gl[data-gl="region"]').count()) === 0, 'region: not in 6.2, which defines it, nor in 6.4, which speaks of zones');
     const q = p.locator('#r-4\\.3 .gl[data-gl="qgroup"]').first(); await q.hover();
