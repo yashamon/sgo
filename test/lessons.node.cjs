@@ -16,7 +16,7 @@ const load = (f, name) => new Function(fs.readFileSync(path.join(__dirname, '..'
 const SGOW = load('engine_wasm.js', 'SGOW'), SGOL = load('life.js', 'SGOL'), SGOT = load('lessons.js', 'SGOT'), SGOPS = load('puzsolve.js', 'SGOPS');
 const SRV = new Function(fs.readFileSync(path.join(__dirname, '..', 'src', 'server.js'), 'utf8') + '\nreturn { playTurn: playTurn, placeOf: placeOf };')();
 const ENG = SGOW.createSync(fs.readFileSync(path.join(__dirname, '..', 'src', 'wasm', 'engine.wasm')));
-const LEVEL = 6, PLACE = SGOPS.PLACE, COLS = 'ABCDEFGHJKLMNOPQRST', verbose = process.argv.includes('-v');
+const LEVEL = 7, PLACE = SGOPS.PLACE, COLS = 'ABCDEFGHJKLMNOPQRST', verbose = process.argv.includes('-v');
 let failed = 0, checked = 0;
 const ok = (c, what) => { checked++; if (!c) { failed++; console.log('FAIL  ' + what); } };
 const pt = (n, c) => c === 'pass' ? -1 : (+c.slice(1) - 1) * n + COLS.indexOf(c[0]);
@@ -29,7 +29,7 @@ function position(rows) {
 // the rules the banner names for a turn (src/page/12-rules.js firedLines, the numbers only)
 function rulesOf(rec) {
   const out = [];
-  if (rec.banned) rec.banned.forEach((m) => { if (m >= 0) out.push('1.4'); });
+  if (rec.banned) rec.banned.forEach((m) => { if (m >= 0) out.push('1.5'); });
   (rec.fired || []).forEach((e) => {
     if (e.e === 'conflict') out.push(e.why === 'trap' ? '2.2a' : e.why === 'one' ? '2.2b' : e.why === 'clause' ? '2.2' : '2.2c');
     else if (e.e === 'cap') out.push(e.how === 3 ? '4.1' : e.how === 5 ? '4.3' : '4.2');
@@ -110,6 +110,8 @@ SGOT.forEach((L, li) => {
         ok(forcer(E, R, pt(n, x), true)(h6, d), where + ': after ' + b + '/' + w + ' Black forces the life of ' + x + ' within ' + d + ' turns'); }
       if (ex.guess && mi === 0) { const [b, w, x, d] = ex.guess, R = ex.region.map((c) => pt(n, c)), h5 = E.copyGame(g); SRV.playTurn(E, h5, pt(n, b), pt(n, w), PLACE, 0); h5.ended = false;
         ok(!forcer(E, R, pt(n, x), true)(h5, d) && !forcer(E, R, pt(n, x), false)(h5, d), where + ': after ' + b + '/' + w + ' neither side forces ' + x + ' within ' + d + ' turns'); }
+      if (ex.kill && mi === 0) { const [b, w, x, d] = ex.kill, R = ex.region.map((c) => pt(n, c)), h7 = E.copyGame(g); SRV.playTurn(E, h7, pt(n, b), pt(n, w), PLACE, 0); h7.ended = false;
+        ok(forcer(E, R, pt(n, x), false)(h7, d) && !forcer(E, R, pt(n, x), false)(h7, d - 1), where + ': after ' + b + '/' + w + ' White forces the capture of ' + x + ' in ' + d + ' turns, not fewer'); }
       (ex.also || []).forEach(([b, w, at, v, l]) => { if (mi) return; const h3 = E.copyGame(g); SRV.playTurn(E, h3, pt(n, b), pt(n, w), PLACE, 0); ok('.BWq'[h3.k[pt(n, at)]] === v, where + ': had it been ' + b + '/' + w + ', ' + at + ' would hold ' + v);
         if (l !== undefined) ok(libs(E, h3.k, SGOL.chain(h3.k, E.NBR, pt(n, at))) === l, where + ': had it been ' + b + '/' + w + ', the group of ' + at + ' would have ' + l + ' liberties'); });
       if (mi === 0) { h.ended = false; h.streak = 0; h.passes = 0; next = h; }

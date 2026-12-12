@@ -5,11 +5,12 @@
 //! `make_site_games`. And the alive sets of the checkmate count against Lean's largest alive set (sgolean
 //! TestAlive.lean: SgoAliveG.aliveG): 222 positions.
 use sgo_engine::rng::Rng;
-use sgo_engine::rules::{ConflictWhy, Engine, Ev, Game, B, BAN, CLAUSE, DECO, NOC2, STAGE1, W};
+use sgo_engine::rules::{ConflictWhy, Engine, Ev, Game, B, BAN, CLAUSE, DECO, NOC2, STAGE1, TRAPG, W};
 
 const PLACE: i32 = 4 | 16; // rule D: rule (2) of the placement rule, the extra route of def_captured
-/// The game's turn: rule D without Condition 2, the suicide clause, the decoherence.
-const SITE: i32 = PLACE | CLAUSE | DECO | NOC2;
+/// The game's turn with the suicide clause: rule D without Condition 2, the suicidal capture on groups of trappers,
+/// the suicide clause, the decoherence (the capture rule of level 7 under the clause of the levels before the ban).
+const SITE: i32 = PLACE | CLAUSE | DECO | NOC2 | TRAPG;
 
 fn kind(c: char) -> i8 { match c { 'b' => 1, 'w' => 2, 'r' => 3, _ => 0 } }
 
@@ -70,7 +71,7 @@ fn enc(g: &Game) -> String {
 
 #[test]
 fn site_games() { assert_eq!(replay(include_str!("data/site_games.txt"), SITE, false), SITE_TURNS); }
-const SITE_TURNS: usize = 18912;
+const SITE_TURNS: usize = 20379;
 
 /// Makes data/site_games.txt (ignored; `cargo test --release --test lean_sheets -- --ignored make_site_games`): games
 /// on 3x3, 4x4 and 5x5, each player on a random empty point (one time in ten a pass), White on Black's point two times
@@ -114,8 +115,8 @@ fn make_site_games() {
     }
     let th = |x: usize| { let s = x.to_string(); let b = s.as_bytes(); let mut o = String::new();
         for (i, c) in b.iter().enumerate() { if i > 0 && (b.len() - i) % 3 == 0 { o.push(','); } o.push(*c as char); } o };
-    let head = format!("# Games under the game's turn (rule D without Condition 2, the suicide clause, the decoherence): the side; moves\n\
-        # Black:White, p = pass; the display after each turn, kinds with stamps. Made by this engine (make_site_games);\n\
+    let head = format!("# Games under the game's turn (rule D without Condition 2, the suicidal capture on groups of trappers, the\n\
+        # suicide clause, the decoherence): the side; moves Black:White, p = pass; the display after each turn, kinds with stamps. Made by this engine (make_site_games);\n\
         # Lean's resolveTurnSite replays all 748 (sgolean TestSite.lean, theorem site_sheet, native_decide). {} turns, {}\n\
         # conflicts; the clause acts {} times, the decoherence turns {} q-stones; on {} turns the paper's Condition 2 would\n\
         # resolve otherwise.\n", th(turns), th(confl), th(clause), th(deco), th(c2));
@@ -123,16 +124,18 @@ fn make_site_games() {
     eprintln!("{} turns, {} conflicts, clause {}, decoherence {}, Condition 2 differs on {}", turns, confl, clause, deco, c2);
 }
 
-/// The game's turn from level 6: rule D without Condition 2, the ban on suicide, the single stage, the decoherence.
-const SITE1: i32 = PLACE | DECO | NOC2 | BAN | STAGE1;
+/// The game's turn of level 7: rule D without Condition 2, the ban on suicide, the single stage, the suicidal capture on
+/// groups of trappers, the decoherence.
+const SITE1: i32 = PLACE | DECO | NOC2 | BAN | STAGE1 | TRAPG;
 
 #[test]
 fn site1_games() { assert_eq!(replay(include_str!("data/site1_games.txt"), SITE1, false), SITE1_TURNS); }
-const SITE1_TURNS: usize = 15145;
+const SITE1_TURNS: usize = 17026;
 
 /// Makes data/site1_games.txt (ignored; `cargo test --release --test lean_sheets -- --ignored make_site1_games`): games
-/// under the game's level 6 on 3x3, 4x4 and 5x5, as make_site_games, each move a legal one (no suicide, rule 1.5: Lean
-/// SgoBan.resolveTurnSite1_ban); counted, the turns where the later stages of level 5 would resolve otherwise.
+/// under the game's level 7 on 3x3, 4x4 and 5x5, as make_site_games, each move a legal one (no suicide, rule 1.5: Lean
+/// SgoBan.resolveTurnSite1_ban); counted, the turns where level 6 (4.3 read on groups and q-groups apart) would resolve
+/// otherwise.
 #[test]
 #[ignore]
 fn make_site1_games() {
@@ -150,9 +153,9 @@ fn make_site1_games() {
                 let pick = |rng: &mut Rng, l: &Vec<i32>| if l.is_empty() || rng.below(10) == 0 { -1 } else { l[rng.below(l.len() as u32) as usize] };
                 let m0 = pick(&mut rng, &lb);
                 let m1 = if m0 >= 0 && lw.contains(&m0) && rng.below(5) < 2 { m0 } else { pick(&mut rng, &lw) };
-                // the turn with the later stages (level 5), for the count of turns the single stage changes
+                // the turn of level 6, for the count of turns the groups of trappers change
                 let mut h = g.clone();
-                e.turn(&mut h, m0, m1, SITE1 & !STAGE1, false);
+                e.turn(&mut h, m0, m1, SITE1 & !TRAPG, false);
                 let log = e.turn(&mut g, m0, m1, SITE1, true).unwrap();
                 if h.k != g.k || h.s != g.s { st2 += 1; }
                 for ev in &log {
@@ -173,13 +176,13 @@ fn make_site1_games() {
     }
     let th = |x: usize| { let s = x.to_string(); let b = s.as_bytes(); let mut o = String::new();
         for (i, c) in b.iter().enumerate() { if i > 0 && (b.len() - i) % 3 == 0 { o.push(','); } o.push(*c as char); } o };
-    let head = format!("# Games under the game's turn of level 6 (rule D without Condition 2, the ban on suicide, the single stage, the\n\
-        # decoherence): the side; moves Black:White, p = pass, every move legal; the display after each turn, kinds with\n\
-        # stamps. Made by this engine (make_site1_games); Lean's resolveTurnSite1 replays all 748 (sgolean TestSite1.lean,\n\
-        # theorem site1_sheet, native_decide). {} turns, {} conflicts; the decoherence turns {} q-stones; on {} turns the\n\
-        # later stages of level 5 would resolve otherwise.\n", th(turns), th(confl), th(deco), th(st2));
+    let head = format!("# Games under the game's turn of level 7 (rule D without Condition 2, the ban on suicide, the single stage, the\n\
+        # suicidal capture on groups of trappers, the decoherence): the side; moves Black:White, p = pass, every move legal;\n\
+        # the display after each turn, kinds with stamps. Made by this engine (make_site1_games); Lean's resolveTurnSite1\n\
+        # replays all 748 (sgolean TestSite1.lean, theorem site1_sheet, native_decide). {} turns, {} conflicts; the\n\
+        # decoherence turns {} q-stones; on {} turns level 6 would resolve otherwise.\n", th(turns), th(confl), th(deco), th(st2));
     std::fs::write("tests/data/site1_games.txt", head + &out).unwrap();
-    eprintln!("{} turns, {} conflicts, decoherence {}, the later stages differ on {}", turns, confl, deco, st2);
+    eprintln!("{} turns, {} conflicts, decoherence {}, level 6 differs on {}", turns, confl, deco, st2);
 }
 
 #[test]

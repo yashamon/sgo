@@ -228,7 +228,7 @@ await test('referee: turns, the clock, a count both agree to', async () => {
 });
 await test('referee: checkmate ends a rated game, by the count (rule 6.4)', async () => {
   const ref = fresh(), pl = players(ref);
-  ok(ref.cm === 6, 'a new rated game has the site\'s rules: checkmate, the decoherence of 5.1, the ending of 6.3, the simplified captures of rule 4, the ban on suicide of 1.4, the single stage');
+  ok(ref.cm === 7, 'a new rated game has the site\'s rules: checkmate, the decoherence of 5.1, the ending of 6.3, the simplified captures of rule 4, the ban on suicide of 1.5, the single stage, the groups of trappers of 4.3');
   const black = [10, 11, 12, 13, 14, 5, 6, 7, 8, 9, 1]; let t = 2000; // Black builds three rows with two eyes, White passes
   for (const m of black) { ok(!ref.result, 'no end before turn ' + (ref.k + 1)); await pl.turn(m, -1, t += 2000); }
   ok(ref.result && ref.result.why === 'mate' && ref.result.w === 0 && ref.result.margin === 5 && ref.k === 11,
@@ -283,7 +283,7 @@ await test('referee: breaking the protocol loses', async () => {
   pl.seal(1, 3); await step(ref, 1, pl.P[1], 6000, E.make(5)); pl.seal(1, 4); await step(ref, 1, pl.P[1], 6500, E.make(5));
   ok(ref.result && ref.result.why === 'illegal' && ref.result.w === 0, 'a changed seal');
   ref = fresh(); pl = players(ref); await pl.turn(1, -1, 5000); await pl.turn(5, -1, 8000); await pl.turn(-1, 0, 11000); // (A1: next to Black's B1 and A2 only)
-  ok(ref.result && ref.result.why === 'illegal' && ref.result.w === 0 && ref.k === 2, 'a suicide (1.4: White at A1 would trap nothing and have no liberty)');
+  ok(ref.result && ref.result.why === 'illegal' && ref.result.w === 0 && ref.k === 2, 'a suicide (1.5: White at A1 would trap nothing and have no liberty)');
   ref = fresh(); ref.cm = 4; pl = players(ref); await pl.turn(1, -1, 5000); await pl.turn(5, -1, 8000); await pl.turn(-1, 0, 11000);
   ok(!ref.result && ref.k === 3, 'a game of level 4, from before the ban: the suicide is played');
 });
@@ -353,7 +353,7 @@ await test('room: a rated game from pairing to the new ratings; a casual game ha
   const h = conn('sgo-abc123'), g = conn('sgo-abc123'), say = (c, m) => handle(c, JSON.stringify(m), () => set, env);
   await say(h, { t: 'a', a: A.token }); await say(g, { t: 'a', a: B.token });
   ok(h.att.acct.name === 'Ann' && h.att.name === 'Ann' && g.att.acct.uid === B.me.uid, 'the connections carry the accounts');
-  const P = [{ v: 1, role: 'host', code: 'abc123', ms: '', ck: null, rv: null, ep: 0, sc: null, rule: 'D', cm: 6, size: 5, tc: '3+5', pair: null }, { v: 1, role: 'guest', code: 'abc123', ms: '', ck: null, rv: null, ep: 0, sc: null }];
+  const P = [{ v: 1, role: 'host', code: 'abc123', ms: '', ck: null, rv: null, ep: 0, sc: null, rule: 'D', cm: 7, size: 5, tc: '3+5', pair: null }, { v: 1, role: 'guest', code: 'abc123', ms: '', ck: null, rv: null, ep: 0, sc: null }];
   await say(g, { t: 'p', p: P[1] }); await say(h, { t: 'p', p: Object.assign(P[0], { pair: g.att.peer }) });
   ok(ref === null, 'not rated unless the host says so');
   await say(h, { t: 'p', p: Object.assign(P[0], { rt: 1 }) });
@@ -389,7 +389,8 @@ await test('room: a player of a rated game keeps its account on its connection; 
   await say(h, { t: 'p', p: Object.assign(P[0], { cm: 3 }) }); ok(ref === null, 'nor of level 3, before the simplified captures');
   await say(h, { t: 'p', p: Object.assign(P[0], { cm: 4 }) }); ok(ref === null, 'nor of level 4, before the ban on suicide');
   await say(h, { t: 'p', p: Object.assign(P[0], { cm: 5 }) }); ok(ref === null, 'nor of level 5, before the single stage');
-  await say(h, { t: 'p', p: Object.assign(P[0], { cm: 6 }) }); ok(ref && ref.cm === 6, 'the game\'s rules: the referee takes it');
+  await say(h, { t: 'p', p: Object.assign(P[0], { cm: 6 }) }); ok(ref === null, 'nor of level 6, before the groups of trappers');
+  await say(h, { t: 'p', p: Object.assign(P[0], { cm: 7 }) }); ok(ref && ref.cm === 7, 'the game\'s rules: the referee takes it');
   await say(g, { t: 'a', a: null }); ok(g.att.acct && g.att.acct.uid === B.me.uid, 'the guest cannot sign out its connection while the game is on');
   const pl = players(ref); pl.P[0] = P[0]; pl.P[1] = P[1];
   const mv = async (i, f) => { f(); await say(i ? g : h, { t: 'p', p: pl.P[i] }); };
@@ -477,7 +478,7 @@ await test('accounts: the list of games in progress holds no more than LIVE.max;
 });
 
 // ---------- the engine's module, called as a page with a mistake in it would call it ----------
-await test('the pages\' turn (server.js playTurn) plays the site\'s rules of the game\'s level: the decoherence (5.1) from level 2, the ending by two double passes (6.3) from level 3, the simplified captures (rule 4) from level 4, the ban on suicide (1.4) from level 5, the single stage at level 6', async () => {
+await test('the pages\' turn (server.js playTurn) plays the site\'s rules of the game\'s level: the decoherence (5.1) from level 2, the ending by two double passes (6.3) from level 3, the simplified captures (rule 4) from level 4, the ban on suicide (1.5) from level 5, the single stage from level 6', async () => {
   const SRV = new Function(fs.readFileSync(path.join(HERE, '..', 'src', 'server.js'), 'utf8') + '\nreturn { playTurn: playTurn, placeOf: placeOf };')();
   const S5 = E.make(5), at = (s) => (s === 'pass' ? -1 : (+s.slice(1) - 1) * 5 + 'ABCDE'.indexOf(s[0])), C3 = at('C3');
   const turns = [['C3', 'C3'], ['B3', 'E5'], ['D3', 'A5'], ['C2', 'E1'], ['C4', 'pass']]; // (the example of 5.1)

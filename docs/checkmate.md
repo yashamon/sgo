@@ -7,7 +7,7 @@ Rule 6.4 of the rules of SGo says:
 > capture come off, and the areas are counted as in 6.2. The defender is checkmated when the attacker's area is then
 > the larger, however the defender played. The game then ends at once, and the attacker wins.
 
-Both players play by the rules: neither plays a suicide (1.4), the attacker's captures included. This is what Lean
+Both players play by the rules: neither plays a suicide (1.5), the attacker's captures included. This is what Lean
 proves (`SgoScoreB.mate_safe_ban`: the end `endAppB`, the stones taken off `SafeB`; for the rules before the ban on
 suicide, `SgoScore.mate_safe`). It is a test, not an
 ending of the game: a game that ends by passing (6.3) is counted as it stands. This page explains
@@ -156,10 +156,11 @@ Go, sealed off by the attacker's alive stones. There safe and alive are the same
 
 ## In Lean
 
-The proofs below are for the game's rules now (level 6: the ban on suicide of 1.4, the simplified captures of rule 4,
-and the single stage), in the second table. The first table is the same chain without the ban: suicide allowed, the
+The proofs below are for the game's rules now (level 7: the ban on suicide of 1.5, the simplified captures of rule 4,
+the single stage, and the suicidal capture of 4.3 on groups of trappers), in the second table. The first table is the same chain without the ban: suicide allowed, the
 suicide clause at a conflict, the thin alive sets (every point of a hole next to the group). Both are stated for the
-single stage. Games recorded at levels 4 and 5 replay with the later stages, and their count rests on the same chains
+single stage. Games recorded at level 6 replay with 4.3 read on groups and red groups apart, and their count rests on
+the same chains for that rule: sgolean's tag `level6`. Games recorded at levels 4 and 5 replay with the later stages, and their count rests on the same chains
 for those turns: sgolean's tag `level5`. Games recorded at
 levels 1 to 3, before the simplified captures, still replay with the paper's Condition 2, and their count rests on the proofs of releases
 1.7 and 1.8 (tag v1.8), which were made for that rule.
@@ -171,7 +172,7 @@ of rule 4, `SgoSimp.lean`: since 1.8, not yet in a release)
 [The game's rules: checkmate](https://yashamon.github.io/web2/papers/sgoleanformalization/#the-games-rules-checkmate)
 maps every file). They use only Lean's standard axioms
 (`propext`, `Classical.choice`, `Quot.sound`); `Audit.lean` prints them for every theorem below. In the files, White
-is the attacker and Black the defender. The theorems speak of the game's turn of level 6, with a single stage
+is the attacker and Black the defender. The theorems speak of the game's turn of level 7, with a single stage
 (`SgoSimp.resolveTurnS1`, `SgoSite.resolveTurnSite1`); those for the later stages of levels 1 to 5 are in sgolean's
 tag `level5`.
 

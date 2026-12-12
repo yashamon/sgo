@@ -852,7 +852,7 @@ body.zen .firedpop { position: static; border: 0; padding: 0; box-shadow: none; 
 <dialog id="puzdlg" class="sheet newdlg" aria-labelledby="puzdlg-title">
   <div class="sheet-head"><h2 id="puzdlg-title">Puzzles</h2><button type="button" id="puzdlg-close" class="btn">Close</button></div>
   <div class="sheet-body setup">
-    <p class="hint">Life and death. You are Black. In the beginner puzzles White only passes. In the intermediate ones White answers each move at the same moment, with his best move: he defends his group, or attacks yours. So a move must work whatever he plays, the same point included. A group is safe when the other side, moving alone, can never capture it. It is safe when it is alive: it has two holes, and every empty point of each hole is next to it. Neither side may play a suicide (1.4).</p>
+    <p class="hint">Life and death. You are Black. In the beginner puzzles White only passes. In the intermediate ones White answers each move at the same moment, with his best move: he defends his group, or attacks yours. So a move must work whatever he plays, the same point included. A group is safe when the other side, moving alone, can never capture it. It is safe when it is alive: it has two holes, and every empty point of each hole is next to it. Neither side may play a suicide (1.5).</p>
     <ol class="glist" id="puz-list"></ol>
     <p class="hint" id="puz-note"></p>
   </div>
@@ -880,10 +880,11 @@ body.zen .firedpop { position: static; border: 0; padding: 0; box-shadow: none; 
     <p class="note">These are the rules of SGo. A term with a dotted underline shows its definition when the pointer rests on it; a click goes to the rule that defines it.</p>
 
     <h3>1 · The board, the turn and the stones</h3>
-    <p class="rl" id="r-1.1"><b>1.1</b> Black and White play on an empty square board. Two points are next to each other when a line of the board joins them directly. Groups and liberties are as in Go (3.1).</p>
-    <p class="rl" id="r-1.2"><b>1.2</b> Each turn both players choose an empty point, or pass, without seeing the other’s choice. Then both moves take effect at once.</p>
-    <p class="rl" id="r-1.3"><b>1.3</b> There are three kinds of stone: black, white and red.</p>
-    <p class="rl" id="r-1.4"><b>1.4</b> There is no Ko rule and no komi. Suicide is not allowed: a player may not choose a point where his stone would trap no group of the other color, while its own group would have no liberty (3.1). Any other empty point may be chosen.</p>
+    <p class="rl" id="r-1.1"><b>1.1</b> Black and White play on an empty square board. Two points are next to each other when a line of the board joins them directly. Groups and liberties are as in Go (1.2, 3.1).</p>
+    <p class="rl" id="r-1.2"><b>1.2</b> Groups. Take some colors of stone, say black and red. Two stones of these colors are joined when a path of neighboring stones of these colors leads from one to the other. A group of these colors is a largest set of such stones, all joined to each other. With black alone, these are the black groups of Go.</p>
+    <p class="rl" id="r-1.3"><b>1.3</b> Each turn both players choose an empty point, or pass, without seeing the other’s choice. Then both moves take effect at once.</p>
+    <p class="rl" id="r-1.4"><b>1.4</b> There are three kinds of stone: black, white and red.</p>
+    <p class="rl" id="r-1.5"><b>1.5</b> There is no Ko rule and no komi. Suicide is not allowed: a player may not choose a point where his stone would trap no group of the other color, while its own group would have no liberty (3.1). Any other empty point may be chosen.</p>
 
     <h3>2 · Placing the stones</h3>
     <p class="rl" id="r-2.1"><b>2.1</b> If the players do not choose the same point, each chosen stone is placed. A pass places nothing.</p>
@@ -898,8 +899,8 @@ body.zen .firedpop { position: static; border: 0; padding: 0; box-shadow: none; 
     <p class="rl" id="r-2.3"><b>2.3</b> A red stone is a stone, so its point is a liberty for no group. Only black and white groups are captured (rule 4), so a red stone is never removed directly. But it can be converted to black or white: by a capture next to it (4.4), or by stones of one color around it (5.1). Converted, it is captured as any stone of its new color. From then on it is an ordinary stone.</p>
 
     <h3>3 · Trapped</h3>
-    <p class="rl" id="r-3.1"><b>3.1</b> As in Go, the stones of one color fall into groups: two stones are in the same group when a path of neighboring stones of that color joins them. The red stones fall into red groups in the same way. A liberty of a group or red group is an empty point next to it. A group or red group with no liberty is trapped, and so is each of its stones.</p>
-    <p class="rl" id="r-3.2"><b>3.2</b> A trapped group or red group is trapped on this turn when a stone placed this turn is in it or next to it. So are its stones.</p>
+    <p class="rl" id="r-3.1"><b>3.1</b> As in Go, the black groups are the groups of the black stones alone (1.2). Likewise the white groups and the red groups. A group, with no colors named, is a black or a white group. A liberty of a group of any colors is an empty point next to it. A group with no liberty is trapped, whatever its colors, and so is each of its stones.</p>
+    <p class="rl" id="r-3.2"><b>3.2</b> A trapped group of any colors is trapped on this turn when a stone placed this turn is in it or next to it. So are its stones.</p>
     <p class="rl" id="r-3.3"><b>3.3</b> A black stone is trapped by White when it is trapped. A red stone is trapped by White when it would be trapped if it alone were a black stone. Swap the colors for trapped by Black. Add “on this turn” throughout for trapped by White on this turn. A red stone can be trapped by White, by Black, by both or by neither.</p>
 
     <h3>4 · Capture and capture resolution</h3>
@@ -910,10 +911,10 @@ body.zen .firedpop { position: static; border: 0; padding: 0; box-shadow: none; 
     <div class="ex" data-ex="estand"></div>
     <p class="rl" id="r-4.2"><b>4.2</b> The group is trapped, and no black stone or red stone next to it is trapped by White. Unlike 4.1, this names no turn. It takes a group left without liberties on an earlier turn, once no stone next to it blocks the capture.</p>
     <div class="ex" data-ex="e44" data-rule="D"></div>
-    <p class="rl" id="r-4.3"><b>4.3</b> Suicidal capture. The group is trapped on this turn, and none of its stones was placed this turn. If a group or red group next to it is trapped on this turn, it holds a stone placed this turn that is not a red stone.</p>
+    <p class="rl" id="r-4.3"><b>4.3</b> Suicidal capture. The group is trapped on this turn, and none of its stones was placed this turn. If a group of trappers next to it is trapped on this turn, it holds a stone placed this turn that is not red. The trappers of a white group are the black stones and the red stones, and a group of trappers is a group of these two colors (1.2).</p>
     <p>As in Go, a black stone placed where it has no liberty captures this way. It takes the last liberty of the white group, so it is no suicide. It is trapped on this turn itself, so 4.1 fails, and 4.3 decides.</p>
     <div class="ex" data-ex="e45"></div>
-    <p class="note">A red stone can block a capture too. Next to a trapped group, it can make 4.1 or 4.2 fail. When it is trapped on this turn, 4.3 fails as well: its red group holds red stones only. The diagram below shows this. Options can draw such a red stone cyan.</p>
+    <p class="note">A red stone can block a capture too. Next to a trapped group, it can make 4.1 or 4.2 fail. Alone in its group of trappers, and trapped on this turn, it makes 4.3 fail as well: that group holds no stone that is not red. The diagram below shows this. Options can draw such a red stone cyan.</p>
     <div class="ex" data-ex="eqblock"></div>
 
     <p class="rl" id="r-4.4"><b>4.4</b> All captured groups are removed at the same moment. Then each red stone next to a removed white group, and to no removed black group, turns black. Each red stone next to a removed black group, and to no removed white group, turns white. A red stone next to removed groups of both colors stays a red stone. The above is called a capture round.</p>
@@ -943,14 +944,14 @@ body.zen .firedpop { position: static; border: 0; padding: 0; box-shadow: none; 
     <p>The standoff of 4.1 again, after pass/C3, C2/C1 and B3/B2. C3 and C2 are trapped yet uncaptured, with no red stone anywhere. Call the two orders of the moves B3 and B2 the branches. In one branch Black’s B3 has captured C3. In the other White’s B2 has captured C2. Now B1/A3. The resolution captures both B3 and C1 (4.1). In the first branch only C1 would be captured, in the second only B3. So the resolution makes a joint capture that no order of the moves makes.</p>
     <div class="ex" data-ex="p_quantum"></div>
     <h4>Life and death</h4>
-    <p>The black group is alive: White, playing alone, cannot capture it. It has two eyes, A4 and A6, beside the red stones A3 and A5. A white stone in either eye would trap nothing and have no liberty: a suicide, which is not allowed (1.4). In the diagram White tries A4: the move counts as a pass.</p>
+    <p>The black group is alive: White, playing alone, cannot capture it. It has two eyes, A4 and A6, beside the red stones A3 and A5. A white stone in either eye would trap nothing and have no liberty: a suicide, which is not allowed (1.5). In the diagram White tries A4: the move counts as a pass.</p>
     <div class="ex" data-ex="p_life"></div>
     <h4>The count at the end</h4>
     <p>The players have agreed to end the game, with the white stone E6 dead. It comes off before the count. White has 7 stones and 3 empty points: 10. The five red stones count for neither player. No empty point is neutral, so Black has the rest: 7 × 7 − 10 − 5 = 34.</p>
     <div class="ex" data-ex="p_count"></div>
     <h3 id="r-8">8 · Playing on a real board</h3>
     <p class="rl" id="r-8.1"><b>8.1</b> Equipment. A Go board and stones, and red stones. A couple of dozen red stones is plenty. Each player also needs a way to choose a point in secret: slips of paper and a pencil, or a small whiteboard.</p>
-    <p class="rl" id="r-8.2"><b>8.2</b> A turn. Each player writes down a point, or “pass”, and keeps it hidden. Both reveal at once, and neither may change his choice. A move that would be a suicide on the board as it stands counts as a pass (1.4). Then the stones are placed (2), and the turn is resolved (4 and 5). The stones placed this turn are the ones just placed.</p>
+    <p class="rl" id="r-8.2"><b>8.2</b> A turn. Each player writes down a point, or “pass”, and keeps it hidden. Both reveal at once, and neither may change his choice. A move that would be a suicide on the board as it stands counts as a pass (1.5). Then the stones are placed (2), and the turn is resolved (4 and 5). The stones placed this turn are the ones just placed.</p>
     <p class="rl" id="r-8.3"><b>8.3</b> Colors. When a red stone turns black or white (4.4, 5.1), replace it with a stone of that color.</p>
     <p class="rl" id="r-8.4"><b>8.4</b> The end. The game ends by agreement (6.1), with the dead stones agreed on as in Go; by two pseudo passes in a row (6.3); or by resignation. Checkmate (6.4) is left out: its count is not made by hand. A player who sees that he has lost resigns.</p>
     <p class="rl" id="r-8.5"><b>8.5</b> Time. Both players think at the same time, so each needs a clock of his own: two chess clocks, one side each, or two timers. Both clocks start when the turn is resolved. A player stops his clock when he has written down his move. The other player then knows that he has decided, but not what.</p>

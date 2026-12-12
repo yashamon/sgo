@@ -7,7 +7,7 @@
 //! turn against the plain display rules (`rules`) by `tests/fast.rs`.
 
 use crate::mt::Mt64;
-use crate::rules::{opp, Engine, B, BAN, DECO, EMPTY, NOC2, ORPHAN, PASS2, R, STAGE1, W};
+use crate::rules::{opp, Engine, B, BAN, DECO, EMPTY, NOC2, ORPHAN, PASS2, R, STAGE1, TRAPG, W};
 use std::collections::HashSet;
 
 pub const MAXC: usize = 361;
@@ -229,6 +229,32 @@ impl Fast {
     #[inline]
     fn orphan(&self) -> bool { (self.place & ORPHAN) != 0 }
     fn noc2(&self) -> bool { (self.place & NOC2) != 0 }
+    fn trapg(&self) -> bool { (self.place & TRAPG) != 0 }
+    /// TRAPG: the group of trappers of z (the stones of the other color than c and the red stones, joined by adjacency)
+    /// is trapped on turn t and holds no stone of turn t that is not red: it blocks the suicidal capture (4.3).
+    fn trapper_blocks(&mut self, p: &Pos, z: usize, c: i8, t: i32) -> bool {
+        let a = opp(c);
+        let m = self.fresh();
+        let mut st = [0usize; MAXC]; let mut sp = 0;
+        let mut cells = [0usize; MAXC]; let mut nc = 0;
+        st[sp] = z; sp += 1; self.seen[z] = m;
+        let mut mx = 0i16; let mut fr = false;
+        while sp > 0 {
+            sp -= 1; let x = st[sp];
+            cells[nc] = x; nc += 1;
+            if p.s[x] > mx { mx = p.s[x]; }
+            if p.s[x] as i32 == t && p.k[x] != R { fr = true; }
+            for &q in self.g.nbrs(x) {
+                let q = q as usize;
+                if p.k[q] == EMPTY { return false; }
+                if (p.k[q] == a || p.k[q] == R) && self.seen[q] != m { self.seen[q] = m; st[sp] = q; sp += 1; }
+            }
+        }
+        for &x in &cells[..nc] {
+            for &q in self.g.nbrs(x) { let q = q as usize; if p.k[q] != EMPTY && self.seen[q] != m && p.s[q] > mx { mx = p.s[q]; } }
+        }
+        mx as i32 == t && !fr
+    }
     #[inline]
     fn fresh(&mut self) -> i16 { self.mark += 1; self.mark as i16 }
 
@@ -313,6 +339,7 @@ impl Fast {
         // (3b) the suicidal capture
         { let mut s = rep; loop { if p.s[s] as i32 == t { return false; } s = p.nxt[s] as usize; if s == rep { break; } } }
         for &z in &adj[..nadj] {
+            if self.trapg() { if self.trapper_blocks(p, z, c, t) { return false; } continue; }
             let r = p.cid[z] as usize;
             let m = self.fresh();
             if self.trapped_on_turn(p, r, t, m) {

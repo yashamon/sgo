@@ -5,7 +5,7 @@
 //   say:   what to do; ok: what happened, shown after the turn; hint: shown on a wrong move (it is not played)
 //   play:  the moves that do it ('pass' for a pass; '*' any legal move but those in `not`); no `play`: a step to read
 //   white: White's move on that turn: a point, 'pass', or one per Black move ({ C3: 'D3', '*': 'pass' })
-//   tryBan: the step asks for a suicide (rule 1.4): the click at that point is refused, and `ok` explains
+//   tryBan: the step asks for a suicide (rule 1.5): the click at that point is refused, and `ok` explains
 //   ring:  where the step asks you to play (the points its text names for your move; none when the step asks you to
 //          find the point); dots: points dotted once the turn is played (liberties, eyes)
 //   mate:  the turn is played with checkmate (6.4)
@@ -55,13 +55,13 @@ var SGOT = [
   ] },
   { id: 'suicide', part: 'rules', title: 'No suicide', rows: ['.....', '.....', '.....', 'WW...', '.W...'], steps: [
     { say: 'Try to play A1, in the corner.', tryBan: 'A1', ring: ['A1'],
-      ok: 'A1 is refused. A black stone there would take the last liberty of no white group, and its own group would have no liberty. That is a suicide, which is not allowed (1.4).', hint: 'Click A1, the corner.' },
+      ok: 'A1 is refused. A black stone there would take the last liberty of no white group, and its own group would have no liberty. That is a suicide, which is not allowed (1.5).', hint: 'Click A1, the corner.' },
     { rows: ['.....', '.....', 'BB...', 'WWB..', '.WB..'], say: 'Now Black surrounds the white group from outside. Its last liberty is A1. Play A1.', play: ['A1'], white: 'A1', ring: ['A1'],
-      ok: 'Your stone has no liberty at A1, but it takes the last liberty of the white group. That is a capture, not a suicide: the white stones are removed (4.3). White tried A1 too. For him it would be a suicide, so his move counts as a pass (1.4).', hint: 'Play A1.', expect: { rules: ['1.4', '4.3'], k: { A2: '.', B2: '.', B1: '.', A1: 'B' } } }
+      ok: 'Your stone has no liberty at A1, but it takes the last liberty of the white group. That is a capture, not a suicide: the white stones are removed (4.3). White tried A1 too. For him it would be a suicide, so his move counts as a pass (1.5).', hint: 'Play A1.', expect: { rules: ['1.5', '4.3'], k: { A2: '.', B2: '.', B1: '.', A1: 'B' } } }
   ] },
   { id: 'two-eyes', part: 'rules', title: 'Two eyes', rows: ['.....', '.....', 'WWWWW', 'BBBBB', '.B.BB'], steps: [
     { say: 'The black group has two eyes: the empty points A1 and C1. Play anywhere else. White tries C1.', play: ['*'], not: ['A1', 'C1'], white: 'C1',
-      ok: 'A white stone at C1 would take the last liberty of no black group, and it would have no liberty itself: a suicide (1.4). His move counts as a pass. White can never play in either eye, so the group can never be captured. It is alive.', hint: 'Keep both eyes empty: play on the top two rows.', expect: { rules: ['1.4'], k: { C1: '.' } } },
+      ok: 'A white stone at C1 would take the last liberty of no black group, and it would have no liberty itself: a suicide (1.5). His move counts as a pass. White can never play in either eye, so the group can never be captured. It is alive.', hint: 'Keep both eyes empty: play on the top two rows.', expect: { rules: ['1.5'], k: { C1: '.' } } },
     { rows: ['.....', '.....', 'WWWWW', 'BBBBW', '...BW'], say: 'This group has one hole of three points. One more stone, at the middle point B1, makes two eyes. White plays B1 too.', play: ['B1'], white: 'B1', ring: ['B1'],
       ok: 'B1 is next to your stones and to no white stone, so your stone is placed (2.2b). The group now has two eyes, A1 and C1: it is alive. In a hole, the point that makes two eyes is the vital point.', hint: 'The middle point of the hole is B1.', expect: { rules: ['2.2b'], claim: 'alive A2' } }
   ] },
@@ -94,8 +94,8 @@ var SGOT = [
   ] },
   { id: 'anticipate', part: 'strategy', title: 'Anticipate invasions', rows: ['.BBW.B...', 'W.BW.BWW.', 'WBBWWBBq.', 'W.qW.B...', 'Bq.WBBBB.', 'BBW.WBWB.', '.BBWWW.W.', '...B.W.W.', '....B.W..'], steps: [
     { say: 'In SGo an invasion is a bigger gamble than in Go: riskier, and it pays more. The defender answers a turn late, so an invasion he did not see coming is hard to stop. One he saw coming fails. A position from a game: your corner group on the lower left has three liberties, A3, B2 and C2, and White has no stone in your corner yet. Anticipate his invasion: play B2.', play: ['B2'], white: 'J8', ring: ['B2'],
-      ok: 'White played J8, elsewhere. Now you can make the corner alive whatever White does: the next steps show how. Had he invaded at C2 on this turn, you could still make it alive whatever he does. Had you played elsewhere and White invaded at C2, neither of you could force the corner in the next four turns: it would come down to guessing.',
-      hint: 'Play B2, inside your corner.', expect: { forced: 'A4 3', forcedAfter: ['B2', 'C2', 'A4', 3], guess: ['J9', 'C2', 'A4', 4], region: ['A1', 'B1', 'C1', 'D1', 'A2', 'B2', 'C2', 'E2', 'A3'] } },
+      ok: 'White played J8, elsewhere. Now you can make the corner alive whatever White does: the next steps show how. Had he invaded at C2 on this turn, you could still make it alive whatever he does. Had you played elsewhere and White invaded at C2, he could kill the corner within three turns, whatever you do.',
+      hint: 'Play B2, inside your corner.', expect: { forced: 'A4 3', forcedAfter: ['B2', 'C2', 'A4', 3], kill: ['J9', 'C2', 'A4', 3], region: ['A1', 'B1', 'C1', 'D1', 'A2', 'B2', 'C2', 'E2', 'A3'] } },
     { say: 'Make the corner alive. Start with B1.', play: ['B1'], white: 'A2', ring: ['B1'],
       ok: 'White went inside, to A2.', hint: 'Play B1, below B2.', expect: { forced: 'A4 2', region: ['A1', 'B1', 'C1', 'D1', 'A2', 'B2', 'C2', 'E2', 'A3'] } },
     { say: 'Play C1.', play: ['C1'], white: 'A1', ring: ['C1'],

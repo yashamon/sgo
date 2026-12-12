@@ -48,22 +48,22 @@ module.exports = {
     has(await p.locator('#puz-list').innerText(), /BEGINNER · WHITE PASSES[\s\S]*INTERMEDIATE · WHITE ANSWERS/i, 'the two levels in the list');
   },
   'an intermediate life puzzle: White attacks; a wrong first move fails at once and says so': async (t) => {
-    const p = await open(t), i = 17; await puzzle(p, i);
-    has(await p.locator('#puz-head').textContent(), /^Puzzle 18 of \d+ · Dividing the corner/, 'puzzle 18');
+    const p = await open(t), i = 15; await puzzle(p, i);
+    has(await p.locator('#puz-head').textContent(), /^Puzzle 16 of \d+ · Dividing the corner/, 'puzzle 16');
     has(await p.locator('#pl-w').innerText(), /White\s*attacks/, 'White attacks'); has(await box(p), /^White attacks[\s\S]*Make the marked group alive in two turns/, 'the task');
     has(await p.locator('#last').innerText(), /^White attacks: he answers at the same moment/, 'the line under the board');
     await click(p, pt(7, 'C5')); await until(async () => /Not solved/.test(await box(p)), 'a wrong first move fails at once');
     has(await box(p), /White’s attack holds now: the group can no longer be made alive in time/, 'why');
   },
   'a puzzle opens a sandbox, and Back returns to it; a life puzzle not solved shows how White kills': async (t) => {
-    const p = await open(t); await puzzle(p, 17);
+    const p = await open(t); await puzzle(p, 15);
     ok(await p.locator('#rp-sandbox').isVisible(), 'Sandbox at the start of a puzzle');
     await p.locator('#rp-sandbox').click(); await until(async () => p.locator('#sandbar').isVisible(), 'the sandbox');
-    has(await p.locator('#sb-label').innerText(), /^Sandbox · from puzzle 18/, 'its label'); has(await p.locator('#sb-back').innerText(), /Exit sandbox/, 'Exit sandbox');
+    has(await p.locator('#sb-label').innerText(), /^Sandbox · from puzzle 16/, 'its label'); has(await p.locator('#sb-back').innerText(), /Exit sandbox/, 'Exit sandbox');
     ok(!(await p.locator('#puzbox').isVisible()), 'the puzzle box steps aside');
     await click(p, pt(7, 'B6')); await click(p, pt(7, 'A6')); await until(async () => (await rows(p)) === 1, 'a turn of the sandbox');
     await p.locator('#sb-back').click(); await until(async () => p.locator('#puzbox').isVisible(), 'back to the puzzle');
-    ok((await rows(p)) === 0 && !(pt(7, 'B6') in (await board(p)).occ), 'the puzzle as it was'); has(await msg(p), /Puzzle 18 · 2 turns left/, 'its message');
+    ok((await rows(p)) === 0 && !(pt(7, 'B6') in (await board(p)).occ), 'the puzzle as it was'); has(await msg(p), /Puzzle 16 · 2 turns left/, 'its message');
     await click(p, pt(7, 'C5')); await until(async () => /Not solved/.test(await box(p)), 'a wrong first move');
     ok(await p.locator('#puz-kill').isVisible(), 'Show how White kills');
     await p.locator('#puz-kill').click(); await until(async () => /how White kills, you passing/.test(await p.locator('#sb-label').innerText()), 'the sandbox, with White\'s line');

@@ -54,6 +54,12 @@ pub const BAN: i32 = 1024;
 /// read an earlier turn as "this turn", are not run. The decoherence follows. Lean SgoSimp (the turn with stage fuel 1),
 /// and the checkmate theorems, proved for every fuel.
 pub const STAGE1: i32 = 2048;
+/// The flag of the game's suicidal capture on groups of trappers (from level 7; not the paper's): in Condition 5 (rule
+/// 4.3 of the sheet) the stones next to a white group that block it are read in groups of trappers, the black stones
+/// and the red stones joined by adjacency (for a black group, the white and the red stones). A group of trappers next
+/// to it that is trapped on this turn must hold a stone placed this turn that is not red. Without it the black groups and
+/// the q-groups are read apart. Lean SgoSimp.capCond5T.
+pub const TRAPG: i32 = 4096;
 /// A pass, as a move of a turn. (The page's `PASS` is another thing: the pass's index, n * n, in a policy array.)
 pub const PASS: i32 = -1;
 
@@ -146,6 +152,7 @@ pub struct Engine {
     pub(crate) pool: Vec<Game>,
     extra_route: bool,
     noc2: bool,
+    trapg: bool,
     why: i32,
     logstage: i32,
     log: Option<Vec<Ev>>,
@@ -172,7 +179,7 @@ impl Engine {
             comp: (0..6).map(|_| Comp::new(nn)).collect(),
             stack: vec![0; nn], adj: vec![0; nn], seenadj: vec![0; nn], capb: vec![0; nn], capw: vec![0; nn],
             seen: vec![0; nn], seen2: vec![0; nn], bk: vec![0; nn], bs: vec![0; nn], bt: vec![0; nn], mseen: vec![0; nn], mst: vec![0; nn],
-            emp: vec![0; nn], pool: Vec::new(), extra_route: false, noc2: false, why: 0, logstage: 0, log: None,
+            emp: vec![0; nn], pool: Vec::new(), extra_route: false, noc2: false, trapg: false, why: 0, logstage: 0, log: None,
         }
     }
     pub fn new_game(&self) -> Game { Game::new(self.nn) }
@@ -201,6 +208,25 @@ impl Engine {
     }
     pub(crate) fn comp_cells(&self, c: usize) -> &[i16] { &self.comp[c].cells[..self.comp[c].sz] }
     fn cells_of(&self, c: usize) -> Vec<i16> { let mut v = self.comp_cells(c).to_vec(); v.sort(); v }
+    /// The group of trappers of z into scratch c: the stones of kind a and the red stones joined to z by adjacency
+    /// (z of kind a or red).
+    pub(crate) fn component_tr(&mut self, k: &[i8], i: usize, c: usize, a: i8) {
+        let Engine { comp, stack, nb0, nbc, .. } = self;
+        let cc = &mut comp[c];
+        for u in 0..cc.sz { cc.mark[cc.cells[u] as usize] = 0; }
+        cc.sz = 0;
+        if k[i] != a && k[i] != R { return; }
+        let mut sp = 0;
+        stack[sp] = i as i16; sp += 1; cc.mark[i] = 1;
+        while sp > 0 {
+            sp -= 1; let p = stack[sp] as usize;
+            cc.cells[cc.sz] = p as i16; cc.sz += 1;
+            for b in 0..nbc[p] as usize {
+                let q = nb0[p * 4 + b] as usize;
+                if cc.mark[q] == 0 && (k[q] == a || k[q] == R) { cc.mark[q] = 1; stack[sp] = q as i16; sp += 1; }
+            }
+        }
+    }
     fn no_lib(&self, k: &[i8], c: usize) -> bool {
         let cc = &self.comp[c];
         for u in 0..cc.sz { let p = cc.cells[u] as usize; for &q in self.nbrs(p) { if k[q as usize] == EMPTY { return false; } } }
@@ -281,7 +307,7 @@ impl Engine {
         for u in 0..sz { if s[self.comp[CA].cells[u] as usize] as i32 == t { return false; } }
         for v in 0..nadj {
             let z = self.adj[v] as usize;
-            self.component(k, z, CB);
+            if self.trapg { self.component_tr(k, z, CB, opp(c)); } else { self.component(k, z, CB); }
             if self.trapped_on_turn(k, s, CB, t) {
                 let mut fresh = false;
                 for e in 0..self.comp[CB].sz { let q = self.comp[CB].cells[e] as usize; if s[q] as i32 == t && k[q] != R { fresh = true; break; } }
@@ -412,6 +438,7 @@ impl Engine {
     pub fn resolve_turn(&mut self, k: &mut [i8], s: &mut [i16], t: i32, m0: i32, m1: i32, place: i32) {
         self.extra_route = (place & ORPHAN) != 0;
         self.noc2 = (place & NOC2) != 0;
+        self.trapg = (place & TRAPG) != 0;
         self.place_joint(k, s, t, m0, m1, place);
         let mut st = t;
         while st >= 1 { self.logstage = t - st + 1; if !self.cap_fix(k, s, st) || (place & STAGE1) != 0 { break; } st -= 1; }
@@ -486,7 +513,7 @@ impl Engine {
                 seen[z] = true;
                 if (k[z] == opp(c) || k[z] == R) && self.stone_trapped_by(k, s, z, c, t) { by.push(z as i16); }
                 if f5 == 0 {
-                    self.component(k, z, CD);
+                    if self.trapg { self.component_tr(k, z, CD, opp(c)); } else { self.component(k, z, CD); }
                     if self.trapped_on_turn(k, s, CD, t) {
                         let mut fr = false;
                         for e in 0..self.comp[CD].sz { let q = self.comp[CD].cells[e] as usize; if s[q] as i32 == t && k[q] != R { fr = true; break; } }

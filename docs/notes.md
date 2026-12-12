@@ -14,7 +14,7 @@ SGo comes in three forms, built from the same source:
 
 On an iPhone or a desktop, open the website; it can be added to the home screen and then works offline against the bots.
 
-The game is the paper's rules, which the code calls rule D, with the game's six changes: the ban on suicide (1.4: a
+The game is the paper's rules, which the code calls rule D, with the game's six changes: the ban on suicide (1.5: a
 move that would be a classical suicide is not legal; Lean SgoBan), the decoherence (5.1), the ending by two pseudo
 passes in a row (6.3: a pseudo pass is a double pass, or a turn that leaves the board, stamps included, as it was; the
 game ends, counted as it stands), checkmate (6.4; under the ban the attacker's alive sets are read by Benson's

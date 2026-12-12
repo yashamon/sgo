@@ -8,15 +8,16 @@
 // mate: the level of the site's rules the game is played with (placeOf; true: 1): the suicide clause (the old rule 5.1) and
 // checkmate (6.4; the engine's count, engine/src/mate.rs): after the turn, a player whose checkmate count wins wins; 2 the decoherence (5.1) too; 3 the
 // ending by two pseudo passes in a row (6.3: double passes, or turns that change nothing) as well; 4 the simplified
-// captures as well (rule 4 without the paper's Condition 2; 4.4); 5 the ban on suicide in place of the clause (1.4:
+// captures as well (rule 4 without the paper's Condition 2; 4.4); 5 the ban on suicide in place of the clause (1.5:
 // a move that would be a suicide is not legal; the engine's flag 1024); 6 the single stage as well (the engine's flag 2048: a
-// turn's captures read the turn itself as "this turn" only).
+// turn's captures read the turn itself as "this turn" only); 7 the suicidal capture on groups of trappers (4.3; the
+// engine's flag 4096: the black and red stones next to a white group read joined by adjacency).
 // The game then ends ('mate'), and the record says by whom: mate = { by, margin (Black's), dead: the stones the count
 // takes off, k: the board of the count }
 function playTurn(SGO, g, m0, m1, place, mate) {
-  if (mate) place |= ((place & 1024) || mate >= 5 ? 1024 : 32) | (mate >= 2 ? 64 : 0) | (mate >= 3 ? 128 | 256 : 0) | (mate >= 4 ? 512 : 0) | (mate >= 6 ? 2048 : 0); // the site's rules come together, by their level (placeOf): checkmate and the suicide clause; the decoherence; the ending by two pseudo passes and the count's frozen zones and clusters; the simplified captures; the ban on suicide in place of the clause; the single stage
+  if (mate) place |= ((place & 1024) || mate >= 5 ? 1024 : 32) | (mate >= 2 ? 64 : 0) | (mate >= 3 ? 128 | 256 : 0) | (mate >= 4 ? 512 : 0) | (mate >= 6 ? 2048 : 0) | (mate >= 7 ? 4096 : 0); // the site's rules come together, by their level (placeOf): checkmate and the suicide clause; the decoherence; the ending by two pseudo passes and the count's frozen zones and clusters; the simplified captures; the ban on suicide in place of the clause; the single stage; the suicidal capture on groups of trappers
   var t = g.next, placed = SGO.copyGame(g), fired = [];
-  // a move the ban forbids (1.4: a suicide) counts as a pass; the record keeps it (banned), and the banner says so
+  // a move the ban forbids (1.5: a suicide) counts as a pass; the record keeps it (banned), and the banner says so
   var b0 = m0 >= 0 && (place & 1024) !== 0 && SGO.banned(g.k, SGO.B, m0), b1 = m1 >= 0 && (place & 1024) !== 0 && SGO.banned(g.k, SGO.W, m1);
   SGO.placeJoint(placed.k, placed.s, t, b0 ? -1 : m0, b1 ? -1 : m1, place);
   SGO.turn(g, m0, m1, place, fired);
@@ -48,13 +49,15 @@ function playTurn(SGO, g, m0, m1, place, mate) {
 // decoherence as well (the flag 64; rule 5.1), 3 and the ending by two pseudo passes in a row (the flag 128; rule 6.3: turns that are double passes or change nothing)
 // and the checkmate count's frozen zones and clusters (the flag 256; rule 6.4),
 // 4 and the simplified captures (the flag 512: no Condition 2 of the paper's rule 4; a q-stone next to captured groups of both colors stays a q-stone, 4.4),
-// 5 and the ban on suicide in place of the clause (the flag 1024, rule 1.4: a move that would be a suicide is not legal; under
+// 5 and the ban on suicide in place of the clause (the flag 1024, rule 1.5: a move that would be a suicide is not legal; under
 // the ban the clause never acts, Lean SgoBan; the count reads the attacker's walls by Benson's condition, Lean SgoCountB),
 // 6 and the single stage (the flag 2048: a turn's captures read the turn itself as "this turn" only, no later stages;
-// Lean SgoSimp.resolveTurnS1, SgoSite.resolveTurnSite1).
+// Lean SgoSimp.resolveTurnS1, SgoSite.resolveTurnSite1),
+// 7 and the suicidal capture on groups of trappers (the flag 4096: in 4.3 the black and red stones next to a white group
+// are read joined by adjacency; Lean SgoSimp.capCond5T).
 // 0 (false): the paper's rules (a game from before checkmate, a puzzle).
-var SITE_RULES = 6;
-function placeOf(rule, cm) { return (rule === 'B' ? 1 : rule === 'D' ? (4 | 16) : 4) | (cm && cm < 5 ? 32 : 0) | (cm >= 2 ? 64 : 0) | (cm >= 3 ? 128 | 256 : 0) | (cm >= 4 ? 512 : 0) | (cm >= 5 ? 1024 : 0) | (cm >= 6 ? 2048 : 0); }
+var SITE_RULES = 7;
+function placeOf(rule, cm) { return (rule === 'B' ? 1 : rule === 'D' ? (4 | 16) : 4) | (cm && cm < 5 ? 32 : 0) | (cm >= 2 ? 64 : 0) | (cm >= 3 ? 128 | 256 : 0) | (cm >= 4 ? 512 : 0) | (cm >= 5 ? 1024 : 0) | (cm >= 6 ? 2048 : 0) | (cm >= 7 ? 4096 : 0); }
 
 function makeServer(ROOT, post) {
   var SGO = ROOT; // the engine of the board side in play (ROOT.make(size))
