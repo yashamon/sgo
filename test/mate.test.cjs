@@ -166,7 +166,9 @@ module.exports = {
     await p.locator('#rules-open').click(); await until(async () => p.locator('#r-4\\.5').isVisible(), 'the rules sheet');
     has(await p.locator('#r-4\\.5').innerText(), /^4\.5 Capture rounds are applied again and again, each on the board the last one left, until a round removes no stone\. Usually one round is enough\./, '4.5');
     has(await p.locator('#sheet-body h3').filter({ hasText: /^4 · / }).innerText(), /^4 · Capture and capture resolution$/, 'section 4\'s title');
-    has(await p.locator('#sheet-body h3').filter({ hasText: /^5 · / }).innerText(), /^5 · Decoherence$/, 'section 5: the decoherence alone'); ok((await p.locator('#r-5\\.2').count()) === 0 && !/\bstages?\b/i.test(await p.locator('#sheet-body').innerText()), 'no stages any more');
+    has(await p.locator('#sheet-body h3').filter({ hasText: /^5 · / }).innerText(), /^5 · Decoherence$/, 'section 5: the decoherence alone');
+    has(await p.locator('#r-8\\.2').innerText(), /^8\.2 A turn\. Each player writes down a point, or “pass”, and keeps it hidden\. Both reveal at once/, 'section 8: playing on a real board');
+    ok(/8 · Playing on a real board\s*$/.test((await p.locator('#sheet-body h3').allInnerTexts()).slice(-3, -2)[0] + ''), 'after section 7, the last section of the rules'); ok((await p.locator('#r-5\\.2').count()) === 0 && !/\bstages?\b/i.test(await p.locator('#sheet-body').innerText()), 'no stages any more');
     const ex = p.locator('.ex[data-ex="e46"]'); await ex.locator('.exboard').scrollIntoViewIfNeeded(); await ex.locator('.exboard').click();
     await until(async () => /play it again/.test(await ex.locator('.exmove').innerText()), 'the example has played', 6000);
     has(await ex.locator('.fired-list').innerText(), /^4\.5\s+Capture round 1\s+4\.3\s+Black B5 captured[\s\S]*4\.5\s+Capture round 2\s+4\.1\s+Black A4 captured/, 'the example\'s banner: two rounds');
