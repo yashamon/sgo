@@ -881,7 +881,7 @@ body.zen .firedpop { position: static; border: 0; padding: 0; box-shadow: none; 
 
     <h3>1 · The board, the turn and the stones</h3>
     <p class="rl" id="r-1.1"><b>1.1</b> Black and White play on an empty square board. Two points are next to each other when a line of the board joins them directly. Groups and liberties are as in Go (1.2, 3.1).</p>
-    <p class="rl" id="r-1.2"><b>1.2</b> Groups. Take some of the stones on the board. A path of these stones is a list S<sub>1</sub>, …, S<sub>n</sub> of them, where each S<sub>i</sub> after the first is next to S<sub>i−1</sub>. The path joins S<sub>1</sub> and S<sub>n</sub>. A group of these stones is a set of them with two properties. Any two of its stones are joined by a path lying in the set. No other of these stones is next to a stone in the set. The groups of the black stones are the black groups of Go.</p>
+    <p class="rl" id="r-1.2"><b>1.2</b> Groups. Take some of the stones on the board. A path of these stones is a list S<sub>1</sub>, …, S<sub>n</sub> of them, where each S<sub>i</sub> after the first is next to S<sub>i−1</sub>. The path joins S<sub>1</sub> and S<sub>n</sub>. A group of these stones is a set of them with two properties. Any two of its stones are joined by a path lying in the set. No other of these stones is next to a stone in the set. A group, with no stones named, is a group of black stones or a group of white stones.</p>
     <p class="rl" id="r-1.3"><b>1.3</b> Each turn both players choose an empty point, or pass, without seeing the other’s choice. Then both moves take effect at once.</p>
     <p class="rl" id="r-1.4"><b>1.4</b> There are three kinds of stone: black, white and red.</p>
     <p class="rl" id="r-1.5"><b>1.5</b> There is no Ko rule and no komi. Suicide is not allowed: a player may not choose a point where his stone would trap no group of the other color, while its own group would have no liberty (3.1). Any other empty point may be chosen.</p>
@@ -899,8 +899,8 @@ body.zen .firedpop { position: static; border: 0; padding: 0; box-shadow: none; 
     <p class="rl" id="r-2.3"><b>2.3</b> A red stone is a stone, so its point is a liberty for no group. Only black and white groups are captured (rule 4), so a red stone is never removed directly. But it can be converted to black or white: by a capture next to it (4.4), or by stones of one color around it (5.1). Converted, it is captured as any stone of its new color. From then on it is an ordinary stone.</p>
 
     <h3>3 · Trapped</h3>
-    <p class="rl" id="r-3.1"><b>3.1</b> Below, a group is a black or a white group, unless other stones are named. A liberty of any group (1.2) is an empty point next to it. Any group with no liberty is trapped, and so is each of its stones.</p>
-    <p class="rl" id="r-3.2"><b>3.2</b> Any trapped group is trapped on this turn when a stone placed this turn is in it or next to it. So are its stones.</p>
+    <p class="rl" id="r-3.1"><b>3.1</b> A liberty of a group of any stones (1.2) is an empty point next to it. A group of any stones with no liberty is trapped, and so is each of its stones.</p>
+    <p class="rl" id="r-3.2"><b>3.2</b> A trapped group of any stones is trapped on this turn when a stone placed this turn is in it or next to it. So are its stones.</p>
     <p class="rl" id="r-3.3"><b>3.3</b> A black stone is trapped by White when it is trapped. A red stone is trapped by White when it would be trapped if it alone were a black stone. Swap the colors for trapped by Black. Add “on this turn” throughout for trapped by White on this turn. A red stone can be trapped by White, by Black, by both or by neither.</p>
 
     <h3>4 · Capture and capture resolution</h3>
@@ -4519,16 +4519,16 @@ function sgoMain() {
   var GLOSS = [
     { k: 'trappedby', f: 'trapped by (?:White|Black)(?: on this turn)?', at: 'r-3.3', d: 'A black stone is trapped by White when it is trapped. A red stone is trapped by White when it would be trapped if it alone were a black stone. Swap the colors for trapped by Black; add “on this turn” throughout for trapped by White on this turn.' },
     { k: 'trappedon', f: 'trapped on (?:this turn|the same turn)', at: 'r-3.2', d: 'Trapped, with a stone placed this turn in it or next to it.' },
-    { k: 'trapped', f: 'trapped', at: 'r-3.1', d: 'Any group (1.2) with no liberty is trapped, and so is each of its stones.' },
+    { k: 'trapped', f: 'trapped', at: 'r-3.1', d: 'A group of any stones (1.2) with no liberty is trapped, and so is each of its stones.' },
     { k: 'trapconf', f: 'trapping conflicts?', at: 'r-2.2a', d: 'A conflict at a point where a black stone would take the last liberty of a white group, or a white stone the last liberty of a black group. It gives a red stone.' },
     { k: 'pseudo', f: 'pseudo pass(?:es)?', at: 'r-6.3', d: 'A turn after which the board is as it was; a double pass is one too. Two in a row end the game, counted as it stands.' },
     { k: 'conflict', f: 'conflicts?', at: 'r-2.2', d: 'Both players choose the same point. One stone is placed there, by 2.2a, 2.2b and 2.2c in decreasing priority.' },
     { k: 'suicap', f: 'suicidal capture', at: 'r-4.3', d: 'A capture by 4.3. As in Go, a stone placed where it has no liberty captures this way: it is trapped on this turn too, and its group holds a stone of this turn.' },
     { k: 'suicide', f: 'suicides?', at: 'r-1.5', d: 'A move to a point where the player’s stone would trap no group of the other color, while its own group would have no liberty. It is not allowed (1.5).' },
     { k: 'trappers', f: 'groups? of trappers|trappers', at: 'r-4.3', d: 'The trappers of a white group are the black stones and the red stones. A group of trappers is a group of them (1.2). Swap the colors for a black group.' },
-    { k: 'qgroup', f: 'red groups?', at: 'r-3.1', d: 'A group of the red stones (1.2).' },
+    { k: 'qgroup', f: 'red groups?', at: 'r-1.2', d: 'A group of the red stones (1.2).' },
     { k: 'qstone', f: 'red stones?', at: 'r-2.3', d: 'A stone thought of as a kind of quantum stone, simultaneously black and white. It appears only when both players choose the same point (2.2).' },
-    { k: 'group', f: 'groups?', at: 'r-3.1', d: 'A group of some stones: a set of them joined by paths of neighboring ones, as large as it can be (1.2). With nothing else said, a black or a white group.' },
+    { k: 'group', f: 'groups?', at: 'r-1.2', d: 'A group of some stones: a set of them joined by paths of neighboring ones, as large as it can be. With no stones named, a group of black stones or a group of white stones.' },
     { k: 'liberty', f: 'liberty|liberties', at: 'r-3.1', d: 'An empty point next to a group.' },
     { k: 'standoff', f: 'standoffs?', at: 'r-4.1s', d: 'Groups of different colors next to each other, all trapped on the same turn: each blocks the capture of the other. Only 4.3 can capture one of them.' },
     { k: 'capres', f: 'capture resolution', at: 'r-4', d: 'The capture rounds of a turn (4.4), applied again and again until a round removes no stone (4.5).' },

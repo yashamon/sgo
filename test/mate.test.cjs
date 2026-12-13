@@ -71,7 +71,7 @@ module.exports = {
     const n = await p.locator('#sheet-body .gl').count(); ok(n > 100, 'many terms are linked: ' + n);
     ok(await p.locator('#r-4\\.3 ~ p.note .gl[data-gl="trappers"]').count() >= 1 && (await p.locator('#r-4\\.3 .gl[data-gl="trappers"]').count()) === 0, 'group of trappers: linked in the note after 4.3, not in 4.3, which defines it');
     ok(await p.locator('#r-4\\.3 + p .gl[data-gl="suicide"]').count() >= 1 && (await p.locator('#r-1\\.5 .gl[data-gl="suicide"]').count()) === 0, 'suicide: linked under 4.3, defined in 1.5');
-    ok((await p.locator('#r-3\\.1 .gl[data-gl="group"], #r-3\\.1 .gl[data-gl="qgroup"], #r-3\\.1 .gl[data-gl="liberty"]').count()) === 0, 'no link where 3.1 defines group, red group, liberty');
+    ok((await p.locator('#r-1\\.2 .gl[data-gl="group"], #r-3\\.1 .gl[data-gl="liberty"]').count()) === 0, 'no link where 1.2 defines group, nor where 3.1 defines liberty');
     ok((await p.locator('#r-6\\.2 .gl[data-gl="region"]').count()) === 0 && (await p.locator('#r-6\\.4 .gl[data-gl="region"]').count()) === 0, 'region: not in 6.2, which defines it, nor in 6.4, which speaks of zones');
     const q = p.locator('#r-4\\.3 ~ p.note .gl[data-gl="trappers"]').first(); await q.hover();
     await until(async () => p.locator('.rulepop').isVisible(), 'the popup');
