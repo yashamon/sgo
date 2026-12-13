@@ -935,9 +935,6 @@ body.zen .firedpop { position: static; border: 0; padding: 0; box-shadow: none; 
     <h4>A Ko</h4>
     <p>SGo has no Ko rule. Turn 1 is F7/D6. White’s D6 captures D7. Black may recapture at D7. White can meet this on the same turn by playing D7 too. Turn 2 is D7/D7. The conflict is trapping, so it gives a red stone (2.2a). The red stone D7 blocks Black’s recapture of D6. Turn 3 is C5/C5. A white stone at C5 would take the last liberty of C6, so this conflict gives a red stone too. Nothing blocks this capture: C6 is captured (4.1), and C5 turns white (4.4). D6 has a liberty again, so D7 blocks nothing now. By 5.1 it then turns white: it is trapped, every stone next to it is white, and none of them is trapped. White need not defend this way. Then repetition is possible, as in Go without a Ko rule. The Ko fight remains open.</p>
     <div class="ex" data-ex="p_ko"></div>
-    <h4>The group clause of 4.3</h4>
-    <p>4.3 tests the whole group of trappers next to the white group, not its single stones. On the 4×4 board the turns A2/A4, A3/B4, C4/A1, C2/C3 have no conflict. Now B3/B2. Black’s B3 takes the last liberty of the old white pair A4 B4. White’s B2 takes the last liberty of the black group A2 A3 B3. That black group is trapped by White on this turn. Its stone A3, placed earlier, is next to the pair, so 4.1 fails for the pair, and 4.3 decides. With no red stone near, the black group is the pair’s group of trappers. It is next to the pair at A3 and at B3. B3 was placed this turn. A test stone by stone would fail at A3. But 4.3 tests the group of trappers, and it holds B3. So 4.3 holds, and the pair is captured. Classical Go agrees: in either order of the two moves the pair is captured.</p>
-    <div class="ex" data-ex="p_comp"></div>
     <h4>Quantum effects</h4>
     <p id="r-x-standoff">After pass/C3, C2/C1 and B3/B2, C3 and C2 are trapped yet uncaptured: each blocks the capture of the other. This is a standoff. There is no red stone anywhere. Call the two orders of the moves B3 and B2 the branches. In one branch Black’s B3 has captured C3. In the other White’s B2 has captured C2. Now B1/A3. The resolution captures both B3 and C1 (4.1). In the first branch only C1 would be captured, in the second only B3. So the resolution makes a joint capture that no order of the moves makes.</p>
     <div class="ex" data-ex="p_quantum"></div>
@@ -4686,7 +4683,6 @@ function sgoMain() {
     // the paper's examples (section 3 of the paper): stones = the position before turn 1 (stamp 0, drawn without a
     // number), tri = the stones the paper marks, count = an agreed end with dead stones, counted on click
     p_ko: { n: 8, stones: { B: 'C6 D5 E6 F6 D7 A7', W: 'B3 B6 C7 C8 D8 E7' }, tri: ['D7'], turns: [['F7', 'D6'], ['D7', 'D7'], ['C5', 'C5']] },
-    p_comp: { n: 4, setup: [['A2', 'A4'], ['A3', 'B4'], ['C4', 'A1'], ['C2', 'C3']], turns: [['B3', 'B2']] },
     p_quantum: { n: 3, setup: [['pass', 'C3'], ['C2', 'C1'], ['B3', 'B2']], turns: [['B1', 'A3']] },
     p_life: { n: 7, stones: { B: 'B3 B4 B5 B7 B6 A7', W: 'C3 C4 C5 C7 C6 A2 B2', Q: 'A3 A5' }, turns: [['pass', 'A4']] },
     p_count: { n: 7, stones: { B: 'B5 C5 C7 D1 D2 D3 D4 D5 D6 E5 F5 B3 B4 B7 A7 A3 A6', W: 'E6 E1 G2 E2 E3 E4 F4 F2', Q: 'G3 G4 G5 C6 A5' }, tri: ['E6'], count: ['E6'] }

@@ -264,7 +264,6 @@
     // the paper's examples (section 3 of the paper): stones = the position before turn 1 (stamp 0, drawn without a
     // number), tri = the stones the paper marks, count = an agreed end with dead stones, counted on click
     p_ko: { n: 8, stones: { B: 'C6 D5 E6 F6 D7 A7', W: 'B3 B6 C7 C8 D8 E7' }, tri: ['D7'], turns: [['F7', 'D6'], ['D7', 'D7'], ['C5', 'C5']] },
-    p_comp: { n: 4, setup: [['A2', 'A4'], ['A3', 'B4'], ['C4', 'A1'], ['C2', 'C3']], turns: [['B3', 'B2']] },
     p_quantum: { n: 3, setup: [['pass', 'C3'], ['C2', 'C1'], ['B3', 'B2']], turns: [['B1', 'A3']] },
     p_life: { n: 7, stones: { B: 'B3 B4 B5 B7 B6 A7', W: 'C3 C4 C5 C7 C6 A2 B2', Q: 'A3 A5' }, turns: [['pass', 'A4']] },
     p_count: { n: 7, stones: { B: 'B5 C5 C7 D1 D2 D3 D4 D5 D6 E5 F5 B3 B4 B7 A7 A3 A6', W: 'E6 E1 G2 E2 E3 E4 F4 F2', Q: 'G3 G4 G5 C6 A5' }, tri: ['E6'], count: ['E6'] }

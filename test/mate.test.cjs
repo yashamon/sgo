@@ -68,14 +68,14 @@ module.exports = {
   'the rules sheet: its terms show their definitions on hover, link to the rule, and not where they are defined; the banner too': async (t) => {
     const p = await open(t); await p.locator('#rules-open').click(); await until(async () => p.locator('#r-4\\.3').isVisible(), 'the rules sheet');
     const n = await p.locator('#sheet-body .gl').count(); ok(n > 100, 'many terms are linked: ' + n);
-    ok(await p.locator('#r-7 ~ p .gl[data-gl="trappers"]').count() >= 1 && (await p.locator('#r-4\\.3 .gl[data-gl="trappers"]').count()) === 0, 'group of trappers: linked in section 7, not in 4.3, which defines it');
+    ok((await p.locator('#sheet-body .gl[data-gl="trappers"]').count()) === 0, 'group of trappers: named in 4.3 alone, which defines it, so nowhere a link');
     ok(await p.locator('#r-7 ~ p .gl[data-gl="suicide"]').count() >= 1 && (await p.locator('#r-1\\.5 .gl[data-gl="suicide"]').count()) === 0, 'suicide: linked in section 7, defined in 1.5');
     ok((await p.locator('#r-1\\.2 .gl[data-gl="group"], #r-3\\.1 .gl[data-gl="liberty"]').count()) === 0, 'no link where 1.2 defines group, nor where 3.1 defines liberty');
     ok((await p.locator('#r-6\\.2 .gl[data-gl="region"]').count()) === 0 && (await p.locator('#r-6\\.4 .gl[data-gl="region"]').count()) === 0, 'region: not in 6.2, which defines it, nor in 6.4, which speaks of zones');
-    const q = p.locator('#r-7 ~ p .gl[data-gl="trappers"]').first(); await q.hover();
+    const q = p.locator('#r-7 ~ p .gl[data-gl="suicide"]').first(); await q.hover();
     await until(async () => p.locator('.rulepop').isVisible(), 'the popup');
-    has(await p.locator('.rulepop').innerText(), /The trappers of a white group are the black stones and the red stones[\s\S]*Defined in rule 4\.3/, 'its definition, and where');
-    await q.click(); await until(async () => (await p.locator('#r-4\\.3').getAttribute('class')).includes('hit'), 'the click goes to 4.3');
+    has(await p.locator('.rulepop').innerText(), /A move to a point where the player’s stone would trap no group of the other color[\s\S]*Defined in rule 1\.5/, 'its definition, and where');
+    await q.click(); await until(async () => (await p.locator('#r-1\\.5').getAttribute('class')).includes('hit'), 'the click goes to 1.5');
     await p.locator('#sheet-close').click(); await sandbox(p, 5);
     for (const c of BUILD) await alone(p, c);
     await until(async () => /checkmate/.test(await msg(p)), 'the checkmate');
