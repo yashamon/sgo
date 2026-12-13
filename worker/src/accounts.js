@@ -135,7 +135,7 @@ function cleanGame(g, now) {
   if (g.tl === 1 || g.tl === 2) o.tl = g.tl;
   if (typeof g.oppName === 'string') o.oppName = text(g.oppName, 60);
   if (int(g.disp, 0, 1200)) o.disp = g.disp; // the turn at which a count ended in play resuming
-  if (int(g.cm, 1, 8)) o.cm = g.cm; // the level of the site's rules: 1 checkmate (rule 6.4) and the suicide clause (the old 5.1), 2 the decoherence (5.1) too, 3 the ending by two pseudo passes (6.3) as well, 4 the simplified captures (rule 4) as well, 5 the ban on suicide (1.5) in place of the clause, 6 the single stage, 7 the suicidal capture on groups of trappers, 8 the capturer's stone of this turn left out of the plain capture
+  if (int(g.cm, 1, 9)) o.cm = g.cm; // the level of the site's rules: 1 checkmate (rule 6.4) and the suicide clause (the old 5.1), 2 the decoherence (5.1) too, 3 the ending by two pseudo passes (6.3) as well, 4 the simplified captures (rule 4) as well, 5 the ban on suicide (1.5) in place of the clause, 6 the single stage, 7 the suicidal capture on groups of trappers, 8 the capturer's stone of this turn left out of the plain capture, 9 red stones blocking a capture only by the Ko clause
   return o;
 }
 

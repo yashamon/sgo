@@ -107,9 +107,10 @@ source. `src/qr.js` keeps the MIT notice of Project Nayuki's QR Code generator.
     would be a suicide and the other's would not, the stone there became the other's). Decoherence (rule 5.1): at the end
     of a turn, a q-group without liberties next to stones of one color only, none of them without liberties, takes that
     color. A single stage: a turn's captures read the turn itself as "this turn" only (the paper's later stages, which
-    read earlier turns, are gone). The suicidal capture (rule 4.3) reads the stones next to a group in groups of
-    trappers: for a white group, the black stones and the red stones, joined by adjacency. The plain capture (rule
+    read earlier turns, are gone). The plain capture (rule
     4.1) leaves out the capturer's stone placed this turn: it does not block, so two new stones that take each other's
-    last liberty are both captured. The ending (rule 6.3): two pseudo passes in a row end the game, counted as it stands; End game opens a count, once. Checkmate
+    last liberty are both captured. Red stones block the plain and the suicidal capture (rules 4.1 and 4.3) only by the
+    Ko clause: a red stone placed this turn, next to the group and trapped by the group's color. A red stone placed
+    earlier blocks neither. The ending (rule 6.3): two pseudo passes in a row end the game, counted as it stands; End game opens a count, once. Checkmate
     (rule 6.4): after every turn each player's count is made, harsh on him; a count that wins ends the game. The count
     and its proof: [docs/checkmate.md](docs/checkmate.md).

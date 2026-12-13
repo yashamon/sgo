@@ -13,7 +13,7 @@
 // z = SGOPS.setup(E, P): { k, targets, region } for a puzzle P; goal(z, k) says whether the goal is reached.
 var SGOPS = (function () {
   'use strict';
-  var PLACE = 4 | 16 | 64 | 512 | 1024 | 2048 | 4096 | 8192, COLS = 'ABCDEFGHJKLMNOPQRST'; // (512: the simplified captures; 1024: the ban on suicide; 2048: the single stage; 4096: the suicidal capture on groups of trappers; 8192: the plain capture leaving out the capturer's stone of this turn)
+  var PLACE = 4 | 16 | 64 | 512 | 1024 | 2048 | 4096 | 8192 | 16384, COLS = 'ABCDEFGHJKLMNOPQRST'; // (512: the simplified captures; 1024: the ban on suicide; 2048: the single stage; 4096: the suicidal capture on groups of trappers; 8192: the plain capture leaving out the capturer's stone of this turn; 16384: red stones blocking only by the Ko clause)
   function pt(n, c) { return (+c.slice(1) - 1) * n + COLS.indexOf(c[0]); }
   function setup(E, P, SGOL) {
     var n = P.rows.length, k = new Int8Array(n * n), at = {}, i;

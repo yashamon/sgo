@@ -5,7 +5,9 @@
   // the lines of a turn's log: { r: the rule number of the sheet, t: plain text }; a turn whose captures took two rounds or
   // more (4.5) has a heading line for each round (head), and the lines of a round carry its name (rd)
   function roundName(e) { return (e.st > 1 ? 'stage ' + e.st + ', ' : '') + 'round ' + e.r; }
-  function firedLines(ev, n, after, rec) { // rec: the turn's record (its banned moves)
+  // old: a game below level 9 (oldCaps), whose 4.1 and 4.3 read every trapped red stone, and 4.3 groups of trappers
+  function oldCaps(g) { return !!g && !((placeOf(g.rule, g.cm) | (g.px || 0)) & 16384); }
+  function firedLines(ev, n, after, rec, old) { // rec: the turn's record (its banned moves)
     var out = [], stands = [], deco = {}, k = after && after.k, rd = '';
     var heads = (ev || []).filter(function (e) { return e.e === 'round'; }).length > 1;
     if (rec && rec.banned) rec.banned.forEach(function (m, c) { if (m >= 0) out.push({ r: '1.5', t: (c ? 'White' : 'Black') + '’s ' + coordN(m, n) + ' would be a suicide, which is not allowed: the move counts as a pass.' }); }); // (an example, or an opponent's page that sent one)
@@ -20,8 +22,11 @@
         else out.push({ r: '2.2c', t: 'Both played ' + at + '. It is next to ' + (e.why === 'q' ? 'a red stone' : e.why === 'both' ? 'stones of both colors' : 'no stone') + ', so a red stone is placed.' });
       } else if (e.e === 'cap') {
         var who = CN[e.c] + ' ' + pts(e.cells, n), stg = e.st > 1 ? ' This is stage ' + e.st + ' of a game before level 6: the conditions read with turn ' + e.t + ' as this turn.' : '';
-        if (e.how === 3) out.push({ r: '4.1', t: who + ' captured: trapped on this turn, and no ' + CL[3 - e.c] + ' stone or red stone next to it, other than the ' + CL[3 - e.c] + ' stone placed this turn, trapped by ' + CN[e.c] + ' on this turn.' + stg });
-        else if (e.how === 5) out.push({ r: '4.3', t: who + ' captured by a suicidal capture: it holds no stone placed this turn, and each group of trappers next to it that is trapped on this turn holds a stone placed this turn that is not red.' + stg });
+        var ko = ' No red stone placed this turn is next to it and trapped by ' + CN[e.c] + '.';
+        if (e.how === 3 && !old) out.push({ r: '4.1', t: who + ' captured: trapped on this turn. No ' + CL[3 - e.c] + ' stone next to it is trapped on this turn, other than the ' + CL[3 - e.c] + ' stone placed this turn.' + ko + stg });
+        else if (e.how === 5 && !old) out.push({ r: '4.3', t: who + ' captured by a suicidal capture: none of its stones was placed this turn. Each ' + CL[3 - e.c] + ' group next to it that is trapped on this turn contains a stone placed this turn.' + ko + stg });
+        else if (e.how === 3) out.push({ r: '4.1', t: who + ' captured: trapped on this turn, and no ' + CL[3 - e.c] + ' stone or red stone next to it, other than the ' + CL[3 - e.c] + ' stone placed this turn, trapped by ' + CN[e.c] + ' on this turn.' + stg });
+        else if (e.how === 5) out.push({ r: '4.3', t: who + ' captured by a suicidal capture: it holds no stone placed this turn, and each group of ' + CL[3 - e.c] + ' and red stones next to it that is trapped on this turn holds a stone placed this turn that is not red (the rule of a game before level 9).' + stg });
         else out.push({ r: '4.2', t: who + ' captured: it has no liberties, and none of the ' + CL[3 - e.c] + ' stones or red stones next to it is trapped by ' + CN[e.c] + '.' + stg });
       } else if (e.e === 'q' && e.st === 0) deco[e.k] = (deco[e.k] || []).concat([e.i]);
       else if (e.e === 'q') out.push({ r: '4.4', t: 'The red stone ' + coordN(e.i, n) + (e.k === 3 ? ' stays a red stone: it was next to captured stones of both colors.' : ' turns ' + CL[e.k] + ': it was next to captured ' + CL[3 - e.k] + ' stones only.') });
@@ -52,10 +57,10 @@
   // gone: [point, kind] of the stones it removed, flip: [point, color] of the red stones it recolored, lines }. Read from the
   // record's placed board and its events; null when the record has no placed board, or when the steps do not end on
   // the board after the turn. extra: lines for the last step (the checkmate, a pass that ends the game).
-  function resolSteps(rec, n, extra) {
+  function resolSteps(rec, n, extra, old) {
     if (!rec || !rec.placed || !rec.after) return null;
     var ev = rec.fired || [], k = rec.placed.k.slice(), s = rec.placed.s, steps = [], rounds = [], deco = [], cur = null;
-    var first = firedLines(ev.filter(function (e) { return e.e === 'conflict'; }), n, null, { banned: rec.banned });
+    var first = firedLines(ev.filter(function (e) { return e.e === 'conflict'; }), n, null, { banned: rec.banned }, old);
     steps.push({ title: 'The stones are placed', disp: { k: k.slice(), s: s }, gone: [], flip: [], placed: true,
       lines: first.length ? first : [{ r: '2.1', t: (rec.m0 < 0 && rec.m1 < 0 ? 'Both passed.' : rec.m0 < 0 ? 'Black passed. White’s ' + coordN(rec.m1, n) + ' is placed.' : rec.m1 < 0 ? 'White passed. Black’s ' + coordN(rec.m0, n) + ' is placed.' : 'Black’s ' + coordN(rec.m0, n) + ' and White’s ' + coordN(rec.m1, n) + ' are placed.') }] });
     ev.forEach(function (e) {
@@ -75,14 +80,14 @@
       var name = x.r ? roundName(x) : (many ? 'stage ' + x.st + ', step ' + (j + 1) : 'round 1');
       name = name.replace('round', 'capture round');
       steps.push({ title: name.charAt(0).toUpperCase() + name.slice(1), disp: { k: k.slice(), s: s }, gone: gone, flip: flip,
-        lines: firedLines(x.ev.filter(function (e) { return e.e !== 'round'; }), n, null) });
+        lines: firedLines(x.ev.filter(function (e) { return e.e !== 'round'; }), n, null, null, old) });
     });
     if (deco.length) {
       var flip = []; deco.forEach(function (e) { if (e.k !== 3) { k[e.i] = e.k; flip.push([e.i, e.k]); } });
       steps.push({ title: 'Decoherence', disp: { k: k.slice(), s: s }, gone: [], flip: flip, lines: firedLines(deco, n, null) });
     }
     for (var i = 0; i < k.length; i++) if (k[i] !== rec.after.k[i]) return null;
-    var rest = firedLines(ev.filter(function (e) { return e.e === 'stand' || e.e === 'left' || e.e === 'end'; }), n, rec.after);
+    var rest = firedLines(ev.filter(function (e) { return e.e === 'stand' || e.e === 'left' || e.e === 'end'; }), n, rec.after, null, old);
     if (rounds.length) rest.unshift({ r: '4.5', t: 'The next capture round removes no stone: the capture resolution ends.' });
     steps.push({ title: 'After the turn', disp: { k: rec.after.k, s: rec.after.s }, gone: [], flip: [], lines: rest.concat(extra || []) });
     steps.rounds = rounds.length; steps.deco = deco.length;
@@ -107,7 +112,7 @@
   // ---------- the terms of the rules sheet: each one shows its definition when the pointer rests on it, and a click
   // goes to the rule that defines it. at: the element that defines it (no link there). The longest forms come first. ----------
   var GLOSS = [
-    { k: 'trappedby', f: 'trapped by (?:White|Black)(?: on this turn)?', at: 'r-3.3', d: 'A black stone is trapped by White when it is trapped. A red stone is trapped by White when it would be trapped if it alone were a black stone. Swap the colors for trapped by Black; add “on this turn” throughout for trapped by White on this turn.' },
+    { k: 'trappedby', f: 'trapped by (?:White|Black)', at: 'r-3.3', d: 'A black stone is trapped by White when it is trapped. A red stone is trapped by White when it would be trapped if it alone were a black stone. Swap the colors for trapped by Black.' },
     { k: 'trappedon', f: 'trapped on (?:this turn|the same turn)', at: 'r-3.2', d: 'Trapped, with a stone placed this turn in it or next to it.' },
     { k: 'trapped', f: 'trapped', at: 'r-3.1', d: 'A group (1.2) with no liberty is trapped. A black stone is trapped when its black group is trapped. Likewise a white stone.' },
     { k: 'trapconf', f: 'trapping conflicts?', at: 'r-2.2a', d: 'A conflict at a point where a black stone would take the last liberty of a white group, or a white stone the last liberty of a black group. It gives a red stone.' },
@@ -115,7 +120,6 @@
     { k: 'conflict', f: 'conflicts?', at: 'r-2.2', d: 'Both players choose the same point. One stone is placed there, by 2.2a, 2.2b and 2.2c in decreasing priority.' },
     { k: 'suicap', f: 'suicidal capture', at: 'r-4.3', d: 'A capture by 4.3. As in Go, a stone that joins older stones and leaves their group with no liberty still captures: the group is trapped on this turn too, and it holds a stone of this turn. A lone new stone with no liberty captures by 4.1.' },
     { k: 'suicide', f: 'suicides?', at: 'r-1.5', d: 'A move to a point where the player’s stone would trap no group of the other color, while its own group would have no liberty. It is not allowed (1.5).' },
-    { k: 'trappers', f: 'groups? of trappers|trappers', at: 'r-4.3', d: 'The trappers of a white group are the black stones and the red stones. A group of trappers is a group of them (1.2). Swap the colors for a black group.' },
     { k: 'qgroup', f: 'red groups?', at: 'r-1.2', d: 'A group of the red stones (1.2).' },
     { k: 'bgroup', f: 'black groups?', at: 'r-1.2', d: 'A group of the black stones (1.2).' },
     { k: 'wgroup', f: 'white groups?', at: 'r-1.2', d: 'A group of the white stones (1.2).' },
@@ -182,7 +186,7 @@
     var rec = st.rv === null ? g.records[g.records.length - 1] : (st.rv ? g.records[st.rv - 1] : null);
     if (st.zen && st.animating) { el.hidden = !st.zenRules; st.resol = null; return; } // (in zen mode the banner is shown when asked for: it keeps what it says while a turn lands)
     var more = [];
-    var lines = rec && !st.animating ? firedLines(rec.fired, g.size, rec.after, rec) : [];
+    var lines = rec && !st.animating ? firedLines(rec.fired, g.size, rec.after, rec, oldCaps(g)) : [];
     if (rec && rec.mate && !st.animating) more.push({ r: '6.4', t: mateLine(rec.mate) });
     var kq = st.rv === null ? g.records.length : st.rv, bn = (rec && rec.banned) || [-1, -1], dbl = !!rec && (rec.m0 < 0 || bn[0] >= 0) && (rec.m1 < 0 || bn[1] >= 0); // (a banned move counts as a pass)
     var ends = rec && !st.animating && (dbl || (g.cm >= 3 && pseudoPass(kq)));
@@ -206,7 +210,7 @@
     $('fired-pop').hidden = !st.zen && !st.firedOpen; $('fired-open').setAttribute('aria-expanded', String(!!st.firedOpen)); // (zen mode: the banner whole)
     // the replay of the turn's resolution (resolSteps): offered in the open banner for a turn that captured or recolored;
     // it lasts while the banner stays open on that turn
-    var steps = shown && lines.length && rec && !st.animating ? (st.resol && st.resol.key === key ? st.resol.steps : resolSteps(rec, g.size, more)) : null;
+    var steps = shown && lines.length && rec && !st.animating ? (st.resol && st.resol.key === key ? st.resol.steps : resolSteps(rec, g.size, more, oldCaps(g))) : null;
     if (steps && !steps.rounds && !steps.deco) steps = null;
     if (st.resol && (!steps || st.resol.key !== key)) endResol();
     var R = st.resol;
@@ -273,7 +277,7 @@
   // stones leaving, flip = { point: 1 } of red stones taking a color
   // the red stones a capture is blocked through, drawn cyan when the option is on (st.prefs.cyan): a red stone next
   // to a black or white group without liberties, when as a stone of the other color it would be trapped too (it fails
-  // 4.1 and 4.2 for the group); in a game before the simplified captures (c2), also when it is next to a group of the
+  // 4.2 for the group, and 4.1 and 4.3 on the turn it is placed; below level 9, 4.1 on any turn); in a game before the simplified captures (c2), also when it is next to a group of the
   // other color without liberties as well
   function blockedQ(n, k, c2) {
     var out = {};

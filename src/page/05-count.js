@@ -211,7 +211,7 @@
         if (r.opp.length) {
           body += '<p class="sub">' + opp + '’s likely moves this turn, as the coach expects them (numbered on the board):</p><ol class="coachopp">';
           r.opp.forEach(function (o) {
-            var lines = firedLines(o.fired, 9, o.after).map(function (l) { return l.t; });
+            var lines = firedLines(o.fired, 9, o.after, null, oldCaps(st.game)).map(function (l) { return l.t; });
             body += '<li><b>' + coord(o.a) + '</b> · ' + Math.round(100 * o.share) + '%: ' + esc(lines.length ? lines.join(' ') : 'no conflict and no capture.') + ' Your chance then: ' + pct(o.q) + '.</li>';
           });
           body += '</ol>';

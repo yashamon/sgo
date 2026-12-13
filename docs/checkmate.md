@@ -156,11 +156,12 @@ Go, sealed off by the attacker's alive stones. There safe and alive are the same
 
 ## In Lean
 
-The proofs below are for the game's rules now (level 8: the ban on suicide of 1.5, the simplified captures of rule 4,
-the single stage, the suicidal capture of 4.3 on groups of trappers, and 4.1 leaving out the capturer's stone placed
-this turn), in the second table. The first table is the same chain without the ban: suicide allowed, the
+The proofs below are for the game's rules now (level 9: the ban on suicide of 1.5, the simplified captures of rule 4,
+the single stage, 4.1 leaving out the capturer's stone placed this turn, and red stones blocking 4.1 and 4.3 only by
+the Ko clause), in the second table. The first table is the same chain without the ban: suicide allowed, the
 suicide clause at a conflict, the thin alive sets (every point of a hole next to the group). Both are stated for the
-single stage. Games recorded at level 7 replay with 4.1 blocked by the capturer's stone of this turn as well, and
+single stage. Games recorded at level 8 replay with 4.3 read on groups of trappers and every trapped red stone
+blocking 4.1, and their count rests on the same chains for that rule: sgolean's tag `level8`. Games recorded at level 7 replay with 4.1 blocked by the capturer's stone of this turn as well, and
 their count rests on the same chains for that rule: sgolean's tag `level7`. Games recorded at level 6 replay with 4.3
 read on groups and red groups apart, and their count rests on the same chains for that rule: sgolean's tag `level6`. Games recorded at levels 4 and 5 replay with the later stages, and their count rests on the same chains
 for those turns: sgolean's tag `level5`. Games recorded at
@@ -174,7 +175,7 @@ of rule 4, `SgoSimp.lean`: since 1.8, not yet in a release)
 [The game's rules: checkmate](https://yashamon.github.io/web2/papers/sgoleanformalization/#the-games-rules-checkmate)
 maps every file). They use only Lean's standard axioms
 (`propext`, `Classical.choice`, `Quot.sound`); `Audit.lean` prints them for every theorem below. In the files, White
-is the attacker and Black the defender. The theorems speak of the game's turn of level 8, with a single stage
+is the attacker and Black the defender. The theorems speak of the game's turn of level 9, with a single stage
 (`SgoSimp.resolveTurnS1`, `SgoSite.resolveTurnSite1`); those for the later stages of levels 1 to 5 are in sgolean's
 tag `level5`.
 
@@ -211,7 +212,7 @@ Under the ban on suicide (levels 5 to 8: the game's rules now):
 What Lean does not cover:
 
 - **The engine's code.** It is tested against Lean, not proved equal to it. `TestSite1.lean` replays 748 games of the
-  engine at level 8 (16,812 turns) with `SgoSite.resolveTurnSite1`, and `TestSite.lean` 748 games of the staged turn with the
+  engine at level 9 (16,676 turns) with `SgoSite.resolveTurnSite1`, and `TestSite.lean` 748 games of the staged turn with the
   suicide clause (23,912 turns) with `SgoSite.resolveTurnSite`. `TestAlive.lean` checks the engine's alive sets against `SgoAliveG.aliveG` on
   222 positions. `TestMate.lean` checks the engine's checkmates against Lean's count: on 105 positions where the
   engine's count (without frozen zones and clusters) calls a checkmate, `SgoCount.mateB` calls it too, so each is one.

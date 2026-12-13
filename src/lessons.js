@@ -94,8 +94,8 @@ var SGOT = [
   ] },
   { id: 'anticipate', part: 'strategy', title: 'Anticipate invasions', rows: ['.BBW.B...', 'W.BW.BWW.', 'WBBWWBBq.', 'W.qW.B...', 'Bq.WBBBB.', 'BBW.WBWB.', '.BBWWW.W.', '...B.W.W.', '....B.W..'], steps: [
     { say: 'In SGo an invasion is a bigger gamble than in Go: riskier, and it pays more. The defender answers a turn late, so an invasion he did not see coming is hard to stop. One he saw coming fails. A position from a game: your corner group on the lower left has three liberties, A3, B2 and C2, and White has no stone in your corner yet. Anticipate his invasion: play B2.', play: ['B2'], white: 'J8', ring: ['B2'],
-      ok: 'White played J8, elsewhere. Now you can make the corner alive whatever White does: the next steps show how. Had he invaded at C2 on this turn, you could still make it alive whatever he does. Had you played elsewhere and White invaded at C2, he could kill the corner within three turns, whatever you do.',
-      hint: 'Play B2, inside your corner.', expect: { forced: 'A4 3', forcedAfter: ['B2', 'C2', 'A4', 3], kill: ['J9', 'C2', 'A4', 3], region: ['A1', 'B1', 'C1', 'D1', 'A2', 'B2', 'C2', 'E2', 'A3'] } },
+      ok: 'White played J8, elsewhere. Now you can make the corner alive whatever White does: the next steps show how. Had he invaded at C2 on this turn, you could still make it alive whatever he does. Had you played elsewhere and White taken B2 himself, he could kill the corner within three turns, whatever you do.',
+      hint: 'Play B2, inside your corner.', expect: { forced: 'A4 3', forcedAfter: ['B2', 'C2', 'A4', 3], kill: ['J9', 'B2', 'A4', 3], region: ['A1', 'B1', 'C1', 'D1', 'A2', 'B2', 'C2', 'E2', 'A3'] } },
     { say: 'Make the corner alive. Start with B1.', play: ['B1'], white: 'A2', ring: ['B1'],
       ok: 'White went inside, to A2.', hint: 'Play B1, below B2.', expect: { forced: 'A4 2', region: ['A1', 'B1', 'C1', 'D1', 'A2', 'B2', 'C2', 'E2', 'A3'] } },
     { say: 'Play C1.', play: ['C1'], white: 'A1', ring: ['C1'],

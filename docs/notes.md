@@ -21,13 +21,13 @@ game ends, counted as it stands), checkmate (6.4; under the ban the attacker's a
 condition, Lean SgoCountB), and the simplified captures (rule 4 without the paper's Condition 2; a q-stone next to
 removed groups of both colors stays a q-stone, 4.4; Lean SgoSimp), and the single stage (a turn's captures read the
 turn itself as "this turn" only; the paper's later stages, which read earlier turns, are gone; Lean SgoSimp.resolveTurnS1,
-SgoSite.resolveTurnSite1, every checkmate theorem stated for it), the suicidal capture on groups of trappers (4.3:
-for a white group the black stones and the red stones next to it, read joined by adjacency; Lean SgoSimp.capCond5T)
-and the plain capture leaving out the capturer's stone placed this turn (4.1; Lean SgoSimp.capCond3X); the level
-`cm` 8, the engine's flags 64, 128, 256, 512, 1024, 2048, 4096 and 8192 with checkmate after every turn. Games of the
+SgoSite.resolveTurnSite1, every checkmate theorem stated for it), the plain capture leaving out the capturer's stone placed this turn (4.1)
+and red stones blocking 4.1 and 4.3 only by the Ko clause (a red stone placed this turn, next to the group and trapped
+by the group's color; a red stone placed earlier blocks neither; Lean SgoSimp.capCond3K, capCond5K); the level
+`cm` 9, the engine's flags 64, 128, 256, 512, 1024, 2048, 4096, 8192 and 16384 with checkmate after every turn. Games of the
 levels before keep their rules: levels 1 to 4 had the suicide clause (the engine's flag 32: a conflict where one
 stone would be a suicide and the other not gives the other's) in place of the ban, levels 1 to 5 the later stages,
-levels 1 to 6 read 4.3 on chains and red groups apart, and levels 1 to 7 let the new stone block 4.1. With a single stage the rules sheet no longer speaks of
+levels 1 to 6 read 4.3 on chains and red groups apart, levels 1 to 7 let the new stone block 4.1, levels 7 and 8 read 4.3 on groups of trappers (the black and the red stones next to a white group, joined by adjacency), and levels 1 to 8 let every trapped red stone next to a group block its capture by 4.1. With a single stage the rules sheet no longer speaks of
 stamps: the rules read only which stones were placed this turn (the same thing, as no stamp exceeds the turn's
 number; a pseudo pass compares the board alone, as a stone keeps its stamp and a point emptied this turn is not filled
 again on it). The engine keeps the stamps: the records of older levels read them, and the option Stamps shows them. The page does not name rule D. The paper's variants A and B
@@ -339,7 +339,7 @@ side alone.
 The tutorial (`src/lessons.js`, played by `src/page/08t-tutorial.js`) is for players new to Go: lessons of a few
 steps on a small board, the rules first (How to play), then a little strategy. The user is Black; White's move on
 each turn is the lesson's (`white` of a step). A lesson runs as a puzzle does (`g.puzzle`, with `L` the lesson: not
-saved, no count, no clock, no bot), under the puzzles' rules (level 8 without checkmate and without the ending by two pseudo passes; a step marked `mate` is
+saved, no count, no clock, no bot), under the puzzles' rules (level 9 without checkmate and without the ending by two pseudo passes; a step marked `mate` is
 played with it). A step asks for a move (`play`), for a suicide that is then refused (`tryBan`), or nothing (a step to
 read). A wrong move is not played: the step's hint shows, and the user tries again. After the turn the step's text
 says what happened, the banner names the rules, and Next goes on; a step with `rows` starts from a position of its

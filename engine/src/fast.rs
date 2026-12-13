@@ -7,7 +7,7 @@
 //! turn against the plain display rules (`rules`) by `tests/fast.rs`.
 
 use crate::mt::Mt64;
-use crate::rules::{opp, Engine, B, BAN, DECO, EMPTY, FRESH, NOC2, ORPHAN, PASS2, R, STAGE1, TRAPG, W};
+use crate::rules::{opp, Engine, B, BAN, DECO, EMPTY, FRESH, NOC2, ORPHAN, PASS2, R, REDKO, STAGE1, TRAPG, W};
 use std::collections::HashSet;
 
 pub const MAXC: usize = 361;
@@ -232,6 +232,9 @@ impl Fast {
     fn trapg(&self) -> bool { (self.place & TRAPG) != 0 }
     /// FRESH: Condition 3 leaves out the stone of the other color placed this turn.
     fn fresh_x(&self) -> bool { (self.place & FRESH) != 0 }
+    /// REDKO (level 9): a red stone blocks 4.1 and 4.3 only as the Ko clause (placed this turn, next to the group,
+    /// trapped by its color), and in 4.3 the chains of the other color are read alone (no groups of trappers).
+    fn redko(&self) -> bool { (self.place & REDKO) != 0 }
     /// TRAPG: the group of trappers of z (the stones of the other color than c and the red stones, joined by adjacency)
     /// is trapped on turn t and holds no stone of turn t that is not red: it blocks the suicidal capture (4.3).
     fn trapper_blocks(&mut self, p: &Pos, z: usize, c: i8, t: i32) -> bool {
@@ -331,18 +334,25 @@ impl Fast {
             for &z in &adj[..nadj] { let k = p.k[z]; if (k == opp(c) || k == R) && self.stone_trapped_by_any(p, z, c) { return false; } }
             return true;
         }
+        // the Ko clause (REDKO): the red stone placed this turn, next to C, trapped by c. It blocks (3a) and (3b)
+        let redko = self.redko();
+        let mut ko = false;
+        if redko { for &z in &adj[..nadj] { if p.k[z] == R && p.s[z] as i32 == t && self.stone_trapped_by_any(p, z, c) { ko = true; break; } } }
         // (3a)
-        let mut a3 = true;
-        for &z in &adj[..nadj] {
+        let mut a3 = !ko;
+        if a3 { for &z in &adj[..nadj] {
             let k = p.k[z];
             if self.fresh_x() && k == opp(c) && p.s[z] as i32 == t { continue; }
+            if redko && k == R { continue; }
             if k == opp(c) || k == R { let m = self.fresh(); if self.stone_trapped_by(p, z, c, t, m) { a3 = false; break; } }
-        }
+        } }
         if a3 { return true; }
         // (3b) the suicidal capture
         { let mut s = rep; loop { if p.s[s] as i32 == t { return false; } s = p.nxt[s] as usize; if s == rep { break; } } }
+        if ko { return false; }
         for &z in &adj[..nadj] {
-            if self.trapg() { if self.trapper_blocks(p, z, c, t) { return false; } continue; }
+            if redko { if p.k[z] != opp(c) { continue; } } // (the chains of the other color alone)
+            else if self.trapg() { if self.trapper_blocks(p, z, c, t) { return false; } continue; }
             let r = p.cid[z] as usize;
             let m = self.fresh();
             if self.trapped_on_turn(p, r, t, m) {

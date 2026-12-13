@@ -65,6 +65,14 @@ pub const TRAPG: i32 = 4096;
 /// turn or not. Two stones of this turn that take each other's last liberty are then both captured. Without red stones
 /// and with one move it changes nothing. Lean SgoSimp.capCond3X.
 pub const FRESH: i32 = 8192;
+/// The flag of the game's red stones blocking 4.1 and 4.3 only by the Ko clause (from level 9; not the paper's): a red
+/// stone blocks the capture of a group trapped on this turn only when it was placed this turn, is next to the group and
+/// is trapped by the group's color (read alone as a stone of the other color it has no liberty). A red stone placed
+/// earlier blocks neither rule, and in Condition 5 (rule 4.3) the stones next to the group are read in groups of the
+/// other color alone: a red stone joins nothing (no groups of trappers). Condition 4 (rule 4.2) is unchanged. Then
+/// the suicidal capture fires without the plain capture only where the capturer's stone of this turn lies in a group
+/// without a liberty. Lean SgoSimp.capCond3K, capCond5K (koBlock), capCond5K_suicidal.
+pub const REDKO: i32 = 16384;
 /// A pass, as a move of a turn. (The page's `PASS` is another thing: the pass's index, n * n, in a policy array.)
 pub const PASS: i32 = -1;
 
@@ -159,6 +167,7 @@ pub struct Engine {
     noc2: bool,
     trapg: bool,
     fresh: bool,
+    redko: bool,
     why: i32,
     logstage: i32,
     log: Option<Vec<Ev>>,
@@ -185,7 +194,7 @@ impl Engine {
             comp: (0..6).map(|_| Comp::new(nn)).collect(),
             stack: vec![0; nn], adj: vec![0; nn], seenadj: vec![0; nn], capb: vec![0; nn], capw: vec![0; nn],
             seen: vec![0; nn], seen2: vec![0; nn], bk: vec![0; nn], bs: vec![0; nn], bt: vec![0; nn], mseen: vec![0; nn], mst: vec![0; nn],
-            emp: vec![0; nn], pool: Vec::new(), extra_route: false, noc2: false, trapg: false, fresh: false, why: 0, logstage: 0, log: None,
+            emp: vec![0; nn], pool: Vec::new(), extra_route: false, noc2: false, trapg: false, fresh: false, redko: false, why: 0, logstage: 0, log: None,
         }
     }
     pub fn new_game(&self) -> Game { Game::new(self.nn) }
@@ -304,16 +313,22 @@ impl Engine {
             for v in 0..nadj { let z = self.adj[v] as usize; if (k[z] == opp(c) || k[z] == R) && self.stone_trapped_any(k, z, c) { return false; } }
             self.why = 4; return true;
         }
+        // the Ko clause (REDKO, level 9): the red stone placed this turn, next to C, trapped by c. It blocks (3) and (5),
+        // and no other red stone does
+        let mut ko = false;
+        if self.redko { for v in 0..nadj { let z = self.adj[v] as usize; if k[z] == R && s[z] as i32 == t && self.stone_trapped_any(k, z, c) { ko = true; break; } } }
         // (3)
-        let mut a3 = true;
-        for v in 0..nadj { let z = self.adj[v] as usize; if self.fresh && k[z] == opp(c) && s[z] as i32 == t { continue; } if (k[z] == opp(c) || k[z] == R) && self.stone_trapped_by(k, s, z, c, t) { a3 = false; break; } }
+        let mut a3 = !ko;
+        if a3 { for v in 0..nadj { let z = self.adj[v] as usize; if self.fresh && k[z] == opp(c) && s[z] as i32 == t { continue; } if self.redko && k[z] == R { continue; } if (k[z] == opp(c) || k[z] == R) && self.stone_trapped_by(k, s, z, c, t) { a3 = false; break; } } }
         if a3 { self.why = 3; return true; }
         // (5) suicidal capture: no stone of C created this turn; every stone next to it trapped on this turn lies in a
         // component holding a stone created this turn that is not a q-stone
         for u in 0..sz { if s[self.comp[CA].cells[u] as usize] as i32 == t { return false; } }
+        if ko { return false; }
         for v in 0..nadj {
             let z = self.adj[v] as usize;
-            if self.trapg { self.component_tr(k, z, CB, opp(c)); } else { self.component(k, z, CB); }
+            if self.redko && k[z] != opp(c) { continue; } // (level 9: the groups of the other color alone)
+            if self.trapg && !self.redko { self.component_tr(k, z, CB, opp(c)); } else { self.component(k, z, CB); }
             if self.trapped_on_turn(k, s, CB, t) {
                 let mut fresh = false;
                 for e in 0..self.comp[CB].sz { let q = self.comp[CB].cells[e] as usize; if s[q] as i32 == t && k[q] != R { fresh = true; break; } }
@@ -446,6 +461,7 @@ impl Engine {
         self.noc2 = (place & NOC2) != 0;
         self.trapg = (place & TRAPG) != 0;
         self.fresh = (place & FRESH) != 0;
+        self.redko = (place & REDKO) != 0;
         self.place_joint(k, s, t, m0, m1, place);
         let mut st = t;
         while st >= 1 { self.logstage = t - st + 1; if !self.cap_fix(k, s, st) || (place & STAGE1) != 0 { break; } st -= 1; }
@@ -518,9 +534,12 @@ impl Engine {
                 let z = self.nb0[p * 4 + a] as usize;
                 if seen[z] || self.comp[CF].mark[z] != 0 || k[z] == EMPTY { continue; }
                 seen[z] = true;
-                if (k[z] == opp(c) || k[z] == R) && !(self.fresh && k[z] == opp(c) && s[z] as i32 == t) && self.stone_trapped_by(k, s, z, c, t) { by.push(z as i16); }
-                if f5 == 0 {
-                    if self.trapg { self.component_tr(k, z, CD, opp(c)); } else { self.component(k, z, CD); }
+                if self.redko { // level 9: the stones of the other color trapped on this turn (but the one placed this turn), and the red stone of the Ko clause
+                    if k[z] == opp(c) && s[z] as i32 != t && self.stone_trapped_by(k, s, z, c, t) { by.push(z as i16); }
+                    if k[z] == R && s[z] as i32 == t && self.stone_trapped_any(k, z, c) { by.push(z as i16); }
+                } else if (k[z] == opp(c) || k[z] == R) && !(self.fresh && k[z] == opp(c) && s[z] as i32 == t) && self.stone_trapped_by(k, s, z, c, t) { by.push(z as i16); }
+                if f5 == 0 && !(self.redko && k[z] != opp(c)) {
+                    if self.trapg && !self.redko { self.component_tr(k, z, CD, opp(c)); } else { self.component(k, z, CD); }
                     if self.trapped_on_turn(k, s, CD, t) {
                         let mut fr = false;
                         for e in 0..self.comp[CD].sz { let q = self.comp[CD].cells[e] as usize; if s[q] as i32 == t && k[q] != R { fr = true; break; } }

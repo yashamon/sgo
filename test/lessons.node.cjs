@@ -1,4 +1,4 @@
-// The tutorial (src/lessons.js) on the engine, under the game's rules (level 8):   node test/lessons.node.cjs [-v]
+// The tutorial (src/lessons.js) on the engine, under the game's rules (level 9):   node test/lessons.node.cjs [-v]
 // Every lesson is replayed step by step, as the page plays it (src/page/08t-tutorial.js): each accepted move of a step
 // is legal and not a suicide, White's scripted answer is a move he may choose, and after the turn
 //   - the rules the banner names for the turn (the engine's events, as src/page/12-rules.js reads them) are the ones the
@@ -16,7 +16,7 @@ const load = (f, name) => new Function(fs.readFileSync(path.join(__dirname, '..'
 const SGOW = load('engine_wasm.js', 'SGOW'), SGOL = load('life.js', 'SGOL'), SGOT = load('lessons.js', 'SGOT'), SGOPS = load('puzsolve.js', 'SGOPS');
 const SRV = new Function(fs.readFileSync(path.join(__dirname, '..', 'src', 'server.js'), 'utf8') + '\nreturn { playTurn: playTurn, placeOf: placeOf };')();
 const ENG = SGOW.createSync(fs.readFileSync(path.join(__dirname, '..', 'src', 'wasm', 'engine.wasm')));
-const LEVEL = 8, PLACE = SGOPS.PLACE, COLS = 'ABCDEFGHJKLMNOPQRST', verbose = process.argv.includes('-v');
+const LEVEL = 9, PLACE = SGOPS.PLACE, COLS = 'ABCDEFGHJKLMNOPQRST', verbose = process.argv.includes('-v');
 let failed = 0, checked = 0;
 const ok = (c, what) => { checked++; if (!c) { failed++; console.log('FAIL  ' + what); } };
 const pt = (n, c) => c === 'pass' ? -1 : (+c.slice(1) - 1) * n + COLS.indexOf(c[0]);

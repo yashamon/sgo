@@ -644,7 +644,7 @@ body.zen .firedpop { position: static; border: 0; padding: 0; box-shadow: none; 
     <div class="log-head"><span class="label">Turns</span><span class="log-acts"><button type="button" id="reviewbtn" class="ghostbtn" hidden>Review game</button><button type="button" id="loadbtn" class="ghostbtn" aria-expanded="false" aria-controls="loadpanel">Load record</button><button type="button" id="copy" class="ghostbtn">Copy record</button></span></div>
     <div id="loadpanel" class="loadpanel" hidden>
       <label for="loadtext" class="hint">Paste a record in the Copy record format, or choose a text file. The header line names the board, the players and the rules; a record whose header names none of the game’s additions (checkmate and the rest) is played under the paper’s rules.</label>
-      <textarea id="loadtext" rows="6" spellcheck="false" placeholder="SGo 9x9, with checkmate, decoherence, two pseudo passes to end, simplified captures, no suicide, one stage, groups of trappers and new stones not blocking. Black: you. White: g60PNash.&#10;1 C3 F5&#10;2 C7 H5"></textarea>
+      <textarea id="loadtext" rows="6" spellcheck="false" placeholder="SGo 9x9, with checkmate, decoherence, two pseudo passes to end, simplified captures, no suicide, one stage, new stones not blocking and the Ko clause. Black: you. White: g60PNash.&#10;1 C3 F5&#10;2 C7 H5"></textarea>
       <div class="loadrow">
         <button type="button" id="loadgo" class="btn primary">Load</button>
         <input type="file" id="loadfile" class="vh" accept=".txt,text/plain"><label for="loadfile" class="btn filebtn">Choose file</label>
@@ -901,15 +901,15 @@ body.zen .firedpop { position: static; border: 0; padding: 0; box-shadow: none; 
     <h3>3 · Trapped</h3>
     <p class="rl" id="r-3.1"><b>3.1</b> A liberty of a group (1.2) is an empty point next to it. A group with no liberty is trapped. A black stone is trapped when its black group is trapped. Likewise a white stone.</p>
     <p class="rl" id="r-3.2"><b>3.2</b> A trapped group is trapped on this turn when a stone placed this turn is in it or next to it. A black stone is trapped on this turn when its black group is. Likewise a white stone.</p>
-    <p class="rl" id="r-3.3"><b>3.3</b> A black stone is trapped by White when it is trapped. A red stone is trapped by White when it would be trapped if it alone were a black stone. Swap the colors for trapped by Black. Add “on this turn” throughout for trapped by White on this turn. A red stone can be trapped by White, by Black, by both or by neither.</p>
+    <p class="rl" id="r-3.3"><b>3.3</b> A black stone is trapped by White when it is trapped. A red stone is trapped by White when it would be trapped if it alone were a black stone. Swap the colors for trapped by Black. A red stone can be trapped by White, by Black, by both or by neither.</p>
 
     <h3>4 · Capture and capture resolution</h3>
     <p id="r-4"><span class="rlead">A white group G is captured on this turn when at least one of 4.1, 4.2 and 4.3 holds. For a black group swap the colors.</span> “This turn” is the turn being resolved. 4.1 is the plain capture. 4.2 takes a white group left standing earlier. 4.3 is the suicidal capture. The capture resolution removes what they capture, in capture rounds (4.4, 4.5).</p>
-    <p class="rl" id="r-4.1"><b>4.1</b> G is trapped on this turn, and no black stone or red stone next to G is trapped by White on this turn, except the black stone placed this turn.</p>
+    <p class="rl" id="r-4.1"><b>4.1</b> G is trapped on this turn. No black stone next to G is trapped on this turn, except the black stone placed this turn. No red stone placed this turn is next to G and trapped by White.</p>
     <div class="ex" data-ex="e43"></div>
     <p class="rl" id="r-4.2"><b>4.2</b> G is trapped, and no black stone or red stone next to G is trapped by White. Unlike 4.1, this names no turn.</p>
     <div class="ex" data-ex="e44" data-rule="D"></div>
-    <p class="rl" id="r-4.3"><b>4.3</b> Suicidal capture. G is trapped on this turn, and none of its stones was placed this turn. If a group of trappers next to G is trapped on this turn, it holds a stone placed this turn that is not red. The trappers of G are the black stones and the red stones. A group of trappers is a group of them (1.2).</p>
+    <p class="rl" id="r-4.3"><b>4.3</b> Suicidal capture. G is trapped on this turn, and none of its stones was placed this turn. If a black group next to G is trapped on this turn, it contains a stone placed this turn. No red stone placed this turn is next to G and trapped by White.</p>
     <p>This is analogous to Go’s suicidal capture.</p>
     <div class="ex" data-ex="e45"></div>
     <p class="note">An example where suicidal capture is blocked.</p>
