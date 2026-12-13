@@ -117,7 +117,7 @@
     { k: 'suicide', f: 'suicides?', at: 'r-1.5', d: 'A move to a point where the player’s stone would trap no group of the other color, while its own group would have no liberty. It is not allowed (1.5).' },
     { k: 'trappers', f: 'groups? of trappers|trappers', at: 'r-4.3', d: 'The trappers of a white group are the black stones and the red stones; a group of trappers is a group of these two colors (1.2). Swap the colors for a black group.' },
     { k: 'qgroup', f: 'red groups?', at: 'r-3.1', d: 'Red stones joined by a path of neighboring red stones.' },
-    { k: 'qstone', f: 'red stones?', at: 'r-2.3', d: 'A stone thought of as black and white at once. It appears only when both players choose the same point (2.2).' },
+    { k: 'qstone', f: 'red stones?', at: 'r-2.3', d: 'A stone thought of as a kind of quantum stone, simultaneously black and white. It appears only when both players choose the same point (2.2).' },
     { k: 'group', f: 'groups?', at: 'r-3.1', d: 'A black or a white group: stones of one color, all joined by paths of neighboring stones of that color (1.2).' },
     { k: 'liberty', f: 'liberty|liberties', at: 'r-3.1', d: 'An empty point next to a group.' },
     { k: 'standoff', f: 'standoffs?', at: 'r-4.1s', d: 'Groups of different colors next to each other, all trapped on the same turn: each blocks the capture of the other. Only 4.3 can capture one of them.' },

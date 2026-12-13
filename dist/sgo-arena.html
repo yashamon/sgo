@@ -876,7 +876,7 @@ body.zen .firedpop { position: static; border: 0; padding: 0; box-shadow: none; 
 <dialog id="sheet" class="sheet" aria-labelledby="sheet-title">
   <div class="sheet-head"><h2 id="sheet-title">The rules of SGo<sup class="cite"><a href="#ref-1" data-ref="ref-1" aria-describedby="citepop-1">[1]</a><span class="citepop" id="citepop-1" role="tooltip">For a theoretical motivation of the game, see Yasha Savelyev, <a href="https://yashamon.github.io/web2/papers/sgo.pdf" target="_blank" rel="noopener"><i>Simultaneous Go via objective quantum reduction</i></a>.</span></sup></h2><button type="button" id="sheet-close" class="btn">Close</button></div>
   <div class="sheet-body" id="sheet-body" tabindex="-1" autofocus>
-    <p class="lede">SGo is Go in which both players move at the same moment. When both choose the same point, the stone placed there may be a red stone <svg class="sw" viewBox="-10 -10 20 20" aria-hidden="true"><circle r="9" fill="url(#gQ)"/></svg>, thought of as black and white at once. Captures follow Go, with extra conditions for what simultaneous moves make possible.</p>
+    <p class="lede">SGo is Go in which both players move at the same moment. When both choose the same point, the stone placed there may be a red stone <svg class="sw" viewBox="-10 -10 20 20" aria-hidden="true"><circle r="9" fill="url(#gQ)"/></svg>, thought of as a kind of quantum stone, simultaneously black and white. Captures follow Go, with extra conditions for what simultaneous moves make possible.</p>
     <p class="note">These are the rules of SGo. A term with a dotted underline shows its definition when the pointer rests on it; a click goes to the rule that defines it.</p>
 
     <h3>1 · The board, the turn and the stones</h3>
@@ -4522,7 +4522,7 @@ function sgoMain() {
     { k: 'suicide', f: 'suicides?', at: 'r-1.5', d: 'A move to a point where the player’s stone would trap no group of the other color, while its own group would have no liberty. It is not allowed (1.5).' },
     { k: 'trappers', f: 'groups? of trappers|trappers', at: 'r-4.3', d: 'The trappers of a white group are the black stones and the red stones; a group of trappers is a group of these two colors (1.2). Swap the colors for a black group.' },
     { k: 'qgroup', f: 'red groups?', at: 'r-3.1', d: 'Red stones joined by a path of neighboring red stones.' },
-    { k: 'qstone', f: 'red stones?', at: 'r-2.3', d: 'A stone thought of as black and white at once. It appears only when both players choose the same point (2.2).' },
+    { k: 'qstone', f: 'red stones?', at: 'r-2.3', d: 'A stone thought of as a kind of quantum stone, simultaneously black and white. It appears only when both players choose the same point (2.2).' },
     { k: 'group', f: 'groups?', at: 'r-3.1', d: 'A black or a white group: stones of one color, all joined by paths of neighboring stones of that color (1.2).' },
     { k: 'liberty', f: 'liberty|liberties', at: 'r-3.1', d: 'An empty point next to a group.' },
     { k: 'standoff', f: 'standoffs?', at: 'r-4.1s', d: 'Groups of different colors next to each other, all trapped on the same turn: each blocks the capture of the other. Only 4.3 can capture one of them.' },
