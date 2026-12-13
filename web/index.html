@@ -2309,8 +2309,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { makeCoac
 // a move that would be a suicide is not legal; the engine's flag 1024); 6 the single stage as well (the engine's flag 2048: a
 // turn's captures read the turn itself as "this turn" only); 7 the suicidal capture on groups of trappers (4.3; the
 // engine's flag 4096: the black and red stones next to a white group read joined by adjacency).
-// The game then ends ('mate'), and the record says by whom: mate = { by, margin (Black's), dead: the stones the count
-// takes off, k: the board of the count }
+// The game then ends ('mate'), and the record says by whom: mate = { by, margin (Black's), dead: the defender's stones
+// the count takes off (not the attacker's stones it gives to the defender: those stand), k: the board of the count }
 function playTurn(SGO, g, m0, m1, place, mate) {
   if (mate) place |= ((place & 1024) || mate >= 5 ? 1024 : 32) | (mate >= 2 ? 64 : 0) | (mate >= 3 ? 128 | 256 : 0) | (mate >= 4 ? 512 : 0) | (mate >= 6 ? 2048 : 0) | (mate >= 7 ? 4096 : 0); // the site's rules come together, by their level (placeOf): checkmate and the suicide clause; the decoherence; the ending by two pseudo passes and the count's frozen zones and clusters; the simplified captures; the ban on suicide in place of the clause; the single stage; the suicidal capture on groups of trappers
   var t = g.next, placed = SGO.copyGame(g), fired = [];
@@ -2329,7 +2329,7 @@ function playTurn(SGO, g, m0, m1, place, mate) {
   if (mate && !g.ended) {
     var r = SGO.mateCheck(g, place); // (the engine's count: engine/src/mate.rs)
     if (r) {
-      var dead = []; for (var p = 0; p < SGO.N; p++) if ((g.k[p] === SGO.B || g.k[p] === SGO.W) && r.k[p] !== g.k[p]) dead.push(p);
+      var def = r.by === SGO.B ? SGO.W : SGO.B, dead = []; for (var p = 0; p < SGO.N; p++) if (g.k[p] === def && r.k[p] !== g.k[p]) dead.push(p); // (the defender's stones that come off; the attacker's stones the count gives to the defender stand, unmarked)
       cm = { by: r.by, margin: r.by === SGO.B ? r.m : -r.m, dead: dead, k: Array.from(r.k) }; g.ended = true; reason = 'mate';
     }
   }
