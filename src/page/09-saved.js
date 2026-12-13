@@ -176,7 +176,7 @@
     return c >= 0 && c < n && r >= 0 && r < n ? r * n + c : null;
   }
   function parseRecord(text) { // the format of Copy record; the header line and the result line are optional
-    var out = { rule: null, size: null, black: null, white: null, hist: [], resumes: [], dead: null, time: 0, err: null, cm: /^\s*sgo\b(?:(?!black:)[^\n])*\bKo clause\b/im.test(text) ? 9 : /^\s*sgo\b(?:(?!black:)[^\n])*\bnew stones not blocking\b/im.test(text) ? 8 : /^\s*sgo\b(?:(?!black:)[^\n])*\bgroups of trappers\b/im.test(text) ? 7 : /^\s*sgo\b(?:(?!black:)[^\n])*\bone stage\b/im.test(text) ? 6 : /^\s*sgo\b(?:(?!black:)[^\n])*\bno suicide\b/im.test(text) ? 5 : /^\s*sgo\b(?:(?!black:)[^\n])*\bsimplified captures\b/im.test(text) ? 4 : /^\s*sgo\b(?:(?!black:)[^\n])*\btwo (double|pseudo) passes\b/im.test(text) ? 3 : /^\s*sgo\b(?:(?!black:)[^\n])*\bdecoherence\b/im.test(text) ? 2 : /^\s*sgo\b(?:(?!black:)[^\n])*\bcheckmate\b/im.test(text) ? 1 : 0 }, lines = text.split(/\r?\n/); // cm: the header names checkmate (6.4)
+    var out = { rule: null, size: null, black: null, white: null, hist: [], resumes: [], dead: null, time: 0, err: null, nm: /^\s*sgo\b(?:(?!black:)[^\n])*\bwithout checkmate\b/im.test(text), cm: /^\s*sgo\b(?:(?!black:)[^\n])*\bKo clause\b/im.test(text) ? 9 : /^\s*sgo\b(?:(?!black:)[^\n])*\bnew stones not blocking\b/im.test(text) ? 8 : /^\s*sgo\b(?:(?!black:)[^\n])*\bgroups of trappers\b/im.test(text) ? 7 : /^\s*sgo\b(?:(?!black:)[^\n])*\bone stage\b/im.test(text) ? 6 : /^\s*sgo\b(?:(?!black:)[^\n])*\bno suicide\b/im.test(text) ? 5 : /^\s*sgo\b(?:(?!black:)[^\n])*\bsimplified captures\b/im.test(text) ? 4 : /^\s*sgo\b(?:(?!black:)[^\n])*\btwo (double|pseudo) passes\b/im.test(text) ? 3 : /^\s*sgo\b(?:(?!black:)[^\n])*\bdecoherence\b/im.test(text) ? 2 : /^\s*sgo\b(?:(?!black:)[^\n])*\bcheckmate\b/im.test(text) ? 1 : 0 }, lines = text.split(/\r?\n/); // cm: the header names checkmate (6.4)
     var ms = /\bsgo\s+(\d{1,2})\s*[x×]\s*(\d{1,2})/i.exec(text);
     if (ms && ms[1] === ms[2] && SIZES.indexOf(+ms[1]) >= 0) out.size = +ms[1];
     var n = out.size || st.prefs.size;
@@ -213,10 +213,10 @@
     var ms = !known && /^(.+)s(\d+)$/.exec(name || ''), base = ms && agentByKey(rule, ms[1], size); // a net with a search of its own: g60pnashs400 (recordText)
     var opp = known ? known.id : base && base.kind === 'net' ? withSims(base, +ms[2], size).id : findAgent(rule, prefOpp(st.prefs), size).id;
     var prev = st.game; setSize(size);
-    var r = replay(rule, p.hist, p.resumes, undefined, p.cm);
+    var r = replay(rule, p.hist, p.resumes, undefined, p.cm, undefined, p.nm); // (nm: the record of a sandbox, without the checkmate count)
     if (r.bad >= 0) { if (prev) setSize(prev.size); return 'Turn ' + (r.bad + 1) + ': ' + r.why + '.'; }
     setPrefsFor(rule, size, opp);
-    openRecord(rule, opp, userColor, p.hist, undefined, null, size, null, { resumes: p.resumes, agreed: p.dead ? { dead: p.dead } : null, time: p.time, resign: p.resign, cm: p.cm, disp: p.disp == null ? null : p.disp });
+    openRecord(rule, opp, userColor, p.hist, undefined, null, size, null, { resumes: p.resumes, agreed: p.dead ? { dead: p.dead } : null, time: p.time, resign: p.resign, cm: p.cm, nm: p.nm, disp: p.disp == null ? null : p.disp });
     return null;
   }
 

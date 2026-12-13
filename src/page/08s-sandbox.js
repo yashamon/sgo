@@ -39,7 +39,7 @@
   // the sandbox game cut back to its first k turns (a count, an agreed end, the analysis beyond k go with them)
   function sandboxTo(g, k) {
     botsOff(g, null, true); // (the bots stop: their turns after k wait on redo, as any)
-    var res = (g.resumes || []).filter(function (r) { return r <= k; }), r = replay(g.rule, g.history.slice(0, k), res, g.init, g.cm, g.px);
+    var res = (g.resumes || []).filter(function (r) { return r <= k; }), r = replay(g.rule, g.history.slice(0, k), res, g.init, g.cm, g.px, noMate(g));
     if (r.bad >= 0) return;
     g.history = g.history.slice(0, k); g.records = r.recs; g.h = r.h; g.resumes = res;
     g.view = { k: Array.from(r.h.k), s: Array.from(r.h.s), next: r.h.next, ended: r.h.ended };
@@ -61,7 +61,7 @@
   function sandboxRedo() {
     var g = st.game; if (!redoOK(g)) return;
     botsOff(g, null, true);
-    var t = g.redo.pop(), rec = playTurn(S, g.h, t[0], t[1], placeOf(g.rule) | (g.px || 0), g.cm);
+    var t = g.redo.pop(), rec = turnOf(g, t[0], t[1]);
     rec.after = { k: Array.from(g.h.k), s: Array.from(g.h.s), next: g.h.next, ended: g.h.ended };
     st.sel = -1; ana.side = 0;
     applyTurn(g, rec);
@@ -141,7 +141,7 @@
     var g = st.game; if (!overOK(g)) return null;
     var k = st.rv === null ? g.records.length : st.rv, res = (g.resumes || []).filter(function (r) { return r <= k; });
     if (k > 0 && displayAt(k).ended) res.push(k); // the sandbox goes on after the end of a game
-    var sb = makeGame(g.rule, 'self', S.B, g.history.slice(0, k).concat(extra || []), true, g.size, { init: g.init, px: g.px, resumes: res, cm: g.cm, disp: g.disp != null && g.disp <= k ? g.disp : null });
+    var sb = makeGame(g.rule, 'self', S.B, g.history.slice(0, k).concat(extra || []), true, g.size, { init: g.init, px: g.px, resumes: res, cm: g.cm, nm: true, disp: g.disp != null && g.disp <= k ? g.disp : null });
     if (!sb) return null;
     sb.self = true; sb.over = true; sb.auto = true; sb.agent = { id: 'self', kind: 'self', elo: null };
     if (sb.ended && !extra) { sb.ended = false; sb.h.ended = false; sb.h.streak = 0; sb.h.passes = 0; sb.view = { k: sb.view.k, s: sb.view.s, next: sb.view.next, ended: false }; }
@@ -176,7 +176,7 @@
   function drawStone(i, c) {
     var g = st.game; if (!drawOK() || i < 0 || g.view.k[i] || bannedAt(g, c, i)) return false; // (a suicide under the ban: not laid)
     var m0 = c === S.B ? i : -1, m1 = c === S.B ? -1 : i;
-    var rec = playTurn(S, g.h, m0, m1, placeOf(g.rule) | (g.px || 0), g.cm);
+    var rec = turnOf(g, m0, m1);
     rec.after = { k: Array.from(g.h.k), s: Array.from(g.h.s), next: g.h.next, ended: g.h.ended };
     sandboxPlayed(g, [m0, m1]); st.sel = -1;
     applyTurn(g, rec);
@@ -194,7 +194,9 @@
   // time (the game server plays both: 'new' with bots, then 'next' for each turn once the last one is shown). By
   // default the top bot of the board side plays both colors (the first of its list).
   // Their turns are turns of the sandbox (undo takes them back). They stop at the end of the game by its rules
-  // (checkmate, two pseudo passes in a row, a full board), or with Stop bots, Undo, Redo, Back to this turn ----------
+  // (checkmate, two pseudo passes in a row, a full board), or with Stop bots, Undo, Redo, Back to this turn. The
+  // checkmate is their game's (the game server counts it on the turns they play, not on the turns before): the sandbox
+  // itself counts none (noMate) and goes on after it ----------
   var BOT_PAUSE = 400, botPick = {}; // BOT_PAUSE: ms between a turn shown and the next asked for; botPick: the bots chosen, by board side (this visit)
   function botsOn(g) { return !!(g && g.bots); }
   function botIds(g) { // the bots chosen for this board side, else the top one for both
@@ -217,7 +219,7 @@
     probe.then(function () { return Promise.all(a.map(botSpec)); }).then(function (opps) {
       if (st.game !== g || g.bots !== run) return;
       run.loading = false;
-      send({ type: 'new', id: g.id, rule: g.rule, size: g.size, aiColor: S.W, seed: seed32(), history: g.history, resumes: g.resumes || [], opp: opps[1], bots: opps, mate: +g.cm || 0, init: g.init ? { k: g.init.k, s: g.init.s } : null, px: g.px || 0 });
+      send({ type: 'new', id: g.id, rule: g.rule, size: g.size, aiColor: S.W, seed: seed32(), history: g.history, resumes: g.resumes || [], opp: opps[1], bots: opps, mate: +g.cm || 0, nmh: noMate(g) ? 1 : 0, init: g.init ? { k: g.init.k, s: g.init.s } : null, px: g.px || 0 });
       render();
     }, function (e) { if (g.bots === run) botsOff(g, 'A bot could not be downloaded (' + (e && e.message || 'network') + ').'); });
   }
@@ -232,10 +234,12 @@
     var run = g.bots;
     if (m.type === 'error') { botsOff(g, 'A bot stopped: ' + m.message); return; }
     if (m.type !== 'turn') return;
-    var t = [m.rec.m0, m.rec.m1], rec = playTurn(S, g.h, t[0], t[1], placeOf(g.rule) | (g.px || 0), g.cm); // (the same turn on the page's game: its engine is the server's)
+    var t = [m.rec.m0, m.rec.m1], rec = turnOf(g, t[0], t[1]); // (the same turn on the page's game: its engine is the server's)
     rec.after = { k: Array.from(g.h.k), s: Array.from(g.h.s), next: g.h.next, ended: g.h.ended };
     sandboxPlayed(g, t);
     var end = rec.after.ended ? BOTS_END[rec.reason] || 'the end of the game' : null;
+    // the bots' own game has checkmate (6.4): they stop at it. The sandbox counts none, and goes on
+    if (!end && m.rec.reason === 'mate') end = 'checkmate. ' + (m.rec.mate && m.rec.mate.by === S.W ? 'White' : 'Black') + ' wins by his count. The sandbox goes on';
     if (end) g.bots = null; // (the server's game has ended: nothing to stop)
     applyTurn(g, rec);
     if (end) { if (g.demo) demoAgain(g); else toast('The bots stopped: ' + end + '.'); return; } // (the demo: another game after a while, 08d-demo.js)

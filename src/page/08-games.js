@@ -1,36 +1,44 @@
   // ---------- games ----------
   // the records of a list of turns, each with the display after it; bad = the first turn that cannot be played (or -1)
   // init: the stones a game starts from (a puzzle), { k, s }; cm: the game has checkmate (6.4)
-  function replay(rule, history, resumes, init, cm, px) { // px: place flags beyond the rule's (a puzzle's: the clause and decoherence, without checkmate)
-    var place = placeOf(rule) | (px || 0), h = S.newGame(), recs = [];
+  // nm: the turns are a sandbox's (noMate): the rules of the level, and no checkmate count. Without nm, turns that go on
+  // after a checkmate are read as resumed there (auto: those turn counts): a sandbox's turns played on as a game
+  function noMate(g) { return !!g && ((!!g.self && !g.demo) || !!g.nm); } // a sandbox, or the record of one: no checkmate (6.4). The demo is a game shown: with it
+  function turnOf(g, m0, m1) { // a turn of game g on its engine game: its record
+    return noMate(g) ? playTurn(S, g.h, m0, m1, placeOf(g.rule, g.cm) | (g.px || 0), 0) : playTurn(S, g.h, m0, m1, placeOf(g.rule) | (g.px || 0), g.cm);
+  }
+  function replay(rule, history, resumes, init, cm, px, nm) { // px: place flags beyond the rule's (a puzzle's: the clause and decoherence, without checkmate)
+    var place = placeOf(rule) | (px || 0), h = S.newGame(), recs = [], auto = [];
     if (init) { h.k.set(init.k); h.s.set(init.s); }
     for (var u = 0; u < history.length; u++) {
       var t = history[u];
+      if (h.ended && !nm && recs.length && recs[recs.length - 1].reason === 'mate') { h.ended = false; h.streak = 0; h.passes = 0; auto.push(u); } // (play went on after a checkmate)
       if (h.ended) return { recs: recs, h: h, bad: u, why: 'the game had already ended after turn ' + u };
       if (!t || t.length !== 2) return { recs: recs, h: h, bad: u, why: 'the turn cannot be read' };
       for (var j = 0; j < 2; j++) { var m = t[j];
         if (m !== -1 && !(Number.isInteger(m) && m >= 0 && m < N)) return { recs: recs, h: h, bad: u, why: 'a move is not a point of the board' };
         if (m !== -1 && h.k[m] !== 0) return { recs: recs, h: h, bad: u, why: (j ? 'White' : 'Black') + '’s ' + coord(m) + ' is already occupied' }; }
-      var rec = playTurn(S, h, t[0], t[1], place, cm);
+      var rec = nm ? playTurn(S, h, t[0], t[1], placeOf(rule, cm) | (px || 0), 0) : playTurn(S, h, t[0], t[1], place, cm);
       rec.after = { k: Array.from(h.k), s: Array.from(h.s), next: h.next, ended: h.ended };
       recs.push(rec);
       if (resumes && resumes.indexOf(u + 1) >= 0) { h.ended = false; h.streak = 0; h.passes = 0; } // play resumed after this turn
     }
-    return { recs: recs, h: h, bad: -1 };
+    return { recs: recs, h: h, bad: -1, auto: auto };
   }
   // ex: { resumes: the turn counts after which play resumed (a count that ended in disagreement), agreed: { dead, margin } of
   // a game ended by agreement, cm: false for a game played before checkmate (6.4) came (a puzzle has none either) }
   function makeGame(rule, oppId, userColor, history, live, size, ex) {
     var size0 = NS; setSize(size || 9); ex = ex || {};
     var cm = ex.cm === undefined ? (ex.puzzle ? 0 : SITE_RULES) : ex.cm === true ? 1 : +ex.cm || 0; // (true: a game of an older page, at level 1)
-    var r = replay(rule, history, ex.resumes, ex.init, cm, ex.px); if (r.bad >= 0) { if (size0) setSize(size0); return null; } // (the board of before)
+    var r = replay(rule, history, ex.resumes, ex.init, cm, ex.px, !!(ex.self || ex.nm)); if (r.bad >= 0) { if (size0) setSize(size0); return null; } // (the board of before; a sandbox, or the record of one: no checkmate)
     var g = { id: ++st.seq, rule: rule, size: NS, h: r.h, agent: findAgent(rule, oppId, NS), userColor: userColor, aiColor: S.opp(userColor), history: history.slice(),
       records: r.recs, view: { k: Array.from(r.h.k), s: Array.from(r.h.s), next: r.h.next, ended: r.h.ended }, ended: r.h.ended,
-      reason: r.recs.length ? r.recs[r.recs.length - 1].reason : '', live: live, resumes: (ex.resumes || []).slice(), scoring: null, agreed: null, cm: cm,
+      reason: r.recs.length ? r.recs[r.recs.length - 1].reason : '', live: live, resumes: (ex.resumes || []).concat(r.auto).sort(function (a, b) { return a - b; }), scoring: null, agreed: null, cm: cm,
       mate: r.recs.length && r.recs[r.recs.length - 1].mate || null };
     if (ex.agreed && ex.agreed.dead) { g.ended = true; g.reason = 'agreed'; g.agreed = { dead: ex.agreed.dead.slice(), margin: marginWith(g.view.k, ex.agreed.dead) }; }
     if (ex.time === 1 || ex.time === 2) { g.ended = true; g.reason = 'time'; g.tloser = ex.time; } // lost on time by that color
     if (ex.resign === 1 || ex.resign === 2) { g.ended = true; g.reason = 'resign'; g.tloser = ex.resign; } // given up by that color
+    if (ex.nm) g.nm = true; // (the record of a sandbox)
     g.px = ex.px || 0; g.disp = Number.isInteger(ex.disp) ? ex.disp : null; g.clk = null; g.init = ex.init ? { k: Array.from(ex.init.k), s: Array.from(ex.init.s), next: 1, ended: false } : null;
     return g;
   }
@@ -76,7 +84,7 @@
   function selfCommit(m) {
     var g = st.game;
     if (st.self0 === null) { st.self0 = m; st.sel = -1; ana.side = 1; render(); return; } // Black's move is held
-    var rec = playTurn(S, g.h, st.self0, m, placeOf(g.rule) | (g.px || 0), g.cm);
+    var rec = turnOf(g, st.self0, m);
     rec.after = { k: Array.from(g.h.k), s: Array.from(g.h.s), next: g.h.next, ended: g.h.ended };
     sandboxPlayed(g, [st.self0, m]); st.self0 = null; st.penHold = false; ana.side = 0;
     applyTurn(g, rec);

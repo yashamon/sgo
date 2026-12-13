@@ -295,7 +295,7 @@ function makeServer(ROOT, post) {
         // (resumes: the turn counts after which the players resumed play instead of ending: the game goes on there)
         var rs = msg.resumes || [];
         (msg.history || []).forEach(function (t, u) { if (cur.g.ended) return; var k0 = keyOf(cur.g); if (cur.bots) { cur.seen.add(SGO.B + '|' + k0); cur.seen.add(SGO.W + '|' + k0); } else cur.seen.add(k0);
-          playTurn(SGO, cur.g, t[0], t[1], place, cur.mate); cur.history.push(t);
+          playTurn(SGO, cur.g, t[0], t[1], place, msg.nmh ? 0 : cur.mate); cur.history.push(t); // (nmh: the turns before are a sandbox's, played without the checkmate count; the level's flags are in place)
           if (rs.indexOf(u + 1) >= 0) { cur.g.ended = false; cur.g.streak = 0; cur.g.passes = 0; } });
         post({ type: 'state', id: cur.id, state: view(cur.g) });
         if (!cur.g.ended) think();

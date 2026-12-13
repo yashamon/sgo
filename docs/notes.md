@@ -284,6 +284,14 @@ it shows the result. Its numbers are those of the coach's net: they get better a
 has: the paper's rules to g56, then the game's). A sandbox game comes back after a reload
 (`self` in the stored game) and is not kept among the saved games, whose records name an opponent.
 
+A sandbox counts no checkmate (6.4; `noMate`, `src/page/08-games.js`): its turns are played by the rules of its level
+without the count, so laying out a position never ends it. Its record says "without checkmate" and loads back so. A
+game continued from a sandbox has the count again: where a checkmate lies before its last turn, play is read as resumed
+there (`replay`, `auto`), and a checkmate at the last turn ends it at once. Bots that play from a sandbox position play
+their own game, with checkmate: the game server replays the turns before without the count (`nmh`) and counts on the
+turns the bots play; at a checkmate they stop, and the sandbox goes on. The first-visit demo is a game shown: it keeps
+checkmate.
+
 The sandbox has Undo and Redo (also Ctrl+Z and Ctrl+Y; `src/page/08s-sandbox.js`). Undo first drops Black's held
 move, then takes back the last turn; a count or an agreed end goes with the turn that opened it. The turns taken back
 wait on `g.redo` until a different turn is played: playing the turn taken back follows it. In the sandbox the replay

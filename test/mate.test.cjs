@@ -5,30 +5,52 @@ const COLS = 'ABCDEFGHJKLMNOPQRST', pt = (n, c) => (+c.slice(1) - 1) * n + COLS.
 async function alone(p, b) { const r = await rows(p); await click(p, pt(5, b)); await p.locator('#pass').click(); await until(async () => (await rows(p)) === r + 1, 'the turn ' + b + ' / pass'); }
 // Black builds two rows and B1 on 5x5: alive with the eyes A1 and C1-E1; the two rows above are White's to live in
 const BUILD = ['A3', 'B3', 'C3', 'D3', 'E3', 'A2', 'B2', 'C2', 'D2', 'E2', 'B1'];
+// the same turns as a game's record (a sandbox counts no checkmate): Black alone, checkmate after B1
+const MATED = 'SGo 5x5, with checkmate, decoherence, two pseudo passes to end, simplified captures, no suicide, one stage, new stones not blocking and the Ko clause.\n' + BUILD.map((c, i) => (i + 1) + ' ' + c + ' pass').join('\n');
+async function loadMated(p) { await p.locator('#loadbtn').click(); await p.locator('#loadtext').fill(MATED); await p.locator('#loadgo').click(); await until(async () => /Loaded record/.test(await msg(p)) && /after turn 11 of 11/.test(await msg(p)), 'the record of the checkmate loaded'); }
 module.exports = {
-  'the sandbox: a checkmate ends the game, by its count; the banner says why; the record says so and loads back': async (t) => {
+  'checkmate (6.4): a game ends by the count, the banner says why, the record says so and loads back. A sandbox counts none: the same turns go on, and its record says so': async (t) => {
     const p = await open(t); await sandbox(p, 5);
-    for (const c of BUILD.slice(0, -1)) { await alone(p, c); ok(!/Game over/.test(await msg(p)), 'no checkmate after ' + c); }
-    await alone(p, 'B1');
-    await until(async () => /Game over/.test(await msg(p)), 'the game is over');
-    has(await msg(p), /Game over · Black wins by 5 \(checkmate\)/, 'Black wins by his count: 15 against White\'s 10');
+    for (const c of BUILD) { await alone(p, c); ok(!/Game over/.test(await msg(p)), 'the sandbox: no checkmate after ' + c); }
+    ok(await p.locator('#pass').isEnabled(), 'play goes on: Pass is on');
+    ok(!/Checkmate/.test(await p.locator('#fired-list').innerText()), 'no checkmate in the banner');
+    const srec = await record(p);
+    has(srec, /^SGo 5x5, without checkmate, decoherence, two pseudo passes to end, simplified captures, no suicide, one stage, new stones not blocking and the Ko clause\./, 'the sandbox\'s record names the rules, without checkmate'); ok(!/Result:/.test(srec), 'and no result');
+    // the same turns as a game: checkmate after B1
+    await loadMated(p);
+    has(await msg(p), /after turn 11 of 11/, 'all its turns, on view at the end');
     ok(await p.locator('#fired').isVisible(), 'the banner');
     has(await p.locator('#fired-list').innerText(), /6\.4[\s\S]*Checkmate: White could not win even if Black passed from now on, with White’s stones that Black alone could capture taken off\. By Black’s count, Black wins, 15 : 10/, 'its line for rule 6.4');
     const terr = await p.evaluate(() => document.querySelectorAll('#board rect.terr.k2').length);
     ok(terr === 10, 'the two rows above are marked White\'s: ' + terr);
-    ok(!(await p.locator('#pass').isEnabled()) && /Game over/.test(await msg(p)), 'no more moves: Pass is off');
-    { const r0 = await rows(p); await click(p, 24); await sleep(300); ok((await rows(p)) === r0, 'and a click on the board plays nothing'); }
     const rec = await record(p);
     has(rec, /^SGo 5x5, with checkmate, decoherence, two pseudo passes to end, simplified captures, no suicide, one stage, new stones not blocking and the Ko clause\./, 'the record names the rules'); has(rec, /\nResult: B\+5, checkmate by Black\.$/, 'and the result');
-    // the record comes back, ended the same way; without the rule's name the same turns are a game that goes on
+    // the record comes back, ended the same way; the sandbox's record comes back without a checkmate; without the rule's name the same turns are a game that goes on
     await p.locator('#loadbtn').click(); await p.locator('#loadtext').fill(rec); await p.locator('#loadgo').click();
     await until(async () => /Loaded record/.test(await msg(p)), 'the record loaded');
-    has(await msg(p), /after turn 11 of 11/, 'all its turns, on view at the end');
     has(await p.locator('#fired-list').innerText(), /Checkmate/, 'its last turn is the checkmate');
+    await p.locator('#loadbtn').click(); await p.locator('#loadtext').fill(srec + '\n12 A1 pass'); await p.locator('#loadgo').click();
+    await until(async () => /Loaded record/.test(await msg(p)) && /after turn 12 of 12/.test(await msg(p)), 'the sandbox\'s record loaded, with a turn after the position of the checkmate');
+    ok(!/Checkmate/.test(await p.locator('#fired-list').innerText()) && !/checkmate/.test(await msg(p)), 'no checkmate in it');
+    has(await record(p), /^SGo 5x5, without checkmate, /, 'and it stays a sandbox\'s record');
     await p.locator('#loadbtn').click(); await p.locator('#loadtext').fill(rec.replace(', with checkmate, decoherence, two pseudo passes to end, simplified captures, no suicide, one stage, new stones not blocking and the Ko clause', '')); await p.locator('#loadgo').click();
     await until(async () => /Loaded record/.test(await msg(p)), 'the record without the rule loaded');
     ok(!(await p.locator('#fired').isVisible()) || !/Checkmate/.test(await p.locator('#fired-list').innerText()), 'an old record: no checkmate in the banner');
     ok(!/checkmate/.test(await msg(p)), 'nor in the message');
+    // turns that go on after a checkmate, in a game's record: read as resumed there
+    await p.locator('#loadbtn').click(); await p.locator('#loadtext').fill(rec.replace(/\nResult:.*$/, '') + '\n12 A1 pass'); await p.locator('#loadgo').click();
+    await until(async () => /Loaded record/.test(await msg(p)) && /after turn 12 of 12/.test(await msg(p)), 'a record that goes on after its checkmate loads');
+    has(await record(p), /\n11 B1 pass\nResume\n12 A1 pass/, 'with play resumed after turn 11');
+  },
+  'bots in a sandbox: their own game has checkmate; they stop at it, and the sandbox goes on': async (t) => {
+    const p = await open(t); await sandbox(p, 5);
+    for (const c of BUILD) await alone(p, c); // (a position where Black's count wins: the sandbox says nothing)
+    ok(!/Game over/.test(await msg(p)), 'no checkmate in the sandbox');
+    await p.locator('#sb-bot-b').selectOption('mc3'); await p.locator('#sb-bot-w').selectOption('mc3'); await p.locator('#sb-bots').click();
+    await until(async () => /The bots stopped: /.test(await p.locator('#toast').innerText()), 'the bots stop', 60000);
+    has(await p.locator('#toast').innerText(), /The bots stopped: checkmate\. Black wins by his count\. The sandbox goes on\./, 'at the checkmate of their game, after the turns before it played without the count');
+    ok(!/Game over/.test(await msg(p)) && await p.locator('#pass').isEnabled(), 'the sandbox is not over');
+    const r = await rows(p); await p.locator('#pass').click(); await p.locator('#pass').click(); await until(async () => (await rows(p)) === r + 1, 'and a turn is played in it');
   },
   'the banner names the rules that fired: a group trapped on the turn and free at its end gets no line; one still trapped says what blocked it': async (t) => {
     const p = await open(t); await sandbox(p, 5);
@@ -76,9 +98,8 @@ module.exports = {
     await until(async () => p.locator('.rulepop').isVisible(), 'the popup');
     has(await p.locator('.rulepop').innerText(), /A move to a point where the player’s stone would trap no group of the other color[\s\S]*Defined in rule 1\.5/, 'its definition, and where');
     await q.click(); await until(async () => (await p.locator('#r-1\\.5').getAttribute('class')).includes('hit'), 'the click goes to 1.5');
-    await p.locator('#sheet-close').click(); await sandbox(p, 5);
-    for (const c of BUILD) await alone(p, c);
-    await until(async () => /checkmate/.test(await msg(p)), 'the checkmate');
+    await p.locator('#sheet-close').click(); await loadMated(p);
+    await until(async () => /Checkmate/.test(await p.locator('#fired-list').innerText()), 'the checkmate');
     ok(await p.locator('#fired-list .gl[data-gl="zone"]').count() >= 1 && await p.locator('#fired-list .gl[data-gl="alive"]').count() >= 1, 'the banner\'s line links zone and alive');
   },
   'the rules sheet: 2.2a\'s example is an atari: both play C4, the last liberty of C3; the red stone takes C3 and turns black. The blocking red stone has its own example under the note after 4.3': async (t) => {
@@ -208,9 +229,8 @@ module.exports = {
     has(await p.locator('#fired-list').innerText(), /Capture of Black C3 C4 was blocked by White B4\.[\s\S]*Capture of White B4 was blocked by Black C4\./, 'the banner says what blocked each capture');
   },
   'the rules sheet has rule 6.4, and the banner\'s number opens it': async (t) => {
-    const p = await open(t); await sandbox(p, 5);
-    for (const c of BUILD) await alone(p, c);
-    await until(async () => /checkmate/.test(await msg(p)), 'the checkmate');
+    const p = await open(t); await loadMated(p);
+    await until(async () => /Checkmate/.test(await p.locator('#fired-list').innerText()), 'the checkmate');
     await p.locator('#fired-open').click(); await p.locator('#fired-list button.rn[data-rule="6.4"]').click(); // (the line opens the banner)
     await until(async () => p.locator('#r-6\\.4').isVisible(), 'the rules sheet at 6.4');
     has(await p.locator('#r-6\\.4').innerText(), /^6\.4\s*Checkmate\. Call one player the attacker and the other the defender\. Suppose the attacker passes on every turn from now on, and the defender plays on alone, in any way\. When the defender stops, his stones that the attacker, playing alone, could capture come off, and the areas are counted as in 6\.2\. The defender is checkmated when the attacker’s area is then the larger, however the defender played\./, 'the rule says what Lean proves');
