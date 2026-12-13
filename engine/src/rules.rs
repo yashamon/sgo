@@ -60,6 +60,11 @@ pub const STAGE1: i32 = 2048;
 /// to it that is trapped on this turn must hold a stone placed this turn that is not red. Without it the black groups and
 /// the q-groups are read apart. Lean SgoSimp.capCond5T.
 pub const TRAPG: i32 = 4096;
+/// The flag of the game's plain capture leaving out the capturer's stone of this turn (from level 8; not the paper's):
+/// in Condition 3 (rule 4.1 of the sheet) the stone of the other color placed this turn does not block, trapped on this
+/// turn or not. Two stones of this turn that take each other's last liberty are then both captured. Without red stones
+/// and with one move it changes nothing. Lean SgoSimp.capCond3X.
+pub const FRESH: i32 = 8192;
 /// A pass, as a move of a turn. (The page's `PASS` is another thing: the pass's index, n * n, in a policy array.)
 pub const PASS: i32 = -1;
 
@@ -153,6 +158,7 @@ pub struct Engine {
     extra_route: bool,
     noc2: bool,
     trapg: bool,
+    fresh: bool,
     why: i32,
     logstage: i32,
     log: Option<Vec<Ev>>,
@@ -179,7 +185,7 @@ impl Engine {
             comp: (0..6).map(|_| Comp::new(nn)).collect(),
             stack: vec![0; nn], adj: vec![0; nn], seenadj: vec![0; nn], capb: vec![0; nn], capw: vec![0; nn],
             seen: vec![0; nn], seen2: vec![0; nn], bk: vec![0; nn], bs: vec![0; nn], bt: vec![0; nn], mseen: vec![0; nn], mst: vec![0; nn],
-            emp: vec![0; nn], pool: Vec::new(), extra_route: false, noc2: false, trapg: false, why: 0, logstage: 0, log: None,
+            emp: vec![0; nn], pool: Vec::new(), extra_route: false, noc2: false, trapg: false, fresh: false, why: 0, logstage: 0, log: None,
         }
     }
     pub fn new_game(&self) -> Game { Game::new(self.nn) }
@@ -300,7 +306,7 @@ impl Engine {
         }
         // (3)
         let mut a3 = true;
-        for v in 0..nadj { let z = self.adj[v] as usize; if (k[z] == opp(c) || k[z] == R) && self.stone_trapped_by(k, s, z, c, t) { a3 = false; break; } }
+        for v in 0..nadj { let z = self.adj[v] as usize; if self.fresh && k[z] == opp(c) && s[z] as i32 == t { continue; } if (k[z] == opp(c) || k[z] == R) && self.stone_trapped_by(k, s, z, c, t) { a3 = false; break; } }
         if a3 { self.why = 3; return true; }
         // (5) suicidal capture: no stone of C created this turn; every stone next to it trapped on this turn lies in a
         // component holding a stone created this turn that is not a q-stone
@@ -439,6 +445,7 @@ impl Engine {
         self.extra_route = (place & ORPHAN) != 0;
         self.noc2 = (place & NOC2) != 0;
         self.trapg = (place & TRAPG) != 0;
+        self.fresh = (place & FRESH) != 0;
         self.place_joint(k, s, t, m0, m1, place);
         let mut st = t;
         while st >= 1 { self.logstage = t - st + 1; if !self.cap_fix(k, s, st) || (place & STAGE1) != 0 { break; } st -= 1; }
@@ -511,7 +518,7 @@ impl Engine {
                 let z = self.nb0[p * 4 + a] as usize;
                 if seen[z] || self.comp[CF].mark[z] != 0 || k[z] == EMPTY { continue; }
                 seen[z] = true;
-                if (k[z] == opp(c) || k[z] == R) && self.stone_trapped_by(k, s, z, c, t) { by.push(z as i16); }
+                if (k[z] == opp(c) || k[z] == R) && !(self.fresh && k[z] == opp(c) && s[z] as i32 == t) && self.stone_trapped_by(k, s, z, c, t) { by.push(z as i16); }
                 if f5 == 0 {
                     if self.trapg { self.component_tr(k, z, CD, opp(c)); } else { self.component(k, z, CD); }
                     if self.trapped_on_turn(k, s, CD, t) {

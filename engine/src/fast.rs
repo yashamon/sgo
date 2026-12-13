@@ -7,7 +7,7 @@
 //! turn against the plain display rules (`rules`) by `tests/fast.rs`.
 
 use crate::mt::Mt64;
-use crate::rules::{opp, Engine, B, BAN, DECO, EMPTY, NOC2, ORPHAN, PASS2, R, STAGE1, TRAPG, W};
+use crate::rules::{opp, Engine, B, BAN, DECO, EMPTY, FRESH, NOC2, ORPHAN, PASS2, R, STAGE1, TRAPG, W};
 use std::collections::HashSet;
 
 pub const MAXC: usize = 361;
@@ -230,6 +230,8 @@ impl Fast {
     fn orphan(&self) -> bool { (self.place & ORPHAN) != 0 }
     fn noc2(&self) -> bool { (self.place & NOC2) != 0 }
     fn trapg(&self) -> bool { (self.place & TRAPG) != 0 }
+    /// FRESH: Condition 3 leaves out the stone of the other color placed this turn.
+    fn fresh_x(&self) -> bool { (self.place & FRESH) != 0 }
     /// TRAPG: the group of trappers of z (the stones of the other color than c and the red stones, joined by adjacency)
     /// is trapped on turn t and holds no stone of turn t that is not red: it blocks the suicidal capture (4.3).
     fn trapper_blocks(&mut self, p: &Pos, z: usize, c: i8, t: i32) -> bool {
@@ -333,6 +335,7 @@ impl Fast {
         let mut a3 = true;
         for &z in &adj[..nadj] {
             let k = p.k[z];
+            if self.fresh_x() && k == opp(c) && p.s[z] as i32 == t { continue; }
             if k == opp(c) || k == R { let m = self.fresh(); if self.stone_trapped_by(p, z, c, t, m) { a3 = false; break; } }
         }
         if a3 { return true; }

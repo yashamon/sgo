@@ -905,14 +905,16 @@ body.zen .firedpop { position: static; border: 0; padding: 0; box-shadow: none; 
 
     <h3>4 · Capture and capture resolution</h3>
     <p id="r-4"><span class="rlead">A white group is captured on this turn when at least one of 4.1, 4.2 and 4.3 holds. For a black group swap the colors.</span> “This turn” is the turn being resolved. 4.1 is the plain capture. 4.2 takes a group left standing earlier. 4.3 is the suicidal capture. The capture resolution removes what they capture, in capture rounds (4.4, 4.5).</p>
-    <p class="rl" id="r-4.1"><b>4.1</b> The group is trapped on this turn, and no black stone or red stone next to it is trapped by White on this turn.</p>
+    <p class="rl" id="r-4.1"><b>4.1</b> The group is trapped on this turn, and no black stone or red stone next to it is trapped by White on this turn, except the black stone placed this turn.</p>
     <div class="ex" data-ex="e43"></div>
-    <p class="note" id="r-4.1s">Two groups of different colors next to each other can both be trapped on the same turn. While both stay trapped, 4.1 fails for both, and so does 4.2 below. Only 4.3 can then capture one of them. This is a standoff: each group blocks the capture of the other.</p>
+    <p class="note" id="r-4.1s">Two groups of different colors next to each other can both be trapped on the same turn. While both stay trapped, each blocks the capture of the other by 4.1, and by 4.2 below. Only 4.3 can then capture one of them. This is a standoff.</p>
     <div class="ex" data-ex="estand"></div>
+    <p class="note" id="r-4.1m">The stones placed this turn are the exception. Suppose the new black stone and the new white stone take each other’s last liberty, and nothing else blocks. Then 4.1 holds for both groups, and both are captured. This is mutual annihilation. In Go, the player who moved second would capture alone.</p>
+    <div class="ex" data-ex="emutual"></div>
     <p class="rl" id="r-4.2"><b>4.2</b> The group is trapped, and no black stone or red stone next to it is trapped by White. Unlike 4.1, this names no turn. It takes a group left without liberties on an earlier turn, once no stone next to it blocks the capture.</p>
     <div class="ex" data-ex="e44" data-rule="D"></div>
     <p class="rl" id="r-4.3"><b>4.3</b> Suicidal capture. The group is trapped on this turn, and none of its stones was placed this turn. If a group of trappers next to it is trapped on this turn, it holds a stone placed this turn that is not red. The trappers of a white group are the black stones and the red stones, and a group of trappers is a group of these two colors (1.2).</p>
-    <p>As in Go, a black stone placed where it has no liberty captures this way. It takes the last liberty of the white group, so it is no suicide. It is trapped on this turn itself, so 4.1 fails, and 4.3 decides.</p>
+    <p>As in Go, a black stone placed where it has no liberty can capture: it takes the last liberty of the white group, so it is no suicide. Alone, it does not block 4.1, and 4.1 captures. Joined to older black stones, it traps them too, and they block 4.1. Then 4.3 decides, as in the diagram.</p>
     <div class="ex" data-ex="e45"></div>
     <p class="note">A red stone can block a capture too. Next to a trapped group, it can make 4.1 or 4.2 fail. Alone in its group of trappers, and trapped on this turn, it makes 4.3 fail as well: that group holds no stone that is not red. The diagram below shows this. Options can draw such a red stone cyan.</p>
     <div class="ex" data-ex="eqblock"></div>
@@ -920,7 +922,7 @@ body.zen .firedpop { position: static; border: 0; padding: 0; box-shadow: none; 
     <p class="rl" id="r-4.4"><b>4.4</b> All captured groups are removed at the same moment. Then each red stone next to a removed white group, and to no removed black group, turns black. Each red stone next to a removed black group, and to no removed white group, turns white. A red stone next to removed groups of both colors stays a red stone. The above is called a capture round.</p>
     <div class="ex" data-ex="e52"></div>
     <div class="ex" data-ex="e52b"></div>
-    <p class="rl" id="r-4.5"><b>4.5</b> Capture rounds are applied again and again, each on the board the last one left, until a round removes no stone. Usually one round is enough. A capture can need a second round. In the diagram White plays A5, taking the last liberty of B5, and Black plays A4, taking the last liberty of A5. Round 1 captures B5 (4.3). A4 stands: the white stone next to it is trapped. In round 2 A5 has a liberty again, and A4 is captured (4.1).</p>
+    <p class="rl" id="r-4.5"><b>4.5</b> Capture rounds are applied again and again, each on the board the last one left, until a round removes no stone. Usually one round is enough. A capture can need a second round. In the diagram Black plays C3, where it has no liberty, and White plays D3, taking the last liberty of D2. Round 1 captures D2 (4.1). C3 stands: the white stone C4 next to it is trapped. In round 2 C4 has a liberty again, and C3 is captured (4.1).</p>
     <div class="ex" data-ex="e46"></div>
     <h3>5 · Decoherence</h3>
     <p class="rl" id="r-5.1"><b>5.1</b> At the end of the turn, take a trapped red group. If every stone next to it has the same color, and none of these stones is trapped, the red group turns that color. Nothing is removed and no empty point is filled.</p>

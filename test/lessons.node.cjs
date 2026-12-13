@@ -16,7 +16,7 @@ const load = (f, name) => new Function(fs.readFileSync(path.join(__dirname, '..'
 const SGOW = load('engine_wasm.js', 'SGOW'), SGOL = load('life.js', 'SGOL'), SGOT = load('lessons.js', 'SGOT'), SGOPS = load('puzsolve.js', 'SGOPS');
 const SRV = new Function(fs.readFileSync(path.join(__dirname, '..', 'src', 'server.js'), 'utf8') + '\nreturn { playTurn: playTurn, placeOf: placeOf };')();
 const ENG = SGOW.createSync(fs.readFileSync(path.join(__dirname, '..', 'src', 'wasm', 'engine.wasm')));
-const LEVEL = 7, PLACE = SGOPS.PLACE, COLS = 'ABCDEFGHJKLMNOPQRST', verbose = process.argv.includes('-v');
+const LEVEL = 8, PLACE = SGOPS.PLACE, COLS = 'ABCDEFGHJKLMNOPQRST', verbose = process.argv.includes('-v');
 let failed = 0, checked = 0;
 const ok = (c, what) => { checked++; if (!c) { failed++; console.log('FAIL  ' + what); } };
 const pt = (n, c) => c === 'pass' ? -1 : (+c.slice(1) - 1) * n + COLS.indexOf(c[0]);
