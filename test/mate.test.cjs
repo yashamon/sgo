@@ -38,13 +38,12 @@ module.exports = {
     ok(b[pt(5, 'B5')] === '2' && b[pt(5, 'C5')] === '2' && !(pt(5, 'D5') in b), 'White C5 B5 stay, Black D5 is captured: ' + JSON.stringify(b));
     has(await p.locator('#fired-sum').innerText(), /what the rules did: 4\.1 · 4\.4$/, 'the line: the capture (4.1: White\'s new C5 does not block it) and the red stone it recolors');
     { const li = await p.locator('#fired-list li').allInnerTexts(); ok(li.length === 2 && /^4\.1\s*Black D5 captured/.test(li[0]) && /^4\.4\s*The red stone/.test(li[1]), 'two lines: White C5 B5, trapped by C4 and free again, gets none: ' + JSON.stringify(li)); }
-    // the standoff of the note under 4.1: both groups stay trapped, each blocked by the other
-    await p.locator('#rules-open').click(); await until(async () => p.locator('#r-4\\.1s').isVisible(), 'the rules sheet');
-    const ex = p.locator('.ex[data-ex="estand"]'); await ex.locator('.exboard').scrollIntoViewIfNeeded(); await ex.locator('.exboard').click();
-    await until(async () => /play it again/.test(await ex.locator('.exmove').innerText()), 'the standoff has played', 5000);
+    // mutual annihilation, in section 7: each new stone takes the other's last liberty, and neither blocks the other's capture
+    await p.locator('#rules-open').click(); await until(async () => p.locator('#r-7').isVisible(), 'the rules sheet');
+    const ex = p.locator('.ex[data-ex="emutual"]'); await ex.locator('.exboard').scrollIntoViewIfNeeded(); await ex.locator('.exboard').click();
+    await until(async () => /play it again/.test(await ex.locator('.exmove').innerText()), 'the example has played', 5000);
     const t2 = await ex.locator('.fired-list').innerText();
-    has(t2, /Capture of White C3 was blocked by Black C2\.[\s\S]*Capture of Black C2 was blocked by White C3\.|Capture of Black C2 was blocked by White C3\.[\s\S]*Capture of White C3 was blocked by Black C2\./, 'each blocked by the other: ' + t2);
-    ok(!/4\.1/.test(t2) && (await ex.locator('.fired-list button.rn').count()) === 0, 'no rule fired: no number');
+    has(t2, /4\.1\s*Black A1 captured[\s\S]*4\.1\s*White B1 captured|4\.1\s*White B1 captured[\s\S]*4\.1\s*Black A1 captured/, 'both captured by 4.1: ' + t2);
   },
 
   'the ban on suicide (rule 1.5): White\'s last eye is no move for White; Black\'s stone there captures. A record of level 4 keeps the suicide clause': async (t) => {
@@ -69,11 +68,11 @@ module.exports = {
   'the rules sheet: its terms show their definitions on hover, link to the rule, and not where they are defined; the banner too': async (t) => {
     const p = await open(t); await p.locator('#rules-open').click(); await until(async () => p.locator('#r-4\\.3').isVisible(), 'the rules sheet');
     const n = await p.locator('#sheet-body .gl').count(); ok(n > 100, 'many terms are linked: ' + n);
-    ok(await p.locator('#r-4\\.3 ~ p.note .gl[data-gl="trappers"]').count() >= 1 && (await p.locator('#r-4\\.3 .gl[data-gl="trappers"]').count()) === 0, 'group of trappers: linked in the note after 4.3, not in 4.3, which defines it');
-    ok(await p.locator('#r-4\\.3 + p .gl[data-gl="suicide"]').count() >= 1 && (await p.locator('#r-1\\.5 .gl[data-gl="suicide"]').count()) === 0, 'suicide: linked under 4.3, defined in 1.5');
+    ok(await p.locator('#r-7 ~ p .gl[data-gl="trappers"]').count() >= 1 && (await p.locator('#r-4\\.3 .gl[data-gl="trappers"]').count()) === 0, 'group of trappers: linked in section 7, not in 4.3, which defines it');
+    ok(await p.locator('#r-7 ~ p .gl[data-gl="suicide"]').count() >= 1 && (await p.locator('#r-1\\.5 .gl[data-gl="suicide"]').count()) === 0, 'suicide: linked in section 7, defined in 1.5');
     ok((await p.locator('#r-1\\.2 .gl[data-gl="group"], #r-3\\.1 .gl[data-gl="liberty"]').count()) === 0, 'no link where 1.2 defines group, nor where 3.1 defines liberty');
     ok((await p.locator('#r-6\\.2 .gl[data-gl="region"]').count()) === 0 && (await p.locator('#r-6\\.4 .gl[data-gl="region"]').count()) === 0, 'region: not in 6.2, which defines it, nor in 6.4, which speaks of zones');
-    const q = p.locator('#r-4\\.3 ~ p.note .gl[data-gl="trappers"]').first(); await q.hover();
+    const q = p.locator('#r-7 ~ p .gl[data-gl="trappers"]').first(); await q.hover();
     await until(async () => p.locator('.rulepop').isVisible(), 'the popup');
     has(await p.locator('.rulepop').innerText(), /The trappers of a white group are the black stones and the red stones[\s\S]*Defined in rule 4\.3/, 'its definition, and where');
     await q.click(); await until(async () => (await p.locator('#r-4\\.3').getAttribute('class')).includes('hit'), 'the click goes to 4.3');

@@ -120,7 +120,7 @@
     { k: 'qstone', f: 'red stones?', at: 'r-2.3', d: 'A stone thought of as a kind of quantum stone, simultaneously black and white. It appears only when both players choose the same point (2.2).' },
     { k: 'group', f: 'groups?', at: 'r-1.2', d: 'A group of some stones: a set of them joined by paths of neighboring ones, as large as it can be.' },
     { k: 'liberty', f: 'liberty|liberties', at: 'r-3.1', d: 'An empty point next to a group.' },
-    { k: 'standoff', f: 'standoffs?', at: 'r-4.1s', d: 'Groups of different colors next to each other, all trapped on the same turn: each blocks the capture of the other. Only 4.3 can capture one of them.' },
+    { k: 'standoff', f: 'standoffs?', at: 'r-x-standoff', d: 'Groups of different colors next to each other, all trapped on the same turn: each blocks the capture of the other. Only 4.3 can capture one of them.' },
     { k: 'capres', f: 'capture resolution', at: 'r-4', d: 'The capture rounds of a turn (4.4), applied again and again until a round removes no stone (4.5).' },
     { k: 'round', f: 'capture rounds?|rounds?', at: 'r-4.4', d: 'The groups captured on the board as it stands (4.1–4.3) removed at once, and the red stones next to them recolored. Capture rounds are applied until a round removes no stone (4.5).' },
     { k: 'thisturn', f: 'this turn', at: 'r-4', d: 'The turn being resolved.' },
@@ -163,7 +163,7 @@
     });
   }
   function glossRule(k) { var g = GLOSS_BY[k]; return g ? g.at.replace(/^r-/, '') : null; } // (the sheet's element of the definition: r-<this>)
-  function glossName(k) { var r = glossRule(k); return r === '4' ? 'the lead of section 4' : r === '4.1s' ? 'the note under 4.1' : 'rule ' + r; }
+  function glossName(k) { var r = glossRule(k); return r === '4' ? 'the lead of section 4' : r === 'x-standoff' ? 'section 7, Quantum effects' : 'rule ' + r; }
   function ruleRefs(html) { // "4.1", "2.2a": a reference where the sheet has that rule
     return html.replace(/(^|[^\d.])(\d\.\d[a-d]?)(?![\d])/g, function (m, pre, r) { return document.getElementById('r-' + r) ? pre + '<button type="button" class="rref" data-rule="' + r + '">' + r + '</button>' : m; });
   }
@@ -250,7 +250,6 @@
     e22b: { n: 5, setup: [['B2', 'D4'], ['C3', 'E5']], turn: ['C2', 'C2'] },
     e22c: { n: 5, setup: [['B3', 'D3']], turn: ['C3', 'C3'] },
     e43: { n: 5, setup: [['B3', 'C3'], ['C4', 'E5'], ['D3', 'E4']], turn: ['C2', 'A5'] },
-    estand: { n: 3, setup: [['pass', 'C3'], ['C2', 'C1']], turn: ['B3', 'B2'] },
     emutual: { n: 5, setup: [['B2', 'A2'], ['C1', 'pass']], turn: ['A1', 'B1'] }, // (mutual annihilation: each new stone takes the other's last liberty)
     e44: { n: 3, setup: [['pass', 'C3'], ['C2', 'C1'], ['B3', 'B2']], turn: ['B1', 'pass'] },
     e45: { n: 5, setup: [['A2', 'A3'], ['C1', 'B1'], ['C2', 'B2'], ['B3', 'pass']], turn: ['A1', 'E5'] }, // (a new stone joined to an older one, both trapped: 4.3)
@@ -421,7 +420,7 @@
   function exTitle(el) { // the rule an example belongs to: the nearest rule before it, or the heading of its section 7 entry
     for (var p = el.previousElementSibling; p; p = p.previousElementSibling) {
       if (p.tagName === 'H4') return p.textContent;
-      if (p.id && /^r-\d/.test(p.id) && p.id !== 'r-4.1s') return 'Rule ' + p.id.slice(2) + ', example';
+      if (p.id && /^r-\d/.test(p.id)) return 'Rule ' + p.id.slice(2) + ', example';
       if (p.tagName === 'H3') break;
     }
     return 'Example';

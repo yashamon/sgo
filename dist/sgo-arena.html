@@ -907,16 +907,12 @@ body.zen .firedpop { position: static; border: 0; padding: 0; box-shadow: none; 
     <p id="r-4"><span class="rlead">A white group G is captured on this turn when at least one of 4.1, 4.2 and 4.3 holds. For a black group swap the colors.</span> “This turn” is the turn being resolved. 4.1 is the plain capture. 4.2 takes a white group left standing earlier. 4.3 is the suicidal capture. The capture resolution removes what they capture, in capture rounds (4.4, 4.5).</p>
     <p class="rl" id="r-4.1"><b>4.1</b> G is trapped on this turn, and no black stone or red stone next to G is trapped by White on this turn, except the black stone placed this turn.</p>
     <div class="ex" data-ex="e43"></div>
-    <p class="note" id="r-4.1s">A black group and a white group next to each other can both be trapped on the same turn. While both stay trapped, each blocks the capture of the other by 4.1, and by 4.2 below. Only 4.3 can then capture one of them. This is a standoff.</p>
-    <div class="ex" data-ex="estand"></div>
-    <p class="note" id="r-4.1m">The stones placed this turn are the exception. Suppose the new black stone and the new white stone take each other’s last liberty, and nothing else blocks. Then 4.1 holds for both: the black group of the new black stone and the white group of the new white stone are captured. This is mutual annihilation. In Go, the player who moved second would capture alone.</p>
-    <div class="ex" data-ex="emutual"></div>
-    <p class="rl" id="r-4.2"><b>4.2</b> G is trapped, and no black stone or red stone next to G is trapped by White. Unlike 4.1, this names no turn. It takes a white group left without liberties on an earlier turn, once no stone next to it blocks the capture.</p>
+    <p class="rl" id="r-4.2"><b>4.2</b> G is trapped, and no black stone or red stone next to G is trapped by White. Unlike 4.1, this names no turn.</p>
     <div class="ex" data-ex="e44" data-rule="D"></div>
     <p class="rl" id="r-4.3"><b>4.3</b> Suicidal capture. G is trapped on this turn, and none of its stones was placed this turn. If a group of trappers next to G is trapped on this turn, it holds a stone placed this turn that is not red. The trappers of G are the black stones and the red stones. A group of trappers is a group of them (1.2).</p>
-    <p>As in Go, a black stone placed where it has no liberty can capture: it takes the last liberty of a white group, so it is no suicide. Alone, it does not block 4.1, and 4.1 captures. Joined to older black stones, it traps them too, and they block 4.1. Then 4.3 decides, as in the diagram.</p>
+    <p>This is analogous to Go’s suicidal capture.</p>
     <div class="ex" data-ex="e45"></div>
-    <p class="note">A red stone can block a capture too. Next to a trapped white group, it can make 4.1 or 4.2 fail. Alone in its group of trappers, and trapped on this turn, it makes 4.3 fail as well: that group holds no stone that is not red. The diagram below shows this. Options can draw such a red stone cyan.</p>
+    <p class="note">An example where suicidal capture is blocked.</p>
     <div class="ex" data-ex="eqblock"></div>
 
     <p class="rl" id="r-4.4"><b>4.4</b> All captured groups are removed at the same moment. Then each red stone next to a removed white group, and to no removed black group, turns black. Each red stone next to a removed black group, and to no removed white group, turns white. A red stone next to removed groups of both colors stays a red stone. The above is called a capture round.</p>
@@ -943,8 +939,11 @@ body.zen .firedpop { position: static; border: 0; padding: 0; box-shadow: none; 
     <p>4.3 tests the whole group of trappers next to the white group, not its single stones. On the 4×4 board the turns A2/A4, A3/B4, C4/A1, C2/C3 have no conflict. Now B3/B2. Black’s B3 takes the last liberty of the old white pair A4 B4. White’s B2 takes the last liberty of the black group A2 A3 B3. That black group is trapped by White on this turn. Its stone A3, placed earlier, is next to the pair, so 4.1 fails for the pair, and 4.3 decides. With no red stone near, the black group is the pair’s group of trappers. It is next to the pair at A3 and at B3. B3 was placed this turn. A test stone by stone would fail at A3. But 4.3 tests the group of trappers, and it holds B3. So 4.3 holds, and the pair is captured. Classical Go agrees: in either order of the two moves the pair is captured.</p>
     <div class="ex" data-ex="p_comp"></div>
     <h4>Quantum effects</h4>
-    <p>The standoff of 4.1 again, after pass/C3, C2/C1 and B3/B2. C3 and C2 are trapped yet uncaptured, with no red stone anywhere. Call the two orders of the moves B3 and B2 the branches. In one branch Black’s B3 has captured C3. In the other White’s B2 has captured C2. Now B1/A3. The resolution captures both B3 and C1 (4.1). In the first branch only C1 would be captured, in the second only B3. So the resolution makes a joint capture that no order of the moves makes.</p>
+    <p id="r-x-standoff">After pass/C3, C2/C1 and B3/B2, C3 and C2 are trapped yet uncaptured: each blocks the capture of the other. This is a standoff. There is no red stone anywhere. Call the two orders of the moves B3 and B2 the branches. In one branch Black’s B3 has captured C3. In the other White’s B2 has captured C2. Now B1/A3. The resolution captures both B3 and C1 (4.1). In the first branch only C1 would be captured, in the second only B3. So the resolution makes a joint capture that no order of the moves makes.</p>
     <div class="ex" data-ex="p_quantum"></div>
+    <h4>Mutual annihilation</h4>
+    <p>Black plays A1 and White plays B1. Each new stone takes the last liberty of the other. A stone placed this turn does not block its own player’s capture (4.1). So 4.1 holds for both, and both are captured. In Go the player who moved second would capture alone.</p>
+    <div class="ex" data-ex="emutual"></div>
     <h4>Life and death</h4>
     <p>The black group is alive: White, playing alone, cannot capture it. It has two eyes, A4 and A6, beside the red stones A3 and A5. A white stone in either eye would trap nothing and have no liberty: a suicide, which is not allowed (1.5). In the diagram White tries A4: the move counts as a pass.</p>
     <div class="ex" data-ex="p_life"></div>
@@ -4530,7 +4529,7 @@ function sgoMain() {
     { k: 'qstone', f: 'red stones?', at: 'r-2.3', d: 'A stone thought of as a kind of quantum stone, simultaneously black and white. It appears only when both players choose the same point (2.2).' },
     { k: 'group', f: 'groups?', at: 'r-1.2', d: 'A group of some stones: a set of them joined by paths of neighboring ones, as large as it can be.' },
     { k: 'liberty', f: 'liberty|liberties', at: 'r-3.1', d: 'An empty point next to a group.' },
-    { k: 'standoff', f: 'standoffs?', at: 'r-4.1s', d: 'Groups of different colors next to each other, all trapped on the same turn: each blocks the capture of the other. Only 4.3 can capture one of them.' },
+    { k: 'standoff', f: 'standoffs?', at: 'r-x-standoff', d: 'Groups of different colors next to each other, all trapped on the same turn: each blocks the capture of the other. Only 4.3 can capture one of them.' },
     { k: 'capres', f: 'capture resolution', at: 'r-4', d: 'The capture rounds of a turn (4.4), applied again and again until a round removes no stone (4.5).' },
     { k: 'round', f: 'capture rounds?|rounds?', at: 'r-4.4', d: 'The groups captured on the board as it stands (4.1–4.3) removed at once, and the red stones next to them recolored. Capture rounds are applied until a round removes no stone (4.5).' },
     { k: 'thisturn', f: 'this turn', at: 'r-4', d: 'The turn being resolved.' },
@@ -4573,7 +4572,7 @@ function sgoMain() {
     });
   }
   function glossRule(k) { var g = GLOSS_BY[k]; return g ? g.at.replace(/^r-/, '') : null; } // (the sheet's element of the definition: r-<this>)
-  function glossName(k) { var r = glossRule(k); return r === '4' ? 'the lead of section 4' : r === '4.1s' ? 'the note under 4.1' : 'rule ' + r; }
+  function glossName(k) { var r = glossRule(k); return r === '4' ? 'the lead of section 4' : r === 'x-standoff' ? 'section 7, Quantum effects' : 'rule ' + r; }
   function ruleRefs(html) { // "4.1", "2.2a": a reference where the sheet has that rule
     return html.replace(/(^|[^\d.])(\d\.\d[a-d]?)(?![\d])/g, function (m, pre, r) { return document.getElementById('r-' + r) ? pre + '<button type="button" class="rref" data-rule="' + r + '">' + r + '</button>' : m; });
   }
@@ -4660,7 +4659,6 @@ function sgoMain() {
     e22b: { n: 5, setup: [['B2', 'D4'], ['C3', 'E5']], turn: ['C2', 'C2'] },
     e22c: { n: 5, setup: [['B3', 'D3']], turn: ['C3', 'C3'] },
     e43: { n: 5, setup: [['B3', 'C3'], ['C4', 'E5'], ['D3', 'E4']], turn: ['C2', 'A5'] },
-    estand: { n: 3, setup: [['pass', 'C3'], ['C2', 'C1']], turn: ['B3', 'B2'] },
     emutual: { n: 5, setup: [['B2', 'A2'], ['C1', 'pass']], turn: ['A1', 'B1'] }, // (mutual annihilation: each new stone takes the other's last liberty)
     e44: { n: 3, setup: [['pass', 'C3'], ['C2', 'C1'], ['B3', 'B2']], turn: ['B1', 'pass'] },
     e45: { n: 5, setup: [['A2', 'A3'], ['C1', 'B1'], ['C2', 'B2'], ['B3', 'pass']], turn: ['A1', 'E5'] }, // (a new stone joined to an older one, both trapped: 4.3)
@@ -4831,7 +4829,7 @@ function sgoMain() {
   function exTitle(el) { // the rule an example belongs to: the nearest rule before it, or the heading of its section 7 entry
     for (var p = el.previousElementSibling; p; p = p.previousElementSibling) {
       if (p.tagName === 'H4') return p.textContent;
-      if (p.id && /^r-\d/.test(p.id) && p.id !== 'r-4.1s') return 'Rule ' + p.id.slice(2) + ', example';
+      if (p.id && /^r-\d/.test(p.id)) return 'Rule ' + p.id.slice(2) + ', example';
       if (p.tagName === 'H3') break;
     }
     return 'Example';
