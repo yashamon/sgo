@@ -905,11 +905,11 @@ body.zen .firedpop { position: static; border: 0; padding: 0; box-shadow: none; 
 
     <h3>4 · Capture and capture resolution</h3>
     <p id="r-4"><span class="rlead">A white group G is captured on this turn when at least one of 4.1, 4.2 and 4.3 holds. For a black group swap the colors.</span> “This turn” is the turn being resolved. 4.1 is the plain capture. 4.2 takes a white group left standing earlier. 4.3 is the suicidal capture. The capture resolution removes what they capture, in capture rounds (4.4, 4.5).</p>
-    <p class="rl" id="r-4.1"><b>4.1</b> G is trapped on this turn. No black stone next to G is trapped on this turn, except the black stone placed this turn. No red stone placed this turn is next to G and trapped by White.</p>
+    <p class="rl" id="r-4.1"><b>4.1</b> G is trapped on this turn. No black stone next to G is trapped on this turn, except the black stone placed this turn. A red stone placed this turn is not trapped by White.</p>
     <div class="ex" data-ex="e43"></div>
     <p class="rl" id="r-4.2"><b>4.2</b> G is trapped, and no black stone or red stone next to G is trapped by White. Unlike 4.1, this names no turn.</p>
     <div class="ex" data-ex="e44" data-rule="D"></div>
-    <p class="rl" id="r-4.3"><b>4.3</b> Suicidal capture. G is trapped on this turn, and none of its stones was placed this turn. If a black group next to G is trapped on this turn, it contains a stone placed this turn. No red stone placed this turn is next to G and trapped by White.</p>
+    <p class="rl" id="r-4.3"><b>4.3</b> Suicidal capture. G is trapped on this turn, and none of its stones was placed this turn. If a black group next to G is trapped on this turn, it contains a stone placed this turn. A red stone placed this turn is not trapped by White.</p>
     <p>This is analogous to Go’s suicidal capture.</p>
     <div class="ex" data-ex="e45"></div>
     <p class="note">An example where suicidal capture is blocked.</p>
@@ -4446,7 +4446,7 @@ function sgoMain() {
         else out.push({ r: '2.2c', t: 'Both played ' + at + '. It is next to ' + (e.why === 'q' ? 'a red stone' : e.why === 'both' ? 'stones of both colors' : 'no stone') + ', so a red stone is placed.' });
       } else if (e.e === 'cap') {
         var who = CN[e.c] + ' ' + pts(e.cells, n), stg = e.st > 1 ? ' This is stage ' + e.st + ' of a game before level 6: the conditions read with turn ' + e.t + ' as this turn.' : '';
-        var ko = ' No red stone placed this turn is next to it and trapped by ' + CN[e.c] + '.';
+        var ko = ' A red stone placed this turn is not trapped by ' + CN[e.c] + '.'; // (such a stone is next to the group: it is the only stone of the turn, and the group is trapped on this turn)
         if (e.how === 3 && !old) out.push({ r: '4.1', t: who + ' captured: trapped on this turn. No ' + CL[3 - e.c] + ' stone next to it is trapped on this turn, other than the ' + CL[3 - e.c] + ' stone placed this turn.' + ko + stg });
         else if (e.how === 5 && !old) out.push({ r: '4.3', t: who + ' captured by a suicidal capture: none of its stones was placed this turn. Each ' + CL[3 - e.c] + ' group next to it that is trapped on this turn contains a stone placed this turn.' + ko + stg });
         else if (e.how === 3) out.push({ r: '4.1', t: who + ' captured: trapped on this turn, and no ' + CL[3 - e.c] + ' stone or red stone next to it, other than the ' + CL[3 - e.c] + ' stone placed this turn, trapped by ' + CN[e.c] + ' on this turn.' + stg });
