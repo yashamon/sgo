@@ -284,8 +284,9 @@ impl Search {
             d.cand = [crate::rm::top_moves(&r.n0, self.rm_k), crate::rm::top_moves(&r.n1, self.rm_k)];
             if self.do_cross == 2 && !d.cand[0].is_empty() && !d.cand[1].is_empty() { // the static table: each player's candidates and the other's
                 let (b, w) = (d.cand[0].clone(), d.cand[1].clone());
-                for &j in &w { if !d.cand[0].contains(&j) { d.cand[0].push(j); d.added[0] += 1; } }
-                for &i in &b { if !d.cand[1].contains(&i) { d.cand[1].push(i); d.added[1] += 1; } }
+                let ban = &self.nodes[0].ban; let free = |i: usize, c: usize| !ban.get(i).is_some_and(|&x| x & (1 << c) != 0); // (never a move the ban forbids its new player, 1.5)
+                for &j in &w { if !d.cand[0].contains(&j) && free(j, 0) { d.cand[0].push(j); d.added[0] += 1; } }
+                for &i in &b { if !d.cand[1].contains(&i) && free(i, 1) { d.cand[1].push(i); d.added[1] += 1; } }
             }
         }
         else if d.who == 0 || d.who == 1 {
@@ -320,7 +321,8 @@ impl Search {
                 let l = self.nodes[0].legal.len();
                 d.who = if d.who < 0 { 0 } else { 1 - d.who }; d.on = vec![0; l]; d.ow = vec![0.0; l]; d.ow2 = vec![0.0; l]; d.next_at += d.round;
                 let (c, o) = (d.who as usize, 1 - d.who as usize);
-                d.force = if self.do_cross == 1 { d.cand[o].iter().copied().filter(|i| !d.cand[c].contains(i)).collect() } else { Vec::new() };
+                let ban = &self.nodes[0].ban; // (the other's candidates, but never one the ban forbids this player, 1.5)
+                d.force = if self.do_cross == 1 { d.cand[o].iter().copied().filter(|i| !d.cand[c].contains(i) && !ban.get(*i).is_some_and(|&x| x & (1 << c) != 0)).collect() } else { Vec::new() };
             }
         }
         self.dor = Some(d);
@@ -460,10 +462,12 @@ impl Search {
             let base = c * na;
             let mut p = vec![0f32; l];
             let mut mx = -1e30f64;
-            for i in 0..l { let a = legal[i] as usize; p[i] = logits[base + if a == n { n } else { mp[a] as usize }]; if p[i] as f64 > mx { mx = p[i] as f64; } }
+            let banned = |i: usize| ban.get(i).is_some_and(|&b| b & (1 << c) != 0);
+            // (the largest logit among the moves allowed: a banned move far above them would send every prior to 0)
+            for i in 0..l { let a = legal[i] as usize; p[i] = logits[base + if a == n { n } else { mp[a] as usize }]; if !banned(i) && p[i] as f64 > mx { mx = p[i] as f64; } }
             let mut tot = 0f64;
-            for i in 0..l { p[i] = if ban.get(i).is_some_and(|&b| b & (1 << c) != 0) { 0.0 } else { exp(p[i] as f64 - mx) as f32 }; tot += p[i] as f64; }
-            for i in 0..l { p[i] = (p[i] as f64 / tot) as f32; }
+            for i in 0..l { p[i] = if banned(i) { 0.0 } else { exp(p[i] as f64 - mx) as f32 }; tot += p[i] as f64; }
+            if tot > 0.0 && tot.is_finite() { for i in 0..l { p[i] = (p[i] as f64 / tot) as f32; } } else { p.fill(0.0); p[l - 1] = 1.0; } // (logits that are no numbers: the pass, never banned)
             if c == 0 { nd.p0 = p; } else { nd.p1 = p; }
         }
         if self.rm_k > 0 && (self.rm_mode == 0 || (self.rm_mode == 1 && ni == 0)) {

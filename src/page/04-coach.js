@@ -26,7 +26,7 @@
   }
   function coachSims(gpu, cpu) { return coach.gpu ? gpu : cpu; } // the coach's budget: by where its net runs (it has no helper workers on the CPU)
   function trainOK(g) { return !!g && st.prefs.train && !g.online && !g.self && !g.puzzle && g.size === 9 && g.rule === 'D'; }
-  function reviewOK(g) { return !!g && !g.online && !g.self && !g.puzzle && g.size === 9 && g.rule === 'D' && (g.ended || !g.live) && g.history.length > 0 && (g.userColor === S.B || g.userColor === S.W); }
+  function reviewOK(g) { return !!g && !g.online && !g.self && !g.puzzle && !g.init && g.size === 9 && g.rule === 'D' && (g.ended || !g.live) && g.history.length > 0 && (g.userColor === S.B || g.userColor === S.W); }
   function chance(q) { return Math.max(0, Math.min(1, (q + 1) / 2)); }
   function pct(q) { return Math.round(100 * chance(q)) + '%'; }
   function dropOf(qBest, q) { return Math.max(0, chance(qBest) - chance(q)); }
@@ -50,7 +50,9 @@
     if (ana.pend) { ana.bad = { g: ana.pend.g, k: ana.pend.k }; ana.pend = null; ana.err = msg; renderAna(); } // (an analysis under way: not left on "Searching…")
     renderCoach(); }
   function onCoach(m) {
-    if (m.type === 'geval') { gpuEval(m, function (r) { coach.w.postMessage(r); }); return; }
+    if (m.type === 'geval') { gpuEval(m, function (r) {
+      if (r.err && GPU.ok) { GPU.ok = false; GPU.state = 'failed'; gpuDropAll(); coach.loaded = null; try { localStorage.removeItem(GPU_KEY); } catch (e) {} toast('The GPU stopped; the nets play on the CPU.'); renderSetup(); } // (as when a bot's search loses it, 07-server-sound.js: the coach loads its net again, on the CPU, at the next request)
+      coach.w.postMessage(r); }); return; }
     if (m.type === 'judged' || m.type === 'judgefail' || m.type === 'judging') { onJudged(m); return; } // the count's estimate (05-count.js)
     if (ana.pend && m.id === ana.pend.id) { onAna(m); return; }
     var g = st.game;
@@ -72,7 +74,7 @@
   // not one best move ----------
   var ana = { on: false, side: 0, pend: null, err: null, bad: null };
   function overLive() { var r = st.real; return !!(r && r.kind === 'online' && r.ctx.game && !r.ctx.game.ended); } // a sandbox over an online game in progress: no coach, no bots there
-  function analysisOK(g) { return !!g && !g.online && !overLive() && !g.puzzle && !g.demo && (g.size === 9 || !!NETS[g.size]) && g.rule === 'D' && (g.ended || !g.live || !!g.self) && (g.records.length > 0 || !!g.self); }
+  function analysisOK(g) { return !!g && !g.online && !overLive() && !g.puzzle && !g.demo && !g.init && (g.size === 9 || !!NETS[g.size]) && g.rule === 'D' && (g.ended || !g.live || !!g.self) && (g.records.length > 0 || !!g.self); }
   function anaK() { return st.rv === null ? st.game.records.length : st.rv; }
   function analyse() {
     var g = st.game; if (!ana.on || !analysisOK(g) || ana.pend) return;

@@ -113,14 +113,14 @@
     { k: 'trapconf', f: 'trapping conflicts?', at: 'r-2.2a', d: 'A conflict at a point where a black stone would take the last liberty of a white group, or a white stone the last liberty of a black group. It gives a red stone.' },
     { k: 'pseudo', f: 'pseudo pass(?:es)?', at: 'r-6.3', d: 'A turn after which the board is as it was; a double pass is one too. Two in a row end the game, counted as it stands.' },
     { k: 'conflict', f: 'conflicts?', at: 'r-2.2', d: 'Both players choose the same point. One stone is placed there, by 2.2a, 2.2b and 2.2c in decreasing priority.' },
-    { k: 'suicap', f: 'suicidal capture', at: 'r-4.3', d: 'A capture by 4.3. As in Go, a stone placed where it has no liberty captures this way: it is trapped on this turn too, and its group holds a stone of this turn.' },
+    { k: 'suicap', f: 'suicidal capture', at: 'r-4.3', d: 'A capture by 4.3. As in Go, a stone that joins older stones and leaves their group with no liberty still captures: the group is trapped on this turn too, and it holds a stone of this turn. A lone new stone with no liberty captures by 4.1.' },
     { k: 'suicide', f: 'suicides?', at: 'r-1.5', d: 'A move to a point where the player’s stone would trap no group of the other color, while its own group would have no liberty. It is not allowed (1.5).' },
     { k: 'trappers', f: 'groups? of trappers|trappers', at: 'r-4.3', d: 'The trappers of a white group are the black stones and the red stones. A group of trappers is a group of them (1.2). Swap the colors for a black group.' },
     { k: 'qgroup', f: 'red groups?', at: 'r-1.2', d: 'A group of the red stones (1.2).' },
     { k: 'qstone', f: 'red stones?', at: 'r-2.3', d: 'A stone thought of as a kind of quantum stone, simultaneously black and white. It appears only when both players choose the same point (2.2).' },
     { k: 'group', f: 'groups?', at: 'r-1.2', d: 'A group of some stones: a set of them joined by paths of neighboring ones, as large as it can be.' },
     { k: 'liberty', f: 'liberty|liberties', at: 'r-3.1', d: 'An empty point next to a group.' },
-    { k: 'standoff', f: 'standoffs?', at: 'r-x-standoff', d: 'Groups of different colors next to each other, all trapped on the same turn: each blocks the capture of the other. Only 4.3 can capture one of them.' },
+    { k: 'standoff', f: 'standoffs?', at: 'r-x-standoff', d: 'Trapped groups of different colors next to each other, none of them captured: each blocks the capture of the other.' },
     { k: 'capres', f: 'capture resolution', at: 'r-4', d: 'The capture rounds of a turn (4.4), applied again and again until a round removes no stone (4.5).' },
     { k: 'round', f: 'capture rounds?|rounds?', at: 'r-4.4', d: 'The groups captured on the board as it stands (4.1–4.3) removed at once, and the red stones next to them recolored. Capture rounds are applied until a round removes no stone (4.5).' },
     { k: 'thisturn', f: 'this turn', at: 'r-4', d: 'The turn being resolved.' },
@@ -163,7 +163,8 @@
     });
   }
   function glossRule(k) { var g = GLOSS_BY[k]; return g ? g.at.replace(/^r-/, '') : null; } // (the sheet's element of the definition: r-<this>)
-  function glossName(k) { var r = glossRule(k); return r === '4' ? 'the lead of section 4' : r === 'x-standoff' ? 'section 7, Quantum effects' : 'rule ' + r; }
+  var GLOSS_DETAIL = { hole: 1, alive: 1, openzone: 1, zone: 1, seki: 1 }; // words of the checkmate count: 6.4 links to their page, it does not hold them
+  function glossName(k) { var r = glossRule(k); return GLOSS_DETAIL[k] ? 'checkmate in detail, linked from rule 6.4' : r === '4' ? 'the lead of section 4' : r === 'x-standoff' ? 'section 7, Quantum effects' : 'rule ' + r; }
   function ruleRefs(html) { // "4.1", "2.2a": a reference where the sheet has that rule
     return html.replace(/(^|[^\d.])(\d\.\d[a-d]?)(?![\d])/g, function (m, pre, r) { return document.getElementById('r-' + r) ? pre + '<button type="button" class="rref" data-rule="' + r + '">' + r + '</button>' : m; });
   }
@@ -171,7 +172,8 @@
     var a = areaOf(m.k), by = m.by === S.B ? 'Black' : 'White', other = m.by === S.B ? 'White' : 'Black';
     return 'Checkmate: ' + other + ' could not win even if ' + by + ' passed from now on, with ' + other + '’s stones that ' + by + ' alone could capture taken off. By ' + by + '’s count, ' + by + ' wins, ' + a.b + ' : ' + a.w + '. ' + by +
       ' keeps his largest alive set. ' + other + ' gets every open zone, where he could still make a group alive; a zone that can no longer change, or a group ' +
-      'held in place, counts as it stands; ' + by + ' gets the other zones. ' + (m.dead.length ? 'The stones marked × count for the other player.' : 'No stone changes hands.');
+      'held in place, counts as it stands; ' + by + ' gets the other zones. ' + (m.dead.length ? 'The stones marked × count for the other player.' : '') +
+      (m.given && m.given.length ? (m.dead.length ? ' ' : '') + 'A stone with a small square stands and counts for the color of the square.' : '') + (!m.dead.length && !(m.given && m.given.length) ? 'No stone changes hands.' : '');
   }
   function renderFired() {
     var g = st.game, el = $('fired'); if (!g || !el) return;

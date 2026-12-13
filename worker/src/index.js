@@ -3,7 +3,7 @@
 // accounts and ratings (/api: one Durable Object, Accounts, holding them all), and the Android app's link check
 // (/.well-known/assetlinks.json, from the ASSETLINKS variable in wrangler.jsonc).
 import { DurableObject } from 'cloudflare:workers';
-import { ROOM_RE, cleanName, playerId, newAttachment, admits, opened, handle, closed, alarmed } from './room.js';
+import { ROOM_RE, cleanName, playerId, newAttachment, addrKey, admits, makesWay, opened, handle, closed, alarmed } from './room.js';
 import { makeAccounts } from './accounts.js';
 import SGOW from './engine_gen.js'; // made by tools/build.py, with engine.wasm
 import engineWasm from './engine.wasm';
@@ -46,6 +46,7 @@ export default {
       const inner = new Request(fwd, req);
       inner.headers.set('x-by', await playerId(secret));
       inner.headers.set('x-name', encodeURIComponent(cleanName(url.searchParams.get('n'))));
+      inner.headers.set('x-addr', addrKey(req.headers.get('CF-Connecting-IP') || '')); // the visitor's address, for the room's limit per address
       return env.ROOMS.get(env.ROOMS.idFromName(room)).fetch(inner);
     }
     if (url.pathname === '/.well-known/assetlinks.json') {
@@ -94,7 +95,7 @@ export class Room extends DurableObject {
     this.ref = undefined; // the referee's state of a rated game, as kept in storage (undefined: not read yet)
     this.liveSent = undefined; // what this room last told the list of games in progress (JSON), as kept in storage (undefined: not read yet)
   }
-  conns(except) { return this.ctx.getWebSockets().filter((w) => w !== except).map(wrap).filter((c) => c.att); }
+  conns(except) { return this.ctx.getWebSockets().filter((w) => w !== except).map(wrap).filter((c) => c.att && !c.att.x); } // (x: closed by the room to make way, room.js makesWay)
   run(f) {
     const p = this.queue.then(f, f);
     this.queue = p.then(() => {}, (e) => { if (e instanceof WebAssembly.RuntimeError) ENGINE = null; }); // an engine that trapped is not used again: the next game makes a new one
@@ -113,16 +114,23 @@ export class Room extends DurableObject {
         const s = JSON.stringify(info);
         if (this.liveSent === undefined) this.liveSent = (await st.get('live')) || 'null';
         if (!force && s === this.liveSent) return;
+        await acc.live({ code, info }); // (first: what was told is noted only once it was told, so a call that failed is made again)
         this.liveSent = s; if (info) await st.put('live', s); else await st.delete('live');
-        await acc.live({ code, info });
       } };
   }
   async fetch(req) {
     const url = new URL(req.url), room = url.searchParams.get('room') || '';
     const by = req.headers.get('x-by') || '', name = decodeURIComponent(req.headers.get('x-name') || '');
-    const att = newAttachment(room, by, name, url.searchParams.get('w') === '1');
+    const att = newAttachment(room, by, name, url.searchParams.get('w') === '1', req.headers.get('x-addr') || '');
     if (att.kind === 'game') att.code = room.slice(4);
-    if (!admits(this.ctx.getWebSockets().map((w) => w.deserializeAttachment()), att)) return new Response('room full', { status: 429 });
+    const socks = this.ctx.getWebSockets(), atts = socks.map((w) => w.deserializeAttachment());
+    if (!admits(atts, att)) { // full: in a game room a connection that is no player's makes way (room.js makesWay); else the newcomer is refused
+      const j = att.code ? makesWay(atts, att, await this.platform(att.code).ref.get()) : -1;
+      if (j < 0) return new Response('room full', { status: 429 });
+      const old = socks[j]; atts[j].x = 1; old.serializeAttachment(atts[j]);
+      try { old.close(1008, 'room full'); } catch (e) { /* already closing */ }
+      await this.run(() => closed(() => this.conns(), this.platform(att.code)));
+    }
     const [client, server] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(server);
     server.serializeAttachment(att);
@@ -133,7 +141,7 @@ export class Room extends DurableObject {
   async webSocketMessage(ws, data) {
     if (typeof data !== 'string') return;
     // (the attachment is read when the message's turn comes: an earlier message of this connection may still be changing it)
-    await this.run(() => { const me = wrap(ws); return me.att ? handle(me, data, () => this.conns(), this.platform(me.att.code || null)) : undefined; });
+    await this.run(() => { const me = wrap(ws); return me.att && !me.att.x ? handle(me, data, () => this.conns(), this.platform(me.att.code || null)) : undefined; });
   }
   async gone(ws) { const att = ws.deserializeAttachment(); await this.run(() => closed(() => this.conns(ws), this.platform((att && att.code) || null))); }
   async webSocketClose(ws, code) {

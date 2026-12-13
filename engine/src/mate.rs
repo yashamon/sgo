@@ -277,6 +277,9 @@ impl Fast {
         let mut out = Count { k: g.p.k, margin: 0 };
         let mut f = Vec::new(); self.alive_set_b(&k, c, &mut f, (self.place & BAN) != 0);
         let sx: Vec<bool> = (0..nn).map(|i| f[i] != 0 && k[i] == c).collect();
+        // no alive stone of the attacker: no checkmate (Lean's count asks for one, SgoCountB.mateWB). The whole board is
+        // then one zone, and it is never closed: it goes to the defender
+        let alive = sx.iter().any(|&b| b);
         let mut lab = vec![-1i32; nn]; let mut regs: Vec<Vec<usize>> = Vec::new();
         for i in 0..nn {
             if sx[i] || lab[i] >= 0 { continue; }
@@ -287,7 +290,7 @@ impl Fast {
         }
         // frozen zones (the flag FROZEN), when the attacker has an alive stone (Lean SgoFrozen assumes one; without it the
         // one zone is the whole board)
-        let frozen = (self.place & FROZEN) != 0 && sx.iter().any(|&b| b);
+        let frozen = (self.place & FROZEN) != 0 && alive;
         let mut in_r = vec![false; nn]; let mut mask = vec![0u8; nn]; let mut any_closed = false;
         let (mut ch, mut lb) = (Vec::new(), Vec::new());
         for rg in &regs {
@@ -297,7 +300,7 @@ impl Fast {
                 if k[p] == R { clean = false; break; }
                 if k[p] != EMPTY { self.chain_of(&k, p, &mut ch); self.libs_of(&k, &ch, &mut lb); if lb.is_empty() { clean = false; break; } }
             }
-            let how = if clean { self.region_open(&k, rg, &in_r, d) } else if frozen && self.zone_frozen(g, rg) { 5 } else { 4 };
+            let how = if clean { let h = self.region_open(&k, rg, &in_r, d); if h == 0 && !alive { 3 } else { h } } else if frozen && self.zone_frozen(g, rg) { 5 } else { 4 }; // (without an alive stone: open, counted with the zones past the budget)
             if let Some(hs) = hows.as_mut() { if how < 5 { hs[how as usize] += 1; } }
             if how == 5 { } // frozen: counted as it stands
             else if how != 0 {
@@ -377,6 +380,21 @@ mod frozen_tests {
         f.place = SITE | FROZEN;
         let (by, r) = f.mate_check(cap_of(9), &g).expect("a checkmate with frozen zones");
         assert_eq!((by, r.margin), (B, 1));
+    }
+
+    /// An attacker with no alive stone checkmates nobody (Lean's count asks for an alive stone, SgoCountB.mateWB): the
+    /// whole board is one zone, and it is never read as closed. Here Black holds B1 alone, among White's stones, with
+    /// the one empty point A1: under the ban the zone's inner points are those two, few enough to search.
+    #[test]
+    fn no_alive_stone_no_checkmate() {
+        use crate::rules::{BAN, STAGE1, TRAPG, FRESH};
+        for place in [SITE, SITE | FROZEN, (SITE & !CLAUSE) | FROZEN | BAN | STAGE1 | TRAPG | FRESH] {
+            let mut f = Fast::new(5, place, false);
+            let g = game(&f, ".XOOOOOOOOOOOOOOOOOOOOOOO", &vec!["1"; 25].join(" ").replacen("1", "0", 1), 9);
+            let r = f.mate_count(cap_of(5), &g, B, true, None);
+            assert!(r.margin <= 0 && (0..25).all(|p| r.k[p] == crate::rules::W), "the board goes to the defender: {}", r.margin);
+            assert!(f.mate_check(cap_of(5), &g).map_or(true, |(by, _)| by != B));
+        }
     }
 
     /// Random games, the defender filling his own points too. At every position, every zone the count reads as frozen

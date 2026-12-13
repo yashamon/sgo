@@ -21,7 +21,7 @@
     for (var u = 0; u < out.length; u++) S.NBR[out[u]].forEach(function (q) { if (k[q] === c && !seen[q]) { seen[q] = 1; out.push(q); } });
     return out;
   }
-  function areaWith(k, dead) { var K = Array.from(k); (dead || []).forEach(function (p) { K[p] = 0; }); return areaOf(K); }
+  function areaWith(k, dead) { var K = Array.from(k); (dead || []).forEach(function (p) { if (K[p] === 1 || K[p] === 2) K[p] = 0; }); return areaOf(K); } // (a red stone is never dead: 6.3)
   function marginWith(k, dead) { var a = areaWith(k, dead); return a.b - a.w; }
   function deadFromOwn(k, own, tb, tw) { // the chains whose points went to the other side: a black chain where the mean owner is under -tb, a white one where it is over tw (0.4 each, unless given)
     tb = tb === undefined ? 0.4 : tb; tw = tw === undefined ? 0.4 : tw;
@@ -96,10 +96,13 @@
     var sc = g.scoring = { t0: Date.now(), k: g.history.length, from: from, by: by || 'you', state: 'judging', dead: [], suggest: null, ok: false, oppOk: false };
     if (g.online) netScoreEnter();
     judge(g, function (dead, by, give, n) {
-      if (st.game !== g || g.scoring !== sc) return;
-      sc.suggest = dead; sc.give = give || dead; sc.state = 'marking'; sc.how = by; sc.n = n || 0;
-      if (g.online) netScoreSuggest(sc.suggest); else sc.dead = sc.suggest.slice();
-      render();
+      var take = function () {
+        if (st.game !== g || g.scoring !== sc) return;
+        sc.suggest = dead; sc.give = give || dead; sc.state = 'marking'; sc.how = by; sc.n = n || 0;
+        if (g.online) netScoreSuggest(sc.suggest); else sc.dead = sc.suggest.slice();
+        render();
+      };
+      if (st.game !== g && st.real) withReal(take); else take(); // (a sandbox over the game meanwhile: the answer is the game's underneath)
     });
   }
   // Resign: the first click arms the button for four seconds, the second gives the game up

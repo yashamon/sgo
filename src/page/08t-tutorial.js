@@ -1,7 +1,7 @@
   // ---------- training: the tutorial (src/lessons.js, SGOT; test/lessons.node.cjs checks it on the engine). Guided turns
   // for players new to Go: the user is Black, White's move on each turn is the lesson's. A lesson runs as a puzzle does
   // (g.puzzle, with z.L the lesson: no saving, no count, no clock), under the same rules (the puzzles' place flags:
-  // level 6 without checkmate; a step marked mate is played with it). A step asks for a move; a wrong move is not played:
+  // level 8 without checkmate and the ending by passes; a step marked mate is played with it). A step asks for a move; a wrong move is not played:
   // its hint shows, and the user tries again. After the turn the step's text says what happened, and Next goes on. A
   // step with rows starts from a position of its own. The lessons done are kept with the options (prefs.tut) ----------
   function tutPt(n, c) { return c === 'pass' ? -1 : (+c.slice(1) - 1) * n + COLS.indexOf(c[0]); }
@@ -16,7 +16,7 @@
   }
   function tutStep(z) { return z.L.steps[z.si]; }
   // the step on view: one to read, or one that asks for something
-  function tutEnter() { var z = st.game.puzzle, step = tutStep(z); z.phase = step.play || step.tryBan ? 'move' : 'read'; z.wrong = 0; st.sel = -1; if (z.phase === 'read' && z.si === z.L.steps.length - 1) tutDone(z); save(); render(); }
+  function tutEnter() { var z = st.game.puzzle, step = tutStep(z); z.phase = step.play || step.tryBan ? 'move' : 'read'; z.wrong = 0; st.sel = -1; st.rv = null; if (z.phase === 'read' && z.si === z.L.steps.length - 1) tutDone(z); save(); render(); }
   function tutAccepts(step, m) {
     if (!step.play) return false;
     if (step.play[0] === '*') return m >= 0 && (step.not || []).indexOf(coord(m)) < 0;

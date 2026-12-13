@@ -19,7 +19,7 @@
   function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function put(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
   var secret = get(SKEY); if (!/^[0-9a-f]{32}$/.test(secret || '')) { secret = hex(16); put(SKEY, secret); }
-  function clean(n) { return String(n || '').replace(/[\u0000-\u001f\u007f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 20); }
+  function clean(n) { return Array.from(String(n || '').replace(/[\u0000-\u001f\u007f<>]/g, '').replace(/\s+/g, ' ').trim()).filter(function (ch) { return !/^[\ud800-\udfff]$/.test(ch); }).slice(0, 20).join('').trim(); } // (cut by characters, as the server cuts: half of a pair would not encode)
   var name = clean(get(NKEY)); if (!name) { name = 'Player ' + hex(2).toUpperCase(); put(NKEY, name); }
   var myId = null, names = {}, nameN = 0, rooms = [];
   var TKEY = 'sgo-session', token = get(TKEY), acct = null, watchers = [];

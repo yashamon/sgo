@@ -41,7 +41,7 @@
     var id = rec.id, col = acct.col; // (the account of now: a write still on its way when another account signs in stays the first one's)
     if (acct.writing[id]) { acct.dirty[id] = rec; return; }
     acct.writing[id] = true;
-    var body = {}; Object.keys(rec).forEach(function (k) { if (k !== 'localOnly') body[k] = rec[k]; });
+    var body = {}; Object.keys(rec).forEach(function (k) { if (k !== 'localOnly' && !(HOST && k === 'bl')) body[k] = rec[k]; }); // (the bot's log stays in this browser: the site's server keeps none, and a long one is refused whole)
     var go = function () { return col.doc(id).set(body); };
     var first = acct.profileDone ? Promise.resolve() : acct.db.doc('games/' + acct.uid).set({ updated: Date.now() }).then(function () { acct.profileDone = true; }, function () {});
     first.then(go).then(null, function (e) {
@@ -112,7 +112,7 @@
       rec.localOnly = false; localPut(rec);
       if (known[rec.id] >= (rec.updated || 0) || acct.writing[rec.id]) return next(); // (being written: a turn played just now, newer than this)
       acct.writing[rec.id] = true;
-      var body = {}; Object.keys(rec).forEach(function (k) { if (k !== 'localOnly') body[k] = rec[k]; });
+      var body = {}; Object.keys(rec).forEach(function (k) { if (k !== 'localOnly' && !(HOST && k === 'bl')) body[k] = rec[k]; }); // (the bot's log stays in this browser: the site's server keeps none, and a long one is refused whole)
       var id = rec.id, settle = function (ok) { acct.writing[id] = false; if (!flush(id) && !ok) { rec.localOnly = true; localPut(rec); } if (ok) next(); };
       acct.col.doc(id).set(body).then(function () { settle(true); }, function () { settle(false); });
     })();
@@ -125,6 +125,7 @@
   }
   function openSaved(id, mode) {
     var rec = savedById(id); if (!rec || rec.rule !== 'D') return;
+    if (Number.isInteger(rec.cm) && rec.cm > SITE_RULES) { toast('This game was played by newer rules than this page knows. Reload the page to open it.'); return; } // (not opened by other rules, nor written back without its level)
     // (a record is text from storage or from the account: each field is checked before it is played)
     var h = historyOf(rec), size = SIZES.indexOf(rec.size) >= 0 ? rec.size : 9, me = rec.userColor === S.W ? S.W : S.B, tl = rec.tl === 1 || rec.tl === 2 ? rec.tl : 0;
     var isPt = function (x) { return Number.isInteger(x) && x >= 0 && x < size * size; };

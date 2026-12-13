@@ -52,7 +52,7 @@ in the same zone when a path of such points joins them. So a q-stone of the set 
 **Seki.** Stones of the defender in a zone of the attacker that share a liberty with stones of the attacker there
 that are not in his alive set.
 
-Groups, liberties, q-stones and areas are as in the rules sheet (1.3, 3.1 and 6.2).
+Groups, liberties, red stones (q-stones below) and areas are as in the rules sheet (1.2, 3.1, 1.4 and 6.2).
 
 ## The idea
 
@@ -186,18 +186,18 @@ tag `level5`.
 | Safe is alive, in a clean zone sealed by the attacker's alive stones | `SgoSafeZ.zsafe_alive`, `SgoDeco.zsafe_alive_app` | `SgoSafeZ.lean`, `SgoDeco.lean` |
 | **The theorem**: a stone the defender could keep lies in an open zone | `SgoDeco.noRobZ_app`, on `SgoMateZ.noRobZ` and `SgoMate.noRobQ_run` | `SgoDeco.lean`, `SgoMateZ.lean`, `SgoMateQ.lean` |
 | **The areas**: the count bounds both areas; a checkmate takes no win the defender could secure | `SgoScore.score_app`, `SgoScore.mate_safe` | `SgoScore.lean` |
-| The game's capture rule (rule 4): it treats both colors alike, its rounds end, and without q-stones it is the paper's | `SgoSimp.resolveTurnS_swapD`, `SgoSimp.capFixS_fix`, `SgoSimp.resolveTurnS_classical` | `SgoSimp.lean` |
+| The game's capture rule (rule 4): it treats both colors alike, its rounds end, and without q-stones, in a turn with one move, it is the paper's (with two moves it is not: a mutual annihilation, rule 4.1) | `SgoSimp.resolveTurnS_swapD`, `SgoSimp.capFixS_fix`, `SgoSimp.resolveTurnS1_classical` | `SgoSimp.lean` |
 | The game's turn, runnable: the suicide clause and decoherence | `SgoSite.resolveTurnSite`, `SgoSite.siteBlackRun_eq`, `SgoSite.siteWhiteRun_eq` | `SgoSite.lean` |
 | The largest alive set, computed as the engine computes it | `SgoAliveG.aliveG_max`, `SgoAliveG.aliveG_alive` | `SgoAliveG.lean` |
 | Frozen zones: such a zone never changes while the defender plays alone; with them the count still bounds both areas | `SgoFrozen.frozen_run`, `SgoFrozen.score_frz`, `SgoFrozen.mate_safe_frz` | `SgoFrozen.lean` |
 | Clusters: while the defender plays alone, the attacker's stones there stay and its q-stones turn only to him; with them the count still bounds both areas | `SgoCluster.cluster_run`, `SgoCluster.score_clu`, `SgoCluster.mate_safe_clu` | `SgoCluster.lean` |
 | The count, runnable (without frozen zones and clusters): where it says checkmate, it is one | `SgoCount.mateB`, `SgoCount.mate_cert` | `SgoCount.lean` |
 
-Level 5, the ban on suicide:
+Under the ban on suicide (levels 5 to 8: the game's rules now):
 
 | What | Theorem | File |
 |---|---|---|
-| The ban: under it the suicide clause never acts, and the game's turn is the paper's placement with the game's captures | `SgoBan.BanOK`, `SgoBan.resolveTurnSite_ban` | `SgoBan.lean` |
+| The ban: under it the suicide clause never acts, and the game's turn is the paper's placement with the game's captures | `SgoBan.BanOK`, `SgoBan.resolveTurnSite_ban`, with a single stage `SgoBan.resolveTurnSite1_ban` | `SgoBan.lean` |
 | An alive set by Benson's condition survives the other player moving alone under the ban | `SgoAliveB.aliveB_white_run` | `SgoAliveB.lean` |
 | Benson's theorem, its converse: in a position, a stone in no Benson set is captured by the other player alone, by legal moves | `SgoBenson.back_benson`, `SgoBenson.ban_converse` | `SgoBenson.lean` |
 | The same in a zone sealed by the attacker's alive stones; a Benson set is alive, its holes in the zone | `SgoBensonZ.ban_converse_z`, `SgoBensonZ.bensonSet_aliveB` | `SgoBensonZ.lean` |
@@ -210,8 +210,9 @@ Level 5, the ban on suicide:
 
 What Lean does not cover:
 
-- **The engine's code.** It is tested against Lean, not proved equal to it. `TestSite.lean` replays 748 games of the
-  engine with `SgoSite.resolveTurnSite`. `TestAlive.lean` checks the engine's alive sets against `SgoAliveG.aliveG` on
+- **The engine's code.** It is tested against Lean, not proved equal to it. `TestSite1.lean` replays 748 games of the
+  engine at level 8 (16,812 turns) with `SgoSite.resolveTurnSite1`, and `TestSite.lean` 748 games of the staged turn with the
+  suicide clause (23,912 turns) with `SgoSite.resolveTurnSite`. `TestAlive.lean` checks the engine's alive sets against `SgoAliveG.aliveG` on
   222 positions. `TestMate.lean` checks the engine's checkmates against Lean's count: on 105 positions where the
   engine's count (without frozen zones and clusters) calls a checkmate, `SgoCount.mateB` calls it too, so each is one.
   `TestMateB.lean` does the same at level 5 (the ban on suicide): on 114 positions where the engine's level-5 count
@@ -223,5 +224,6 @@ What Lean does not cover:
   trainer's games stop at a turn cap and are counted as they stand there, so in the trainer's last turns before the cap a
   checkmate can be called where the defender, by playing on to the cap, would have kept stones the attacker had no turns
   left to capture. (Found by a reviewer on 5×5: a checkmate by 5 that seven more turns would have made a draw.)
-- **An attacker with no alive stone.** `SgoScore.mate_safe` assumes one. Without it the one zone is the whole board,
-  which has more than twelve inner points on the game's boards (5×5 and up), so the count calls it open.
+- **An attacker with no alive stone.** `SgoScore.mate_safe` assumes one, and Lean's count asks for one
+  (`SgoCountB.mateWB`). Without it the one zone is the whole board, and the engine's count never reads it as closed
+  (`mate_count`): it goes to the defender, so no checkmate is called.

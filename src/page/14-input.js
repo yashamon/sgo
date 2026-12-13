@@ -98,8 +98,9 @@
     glossSheet(); // the terms of the rules sheet, linked to their definitions (its rules also pop up under a banner's numbers)
     var board = $('board');
     $('zen-open').addEventListener('click', function () { if (zenOk()) { setZen(true); try { $('board').focus({ preventScroll: true }); } catch (e) {} } }); // (the Zen mode button, whatever Auto zen says)
-    var drag = null; // a line of stones being drawn in the sandbox: { c: the color, start, last, moved }
+    var drag = null, resolClick = null; // drag: a line of stones being drawn in the sandbox: { c: the color, start, last, moved }; resolClick: the click that closed a banner whose replay was on view
     board.addEventListener('click', function (e) {
+      if (st.resol || resolClick === e) { resolClick = null; if (st.resol) { endResol(); renderFired(); } return; } // a click during the replay of a turn's resolution only ends the replay: the board on view was not the position
       st.kbd = false; var i = pointAt(e);
       if (drag && drag.moved) { drag = null; return; } // the drag drew its line
       drag = null;
@@ -161,6 +162,7 @@
       else if (e.key === 'ArrowRight') col = Math.min(NS - 1, col + 1);
       else if (e.key === 'ArrowUp') row = Math.min(NS - 1, row + 1);
       else if (e.key === 'ArrowDown') row = Math.max(0, row - 1);
+      else if (st.resol && (e.key === 'Enter' || e.key === ' ' || e.key === 'p' || e.key === 'P')) { endResol(); renderFired(); } // (as a click: the replay ends, no move)
       else if (e.key === 'Enter' || e.key === ' ') clickPoint(st.cursor);
       else if (e.key === 'p' || e.key === 'P') commit(-1);
       else if (e.key === 'Escape') { st.sel = -1; drawCurrent(); renderMsg(); }
@@ -313,7 +315,7 @@
     $('fired-next').addEventListener('click', function () { stepResol(1); });
     $('fired-done').addEventListener('click', function () { endResol(); renderFired(); try { $('fired-replay').focus({ preventScroll: true }); } catch (e) {} });
     document.addEventListener('keydown', function (e) { if (st.resol && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.altKey && !e.ctrlKey && !e.metaKey && !document.querySelector('dialog[open]') && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) { e.preventDefault(); e.stopImmediatePropagation(); stepResol(e.key === 'ArrowRight' ? 1 : -1); } }, true);
-    document.addEventListener('click', function (e) { if (st.firedOpen && !$('fired').contains(e.target) && !e.target.closest('.rulepop, dialog')) { st.firedOpen = false; renderFired(); } }, true);
+    document.addEventListener('click', function (e) { if (st.firedOpen && !$('fired').contains(e.target) && !e.target.closest('.rulepop, dialog')) { if (st.resol) resolClick = e; st.firedOpen = false; renderFired(); } }, true);
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && st.firedOpen && !document.querySelector('dialog[open]')) { e.preventDefault(); e.stopImmediatePropagation(); st.firedOpen = false; renderFired(); $('fired-open').focus(); } }, true);
     (function () { // a rule number in a banner (under the board, or under an example of the sheet): the rule itself pops
       // up on a mouse hover, after a short wait, or on keyboard focus; a click or a tap goes to the rule in the sheet
@@ -522,6 +524,7 @@
     $('turns').addEventListener('click', function (e) { var b = e.target.closest('.row'); if (b) goto(+b.getAttribute('data-t')); });
     // records
     $('copy').addEventListener('click', function () {
+      if (st.game && (st.game.init || st.game.px)) { toast('A game from set stones has no record to copy: a record starts from the empty board.'); return; }
       var text = recordText(), btn = this;
       function done(msg) { btn.textContent = msg; setTimeout(function () { btn.textContent = 'Copy record'; }, 1800); }
       function fallback() { var ta = $('record'); ta.hidden = false; ta.value = text; ta.focus(); ta.select(); done('Select and copy the text'); }

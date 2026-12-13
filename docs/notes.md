@@ -14,17 +14,20 @@ SGo comes in three forms, built from the same source:
 
 On an iPhone or a desktop, open the website; it can be added to the home screen and then works offline against the bots.
 
-The game is the paper's rules, which the code calls rule D, with the game's six changes: the ban on suicide (1.5: a
+The game is the paper's rules, which the code calls rule D, with the game's eight changes: the ban on suicide (1.5: a
 move that would be a classical suicide is not legal; Lean SgoBan), the decoherence (5.1), the ending by two pseudo
 passes in a row (6.3: a pseudo pass is a double pass, or a turn that leaves the board, stamps included, as it was; the
 game ends, counted as it stands), checkmate (6.4; under the ban the attacker's alive sets are read by Benson's
 condition, Lean SgoCountB), and the simplified captures (rule 4 without the paper's Condition 2; a q-stone next to
 removed groups of both colors stays a q-stone, 4.4; Lean SgoSimp), and the single stage (a turn's captures read the
 turn itself as "this turn" only; the paper's later stages, which read earlier turns, are gone; Lean SgoSimp.resolveTurnS1,
-SgoSite.resolveTurnSite1, every checkmate theorem stated for it); the level `cm` 6, the engine's flags 64, 128, 256,
-512, 1024 and 2048 with checkmate after every turn. Games of the levels before keep their rules: levels 1 to 4 had the
-suicide clause (the engine's flag 32: a conflict where one stone would be a suicide and the other not gives the
-other's) in place of the ban, and levels 1 to 5 the later stages. With a single stage the rules sheet no longer speaks of
+SgoSite.resolveTurnSite1, every checkmate theorem stated for it), the suicidal capture on groups of trappers (4.3:
+for a white group the black stones and the red stones next to it, read joined by adjacency; Lean SgoSimp.capCond5T)
+and the plain capture leaving out the capturer's stone placed this turn (4.1; Lean SgoSimp.capCond3X); the level
+`cm` 8, the engine's flags 64, 128, 256, 512, 1024, 2048, 4096 and 8192 with checkmate after every turn. Games of the
+levels before keep their rules: levels 1 to 4 had the suicide clause (the engine's flag 32: a conflict where one
+stone would be a suicide and the other not gives the other's) in place of the ban, levels 1 to 5 the later stages,
+levels 1 to 6 read 4.3 on chains and red groups apart, and levels 1 to 7 let the new stone block 4.1. With a single stage the rules sheet no longer speaks of
 stamps: the rules read only which stones were placed this turn (the same thing, as no stamp exceeds the turn's
 number; a pseudo pass compares the board alone, as a stone keeps its stamp and a point emptied this turn is not filled
 again on it). The engine keeps the stamps: the records of older levels read them, and the option Stamps shows them. The page does not name rule D. The paper's variants A and B
@@ -83,6 +86,7 @@ node test/lessons.node.cjs      # the tutorial on the engine (no browser needed;
 node test/frame.node.cjs        # the nets' agents see the board from their own side (no browser needed)
 node test/mate.node.cjs         # checkmate: its properties, and the engine's count against the JavaScript reference
 node test/net.node.cjs          # the nets' forward pass (src/wasm/net.wasm): the stored hash of its numbers
+node test/demo.node.cjs         # the fixed demo game replays at its level: every move legal, checkmate on the last turn
 sh engine/test/run.sh src/wasm/engine.wasm      # the engine (needs Rust; see "The Rust engine")
 ```
 
@@ -149,8 +153,8 @@ random playouts judge. Online the two pages judge separately; where they differ 
 
 In these playouts no player fills its own single eye. The playout policy of the agents allows that move only where
 the stone connects a chain that has its last liberty there to a chain that keeps another one. (A group whose last
-liberty is its eye does not fill it: under the game's rules that is a suicide, and if the opponent takes the eye on
-the same turn the suicide clause gives the point to his stone. Under the paper's rules the two stones made a q-stone
+liberty is its eye does not fill it: under the game's rules that is a suicide, which is not allowed (1.5: the move
+counts as a pass, and a stone the opponent plays there on the same turn is placed alone). Under the paper's rules the two stones made a q-stone
 there, which blocked the capture; the policy offered that fill until 12-04.) A count credits no group with one eye.
 One eye is no life; two are (the genus two condition). Before this rule the judges took a group with one eye inside the opponent's wall for
 alive, and a bot then refused a count that marked it dead. Checked on such a game (three positions, 50 playouts
@@ -232,7 +236,11 @@ clears itself.
 
 A spectator joins the game's room on a connection marked as watching (`w=1`). The server takes no message from it and
 does not list it; the players see only how many are watching. A room takes sixty spectators, apart from its players'
-eight connections. The spectator's page reads what the players' pages publish to each other (`src/page/13w-watch.js`):
+eight connections, and one address has a share of each (four of a game's players' connections, eight of its
+spectators', forty of the lobby's 400; an IPv6 address counts by its /64). A game room full of players' connections
+makes way for a newcomer (`room.js`, `makesWay`): the oldest connection that set no presence is closed; in a rated
+game under way then the oldest that is not signed in as one of its players, then the oldest of the player who holds
+more than two. So idle connections never keep a player out of its game. The spectator's page reads what the players' pages publish to each other (`src/page/13w-watch.js`):
 the moves revealed, the seal of the turn in hand, the count, a resignation, a loss on time, and in a rated game the
 referee's view. So a move is seen when both players have revealed it, never before. The board is the host's: the host
 is Black. For spectators the players' pages also say the turn counts after which play resumed (`rm`), the clocks at
@@ -331,7 +339,7 @@ side alone.
 The tutorial (`src/lessons.js`, played by `src/page/08t-tutorial.js`) is for players new to Go: lessons of a few
 steps on a small board, the rules first (How to play), then a little strategy. The user is Black; White's move on
 each turn is the lesson's (`white` of a step). A lesson runs as a puzzle does (`g.puzzle`, with `L` the lesson: not
-saved, no count, no clock, no bot), under the puzzles' rules (level 6 without checkmate; a step marked `mate` is
+saved, no count, no clock, no bot), under the puzzles' rules (level 8 without checkmate and without the ending by two pseudo passes; a step marked `mate` is
 played with it). A step asks for a move (`play`), for a suicide that is then refused (`tryBan`), or nothing (a step to
 read). A wrong move is not played: the step's hint shows, and the user tries again. After the turn the step's text
 says what happened, the banner names the rules, and Next goes on; a step with `rows` starts from a position of its
@@ -375,9 +383,19 @@ both clocks run from the second turn; the bot's stops when it has chosen its mov
 of each timed turn the page sends the bot's time left (`clock`); the server lets the bot think for a fifteenth of it
 plus 0.8 of the increment, never closer than 1.5 s to the end, and then stops its search early (a net's search ends
 after the round under way, the Monte Carlo agent takes the best candidate so far, `sgo_mc_stop`). A bot can still lose on
-time. A count holds the clocks. Online, a count a player offered (End game) that ends with play resuming is charged
+time. A count holds the clocks. Online, a count a player offered (End game) and then ended, by resuming play, is charged
 to that player's clock, from the offer to the resumption: the referee and both pages charge it alike, by the
-server's stamps of the two (so an offer is no free pause).
+server's stamps of the two (so an offer is no free pause). When the other player resumes, nobody is charged: the
+offerer could not end the wait, and a player who sat on the offer would run the offerer's clock out.
+
+A rated game is heard by its referee and by each page from the same connections. The referee reads each player
+from one connection, the player's seat (`room.js`, `seats`: of the connections signed in as the player that publish
+the game's presence in its role, the one whose page joined last), and takes only a presence the pages take from each
+other (`validP`, the same test in `referee.js` and `13-online.js`). Its view names the seats, and a page reads its
+opponent from that seat alone. The guest's presence names the board, the clock and the level it joined; a referee
+starts only when they equal the host's at that moment. A page ends a rated game on time by the referee's word alone;
+"I ran out of time" (`tl`) is believed by the referee as by a page, in a count too. A page paired as rated that
+hears of no referee within six seconds says "not rated".
 
 On the website the game server keeps the time (`worker/src/room.js`). It notes when each seal, each reveal, the
 pairing, a resumption and the start of a count reached it, and sends these stamps to both players. Both pages compute

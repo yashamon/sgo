@@ -8,6 +8,7 @@
 //! 3. The Ko defense stays: the red stone at the recapture point is no black stone; it still blocks.
 //! 4. One move: a black stone placed with no liberty captures as before (by 4.1 now, by 4.3 at level 7).
 use sgo_engine::rules::{Engine, Game, BAN, DECO, FRESH, NOC2, STAGE1, TRAPG};
+use sgo_engine::fast::{Fast, Pos, SGame};
 
 const LEVEL7: i32 = 4 | 16 | DECO | 128 | 256 | NOC2 | BAN | STAGE1 | TRAPG;
 const LEVEL8: i32 = LEVEL7 | FRESH;
@@ -29,6 +30,12 @@ fn mutual_annihilation() {
         let (a1, b1) = (g.k[at(5, "A1") as usize], g.k[at(5, "B1") as usize]);
         if gone { assert_eq!((a1, b1), (0, 0), "level 8: both captured"); } else { assert_eq!((a1, b1), (1, 2), "level 7: a standoff"); }
         assert_eq!((g.k[at(5, "A2") as usize], g.k[at(5, "B2") as usize], g.k[at(5, "C1") as usize]), (2, 1, 1), "the old stones stand");
+        // the fast position (the searches' and the trainer's) plays it the same
+        let g0 = setup(5, &["B2", "C1"], &["A2"], &[]);
+        let mut f = Fast::new(5, place, false);
+        let mut sg = SGame { p: Pos::from_display(&f.g, &g0.k, &g0.s), next: 2, prev_hash: !0u64, ended: false, ko_b: -1, ko_w: -1, passes: 0 };
+        f.sgo_turn(60, &mut sg, at(5, "A1"), at(5, "B1"));
+        assert_eq!(&sg.p.k[..25], &g.k[..25], "the fast position agrees");
     }
 }
 

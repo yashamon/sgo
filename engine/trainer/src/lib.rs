@@ -437,8 +437,9 @@ impl Tree {
             d.cand = [sgo_engine::rm::top_moves(&r.nc[0], k), sgo_engine::rm::top_moves(&r.nc[1], k)];
             if self.dop[2] == 2 && !d.cand[0].is_empty() && !d.cand[1].is_empty() { // the static table: each player's candidates and the other's
                 let (b, w) = (d.cand[0].clone(), d.cand[1].clone());
-                for &j in &w { if !d.cand[0].contains(&j) { d.cand[0].push(j); } }
-                for &i in &b { if !d.cand[1].contains(&i) { d.cand[1].push(i); } }
+                let ban = &self.nodes[self.root].ban; let free = |i: usize, c: usize| !ban.get(i).is_some_and(|&x| x & (1 << c) != 0); // (never a move the ban forbids its new player, 1.5)
+                for &j in &w { if !d.cand[0].contains(&j) && free(j, 0) { d.cand[0].push(j); } }
+                for &i in &b { if !d.cand[1].contains(&i) && free(i, 1) { d.cand[1].push(i); } }
             }
         }
         else if d.who == 0 || d.who == 1 {
@@ -472,7 +473,8 @@ impl Tree {
                 let l = self.nodes[self.root].legal.len();
                 d.who = if d.who < 0 { 0 } else { 1 - d.who }; d.on = vec![0; l]; d.ow = vec![0.0; l]; d.ow2 = vec![0.0; l];
                 let (c, o) = (d.who as usize, 1 - d.who as usize);
-                d.force = if self.dop[2] == 1 { d.cand[o].iter().copied().filter(|i| !d.cand[c].contains(i)).collect() } else { Vec::new() };
+                let ban = &self.nodes[self.root].ban; // (the other's candidates, but never one the ban forbids this player, 1.5)
+                d.force = if self.dop[2] == 1 { d.cand[o].iter().copied().filter(|i| !d.cand[c].contains(i) && !ban.get(*i).is_some_and(|&x| x & (1 << c) != 0)).collect() } else { Vec::new() };
             }
             if d.who != 2 { d.next_at += d.round; }
         }

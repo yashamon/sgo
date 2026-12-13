@@ -22,11 +22,11 @@
     var c = (hot && hot.game) || (saved && saved.game), ok = false;
     // (what storage holds is read as text someone else may have written: each field is checked, and a game that
     // still cannot be put up is left out, so the page starts whatever is there)
-    try { if (c && c.rule === 'D' && Array.isArray(c.history) && c.history.length && (c.userColor === 1 || c.userColor === 2)) {
+    try { if (c && c.rule === 'D' && Array.isArray(c.history) && c.history.length && (c.userColor === 1 || c.userColor === 2) && !(c.cm > SITE_RULES)) { // (not a game of rules newer than this page's)
       var cs = SIZES.indexOf(c.size) >= 0 ? c.size : 9, csid = typeof c.sid === 'string' ? c.sid : null, isPt = function (x) { return Number.isInteger(x) && x >= 0 && x < cs * cs; };
       var cex = { resumes: Array.isArray(c.resumes) ? c.resumes.filter(Number.isInteger) : [], agreed: c.agreed && Array.isArray(c.agreed.dead) && c.agreed.dead.every(isPt) ? { dead: c.agreed.dead } : null,
         clock: c.clock && typeof c.clock.key === 'string' ? c.clock : null, time: c.time === 1 || c.time === 2 ? c.time : 0, resign: c.resign === 1 || c.resign === 2 ? c.resign : 0, self: c.self === 1, cm: c.cm >= 1 && c.cm <= SITE_RULES ? c.cm : 0, disp: Number.isInteger(c.disp) && c.disp >= 0 ? c.disp : null, // (a game from before checkmate came keeps the old rules)
-        from: c.from && typeof c.from.opp === 'string' ? { opp: c.from.opp, sid: typeof c.from.sid === 'string' ? c.from.sid : null, t: Number.isInteger(c.from.t) ? c.from.t : 0, zen: c.from.zen === true,
+        from: c.from && typeof c.from.opp === 'string' ? { opp: c.from.opp, uc: c.from.uc === 2 ? 2 : 1, disp: Number.isInteger(c.from.disp) && c.from.disp >= 0 ? c.from.disp : null, sid: typeof c.from.sid === 'string' ? c.from.sid : null, t: Number.isInteger(c.from.t) ? c.from.t : 0, zen: c.from.zen === true,
           back: c.from.back && typeof c.from.back.sid === 'string' ? { sid: c.from.back.sid, live: !!c.from.back.live } : null, // (Exit sandbox and its key: back to the game, from the saved games)
           clock: c.from.clock && typeof c.from.clock.key === 'string' ? { key: c.from.clock.key, my: +c.from.clock.my || 0, op: c.from.clock.op === null ? null : typeof c.from.clock.op === 'number' ? c.from.clock.op : undefined } : null } : null };
       if (c.live === false) ok = openRecord(c.rule, c.opp, c.userColor, c.history, c.rv, csid, cs, null, cex);

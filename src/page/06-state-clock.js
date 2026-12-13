@@ -124,9 +124,10 @@
     if (!g.live || g.ended || g.scoring || !c.ts || c.held !== null || now - wokeAt < 1000) return; // just back: what the opponent sent meanwhile is read first
     var used = clockUsed(c);
     if (c.mine === null && c.my - used <= 0) { if (g.online && net.g) net.g.tl = { k: g.records.length }; timeOver(g.userColor); }
-    // the opponent's browser did not flag itself: the win is claimed here. Not while off the network, and not on a
+    // the opponent's browser did not flag itself: the win is claimed here (not in a rated game: its referee keeps
+    // the time and rules). Not while off the network, and not on a
     // blind turn against an absent opponent (its move may have been sealed in time, unseen)
-    else if (g.online && net.g && net.here && !off && c.theirs === null && c.op - used < -GRACE && now - Math.max(wokeAt, offAt) > GRACE && (!c.blind || net.oppHere)) { net.g.tw = { k: g.records.length }; timeOver(g.aiColor); }
+    else if (g.online && net.g && !(net.g.ref && !net.g.ref.result) && net.here && !off && c.theirs === null && c.op - used < -GRACE && now - Math.max(wokeAt, offAt) > GRACE && (!c.blind || net.oppHere)) { net.g.tw = { k: g.records.length }; timeOver(g.aiColor); }
     else if (!g.online && !g.self && c.op !== null && c.theirs === null && c.op - used <= 0) timeOver(g.aiColor); // a bot out of time loses too
   }
 

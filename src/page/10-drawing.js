@@ -36,6 +36,8 @@
     for (i = 0; i < N; i++) {
       var kk = k[i]; if (!kk) continue;
       html += stone(i, kk, (fx_.fresh && s[i] === fx_.fresh ? 'pop' : (flip[i] ? 'flip' : '')) + (deadAt[i] ? ' dead' : ''), cy[i]); if (cy[i]) nCy++;
+      if (mt && !deadAt[i] && (mt.k[i] === 1 || mt.k[i] === 2) && mt.k[i] !== kk) { var gw = fx(10 * Math.min(1, SC * 1.15)); // a stone a checkmate's count gives to the other player: it stands, with a square of his color on it
+        marks += '<rect class="terr k' + mt.k[i] + ' given" x="' + fx(X(i) - gw / 2) + '" y="' + fx(Y(i) - gw / 2) + '" width="' + gw + '" height="' + gw + '" rx="1.5"/>'; }
       if (deadAt[i]) { var dx = 6.5 * SC; marks += '<path class="deadx" style="stroke-width:' + fx(2.6 * SC) + '" d="M' + fx(X(i) - dx) + ' ' + fx(Y(i) - dx) + 'L' + fx(X(i) + dx) + ' ' + fx(Y(i) + dx) + 'M' + fx(X(i) + dx) + ' ' + fx(Y(i) - dx) + 'L' + fx(X(i) - dx) + ' ' + fx(Y(i) + dx) + '"/>'; }
       if (st.prefs.stamps) marks += '<text class="stamp on' + kk + (s[i] === lastT && !fx_.fresh ? ' last' : '') + '" x="' + fx(X(i)) + '" y="' + fx(Y(i) + 4.5 * SC) + '" style="font-size:' + fx(13 * Math.max(SC, 0.55)) + 'px">' + s[i] + '</text>';
       else if (still && lastT > 0 && s[i] === lastT) marks += '<circle class="lastm on' + kk + '" cx="' + fx(X(i)) + '" cy="' + fx(Y(i)) + '" r="' + fx(5.5 * SC) + '"/>';

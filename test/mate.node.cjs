@@ -214,5 +214,18 @@ small(5, 600 * Q, 0.55, 0.12); small(6, 300 * Q, 0.6, 0.1);
   console.log('under the ban: ' + positions + ' positions, ' + mates + ' checkmates, ' + runs + ' runs of the defender after them, the attacker\'s area the larger after each' + (big ? ' (' + big + ' searches too large)' : ''));
 }
 
+// 8. The record of a checkmate (src/server.js playTurn): the count's board gives the attacker's stones and the red stones
+// of a zone that goes to the defender to him. They stand; the record lists them (given), apart from the defender's
+// stones that come off (dead), so that the page can draw what the count counts.
+{
+  const SRV = new Function(fs.readFileSync(path.join(__dirname, '..', 'src', 'server.js'), 'utf8') + '\nreturn { playTurn: playTurn, placeOf: placeOf, SITE_RULES: SITE_RULES };')();
+  const { n, k } = ofRows(['WB.BB', 'WBBB.', 'WBBBB', 'WWBWB', 'WBWWq']), E = ENG.SGO.make(n), g = E.newGame();
+  for (let i = 0; i < E.N; i++) if (k[i]) { g.k[i] = k[i]; g.s[i] = 1; } g.next = 3;
+  const rec = SRV.playTurn(E, g, -1, -1, SRV.placeOf('D', SRV.SITE_RULES), SRV.SITE_RULES), m = rec.mate;
+  ok(m && m.by === 1 && m.margin === 3 && areaOf(E, m.k) === '14:11', 'a checkmate by Black, 14 : 11: ' + JSON.stringify(m && [m.by, m.margin, areaOf(E, m.k)]));
+  ok(m && m.dead.length === 0 && JSON.stringify(m.given) === JSON.stringify([1, 4]), 'the black stone B1 and the red stone E1 stand and count for White; no stone comes off: ' + JSON.stringify(m && [m.dead, m.given]));
+  console.log('the record of a checkmate: the stones given to the defender are listed');
+}
+
 console.log(failed ? failed + ' FAILED' : 'all passed');
 process.exit(failed ? 1 : 0);

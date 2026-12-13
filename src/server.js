@@ -14,7 +14,8 @@
 // engine's flag 4096: the black and red stones next to a white group read joined by adjacency); 8 the plain capture
 // leaving out the capturer's stone of this turn (4.1; the engine's flag 8192).
 // The game then ends ('mate'), and the record says by whom: mate = { by, margin (Black's), dead: the defender's stones
-// the count takes off (not the attacker's stones it gives to the defender: those stand), k: the board of the count }
+// the count takes off, given: the attacker's stones and the red stones it gives to the defender (those stand, and are
+// drawn with a square of his color), k: the board of the count }
 function playTurn(SGO, g, m0, m1, place, mate) {
   if (mate) place |= ((place & 1024) || mate >= 5 ? 1024 : 32) | (mate >= 2 ? 64 : 0) | (mate >= 3 ? 128 | 256 : 0) | (mate >= 4 ? 512 : 0) | (mate >= 6 ? 2048 : 0) | (mate >= 7 ? 4096 : 0) | (mate >= 8 ? 8192 : 0); // the site's rules come together, by their level (placeOf): checkmate and the suicide clause; the decoherence; the ending by two pseudo passes and the count's frozen zones and clusters; the simplified captures; the ban on suicide in place of the clause; the single stage; the suicidal capture on groups of trappers; the capturer's stone of this turn left out of 4.1
   var t = g.next, placed = SGO.copyGame(g), fired = [];
@@ -34,7 +35,8 @@ function playTurn(SGO, g, m0, m1, place, mate) {
     var r = SGO.mateCheck(g, place); // (the engine's count: engine/src/mate.rs)
     if (r) {
       var def = r.by === SGO.B ? SGO.W : SGO.B, dead = []; for (var p = 0; p < SGO.N; p++) if (g.k[p] === def && r.k[p] !== g.k[p]) dead.push(p); // (the defender's stones that come off; the attacker's stones the count gives to the defender stand, unmarked)
-      cm = { by: r.by, margin: r.by === SGO.B ? r.m : -r.m, dead: dead, k: Array.from(r.k) }; g.ended = true; reason = 'mate';
+      var given = []; for (p = 0; p < SGO.N; p++) if (g.k[p] && g.k[p] !== def && r.k[p] === def) given.push(p); // the attacker's stones and the red stones the count gives to the defender: they stand, and count for him
+      cm = { by: r.by, margin: r.by === SGO.B ? r.m : -r.m, dead: dead, given: given, k: Array.from(r.k) }; g.ended = true; reason = 'mate';
     }
   }
   var rec = { t: t, m0: m0, m1: m1, placed: { k: Array.from(placed.k), s: Array.from(placed.s) },

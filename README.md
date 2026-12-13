@@ -100,7 +100,7 @@ SGo is free and has no ads. You can support its development through PayPal, in [
 AGPL-3.0 (see `LICENSE`). Whoever runs a changed version of the site or of its server for others must offer them its
 source. `src/qr.js` keeps the MIT notice of Project Nayuki's QR Code generator.
 
-[^rules]: The game's rules change the paper's in seven ways, to make the resolution more intuitive and to end games
+[^rules]: The game's rules change the paper's in eight ways, to make the resolution more intuitive and to end games
     sooner. The captures (rule 4 of the rules sheet): the paper's Condition 2 is dropped, and a q-stone next to removed groups of both
     colors stays a q-stone (rule 4.4). No suicide (rule 1.5): a move where the player's stone would trap nothing and its
     group would have no liberty is not allowed (before, a suicide was allowed, and at a conflict where one player's stone

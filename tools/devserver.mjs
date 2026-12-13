@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { ROOM_RE, cleanName, playerId, newAttachment, admits, opened, handle, closed, alarmed } from '../worker/src/room.js';
+import { ROOM_RE, cleanName, playerId, newAttachment, admits, makesWay, opened, handle, closed, alarmed } from '../worker/src/room.js';
 import { makeAccounts } from '../worker/src/accounts.js';
 import SGOW from '../worker/src/engine_gen.js'; // made by tools/build.py
 
@@ -67,14 +67,18 @@ server.on('upgrade', async (req, sock) => {
   if (url.pathname !== '/ws' || !ROOM_RE.test(room) || !/^[0-9a-f]{32}$/.test(secret)) { sock.end('HTTP/1.1 400 Bad Request\r\n\r\n'); return; }
   const set = rooms.get(room) || new Set(); rooms.set(room, set);
   const att = newAttachment(room, await playerId(secret), cleanName(url.searchParams.get('n')), url.searchParams.get('w') === '1');
-  if (!admits([...set].map((c) => c.att), att)) { sock.end('HTTP/1.1 429 Too Many Requests\r\n\r\n'); return; }
+  if (!admits([...set].map((c) => c.att), att)) { // full: in a game room a connection that is no player's makes way (room.js makesWay), as on the site
+    const list = [...set], j = room === 'lobby' ? -1 : makesWay(list.map((c) => c.att), att, refs.get(room) || null);
+    if (j < 0) { sock.end('HTTP/1.1 429 Too Many Requests\r\n\r\n'); return; }
+    list[j].drop();
+  }
   const accept = crypto.createHash('sha1').update(req.headers['sec-websocket-key'] + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
   sock.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ' + accept + '\r\n\r\n');
   const me = { att, send: (t) => sock.write(frame(t)), save: (a) => { me.att = a; } };
   set.add(me);
   const conns = () => [...set];
   let buf = Buffer.alloc(0), gone = false;
-  const bye = () => { if (gone) return; gone = true; set.delete(me); if (!set.size) rooms.delete(room); run(room, () => closed(conns, platform(room))); try { sock.end(); } catch (e) {} };
+  const bye = me.drop = () => { if (gone) return; gone = true; set.delete(me); if (!set.size) rooms.delete(room); run(room, () => closed(conns, platform(room))); try { sock.end(); } catch (e) {} };
   sock.on('data', (d) => {
     buf = Buffer.concat([buf, d]);
     for (;;) {

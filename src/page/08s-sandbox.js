@@ -239,8 +239,9 @@
     if (end) g.bots = null; // (the server's game has ended: nothing to stop)
     applyTurn(g, rec);
     if (end) { if (g.demo) demoAgain(g); else toast('The bots stopped: ' + end + '.'); return; } // (the demo: another game after a while, 08d-demo.js)
-    (function next() { // the next turn, once this one is shown
+    (function next() { // the next turn, once this one is shown (the demo waits in a hidden tab: its searches cost the visitor's device)
       if (st.game !== g || g.bots !== run) return;
+      if (g.demo && document.hidden) { setTimeout(next, 1000); return; }
       if (st.animating) { setTimeout(next, 100); return; }
       setTimeout(function () { if (st.game === g && g.bots === run) send({ type: 'next', id: g.id }); }, BOT_PAUSE);
     })();

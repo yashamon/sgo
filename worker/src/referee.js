@@ -21,8 +21,13 @@
 //   - before the first turn is complete nothing is rated: a resignation, a time-out or a player away for ABORT_MS
 //     aborts the game;
 //   - a count holds the clocks, so a player who stays away from a count for AWAY_MS loses on time. A count a player
-//     offered (End game) that ends in play resuming is charged to that player's clock: from the offer to the
-//     resumption (the pages charge the same, by the server's stamps of the two), so an offer is no free pause;
+//     offered (End game) and then ended itself, by resuming play, is charged to that player's clock: from the offer to
+//     the resumption (the pages charge the same, by the server's stamps of the two), so an offer is no free pause.
+//     When the other player resumes, nobody is charged: the offerer could not end the wait, and a player who sat on
+//     the offer would run the offerer's clock out;
+//   - the referee reads each player from one connection, its seat (ref.peer, set by the room: room.js seats), and
+//     only presence objects the pages take from each other (validP, the pages' own test): the view names the seats,
+//     and the pages read the opponent from its seat alone, so the referee and the opponent's page hear the same;
 //   - the pages reveal a move only once the referee holds both seals of the turn (view: sealed), so a seal the referee
 //     does not hold (from a connection not signed in as that player) never draws the other's move out;
 //   - a sealed turn cannot be taken back: a player whose move is sealed cannot open a count (it may have seen the
@@ -31,7 +36,24 @@
 //     and the other not; with both there, or both away, nothing is rated.
 // The referee's board has the host as Black. A side is 0 (the host) or 1 (the guest).
 export const LATE = 1000, REVEAL_GRACE = 2000, ABORT_MS = 20000, AWAY_MS = 120000, REVEAL_MS = 120000, KEEP_MS = 3600000, PLACE = 20; // KEEP_MS: how long the room keeps a finished game; PLACE: the engine's number of the paper's rules
-const HEX32 = /^[0-9a-f]{32}$/, MV = /^([0-9a-z]{2}|--)$/, SALT = /^[0-9a-f]{16}$/, TC = /^(\d{1,3})\+(\d{1,3})$/;
+const HEX32 = /^[0-9a-f]{32}$/, MV = /^([0-9a-z]{2}|--)$/, SALT = /^[0-9a-f]{16}$/, TC = /^(\d{1,3})\+(\d{1,3})$/, MS = /^([0-9a-z]{2}|--)*$/;
+// a presence object as the pages take it from each other: src/page/13-online.js validP, the same test (keep the two alike)
+export function validP(p) {
+  const int = (x) => Number.isInteger(x) && x >= 0;
+  if (!p || typeof p !== 'object' || p.v !== 1 || (p.role !== 'host' && p.role !== 'guest') || typeof p.code !== 'string') return false;
+  if (typeof p.ms !== 'string' || !MS.test(p.ms) || p.ms.length > 1200) return false;
+  if (p.ck && !(int(p.ck.k) && HEX32.test(p.ck.h))) return false;
+  if (p.rv && !(int(p.rv.k) && MV.test(p.rv.m) && SALT.test(p.rv.s))) return false;
+  if (p.t0 !== undefined && typeof p.t0 !== 'number') return false;
+  if (p.ep !== undefined && !(int(p.ep) && p.ep < 10000)) return false;
+  if (p.tc !== undefined && p.tc !== null && !(typeof p.tc === 'string' && TC.test(p.tc))) return false;
+  if (p.cl && !(int(p.cl.k) && typeof p.cl.l === 'number' && p.cl.l >= 0 && p.cl.l < 1e9)) return false;
+  if (p.tl && !int(p.tl.k)) return false;
+  if (p.tw && !int(p.tw.k)) return false;
+  if (p.rs !== undefined && p.rs !== null && p.rs !== true) return false;
+  if (p.sc && !(int(p.sc.k) && int(p.sc.v) && typeof p.sc.d === 'string' && MS.test(p.sc.d) && p.sc.d.length <= 800 && typeof p.sc.ok === 'boolean')) return false;
+  return true;
+}
 const dec = (s) => (s === '--' ? -1 : parseInt(s, 36));
 export const CM = 8; // the level of the site's rules a rated game is played with (a page of older rules plays unrated)
 const placeOf = (ref) => (ref.cm ? PLACE | (ref.cm >= 5 ? 1024 : 32) : PLACE) | (ref.cm >= 2 ? 64 : 0) | (ref.cm >= 3 ? 128 | 256 : 0) | (ref.cm >= 4 ? 512 : 0) | (ref.cm >= 6 ? 2048 : 0) | (ref.cm >= 7 ? 4096 : 0) | (ref.cm >= 8 ? 8192 : 0); // the site's rules (ref.cm, a level): 1 the suicide clause (32) too, 2 the decoherence (64) as well, 3 the ending by two pseudo passes in a row (128) and the checkmate count's frozen zones and clusters (256), 4 the simplified captures (512: no Condition 2 of the paper's rule 4), 5 the ban on suicide (1024, rule 1.5) in place of the clause, 6 the single stage (2048), 7 the suicidal capture on groups of trappers (4096), 8 the capturer's stone of this turn left out of 4.1 (8192)
@@ -42,9 +64,9 @@ async function digest(str) { // as the pages seal: SHA-256, the first 128 bits i
 const commitText = (code, k, role, mv, salt, ep) => 'sgo|' + code + '|' + k + '|' + role + '|' + mv + '|' + salt + (ep ? '|e' + ep : '');
 
 export function validClock(tc) { const m = TC.exec(tc || ''); return !!m && +m[1] > 0; }
-export function newRef(o) { // { code, size, tc, uid: [host, guest], name: [..], rt: [[rating, deviation], ..], now }
+export function newRef(o) { // { code, size, tc, uid: [host, guest], name: [..], rt: [[rating, deviation], ..], peer: [..] (the seats), now }
   const m = TC.exec(o.tc), base = +m[1] * 60000;
-  return { v: 1, cm: CM, code: o.code, size: o.size, tc: o.tc, inc: +m[2] * 1000, uid: o.uid, name: o.name, rt: o.rt, start: o.now, k: 0, ep: 0, ms: ['', ''], resumes: [],
+  return { v: 1, cm: CM, code: o.code, size: o.size, tc: o.tc, inc: +m[2] * 1000, uid: o.uid, name: o.name, rt: o.rt, start: o.now, k: 0, ep: 0, ms: ['', ''], resumes: [], peer: o.peer || [null, null],
     seal: [null, null], rev: [null, null], t0: o.now, bank: [base, base], count: null, passed: false, here: [true, true], gone: [0, 0], result: null, change: null };
 }
 function board(ref, E) { // the position after the turns played
@@ -71,7 +93,13 @@ export function tick(ref, now) {
     if (held.length === 2 && ref.here[0] !== ref.here[1]) return lose(ref, ref.here[0] ? 0 : 1, 'time', now); // neither, and one of them was there to reveal: he held his move back (the other could not: he had left)
     return held.length === 2 ? finish(ref, null, 'abort', 0, now) : held.length ? lose(ref, held[0], 'time', now) : false; // neither, both there or both away: nothing is rated
   }
-  return lose(ref, over[0] && over[1] ? (ref.bank[0] <= ref.bank[1] ? 0 : 1) : over[0] ? 0 : 1, 'time', now); // both: the one whose time ended first
+  return lose(ref, over[0] && over[1] ? (outAt(ref, 0) <= outAt(ref, 1) ? 0 : 1) : over[0] ? 0 : 1, 'time', now); // both: the one whose time ended first
+}
+// when player i's time ended on the turn in hand: before its seal, or while it held its reveal back after both seals
+function outAt(ref, i) {
+  const a = ref.seal[i] ? ref.seal[i].t - ref.t0 : Infinity;
+  if (a > ref.bank[i] || !ref.seal[0] || !ref.seal[1]) return ref.t0 + ref.bank[i];
+  return Math.max(ref.seal[0].t, ref.seal[1].t) + REVEAL_GRACE + ref.bank[i] - a;
 }
 // player i's time on the turn in hand at time now: from the turn's start to its seal (or now), and, once both moves
 // are sealed, from the second seal to its reveal (or now), less REVEAL_GRACE
@@ -98,13 +126,13 @@ export function present(ref, i, here, now) { if (ref.here[i] === here) return fa
 // a presence object p published by side i at time now; E: the engine of the board (SGO.make(size)). Returns true when
 // the referee's state changed
 export async function step(ref, i, p, now, E) {
-  if (ref.result || !p || typeof p !== 'object' || p.code !== ref.code || p.role !== (i ? 'guest' : 'host')) return false;
+  if (ref.result || !validP(p) || p.code !== ref.code || p.role !== (i ? 'guest' : 'host')) return false; // (what the other page would not take is not taken here)
   if (tick(ref, now)) return true;
   if (p.rs === true) return lose(ref, i, 'resign', now);
-  if (p.tl && p.tl.k === ref.k && !ref.count) return lose(ref, i, 'time', now); // "I ran out of time" is believed
+  if (p.tl && p.tl.k === ref.k) return lose(ref, i, 'time', now); // "I ran out of time" is believed (in a count too: the other page believes it)
   let changed = false;
   if (ref.count && p.ep === ref.ep + 1) { // play resumes from the same turn; the seals are made again
-    const by = ref.count.by; if (by === 0 || by === 1) ref.bank[by] = Math.max(0, ref.bank[by] - Math.max(0, now - ref.count.t)); // an offered count: its time is the offerer's
+    if (ref.count.by === i) ref.bank[i] = Math.max(0, ref.bank[i] - Math.max(0, now - ref.count.t)); // a count its own offerer ends: its time is the offerer's (the other player resuming charges nobody)
     ref.ep++; ref.count = null; if (ref.passed) { ref.resumes.push(ref.k); ref.passed = false; }
     ref.t0 = now; ref.seal = [null, null]; ref.rev = [null, null]; changed = true;
   }
@@ -155,5 +183,5 @@ export async function step(ref, i, p, now, E) {
 }
 // what the pages are told
 export function view(ref) {
-  return { uid: ref.uid, name: ref.name, rt: ref.rt, size: ref.size, tc: ref.tc, k: ref.k, ep: ref.ep, count: !!ref.count, sealed: [!!ref.seal[0], !!ref.seal[1]], bank: ref.bank.map(Math.round), t0: ref.t0, result: ref.result, change: ref.change };
+  return { uid: ref.uid, name: ref.name, rt: ref.rt, size: ref.size, tc: ref.tc, k: ref.k, ep: ref.ep, count: !!ref.count, sealed: [!!ref.seal[0], !!ref.seal[1]], bank: ref.bank.map(Math.round), t0: ref.t0, peer: ref.peer || [null, null], result: ref.result, change: ref.change };
 }

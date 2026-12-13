@@ -92,7 +92,7 @@
     $('puz-next').hidden = z.i + 1 >= SGOP.length; $('puz-next').classList.toggle('primary', z.state === 'solved');
   }
   function renderPuzList() {
-    var html = '', cur = st.game && st.game.puzzle ? st.game.puzzle.i : -1, done = 0;
+    var html = '', cur = st.game && st.game.puzzle && !st.game.puzzle.L ? st.game.puzzle.i : -1, done = 0; // (a lesson is no puzzle of the list)
     SGOP.forEach(function (P, i) {
       var ok = !!st.prefs.puz[P.id]; if (ok) done++;
       if (i === 0 || !!SGOP[i - 1].forced !== !!P.forced) html += '<li class="puzsec">' + (P.forced ? 'Intermediate · White answers' : 'Beginner · White passes') + '</li>';
@@ -132,6 +132,7 @@
   }
   function puzzleKill() {
     var g = st.game, z = g && g.puzzle; if (!z || z.state !== 'failed') return;
+    if (st.rv !== null) goto(g.records.length); // (the line starts from the last position, not from an earlier one on view)
     var line = killLine(g); if (!line) { toast('White, moving alone, finds no capture of the group from here.'); return; }
     var k0 = g.records.length;
     if (sandboxOver(line.map(function (p) { return [-1, p]; }), 'how White kills, you passing')) showLine(k0);

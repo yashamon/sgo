@@ -101,6 +101,12 @@ def web():
     wk = os.path.join(ROOT, 'worker', 'src')
     wr(os.path.join(wk, 'engine_gen.js'), '// Made by tools/build.py from src/engine_wasm.js: do not edit.\n' + eng.replace(tail, 'export default SGOW;'))
     shutil.copyfile(os.path.join(SRC, 'wasm', 'engine.wasm'), os.path.join(wk, 'engine.wasm'))
+    # the level of the site's rules is written in three places: the page (SITE_RULES), the referee (CM: a rated game
+    # of another level is not rated) and the accounts (the highest level a saved game keeps). They must agree
+    lv = int(re.search(r'\bSITE_RULES = (\d+)', rd('server.js')).group(1))
+    cm = int(re.search(r'export const CM = (\d+)', open(os.path.join(wk, 'referee.js'), encoding='utf-8').read()).group(1))
+    top = int(re.search(r'int\(g\.cm, 1, (\d+)\)', open(os.path.join(wk, 'accounts.js'), encoding='utf-8').read()).group(1))
+    assert lv == cm == top, 'the level of the rules differs: page %d, referee %d, accounts %d' % (lv, cm, top)
     # (checkmate is the engine's: engine/src/mate.rs, E.mateCheck; the JavaScript count of before is gone)
     old = os.path.join(wk, 'mate_gen.js')
     if os.path.exists(old): os.remove(old)
