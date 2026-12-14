@@ -17,7 +17,8 @@ On an iPhone or a desktop, open the website; it can be added to the home screen 
 The game is the paper's rules, which the code calls rule D, with the game's nine changes: the ban on suicide (1.5: a
 move that would be a classical suicide is not legal; Lean SgoBan), the decoherence (5.1), the ending by two pseudo
 passes in a row (6.3: a pseudo pass is a double pass, or a turn that leaves the board, stamps included, as it was; the
-game ends, counted as it stands), checkmate (6.4; under the ban the attacker's alive sets are read by Benson's
+game ends, counted as it stands; it ends so after turn 1000 too, the turn cap: rules.rs TURN_CAP, server.js and referee.js
+TURN_CAP, checked alike by tools/build.py; a presence holds the moves of 1000 turns, and a room's message 3,600 characters), checkmate (6.4; under the ban the attacker's alive sets are read by Benson's
 condition, Lean SgoCountB), and the simplified captures (rule 4 without the paper's Condition 2; a q-stone next to
 removed groups of both colors stays a q-stone, 4.4; Lean SgoSimp), and the single stage (a turn's captures read the
 turn itself as "this turn" only; the paper's later stages, which read earlier turns, are gone; Lean SgoSimp.resolveTurnS1,
@@ -28,7 +29,7 @@ at a conflict (4.2: on a turn that places a red stone, a group trapped on this t
 not trapped by the group's color, or is trapped by the other color too; Lean SgoSimp.capCondM,
 SgoKoPrint.isCapturedS_conflict). The rules sheet prints the capture rule in three rules for a trapped group G,
 without a Ko clause: 4.1 when G is trapped on this turn and no stone placed next to G on this turn is red (4.1a the
-plain capture, 4.1b the suicidal capture), 4.2 when the stone placed next to G on this turn is red (it is not trapped
+plain capture, 4.1b the suicidal capture), 4.2 when a stone placed next to G on this turn is red (it is not trapped
 by G's color, or it is trapped by the other color too: the Ko defense is the case that fails), 4.3 for a group left
 standing (the old 4.2). 4.1 needs "trapped on this turn": without it a standoff would be captured on the next turn,
 and a stone of this turn inside G with none next to it would be read otherwise (Lean SgoKoPrint, header). Lean proves this
@@ -317,9 +318,9 @@ has: the paper's rules to g56, then the game's). A sandbox game comes back after
 A sandbox counts no checkmate (6.4; `noMate`, `src/page/08-games.js`): its turns are played by the rules of its level
 without the count, so laying out a position never ends it. Its record says "without checkmate" and loads back so. A
 game continued from a sandbox has the count again: where a checkmate lies before its last turn, play is read as resumed
-there (`replay`, `auto`), and a checkmate at the last turn ends it at once. Bots that play from a sandbox position play
-their own game, with checkmate: the game server replays the turns before without the count (`nmh`) and counts on the
-turns the bots play; at a checkmate they stop, and the sandbox goes on. The first-visit demo is a game shown: it keeps
+there (`replay`, `auto`), and a checkmate at the last turn ends it at once. The bot that plays from a sandbox position (one bot for both colors, so that one net is loaded, not two swapped
+every move) plays its own game, with checkmate: the game server replays the turns before without the count (`nmh`) and counts on the
+turns the bot plays; at a checkmate it stops, and the sandbox goes on. The first-visit demo is a game shown: it keeps
 checkmate.
 
 The sandbox has Undo and Redo (also Ctrl+Z and Ctrl+Y; `src/page/08s-sandbox.js`). Undo first drops Black's held

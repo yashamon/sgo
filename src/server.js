@@ -71,6 +71,7 @@ function playTurn(SGO, g, m0, m1, place, mate) {
 // this turn is captured too, unless that stone is trapped by the group's color alone).
 // 0 (false): the paper's rules (a game from before checkmate, a puzzle).
 var SITE_RULES = 10;
+var TURN_CAP = 1000; // the game's last turn (rule 6.3; the engine's rules::TURN_CAP, with the ending by two pseudo passes)
 function placeOf(rule, cm) { return (rule === 'B' ? 1 : rule === 'D' ? (4 | 16) : 4) | (cm && cm < 5 ? 32 : 0) | (cm >= 2 ? 64 : 0) | (cm >= 3 ? 128 | 256 : 0) | (cm >= 4 ? 512 : 0) | (cm >= 5 ? 1024 : 0) | (cm >= 6 ? 2048 : 0) | (cm >= 7 ? 4096 : 0) | (cm >= 8 ? 8192 : 0) | (cm >= 9 ? 16384 : 0) | (cm >= 10 ? 32768 : 0); }
 
 function makeServer(ROOT, post) {

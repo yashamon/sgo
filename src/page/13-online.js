@@ -21,7 +21,7 @@
   function validOpen(o) { return o && typeof o === 'object' && CODE_RE.test(o.code) && o.rule === 'D' && SIZES.indexOf(o.size) >= 0 && (o.hc === 'b' || o.hc === 'w') && (o.q === undefined || o.q === 1) && (o.rt === undefined || o.rt === 1) && (o.tc === undefined || o.tc === null || (typeof o.tc === 'string' && TC_RE.test(o.tc))); }
   function validP(p) {
     if (!p || p.v !== 1 || (p.role !== 'host' && p.role !== 'guest') || typeof p.code !== 'string') return false;
-    if (typeof p.ms !== 'string' || !MS_RE.test(p.ms) || p.ms.length > 1200) return false;
+    if (typeof p.ms !== 'string' || !MS_RE.test(p.ms) || p.ms.length > 2 * TURN_CAP) return false; // (every move of the game: two characters each, to the turn cap)
     if (p.ck && !(Number.isInteger(p.ck.k) && p.ck.k >= 0 && /^[0-9a-f]{32}$/.test(p.ck.h))) return false;
     if (p.rv && !(Number.isInteger(p.rv.k) && p.rv.k >= 0 && /^([0-9a-z]{2}|--)$/.test(p.rv.m) && /^[0-9a-f]{16}$/.test(p.rv.s))) return false;
     if (p.t0 !== undefined && typeof p.t0 !== 'number') return false;

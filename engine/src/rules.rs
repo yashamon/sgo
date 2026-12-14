@@ -28,8 +28,11 @@ pub const DECO: i32 = 64;
 /// The flag of the game's ending by turns that change nothing (rule 6.3 of the game's rules sheet; not the paper's): a
 /// turn that is a double pass, or that leaves the display unchanged (stamps included), ends the game (the count opens,
 /// in the app) only when the turn before was such a turn too. Without it a double pass ends the game at once, and so
-/// does the display unchanged after each of two turns in a row.
+/// does the display unchanged after each of two turns in a row. With it the game also ends after turn TURN_CAP.
 pub const PASS2: i32 = 128;
+/// The game's last turn (rule 6.3, with PASS2): after it the game ends, counted as it stands. (Below it a stamp, an i16,
+/// never wraps.)
+pub const TURN_CAP: i32 = 1000;
 /// The flag of the checkmate count's frozen zones and clusters (rule 6.4 of the game's rules sheet, docs/checkmate.md;
 /// part of the game's rules with PASS2, and of the trainer's with checkmate and the decoherence): a zone of the attacker's
 /// alive set that holds no empty point, in which no chain is captured at any reading of the turn and no q-group
@@ -133,8 +136,8 @@ pub enum Ev {
     Round { st: i32, r: i32 },
     Stand { c: i8, cells: Vec<i16>, why: WhyNot },
     Left { c: i8, cells: Vec<i16> },
-    /// 0 both passed (with PASS2: two pseudo passes in a row), 1 the display stood still, 2 the board is full, 3 a game
-    /// already over when the turn came (the game has no turn cap).
+    /// 0 both passed (with PASS2: two pseudo passes in a row), 1 the display stood still, 2 the board is full, 3 the turn
+    /// cap (TURN_CAP), or a game already over when the turn came.
     End { why: u8 },
 }
 
@@ -614,9 +617,9 @@ impl Engine {
         self.bk = kb;
     }
     /// One turn with the printed end rules: a double pass (with PASS2: the second turn in a row that is a double pass or
-    /// changes nothing); the display unchanged after two consecutive turns; a full board. The game has no turn cap: a
-    /// game ends when the players end it (or by checkmate, or a clock); the cap (cap_of) is the trainer's, whose games
-    /// end there (fast.rs), and a horizon of the engine's own playouts. With `want_log` the record of what the rules did
+    /// changes nothing); the display unchanged after two consecutive turns; a full board; with PASS2, turn TURN_CAP
+    /// (rule 6.3; the paper's rules have no turn cap). The cap of cap_of is another: the trainer's, whose games end
+    /// there (fast.rs), and a horizon of the engine's own playouts. With `want_log` the record of what the rules did
     /// is returned.
     pub fn turn(&mut self, g: &mut Game, m0: i32, m1: i32, place: i32, want_log: bool) -> Option<Vec<Ev>> {
         let (m0, m1) = (self.ban_move(&g.k, m0, B, place), self.ban_move(&g.k, m1, W, place));
@@ -636,7 +639,8 @@ impl Engine {
         // passes: the turns in a row that were double passes (with PASS2: or changed nothing, a pseudo pass)
         g.passes = if both_pass || (pass2 && same) { g.passes + 1 } else { 0 };
         let pass_end = if pass2 { g.passes >= 2 } else { both_pass };
-        if pass_end || g.streak >= 2 || full { g.ended = true; }
+        let capped = pass2 && t >= TURN_CAP;
+        if pass_end || g.streak >= 2 || full || capped { g.ended = true; }
         if g.ended { if let Some(l) = self.log.as_mut() { l.push(Ev::End { why: if pass_end { 0 } else if g.streak >= 2 { 1 } else if full { 2 } else { 3 } }); } }
         self.log.take()
     }

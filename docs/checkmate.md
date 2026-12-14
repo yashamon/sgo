@@ -228,8 +228,8 @@ What Lean does not cover:
   `engine/tests/data/mate_sheet_ban.txt`, made by `make_mate_sheet_ban`). All five are checked by `native_decide`.
 - **Frozen zones and clusters in the runnable count.** They are proved (`SgoFrozen`, `SgoCluster`), but Lean's
   runnable count does not have them yet; a checkmate that needs them is tested only through the count without them.
-- **The turn cap.** The game itself has none: it ends when the players end it, by checkmate or on a clock. The
-  trainer's games stop at a turn cap and are counted as they stand there, so in the trainer's last turns before the cap a
+- **The turn cap.** The game ends after turn 1000 (rule 6.3), and the trainer's games stop at a cap of their own (200
+  turns on 9×9); both are counted as they stand there. The count does not know the cap, so in the last turns before it a
   checkmate can be called where the defender, by playing on to the cap, would have kept stones the attacker had no turns
   left to capture. (Found by a reviewer on 5×5: a checkmate by 5 that seven more turns would have made a draw.)
 - **An attacker with no alive stone.** `SgoScore.mate_safe` assumes one, and Lean's count asks for one

@@ -190,19 +190,19 @@
     return out;
   }
 
-  // ---------- bots play from here: in a sandbox two bots, one for each color, play on from the position, a turn at a
-  // time (the game server plays both: 'new' with bots, then 'next' for each turn once the last one is shown). By
-  // default the top bot of the board side plays both colors (the first of its list).
+  // ---------- bots play from here: in a sandbox one bot plays both colors on from the position, a turn at a time (the
+  // game server plays both: 'new' with bots, then 'next' for each turn once the last one is shown; one bot, so one net
+  // is loaded, not two swapped every move). By default the top bot of the board side (the first of its list).
   // Their turns are turns of the sandbox (undo takes them back). They stop at the end of the game by its rules
   // (checkmate, two pseudo passes in a row, a full board), or with Stop bots, Undo, Redo, Back to this turn. The
   // checkmate is their game's (the game server counts it on the turns they play, not on the turns before): the sandbox
   // itself counts none (noMate) and goes on after it ----------
-  var BOT_PAUSE = 400, botPick = {}; // BOT_PAUSE: ms between a turn shown and the next asked for; botPick: the bots chosen, by board side (this visit)
+  var BOT_PAUSE = 400, botPick = {}; // BOT_PAUSE: ms between a turn shown and the next asked for; botPick: the bot chosen, by board side (this visit)
   function botsOn(g) { return !!(g && g.bots); }
-  function botIds(g) { // the bots chosen for this board side, else the top one for both
-    var list = agentsFor(g.rule, g.size), p = botPick[g.size] || {};
-    function ok(id) { for (var i = 0; i < list.length; i++) if (list[i].id === id) return id; return list[0].id; }
-    return [ok(p.b), ok(p.w)];
+  function botIds(g) { // the bot chosen for this board side, else the top one: it plays both colors (one net loaded, not two)
+    var list = agentsFor(g.rule, g.size), p = botPick[g.size], id = list[0].id;
+    for (var i = 0; i < list.length; i++) if (list[i].id === p) id = p;
+    return [id, id];
   }
   function botsStartOK(g) { return !!g && g.self && g.live && !overLive() && !g.ended && !g.scoring && st.rv === null && !st.animating && !botsOn(g); }
   function botSpec(a) { // what the game server needs to play agent a
@@ -253,21 +253,19 @@
   }
   function botsLine(g) {
     var b = g.bots;
-    return 'Turn ' + g.view.next + ' · ' + (b.loading ? 'loading the bots…' : b.ids[0] + ' (Black) and ' + b.ids[1] + ' (White) are choosing');
+    return 'Turn ' + g.view.next + ' · ' + (b.loading ? 'loading the bot…' : b.ids[0] + ' is choosing for both colors');
   }
   function renderBots(g) {
     var on = botsOn(g), list = agentsFor(g.rule, g.size), ids = on ? g.bots.ids : botIds(g), opts = list.map(function (a) { return a.id; }).join(',');
-    ['sb-bot-b', 'sb-bot-w'].forEach(function (id, i) {
-      var sel = $(id);
-      if (sel.getAttribute('data-opts') !== opts) {
-        sel.innerHTML = list.map(function (a) { return '<option value="' + esc(a.id) + '">' + esc(a.id) + (a.elo ? ' · ' + a.elo : '') + '</option>'; }).join('');
-        sel.setAttribute('data-opts', opts);
-      }
-      sel.value = ids[i]; sel.disabled = on;
-    });
+    var sel = $('sb-bot');
+    if (sel.getAttribute('data-opts') !== opts) {
+      sel.innerHTML = list.map(function (a) { return '<option value="' + esc(a.id) + '">' + esc(a.id) + (a.elo ? ' · ' + a.elo : '') + '</option>'; }).join('');
+      sel.setAttribute('data-opts', opts);
+    }
+    sel.value = ids[0]; sel.disabled = on;
     var bb = $('sb-bots');
     bb.textContent = on ? 'Stop bots' : 'Bots play from here'; bb.disabled = !on && !botsStartOK(g);
-    bb.title = on ? 'Stop the bots: the turns they played stay, and Undo takes them back' : 'The two bots chosen play on from this position, a turn at a time, until the game ends or you stop them';
+    bb.title = on ? 'Stop the bot: the turns it played stay, and Undo takes them back' : 'The bot chosen plays both colors on from this position, a turn at a time, until the game ends or you stop it';
   }
-  function botsPick() { var g = st.game; if (!g || botsOn(g)) return; botPick[g.size] = { b: $('sb-bot-b').value, w: $('sb-bot-w').value }; }
+  function botsPick() { var g = st.game; if (!g || botsOn(g)) return; botPick[g.size] = $('sb-bot').value; }
   function botsToggle() { var g = st.game; if (botsOn(g)) botsOff(g); else botsStart(); }

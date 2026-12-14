@@ -18,7 +18,7 @@
 // the field sc appeared (st: { field: its time }), and every list carries the server's time (now). The page's clocks
 // are computed from these stamps, so both players read the same times and neither measures the other.
 
-export const LIMITS = { lobby: 400, game: 8, watch: 60, msg: 2400, burst: 30, perSec: 8, addr: { lobby: 40, game: 4, watch: 8, lobbyFree: 4 } }; // game: the players' connections of a room; watch: its spectators; addr: of them, from one address (lobbyFree: makesWay)
+export const LIMITS = { lobby: 400, game: 8, watch: 60, msg: 3600, burst: 30, perSec: 8, addr: { lobby: 40, game: 4, watch: 8, lobbyFree: 4 } }; // game: the players' connections of a room; watch: its spectators; addr: of them, from one address (lobbyFree: makesWay)
 export const ROOM_RE = /^(lobby|sgo-[0-9a-z]{6})$/;
 export const STAMPED = ['ck', 'rv', 'pair', 'ep'];
 import { newRef, step, tick, deadline, present, view, validClock, validP, KEEP_MS, CM } from './referee.js';

@@ -12,7 +12,7 @@
 //     after its player's time ran out, or none by then, loses;
 //   - two pseudo passes in a row end the game, counted as it stands (rule 6.3; before level 3, a double pass opened the
 //     count, until a count ended in play resuming); after a count that ended in play resuming (ep > 0) no count is offered;
-//   - the game ends by the rules (the board unchanged twice, full, or the turn cap: counted as it stands), by checkmate
+//   - the game ends by the rules (the board unchanged twice, full, or after turn TURN_CAP: counted as it stands), by checkmate
 //     (rule 6.4: after a turn, a player whose checkmate count wins wins, by that count; ref.cm: a game with the site's
 //     rules, every rated game since: up to level 4 with the suicide clause (the old rule 5.1), from level 5 with the ban
 //     on suicide of rule 1.5 in its place, from level 6 a single stage, and so on to level 10, placeOf), by a count
@@ -40,7 +40,7 @@ const HEX32 = /^[0-9a-f]{32}$/, MV = /^([0-9a-z]{2}|--)$/, SALT = /^[0-9a-f]{16}
 export function validP(p) {
   const int = (x) => Number.isInteger(x) && x >= 0;
   if (!p || typeof p !== 'object' || p.v !== 1 || (p.role !== 'host' && p.role !== 'guest') || typeof p.code !== 'string') return false;
-  if (typeof p.ms !== 'string' || !MS.test(p.ms) || p.ms.length > 1200) return false;
+  if (typeof p.ms !== 'string' || !MS.test(p.ms) || p.ms.length > 2 * TURN_CAP) return false;
   if (p.ck && !(int(p.ck.k) && HEX32.test(p.ck.h))) return false;
   if (p.rv && !(int(p.rv.k) && MV.test(p.rv.m) && SALT.test(p.rv.s))) return false;
   if (p.t0 !== undefined && typeof p.t0 !== 'number') return false;
@@ -54,6 +54,7 @@ export function validP(p) {
   return true;
 }
 const dec = (s) => (s === '--' ? -1 : parseInt(s, 36));
+export const TURN_CAP = 1000; // the game's last turn (rule 6.3; the engine's rules::TURN_CAP): the presence holds every move
 export const CM = 10; // the level of the site's rules a rated game is played with (a page of older rules plays unrated)
 const placeOf = (ref) => (ref.cm ? PLACE | (ref.cm >= 5 ? 1024 : 32) : PLACE) | (ref.cm >= 2 ? 64 : 0) | (ref.cm >= 3 ? 128 | 256 : 0) | (ref.cm >= 4 ? 512 : 0) | (ref.cm >= 6 ? 2048 : 0) | (ref.cm >= 7 ? 4096 : 0) | (ref.cm >= 8 ? 8192 : 0) | (ref.cm >= 9 ? 16384 : 0) | (ref.cm >= 10 ? 32768 : 0); // the site's rules (ref.cm, a level): 1 the suicide clause (32) too, 2 the decoherence (64) as well, 3 the ending by two pseudo passes in a row (128) and the checkmate count's frozen zones and clusters (256), 4 the simplified captures (512: no Condition 2 of the paper's rule 4), 5 the ban on suicide (1024, rule 1.5) in place of the clause, 6 the single stage (2048), 7 the suicidal capture on groups of trappers (4096), 8 the capturer's stone of this turn left out of the plain capture (8192), 9 red stones blocking a capture only by the Ko clause (16384), 10 the capture at a conflict (32768, rule 4.2 of the sheet)
 async function digest(str) { // as the pages seal: SHA-256, the first 128 bits in hex

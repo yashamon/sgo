@@ -32,8 +32,8 @@ export default {
       if (req.method === 'POST' && from !== url.origin && !(from && LOCAL.test(from) && LOCAL.test(url.origin))) return json(403, { error: 'forbidden' });
       let body = null;
       if (req.method === 'POST') {
-        if (+req.headers.get('Content-Length') > 8000) return json(413, { error: 'too long' }); // (said so: not read at all)
-        const text = await textCapped(req, 8000); if (text === null) return json(413, { error: 'too long' }); try { body = JSON.parse(text || '{}'); } catch (e) { return json(400, { error: 'not JSON' }); } }
+        if (+req.headers.get('Content-Length') > 16000) return json(413, { error: 'too long' }); // (said so: not read at all; a saved game of 1000 turns fits)
+        const text = await textCapped(req, 16000); if (text === null) return json(413, { error: 'too long' }); try { body = JSON.parse(text || '{}'); } catch (e) { return json(400, { error: 'not JSON' }); } }
       const auth = req.headers.get('Authorization') || '';
       const r = await accountsOf(env).api({ method: req.method, path: url.pathname, query: Object.fromEntries(url.searchParams), body, token: auth.startsWith('Bearer ') ? auth.slice(7) : null, origin: url.origin,
         ip: req.headers.get('CF-Connecting-IP') || '' }); // the visitor's address, for the limits per address

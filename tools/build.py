@@ -109,6 +109,12 @@ def web():
     cm = int(re.search(r'export const CM = (\d+)', open(os.path.join(wk, 'referee.js'), encoding='utf-8').read()).group(1))
     top = int(re.search(r'int\(g\.cm, 1, (\d+)\)', open(os.path.join(wk, 'accounts.js'), encoding='utf-8').read()).group(1))
     assert lv == cm == top, 'the level of the rules differs: page %d, referee %d, accounts %d' % (lv, cm, top)
+    # the turn cap (rule 6.3) likewise: the engine's, the page's and the referee's; a saved game holds that many turns
+    caps = [int(re.search(r'pub const TURN_CAP: i32 = (\d+);', open(os.path.join(ROOT, 'engine', 'src', 'rules.rs'), encoding='utf-8').read()).group(1)),
+            int(re.search(r'\bvar TURN_CAP = (\d+);', rd('server.js')).group(1)),
+            int(re.search(r'export const TURN_CAP = (\d+);', open(os.path.join(wk, 'referee.js'), encoding='utf-8').read()).group(1)),
+            int(re.search(r'ints\(g\.moves, -1, 360, (\d+)\)', open(os.path.join(wk, 'accounts.js'), encoding='utf-8').read()).group(1)) // 2]
+    assert len(set(caps)) == 1, 'the turn cap differs: engine, page, referee, accounts %s' % caps
     # (checkmate is the engine's: engine/src/mate.rs, E.mateCheck; the JavaScript count of before is gone)
     old = os.path.join(wk, 'mate_gen.js')
     if os.path.exists(old): os.remove(old)

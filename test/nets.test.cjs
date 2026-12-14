@@ -53,7 +53,7 @@ module.exports = {
   },
   'bots play from here on 9×9: g60 against itself by default (the top net without the GPU), a net turn after turn': async (t) => {
     const p = await open(t); await sandbox(p, 9);
-    ok((await p.locator('#sb-bot-b').inputValue()) === 'g60 PNash' && (await p.locator('#sb-bot-w').inputValue()) === 'g60 PNash', 'g60 PNash for both');
+    ok((await p.locator('#sb-bot').inputValue()) === 'g60 PNash' && (await p.locator('#sb-bot option').count()) > 1, 'g60 PNash, one bot for both colors');
     await p.locator('#sb-bots').click();
     await until(async () => (await rows(p)) >= 2, 'two turns of g60 against itself', 240000);
     has(await p.locator('#turns .row').first().innerText(), /[A-T]\d+|pass/, 'its turns in the list');

@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { glicko2, makeAccounts, b64u, RATING, LIVE, PER_IP, netOf } from '../worker/src/accounts.js';
-import { newRef, step, tick, deadline, present, view, LATE, REVEAL_GRACE, ABORT_MS, AWAY_MS, REVEAL_MS, KEEP_MS } from '../worker/src/referee.js';
+import { newRef, step, tick, deadline, present, view, validP, TURN_CAP, LATE, REVEAL_GRACE, ABORT_MS, AWAY_MS, REVEAL_MS, KEEP_MS } from '../worker/src/referee.js';
 import { newAttachment, admits, addrKey, makesWay, lobbyPresence, SKIP, opened, handle, closed, alarmed, liveOf, LIMITS, RATE_RETRY_MS } from '../worker/src/room.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -555,6 +555,17 @@ await test('accounts: the list of games in progress holds no more than LIVE.max;
 });
 
 // ---------- the engine's module, called as a page with a mistake in it would call it ----------
+await test('the turn cap (6.3): a game of the site\'s rules ends after turn 1000, counted as it stands; the paper\'s rules have none; a presence holds the moves of 1000 turns', async () => {
+  const SRV = new Function(fs.readFileSync(path.join(HERE, '..', 'src', 'server.js'), 'utf8') + '\nreturn { playTurn: playTurn, placeOf: placeOf, SITE_RULES: SITE_RULES, TURN_CAP: TURN_CAP };')();
+  const S5 = E.make(5), g = S5.newGame(); g.next = SRV.TURN_CAP - 1;
+  ok(SRV.TURN_CAP === 1000 && TURN_CAP === 1000, 'the page and the referee: turn 1000');
+  let r = SRV.playTurn(S5, g, 0, -1, SRV.placeOf('D', SRV.SITE_RULES), SRV.SITE_RULES); ok(!g.ended && !r.reason, 'turn 999: the game goes on');
+  r = SRV.playTurn(S5, g, 1, -1, SRV.placeOf('D', SRV.SITE_RULES), SRV.SITE_RULES); ok(g.ended && r.reason === 'cap', 'turn 1000: over, by the turn cap: ' + r.reason);
+  const h = S5.newGame(); h.next = SRV.TURN_CAP; SRV.playTurn(S5, h, 0, -1, SRV.placeOf('D'), 0); ok(!h.ended, 'the paper\'s rules: no cap');
+  const p = { v: 1, role: 'host', code: 'abc123', ms: '--'.repeat(1000), ck: null, rv: null, ep: 0, sc: { k: 1000, v: 3, d: 'a1'.repeat(400), ok: false }, t0: Date.now(), cl: { k: 999, l: 123456 } };
+  ok(validP(p) && !validP(Object.assign({}, p, { ms: '--'.repeat(1001) })), 'a presence holds 1000 turns, not more');
+  ok(JSON.stringify({ t: 'p', p }).length <= LIMITS.msg, 'and its message is within the room\'s limit: ' + JSON.stringify({ t: 'p', p }).length);
+});
 await test('the pages\' turn (server.js playTurn) plays the site\'s rules of the game\'s level: the decoherence (5.1) from level 2, the ending by two double passes (6.3) from level 3, the simplified captures (rule 4) from level 4, the ban on suicide (1.5) from level 5, the single stage from level 6', async () => {
   const SRV = new Function(fs.readFileSync(path.join(HERE, '..', 'src', 'server.js'), 'utf8') + '\nreturn { playTurn: playTurn, placeOf: placeOf };')();
   const S5 = E.make(5), at = (s) => (s === 'pass' ? -1 : (+s.slice(1) - 1) * 5 + 'ABCDE'.indexOf(s[0])), C3 = at('C3');

@@ -7,7 +7,7 @@
 //! turn against the plain display rules (`rules`) by `tests/fast.rs`.
 
 use crate::mt::Mt64;
-use crate::rules::{opp, Engine, B, BAN, DECO, EMPTY, FRESH, MUTUAL, NOC2, ORPHAN, PASS2, R, REDKO, STAGE1, TRAPG, W};
+use crate::rules::{opp, Engine, B, BAN, DECO, EMPTY, FRESH, MUTUAL, NOC2, ORPHAN, PASS2, R, REDKO, STAGE1, TRAPG, TURN_CAP, W};
 use std::collections::HashSet;
 
 pub const MAXC: usize = 361;
@@ -559,7 +559,7 @@ impl Fast {
         let double_pass = m0 < 0 && m1 < 0;
         g.passes = if double_pass || (pass2 && same) { g.passes + 1 } else { 0 }; // (with PASS2 a turn that changed nothing counts as a pass: rules.rs)
         let pass_end = if pass2 { g.passes >= 2 } else { double_pass };
-        if pass_end || unchanged2 || full || g.next > cap { g.ended = true; }
+        if pass_end || unchanged2 || full || g.next > cap || (pass2 && turn >= TURN_CAP) { g.ended = true; } // (TURN_CAP: rules.rs)
     }
     /// A random continuation; Black's area margin.
     pub fn sgo_playout(&mut self, cap: i32, g0: &SGame, rng: &mut Mt64) -> i32 {

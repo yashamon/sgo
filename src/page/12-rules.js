@@ -6,7 +6,7 @@
   // more (4.5) has a heading line for each round (head), and the lines of a round carry its name (rd)
   function roundName(e) { return (e.st > 1 ? 'stage ' + e.st + ', ' : '') + 'round ' + e.r; }
   // The sheet's rule 4, from level 10, for a trapped group: 4.1 (a the plain capture, b the suicidal capture) when no
-  // stone placed next to it this turn is red, 4.2 when the stone placed next to it this turn is red, 4.3 for a group
+  // stone placed next to it this turn is red, 4.2 when a stone placed next to it this turn is red, 4.3 for a group
   // left standing. The engine names the condition that fired
   // (how: 3 plain, 5 suicidal, 6 the capture at a conflict, else left standing); with the red stone of the turn on the
   // board every capture of a group trapped on this turn is one by 4.2 (Lean SgoKoPrint.sheet_print).
@@ -33,7 +33,7 @@
         var ko = ' A red stone placed this turn is not trapped by ' + CN[e.c] + '.', was = ' (the rule of a game before level 10)', red = redT >= 0;
         var plain = who + ' captured: trapped on this turn. No ' + CL[3 - e.c] + ' stone next to it is trapped on this turn, other than the ' + CL[3 - e.c] + ' stone placed this turn.';
         var suic = who + ' captured by a suicidal capture: none of its stones was placed this turn. Each ' + CL[3 - e.c] + ' group next to it that is trapped on this turn contains a stone placed this turn.';
-        if (!old && (e.how === 6 || ((e.how === 3 || e.how === 5) && red))) out.push({ r: '4.2', t: who + ' captured: trapped, and the stone placed next to it this turn is red. It is not trapped by ' + CN[e.c] + ', or it is trapped by ' + CN[3 - e.c] + ' too.' + stg });
+        if (!old && (e.how === 6 || ((e.how === 3 || e.how === 5) && red))) out.push({ r: '4.2', t: who + ' captured: trapped, and a stone placed next to it this turn is red. It is not trapped by ' + CN[e.c] + ', or it is trapped by ' + CN[3 - e.c] + ' too.' + stg });
         else if (e.how === 3 && old < 2) out.push({ r: '4.1a', t: plain + (old && red ? ko + was : '') + stg });
         else if (e.how === 5 && old < 2) out.push({ r: '4.1b', t: suic + (old && red ? ko + was : '') + stg });
         else if (e.how === 3) out.push({ r: '4.1a', t: who + ' captured: trapped on this turn, and no ' + CL[3 - e.c] + ' stone or red stone next to it, other than the ' + CL[3 - e.c] + ' stone placed this turn, trapped by ' + CN[e.c] + ' on this turn (the rule of a game before level 9).' + stg });
@@ -45,7 +45,7 @@
         if (e.why.r === 'c2') out.push({ r: '4', t: CN[e.c] + ' ' + pts(e.cells, n) + ' has no liberties but stays: the red stone ' + coordN(e.why.q, n) + ' next to it is also next to the trapped ' + CN[e.why.o] + ' ' + pts(e.why.oc, n) + ' (a rule of the games before the simplified captures).' });
         else stands.push(e);
       } else if (e.e === 'left') out.push({ r: '4.3', t: CN[e.c] + ' ' + pts(e.cells, n) + ' stays without liberties for good: nothing next to it is trapped any more. Rule 4.3 would capture it.' });
-      else if (e.e === 'end') out.push({ r: e.why === 'full' ? '6.1' : '6.3', t: 'Game over: ' + ({ pass: 'both passed', still: 'the board stayed the same for two turns', full: 'the board is full' }[e.why] || 'the end') + '.' });
+      else if (e.e === 'end') out.push({ r: e.why === 'full' ? '6.1' : '6.3', t: 'Game over: ' + ({ pass: 'both passed', still: 'the board stayed the same for two turns', full: 'the board is full', cap: 'turn ' + TURN_CAP + ' was the last' }[e.why] || 'the end') + '.' });
       if (rd && (e.e === 'cap' || (e.e === 'q' && e.st > 0))) for (var j = n0; j < out.length; j++) out[j].rd = rd;
     });
     // the site's decoherence (5.1), after the stages: one line per color
