@@ -174,7 +174,14 @@
     $('sc-agree').addEventListener('click', scAgree);
     $('sc-resume').addEventListener('click', function () { resumePlay(); });
     $('ask').addEventListener('click', askCoach);
-    $('reviewbtn').addEventListener('click', startReview);
+    $('reviewbtn').addEventListener('click', fgaToggle);
+    $('coach-body').addEventListener('click', function (e) { // the game analysis: a click on the graph, or on a swing, goes to that turn
+      var g = st.game, gr = e.target.closest && e.target.closest('svg.fgagraph'), sw = e.target.closest && e.target.closest('.fgago'), A = g && fgaCalc(g);
+      if (sw) { goto(+sw.getAttribute('data-t')); return; }
+      if (!gr || !A) return;
+      var r = gr.getBoundingClientRect(), t = Math.round((e.clientX - r.left) / Math.max(1, r.width) * A.total);
+      goto(Math.max(0, Math.min(g.records.length, t)));
+    });
     $('anabtn').addEventListener('click', function () { ana.on = !ana.on; renderAna(); drawCurrent(); });
     $('ana-body').addEventListener('click', function (e) { var t = e.target.closest('[data-side]'); if (!t) return; ana.side = +t.getAttribute('data-side'); renderAna(); drawCurrent(); });
     $('t-rated').addEventListener('click', function () { st.prefs.rated = !st.prefs.rated; save(); renderSetup(); renderOnline(); });

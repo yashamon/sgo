@@ -62,10 +62,8 @@
       marks += '<g class="anaspot ' + (ana.side ? 'aw' : 'ab') + '" transform="translate(' + fx(X(x.a)) + ' ' + fx(Y(x.a)) + ')"><circle r="' + fx((6 + 16 * Math.sqrt(x.share)) * SC) + '" style="opacity:' + (0.25 + 0.6 * Math.sqrt(x.share)).toFixed(2) + '"/>' +
         (j < 3 ? '<text y="' + fx(4 * SC) + '" style="font-size:' + fx(11 * SC) + 'px">' + Math.round(100 * x.share) + '</text>' : '') + '</g>';
     });
-    if (still && st.rv && g.review && g.review[st.rv - 1] && fx_.lastT === st.rv) {
-      var rb = g.review[st.rv - 1], mine = g.history[st.rv - 1][g.userColor === S.B ? 0 : 1];
-      if (rb.best >= 0 && rb.best !== mine && !k[rb.best]) marks += '<circle class="bestring" cx="' + fx(X(rb.best)) + '" cy="' + fx(Y(rb.best)) + '" r="' + fx(21 * SC) + '"/>';
-    }
+    var fa = still && st.rv && fx_.lastT === st.rv ? fgaCalc(g) : null, fm = fa && fa.mv[st.rv - 1]; // the game analysis: the coach's moves at a turn that lost (a ring of the player's color), where still empty
+    if (fm) fm.forEach(function (e, c) { if (e.loss > FGA.inacc && e.best >= 0 && e.best !== e.played && !k[e.best]) marks += '<circle class="bestring ' + (c ? 'bw' : 'bb') + '" cx="' + fx(X(e.best)) + '" cy="' + fx(Y(e.best)) + '" r="' + fx((c ? 17 : 21) * SC) + '"><title>' + (c ? 'White' : 'Black') + ': the coach’s move</title></circle>'; });
     if (still && g.puzzle) marks += puzzleMarks(k);
     $('area').innerHTML = area; $('stones').innerHTML = html; $('marks').innerHTML = marks;
     if (still) { $('lg-cy').hidden = !nCy; $('legend').hidden = !nCy; }

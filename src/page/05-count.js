@@ -185,16 +185,47 @@
     $('sc-agree').disabled = sc.state !== 'marking' || (g.online && sc.ok);
     $('sc-agree').textContent = g.online && sc.ok ? 'Agreed' : 'Agree';
   }
-  function reviewBadge(e) {
-    if (!e) return '';
-    var d = dropOf(e.qBest, e.qPlayed), b = d > 0.15 ? ['bad', '??'] : d > 0.06 ? ['dubious', '?'] : d > 0.03 ? ['dubious', '?!'] : null;
-    return b ? '<span class="rvb ' + b[0] + '" title="Your winning chance ' + pct(e.qPlayed) + '; the best move, ' + coord(e.best) + ', kept ' + pct(e.qBest) + '">' + b[1] + '</span>' : '';
+  // ---------- the full-game analysis on view (04-coach.js fgaCalc): the graph, the turn on view, the players, the swings ----------
+  function fgaCls(mark) { return mark === '??' ? 'bad' : mark === '?' || mark === '?!' ? 'dubious' : mark === '!!' ? 'brill' : 'fine'; }
+  function ptsOf(d) { var n = Math.round(100 * d); return n + (n === 1 ? ' point' : ' points'); }
+  function fgaBadge(e) { // a move's mark in the turn list
+    if (!e || !e.mark) return '';
+    return '<span class="rvb ' + fgaCls(e.mark) + '" title="' + FGA_WORDS[e.mark] + (e.loss > 0.005 ? ': ' + ptsOf(e.loss) + ' of winning chance lost' : '') + '">' + e.mark + '</span>';
   }
-  function reviewSummary(rv) {
-    var nb = 0, nd = 0, worst = null;
-    rv.forEach(function (x) { var q = dropOf(x.qBest, x.qPlayed); if (q > 0.15) nb++; else if (q > 0.06) nd++; if (!worst || q > dropOf(worst.qBest, worst.qPlayed)) worst = x; });
-    return (nb ? nb + (nb === 1 ? ' mistake' : ' mistakes') : 'No mistakes') + ', ' + nd + ' dubious ' + (nd === 1 ? 'move' : 'moves') + '.' +
-      (worst && dropOf(worst.qBest, worst.qPlayed) > 0.06 ? ' The largest loss was at turn ' + worst.t + '.' : '');
+  function fgaGraph(g, A) { // Black's winning chance after every turn; the marks as dots; the turn on view as a line
+    var W = 600, H = 64, n = Math.max(1, A.total), x = function (i) { return (W * i / n).toFixed(1); }, y = function (p) { return (3 + (1 - p) * (H - 6)).toFixed(1); };
+    var line = A.P.map(function (p, i) { return x(i) + ',' + y(p); }).join(' '), dots = '', k = st.rv === null ? g.records.length : st.rv;
+    A.mv.forEach(function (m, i) { [0, 1].forEach(function (c) { var e = m[c]; if (!e.mark) return; var p = A.P[i + 1] !== undefined ? A.P[i + 1] : A.P[i];
+      dots += '<circle class="gd ' + fgaCls(e.mark) + '" cx="' + x(i + 1) + '" cy="' + y(p) + '" r="2.8"><title>Turn ' + (i + 1) + ': ' + (c ? 'White' : 'Black') + ' ' + coord(e.played) + ', ' + FGA_WORDS[e.mark] + '</title></circle>'; }); });
+    return '<svg class="fgagraph" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Black’s winning chance after every turn. Click a turn to see it.">' +
+      '<rect class="gb" x="0" y="0" width="' + W + '" height="' + H + '"/>' + (A.P.length > 1 ? '<polygon class="ga" points="0,' + H + ' ' + line + ' ' + x(A.P.length - 1) + ',' + H + '"/>' : '') +
+      '<line class="gm" x1="0" x2="' + W + '" y1="' + y(0.5) + '" y2="' + y(0.5) + '"/><polyline class="gl" points="' + line + '"/>' + dots +
+      '<line class="gc" x1="' + x(k) + '" x2="' + x(k) + '" y1="0" y2="' + H + '"/></svg>';
+  }
+  function fgaMoveText(c, e) {
+    var who = c ? 'White' : 'Black', opp = c ? 'Black' : 'White', mv = who + '’s ' + coord(e.played);
+    if (e.loss === null) return mv + ': not judged.';
+    if (e.loss <= 0.005) return mv + ' was the coach’s choice' + (e.mark === '!!' ? ': brilliant (!!). It was the only good move, by ' + ptsOf(e.gap) + ', and the net’s first instinct gave it ' + Math.round(100 * e.prior) + '%.' : e.mark === '!' ? ': the only good move (!), by ' + ptsOf(e.gap) + '.' : '.');
+    return mv + ' lost ' + ptsOf(e.loss) + (e.mark ? ': ' + FGA_WORDS[e.mark] + ' (' + e.mark + ')' : '') + '. Its winning chance against ' + opp + '’s likely moves: ' + pct(e.qPlayed) + '. The coach preferred ' + coord(e.best) + ', with ' + pct(e.qBest) + '.';
+  }
+  function fgaLuckText(A, i) {
+    var who = A.luck[i] === 1 ? 'Black' : 'White';
+    return 'Luck: the two moves met in ' + who + '’s favor. Black’s winning chance went from ' + Math.round(100 * A.P[i]) + '% to ' + Math.round(100 * A.P[i + 1]) + '%, ' + ptsOf(Math.abs(A.mv[i].luck)) + ' better for ' + who + ' than the moves foretold.';
+  }
+  function fgaSumText(o, c) {
+    var parts = []; ['!!', '!', '?!', '?', '??'].forEach(function (k) { if (o[k]) parts.push(o[k] + ' ' + k); });
+    return (c ? 'White' : 'Black') + ': ' + (parts.join(', ') || 'no marks') + (o.lucky ? ', lucky on ' + o.lucky + (o.lucky === 1 ? ' turn' : ' turns') : '') + '.' + (o.n ? ' On average ' + (100 * o.loss / o.n).toFixed(1) + ' points lost a move.' : '');
+  }
+  function fgaSwings(A) { // the largest changes of Black's winning chance, each with what did most of it
+    if (!A.swings.length) return '';
+    var h = '<p class="sub">The biggest swings:</p><ol class="fgasw">';
+    A.swings.forEach(function (i) {
+      var m = A.mv[i], b = -m[0].loss || 0, w = m[1].loss || 0, L = m.luck || 0, why;
+      var big = Math.max(Math.abs(b), Math.abs(w), Math.abs(L));
+      why = big === Math.abs(L) && L ? 'the moves met in ' + (L > 0 ? 'Black' : 'White') + '’s favor' : big === Math.abs(b) ? 'Black’s ' + coord(m[0].played) + (m[0].mark ? ' ' + m[0].mark : '') + ', the coach preferred ' + coord(m[0].best) : 'White’s ' + coord(m[1].played) + (m[1].mark ? ' ' + m[1].mark : '') + ', the coach preferred ' + coord(m[1].best);
+      h += '<li><button type="button" class="ghostbtn fgago" data-t="' + (i + 1) + '">Turn ' + (i + 1) + '</button> Black ' + Math.round(100 * A.P[i]) + '% → ' + Math.round(100 * A.P[i + 1]) + '%: ' + esc(why) + '.</li>';
+    });
+    return h + '</ol>';
   }
   function renderCoach() {
     var g = st.game, el = $('coach'); if (!g || !el) return;
@@ -217,17 +248,16 @@
           body += '</ol>';
         }
       }
-    } else if (st.review && st.review.gid === g.id && st.review.state !== 'done') {
-      head = 'Review';
-      body = st.review.state === 'busy' ? '<p>Reviewing your moves… ' + Math.round(100 * st.review.frac) + '%</p>' : '<p>' + esc(st.review.err || 'The review failed.') + '</p>';
-    } else if (g.review && st.rv && g.review[st.rv - 1]) {
-      var e = g.review[st.rv - 1], dd = dropOf(e.qBest, e.qPlayed), tt = tierOf(dd), mine = g.history[st.rv - 1][g.userColor === S.B ? 0 : 1];
-      head = 'Review · turn ' + e.t;
-      body = '<p>You played ' + coord(mine) + ': <b class="tier ' + tt[0] + '">' + tt[1].toLowerCase() + '</b>, winning chance ' + pct(e.qPlayed) + '.' +
-        (mine === e.best || dd <= 0.005 ? ' The coach agrees.' : ' The coach preferred ' + coord(e.best) + ' (ringed, if still empty), keeping ' + pct(e.qBest) + '.') + '</p><p class="sub">' + reviewSummary(g.review) + '</p>';
-    } else if (g.review) {
-      head = 'Review';
-      body = '<p>' + reviewSummary(g.review) + ' Step through the game: each turn shows the coach’s view, and the turn list marks ?! ? ??.</p>';
+    } else if (fgaOf(g) || (st.fga && st.fga.g === g)) { // the full-game analysis
+      var A = fgaCalc(g), f = st.fga && st.fga.g === g ? st.fga : null, i = st.rv ? st.rv - 1 : -1, here = A && i >= 0 && A.mv[i];
+      head = 'Game analysis' + (here ? ' · turn ' + st.rv : '');
+      body = A && A.P.length ? fgaGraph(g, A) : '';
+      if (f && f.state === 'busy') body += '<p class="sub">Analysing both players’ moves… ' + Math.round(100 * f.frac) + '%</p>';
+      else if (f && f.state === 'error') body += '<p>' + esc(f.err || 'The analysis failed.') + '</p>';
+      else if (A && !A.done) body += '<p class="sub">Stopped after turn ' + A.n + ' of ' + A.total + '.</p>';
+      if (here) body += '<p>' + esc(fgaMoveText(0, A.mv[i][0])) + '</p><p>' + esc(fgaMoveText(1, A.mv[i][1])) + '</p>' + (A.luck[i] ? '<p>' + esc(fgaLuckText(A, i)) + '</p>' : '') + (A.mv[i].some(function (e) { return e.loss > FGA.inacc; }) ? '<p class="sub">The coach’s moves are ringed on the board, where still empty.</p>' : '');
+      if (A && A.n) body += '<p class="sub">' + esc(fgaSumText(A.sum[0], 0)) + '<br>' + esc(fgaSumText(A.sum[1], 1)) + '</p>' + fgaSwings(A) +
+        '<p class="sub">!! brilliant · ! only good move · ?! inaccuracy · ? mistake · ?? blunder. A move is judged against the other side’s likely moves, not the move it then played. Click the graph to go to a turn.</p>';
     }
     el.hidden = !head || (st.zen && st.zenRules); // (in zen mode the coach's answer shows where the rules banner does, one at a time)
     if (head) { $('coach-head').textContent = head; $('coach-body').innerHTML = body; }
@@ -238,7 +268,7 @@
     var za = $('zen-ask'), was = za.hidden; za.hidden = !show; za.disabled = !show || ask.disabled; // the same button, small, among zen mode's buttons, with its key
     za.innerHTML = st.askLeft > 0 ? 'Ask coach<span class="zk"> (' + esc(st.prefs.kAsk) + ')</span> · ' + st.askLeft + ' left' : 'No questions left';
     if (st.zen && was !== za.hidden) fitZen();
-    var rb = $('reviewbtn'); rb.hidden = !reviewOK(g) || !!g.review;
-    rb.disabled = !!(st.review && st.review.state === 'busy');
+    var rb = $('reviewbtn'), F = fgaOf(g); rb.hidden = !fgaOK(g) || !!(F && F.done && F.n === g.history.length);
+    rb.textContent = fgaBusy(g) ? 'Stop analysis' : 'Analyse game';
   }
 

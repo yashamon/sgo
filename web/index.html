@@ -787,7 +787,15 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .coachopp { margin: 4px 0 0; padding-left: 1.3em; font-size: 14px; line-height: 1.45; display: grid; gap: 4px; }
 .tier.strong, .tier.good { color: var(--good); } .tier.dubious { color: #B7791F; } .tier.bad { color: var(--accent); }
 .rvb { font-family: var(--font-mono); font-size: 12px; font-weight: 700; margin-right: 4px; }
-.rvb.dubious { color: #B7791F; } .rvb.bad { color: var(--accent); }
+.rvb.dubious { color: #B7791F; } .rvb.bad { color: var(--accent); } .rvb.brill { color: #138A8A; } .rvb.fine { color: var(--good); }
+.mv .rvb { margin: 0 0 0 3px; } .rvb.luck { color: var(--muted); font-weight: 600; font-family: inherit; }
+/* the game analysis: Black's winning chance after every turn */
+.fgagraph { display: block; width: 100%; height: auto; margin: 4px 0 6px; cursor: pointer; }
+.fgagraph .gb { fill: var(--chip, #EEF1EF); } .fgagraph .ga { fill: var(--fg); opacity: .14; } .fgagraph .gm { stroke: var(--line); stroke-width: 1; stroke-dasharray: 3 3; }
+.fgagraph .gl { fill: none; stroke: var(--fg); stroke-width: 1.6; stroke-linejoin: round; } .fgagraph .gc { stroke: var(--accent); stroke-width: 1.2; }
+.fgagraph .gd { stroke: var(--surface); stroke-width: .8; } .fgagraph .gd.bad { fill: var(--accent); } .fgagraph .gd.dubious { fill: #B7791F; } .fgagraph .gd.brill { fill: #138A8A; } .fgagraph .gd.fine { fill: var(--good); }
+.fgasw { margin: 2px 0 6px; padding-left: 1.4em; font-size: 13.5px; line-height: 1.5; } .fgasw .ghostbtn { padding: 0 4px; font-size: 13px; }
+.bestring.bb { stroke: #1d1d1d; } .bestring.bw { stroke: #f4f4f4; }
 .coachmark circle { fill: var(--surface); stroke: var(--good); stroke-width: 1.6; opacity: .92; }
 .coachmark text { font-family: var(--font-mono); font-weight: 700; fill: var(--good); text-anchor: middle; }
 .anacols { display: flex; gap: 24px; flex-wrap: wrap; }
@@ -994,7 +1002,7 @@ body.zen .firedpop { position: static; border: 0; padding: 0; box-shadow: none; 
   </section>
 
   <section class="log" aria-label="Turns">
-    <div class="log-head"><span class="label">Turns</span><span class="log-acts"><button type="button" id="reviewbtn" class="ghostbtn" hidden>Review game</button><button type="button" id="loadbtn" class="ghostbtn" aria-expanded="false" aria-controls="loadpanel">Load record</button><button type="button" id="copy" class="ghostbtn">Copy record</button></span></div>
+    <div class="log-head"><span class="label">Turns</span><span class="log-acts"><button type="button" id="reviewbtn" class="ghostbtn" hidden title="The coach analyses every turn of the game, both players: a graph of the winning chance, the marks of good and bad moves, the biggest swings">Analyse game</button><button type="button" id="loadbtn" class="ghostbtn" aria-expanded="false" aria-controls="loadpanel">Load record</button><button type="button" id="copy" class="ghostbtn">Copy record</button></span></div>
     <div id="loadpanel" class="loadpanel" hidden>
       <label for="loadtext" class="hint">Paste a record in the Copy record format, or choose a text file. The header line names the board, the players and the rules. The site plays every record under the game’s current rules.</label>
       <textarea id="loadtext" rows="6" spellcheck="false" placeholder="SGo 9x9, with checkmate, decoherence, two pseudo passes to end, simplified captures, no suicide, one stage, new stones not blocking, the Ko clause and mutual capture. Black: you. White: g60PNash.&#10;1 C3 F5&#10;2 C7 H5"></textarea>
@@ -2073,7 +2081,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = SGOT;
 <script id="sgo-coach" type="text/plain">
 // The coach of assisted mode, in its own worker: it never proposes a move during play.  For a move the player is
 // considering it reports the winning chance against the best move's (without naming it), the opponent's likely moves
-// this turn, and what the rules would do to each pair.  After a game it reviews every turn.  Its net (g60 of the 9×9 line, g60-9n, on 9x9) runs here
+// this turn, and what the rules would do to each pair.  After a game it analyses every turn, both sides (fullAnalysis).  Its net (g60 of the 9×9 line, g60-9n, on 9x9) runs here
 // in WebAssembly, or on the page's GPU ('geval' messages, as the game server's).
 // The end-game judgment by the net: the position is played on to its end by the net with search, as its agents play
 // (a larger Search is this net with more search). Neither side passes while it has a move of the count (countMoves: the playout
@@ -2227,18 +2235,39 @@ function makeCoach(post) {
     }
     return { qBest: best.q, qMove: qMove, isBest: msg.move === best.a, opp: outs, sims: sims };
   }
-  async function review(msg) {
-    var place = msg.place, c = msg.color === S.B ? 0 : 1, rng = new S.Rng(msg.seed >>> 0), H = msg.history, out = [];
-    for (var t = 0; t < H.length; t++) {
+  // The full-game analysis (the page's Analyse game): for every turn, each side's search on the position before it, as
+  // that side sees it (as Black): its root value, its best move (the most visited) and that move's value, the value of
+  // the next best move (of those visited 8 times or more), the value of the move it played (moveValue: against the
+  // other side's likely moves, as the search spreads them), and the share the net's policy alone gave the move it
+  // played (its first instinct, without search). One message a turn ('fgastep'), so that the page fills in as it goes;
+  // at the end the root values of the position after the last turn, unless the game ended there.
+  async function prior(g, a, place) {
+    var x = new Float32Array(F); ZS.features(S, g, x, 0);
+    var L = (await evaluate(x, 1)).logits, ban = (place & 1024) !== 0, mx = -Infinity, tot = 0, p;
+    var ok = function (q) { return q === N || (g.k[q] === 0 && !(ban && S.banned(g.k, S.B, q))); };
+    for (p = 0; p <= N; p++) if (ok(p) && L[p] > mx) mx = L[p];
+    for (p = 0; p <= N; p++) if (ok(p)) tot += Math.exp(L[p] - mx);
+    var i = a < 0 ? N : a; return ok(i) && tot > 0 ? Math.exp(L[i] - mx) / tot : 0;
+  }
+  async function fullAnalysis(msg) {
+    var place = msg.place, rng = new S.Rng(msg.seed >>> 0), H = msg.history, n = H.length, c;
+    for (var t = 0; t < n; t++) {
       if (msg.alive && !msg.alive()) return null;
       var g = stateAt(H, t, place, msg.resumes); if (g.ended) break;
-      var gv = viewOf(g, c), r = await search(gv, msg.sims, place, rng), mine = stats(r, 0), best = bestOf(mine), played = H[t][c];
-      var q = played === best.a ? best.q : await moveValue(gv, r, 0, played, msg.sims, place, rng);
-      var root = r.value;
-      out.push({ t: t + 1, best: best.a, qBest: best.q, qPlayed: q, qRoot: root });
-      post({ type: 'progress', id: msg.id, frac: (t + 1) / H.length });
+      var step = { t: t + 1 };
+      for (c = 0; c < 2; c++) {
+        var gv = viewOf(g, c), r = await search(gv, msg.sims, place, rng); if (!r) return null;
+        var list = stats(r, 0), best = bestOf(list), played = H[t][c], q2 = null;
+        list.forEach(function (x) { if (x.a !== best.a && x.n >= 8 && (q2 === null || x.q > q2)) q2 = x.q; });
+        var q = played === best.a ? best.q : await moveValue(gv, r, 0, played, msg.sims, place, rng);
+        step[c ? 'W' : 'B'] = { v: r.value, best: best.a, qBest: best.q, q2: q2, qPlayed: q, prior: await prior(gv, played, place) };
+      }
+      if (msg.alive && !msg.alive()) return null;
+      post({ type: 'fgastep', id: msg.id, step: step, frac: (t + 1) / n });
     }
-    return out;
+    var ge = stateAt(H, n, place, msg.resumes), end = null;
+    if (!ge.ended) { end = {}; for (c = 0; c < 2; c++) { var re = await search(viewOf(ge, c), msg.sims, place, rng); if (!re) return null; end[c ? 'vW' : 'vB'] = re.value; } }
+    return { end: end };
   }
   // analysis mode (finished games and records only): both sides' visit spreads at one position, each move with its
   // mover's winning value, and the root value from Black's side. Each side's spread comes from a search on the board
@@ -2262,11 +2291,16 @@ function makeCoach(post) {
       Z.gpu = !!msg.gpu; var side = msg.side || 9;
       if (Z.name !== msg.name || Z.side !== side || (!Z.gpu && !Z.net)) { Z.name = msg.name; Z.side = side; setSide(side); Z.net = null;
         Z.ready = Z.gpu ? Promise.resolve() : ZNet.create(Z.wasm, msg.bytes, 16, side).then(function (z) { if (Z.name === msg.name && Z.side === side) Z.net = z; }); }
-    } else if (msg.type === 'advise' || msg.type === 'review') {
+    } else if (msg.type === 'advise') {
       var id = msg.id; cur = id; msg.alive = function () { return cur === id; };
-      Promise.resolve(Z.ready).then(function () { return msg.type === 'advise' ? advise(msg) : review(msg); })
+      Promise.resolve(Z.ready).then(function () { return advise(msg); })
         .then(function (r) { if (r) post({ type: msg.type, id: id, result: r }); },
               function (e) { post({ type: 'error', id: id, message: String(e && e.message || e) }); });
+    } else if (msg.type === 'fga') {
+      var fid = msg.id; cur = fid; msg.alive = function () { return cur === fid; };
+      Promise.resolve(Z.ready).then(function () { return fullAnalysis(msg); })
+        .then(function (r) { if (r) post({ type: 'fga', id: fid, result: r }); },
+              function (e) { post({ type: 'error', id: fid, message: String(e && e.message || e) }); });
     } else if (msg.type === 'analyse') {
       Promise.resolve(Z.ready).then(function () { return analyse(msg); })
         .then(function (r) { post({ type: 'analyse', id: msg.id, result: r }); },
@@ -2896,7 +2930,7 @@ function sgoMain() {
   }
 
   // ---------- assisted mode: the coach (coach.js in its own worker, net TOP9: g60 of the 9×9 line) evaluates a move the player is
-  // considering, without proposing one; after a game it reviews every turn ----------
+  // considering, without proposing one; after a game it analyses every turn (Analyse game, below) ----------
   var COACH_NET = TOP9, ASK_MAX = 2;
   var coach = { w: null, seq: 0, loaded: null, name: null, gpu: false };
   function coachNet(size) { return size !== 9 && NETS[size] ? NETS[size][0].net : COACH_NET; } // on a side with a line of nets of its own: the last of the line
@@ -2923,7 +2957,6 @@ function sgoMain() {
   }
   function coachSims(gpu, cpu) { return coach.gpu ? gpu : cpu; } // the coach's budget: by where its net runs (it has no helper workers on the CPU)
   function trainOK(g) { return !!g && st.prefs.train && !g.online && !g.self && !g.puzzle && g.size === 9 && g.rule === 'D'; }
-  function reviewOK(g) { return !!g && !g.online && !g.self && !g.puzzle && !g.init && g.size === 9 && g.rule === 'D' && (g.ended || !g.live) && g.history.length > 0 && (g.userColor === S.B || g.userColor === S.W); }
   function chance(q) { return Math.max(0, Math.min(1, (q + 1) / 2)); }
   function pct(q) { return Math.round(100 * chance(q)) + '%'; }
   function dropOf(qBest, q) { return Math.max(0, chance(qBest) - chance(q)); }
@@ -2936,14 +2969,73 @@ function sgoMain() {
       coach.w.postMessage({ type: 'advise', id: id, place: placeOf(g.rule, g.cm) | (g.px || 0), color: g.userColor, history: g.history, resumes: g.resumes || [], move: move, sims: coachSims(800, 200), seed: seed32() });
     }, function () { coachFail('The coach could not load its net.'); });
   }
-  function startReview() {
-    var g = st.game; if (!reviewOK(g) || (st.review && st.review.state === 'busy')) return;
-    var id = ++coach.seq; st.review = { id: id, state: 'busy', frac: 0, gid: g.id }; renderCoach(); renderLog();
-    coachReady().then(function () {
-      coach.w.postMessage({ type: 'review', id: id, place: placeOf(g.rule, g.cm) | (g.px || 0), color: g.userColor, history: g.history, resumes: g.resumes || [], sims: coachSims(200, 64), seed: seed32() });
+  // ---------- the full-game analysis (Analyse game): every turn of a finished game, a record, an online game over or a
+  // sandbox, both players' moves, by the coach of the board side (coach.js fullAnalysis). A move is judged against the
+  // other side's likely moves (the search's spread), never against the move the other side then played: its loss is
+  // the winning chance the best move kept less the chance of the move played. Marks: ?? a loss of more than 15 points,
+  // ? more than 6, ?! more than 3; ! the best move, by 10 points or more over the next best (the only good move); !! such
+  // a move that the net's policy alone gave less than 5% (found by reading, not by instinct). A turn is lucky for a
+  // side when the board after it is better for that side, by 15 points or more, than the two moves' losses foretold:
+  // the two moves met in its favor. The graph: Black's winning chance after every turn ----------
+  var FGA = { blunder: 0.15, mistake: 0.06, inacc: 0.03, only: 0.10, instinct: 0.05, luck: 0.15, swing: 0.10 };
+  var FGA_WORDS = { '!!': 'brilliant', '!': 'the only good move', '?!': 'an inaccuracy', '?': 'a mistake', '??': 'a blunder' };
+  function fgaOK(g) { return !!g && !overLive() && !g.puzzle && !g.demo && !g.init && !g.watch && (g.size === 9 || !!NETS[g.size]) && g.rule === 'D' && g.records.length > 0 && (g.online ? g.ended : g.ended || !g.live || !!g.self); }
+  function fgaKey(g, n) { return JSON.stringify([g.history.slice(0, n), (g.resumes || []).filter(function (r) { return r <= n; })]); }
+  function fgaOf(g) { var F = g && g.fga; return F && g.history.length >= F.n && fgaKey(g, F.n) === F.key ? F : null; } // (a sandbox's Undo below the turns analysed: gone)
+  function fgaBusy(g) { return !!(st.fga && st.fga.state === 'busy' && st.fga.g === g); }
+  function fgaToggle() {
+    var g = st.game; if (!fgaOK(g)) return;
+    if (fgaBusy(g)) { if (coach.w) coach.w.postMessage({ type: 'stop' }); st.fga = null; render(); return; } // stopped: what it found so far stays on view
+    var n = g.history.length, id = ++coach.seq;
+    g.fga = { n: n, key: fgaKey(g, n), turns: [], end: null, done: false };
+    st.fga = { id: id, state: 'busy', frac: 0, g: g, err: null }; render();
+    coachReady(g.size).then(function () { // (off 9×9 a search costs several times more: fewer simulations)
+      if (!st.fga || st.fga.id !== id) return;
+      coach.w.postMessage({ type: 'fga', id: id, place: placeOf(g.rule, g.cm) | (g.px || 0), history: g.history.slice(0, n), resumes: g.resumes || [], sims: g.size === 9 ? coachSims(200, 64) : coachSims(100, 32), seed: seed32() });
     }, function () { coachFail('The coach could not load its net.'); });
   }
-  function coachFail(msg) { if (st.coach && st.coach.state === 'busy') { st.coach.state = 'error'; st.coach.err = msg; } if (st.review && st.review.state === 'busy') { st.review.state = 'error'; st.review.err = msg; }
+  function onFga(m) {
+    var f = st.fga, F = f.g.fga;
+    if (m.type === 'fgastep') { if (F && m.step.t === F.turns.length + 1) F.turns.push(m.step); f.frac = m.frac; }
+    else if (m.type === 'fga') { if (F) { F.end = m.result.end; F.done = true; } st.fga = null; }
+    else if (m.type === 'error') { f.state = 'error'; f.err = m.message; }
+    if (f.g === st.game) { renderCoach(); renderLog(); drawCurrent(); }
+  }
+  // Black's winning chance at the end of the turns analysed: by the coach's search, or the result of the game over there
+  function fgaEnd(g, F) {
+    if (F.end) return chance((F.end.vB - F.end.vW) / 2);
+    var m = g.reason === 'time' || g.reason === 'resign' ? (g.tloser === S.B ? -1 : 1) : marginOf(g); return m > 0 ? 1 : m < 0 ? 0 : 0.5;
+  }
+  // what the analysis says, worked out from the coach's numbers (kept until more turns come): P[i] Black's chance before
+  // turn i + 1; mv[i][c] the move of side c at turn i + 1 (loss, mark, the coach's best); luck[i] 1 or 2: the side the
+  // turn's moves met in favor of (0 none); sum[c] the counts of the marks and the mean loss; swings: the largest changes
+  function fgaCalc(g) {
+    var F = fgaOf(g); if (!F) return null;
+    if (F.calc && F.calc.n === F.turns.length && F.calc.done === F.done) return F.calc;
+    var T = F.turns, P = [], mv = [], luck = [], swings = [];
+    T.forEach(function (x, i) { P[i] = chance((x.B.v - x.W.v) / 2); });
+    if (F.done) P[T.length] = fgaEnd(g, F);
+    T.forEach(function (x, i) {
+      mv[i] = [x.B, x.W].map(function (e, c) {
+        var played = g.history[i][c], loss = played === e.best ? 0 : e.qPlayed === null || e.qBest === null ? null : dropOf(e.qBest, e.qPlayed);
+        var gap = e.q2 === null ? 0 : chance(e.qBest) - chance(e.q2);
+        var mark = loss === null ? '' : loss > FGA.blunder ? '??' : loss > FGA.mistake ? '?' : loss > FGA.inacc ? '?!' : loss <= 0.005 && gap >= FGA.only ? (e.prior < FGA.instinct ? '!!' : '!') : '';
+        return { played: played, loss: loss, mark: mark, best: e.best, qBest: e.qBest, qPlayed: e.qPlayed, gap: gap, prior: e.prior };
+      });
+      var b = mv[i][0], w = mv[i][1];
+      luck[i] = 0;
+      if (P[i + 1] !== undefined && b.loss !== null && w.loss !== null) { var L = P[i + 1] - (P[i] - b.loss + w.loss); if (Math.abs(L) >= FGA.luck) luck[i] = L > 0 ? 1 : 2; luck[i] && (mv[i].luck = L); }
+      if (P[i + 1] !== undefined && Math.abs(P[i + 1] - P[i]) >= FGA.swing) swings.push(i);
+    });
+    swings.sort(function (a, b) { return Math.abs(P[b + 1] - P[b]) - Math.abs(P[a + 1] - P[a]); }); swings = swings.slice(0, 5);
+    var sum = [0, 1].map(function (c) {
+      var o = { '!!': 0, '!': 0, '?!': 0, '?': 0, '??': 0, lucky: 0, loss: 0, n: 0 };
+      mv.forEach(function (m, i) { var e = m[c]; if (e.mark) o[e.mark]++; if (e.loss !== null) { o.loss += e.loss; o.n++; } if (luck[i] === c + 1) o.lucky++; });
+      return o; });
+    F.calc = { n: T.length, done: F.done, total: F.n, P: P, mv: mv, luck: luck, sum: sum, swings: swings };
+    return F.calc;
+  }
+  function coachFail(msg) { if (st.coach && st.coach.state === 'busy') { st.coach.state = 'error'; st.coach.err = msg; } if (st.fga && st.fga.state === 'busy') { st.fga.state = 'error'; st.fga.err = msg; }
     if (ana.pend) { ana.bad = { g: ana.pend.g, k: ana.pend.k }; ana.pend = null; ana.err = msg; renderAna(); } // (an analysis under way: not left on "Searching…")
     renderCoach(); }
   function onCoach(m) {
@@ -2959,12 +3051,7 @@ function sgoMain() {
       else if (m.type === 'error') { st.coach.state = 'error'; st.coach.err = m.message; }
       renderCoach(); drawCurrent(); return;
     }
-    if (st.review && m.id === st.review.id) {
-      if (m.type === 'progress') st.review.frac = m.frac;
-      else if (m.type === 'review') { st.review.state = 'done'; if (g && g.id === st.review.gid) g.review = m.result; }
-      else if (m.type === 'error') { st.review.state = 'error'; st.review.err = m.message; }
-      renderCoach(); if (m.type !== 'progress') { renderLog(); drawCurrent(); }
-    }
+    if (st.fga && m.id === st.fga.id) onFga(m);
   }
   // ---------- analysis mode: on a finished game or a loaded record (never in live play against an opponent), the
   // coach's visit spread for both sides at the position on view; in a training game (self play, 08-games.js) it runs
@@ -3215,16 +3302,47 @@ function sgoMain() {
     $('sc-agree').disabled = sc.state !== 'marking' || (g.online && sc.ok);
     $('sc-agree').textContent = g.online && sc.ok ? 'Agreed' : 'Agree';
   }
-  function reviewBadge(e) {
-    if (!e) return '';
-    var d = dropOf(e.qBest, e.qPlayed), b = d > 0.15 ? ['bad', '??'] : d > 0.06 ? ['dubious', '?'] : d > 0.03 ? ['dubious', '?!'] : null;
-    return b ? '<span class="rvb ' + b[0] + '" title="Your winning chance ' + pct(e.qPlayed) + '; the best move, ' + coord(e.best) + ', kept ' + pct(e.qBest) + '">' + b[1] + '</span>' : '';
+  // ---------- the full-game analysis on view (04-coach.js fgaCalc): the graph, the turn on view, the players, the swings ----------
+  function fgaCls(mark) { return mark === '??' ? 'bad' : mark === '?' || mark === '?!' ? 'dubious' : mark === '!!' ? 'brill' : 'fine'; }
+  function ptsOf(d) { var n = Math.round(100 * d); return n + (n === 1 ? ' point' : ' points'); }
+  function fgaBadge(e) { // a move's mark in the turn list
+    if (!e || !e.mark) return '';
+    return '<span class="rvb ' + fgaCls(e.mark) + '" title="' + FGA_WORDS[e.mark] + (e.loss > 0.005 ? ': ' + ptsOf(e.loss) + ' of winning chance lost' : '') + '">' + e.mark + '</span>';
   }
-  function reviewSummary(rv) {
-    var nb = 0, nd = 0, worst = null;
-    rv.forEach(function (x) { var q = dropOf(x.qBest, x.qPlayed); if (q > 0.15) nb++; else if (q > 0.06) nd++; if (!worst || q > dropOf(worst.qBest, worst.qPlayed)) worst = x; });
-    return (nb ? nb + (nb === 1 ? ' mistake' : ' mistakes') : 'No mistakes') + ', ' + nd + ' dubious ' + (nd === 1 ? 'move' : 'moves') + '.' +
-      (worst && dropOf(worst.qBest, worst.qPlayed) > 0.06 ? ' The largest loss was at turn ' + worst.t + '.' : '');
+  function fgaGraph(g, A) { // Black's winning chance after every turn; the marks as dots; the turn on view as a line
+    var W = 600, H = 64, n = Math.max(1, A.total), x = function (i) { return (W * i / n).toFixed(1); }, y = function (p) { return (3 + (1 - p) * (H - 6)).toFixed(1); };
+    var line = A.P.map(function (p, i) { return x(i) + ',' + y(p); }).join(' '), dots = '', k = st.rv === null ? g.records.length : st.rv;
+    A.mv.forEach(function (m, i) { [0, 1].forEach(function (c) { var e = m[c]; if (!e.mark) return; var p = A.P[i + 1] !== undefined ? A.P[i + 1] : A.P[i];
+      dots += '<circle class="gd ' + fgaCls(e.mark) + '" cx="' + x(i + 1) + '" cy="' + y(p) + '" r="2.8"><title>Turn ' + (i + 1) + ': ' + (c ? 'White' : 'Black') + ' ' + coord(e.played) + ', ' + FGA_WORDS[e.mark] + '</title></circle>'; }); });
+    return '<svg class="fgagraph" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Black’s winning chance after every turn. Click a turn to see it.">' +
+      '<rect class="gb" x="0" y="0" width="' + W + '" height="' + H + '"/>' + (A.P.length > 1 ? '<polygon class="ga" points="0,' + H + ' ' + line + ' ' + x(A.P.length - 1) + ',' + H + '"/>' : '') +
+      '<line class="gm" x1="0" x2="' + W + '" y1="' + y(0.5) + '" y2="' + y(0.5) + '"/><polyline class="gl" points="' + line + '"/>' + dots +
+      '<line class="gc" x1="' + x(k) + '" x2="' + x(k) + '" y1="0" y2="' + H + '"/></svg>';
+  }
+  function fgaMoveText(c, e) {
+    var who = c ? 'White' : 'Black', opp = c ? 'Black' : 'White', mv = who + '’s ' + coord(e.played);
+    if (e.loss === null) return mv + ': not judged.';
+    if (e.loss <= 0.005) return mv + ' was the coach’s choice' + (e.mark === '!!' ? ': brilliant (!!). It was the only good move, by ' + ptsOf(e.gap) + ', and the net’s first instinct gave it ' + Math.round(100 * e.prior) + '%.' : e.mark === '!' ? ': the only good move (!), by ' + ptsOf(e.gap) + '.' : '.');
+    return mv + ' lost ' + ptsOf(e.loss) + (e.mark ? ': ' + FGA_WORDS[e.mark] + ' (' + e.mark + ')' : '') + '. Its winning chance against ' + opp + '’s likely moves: ' + pct(e.qPlayed) + '. The coach preferred ' + coord(e.best) + ', with ' + pct(e.qBest) + '.';
+  }
+  function fgaLuckText(A, i) {
+    var who = A.luck[i] === 1 ? 'Black' : 'White';
+    return 'Luck: the two moves met in ' + who + '’s favor. Black’s winning chance went from ' + Math.round(100 * A.P[i]) + '% to ' + Math.round(100 * A.P[i + 1]) + '%, ' + ptsOf(Math.abs(A.mv[i].luck)) + ' better for ' + who + ' than the moves foretold.';
+  }
+  function fgaSumText(o, c) {
+    var parts = []; ['!!', '!', '?!', '?', '??'].forEach(function (k) { if (o[k]) parts.push(o[k] + ' ' + k); });
+    return (c ? 'White' : 'Black') + ': ' + (parts.join(', ') || 'no marks') + (o.lucky ? ', lucky on ' + o.lucky + (o.lucky === 1 ? ' turn' : ' turns') : '') + '.' + (o.n ? ' On average ' + (100 * o.loss / o.n).toFixed(1) + ' points lost a move.' : '');
+  }
+  function fgaSwings(A) { // the largest changes of Black's winning chance, each with what did most of it
+    if (!A.swings.length) return '';
+    var h = '<p class="sub">The biggest swings:</p><ol class="fgasw">';
+    A.swings.forEach(function (i) {
+      var m = A.mv[i], b = -m[0].loss || 0, w = m[1].loss || 0, L = m.luck || 0, why;
+      var big = Math.max(Math.abs(b), Math.abs(w), Math.abs(L));
+      why = big === Math.abs(L) && L ? 'the moves met in ' + (L > 0 ? 'Black' : 'White') + '’s favor' : big === Math.abs(b) ? 'Black’s ' + coord(m[0].played) + (m[0].mark ? ' ' + m[0].mark : '') + ', the coach preferred ' + coord(m[0].best) : 'White’s ' + coord(m[1].played) + (m[1].mark ? ' ' + m[1].mark : '') + ', the coach preferred ' + coord(m[1].best);
+      h += '<li><button type="button" class="ghostbtn fgago" data-t="' + (i + 1) + '">Turn ' + (i + 1) + '</button> Black ' + Math.round(100 * A.P[i]) + '% → ' + Math.round(100 * A.P[i + 1]) + '%: ' + esc(why) + '.</li>';
+    });
+    return h + '</ol>';
   }
   function renderCoach() {
     var g = st.game, el = $('coach'); if (!g || !el) return;
@@ -3247,17 +3365,16 @@ function sgoMain() {
           body += '</ol>';
         }
       }
-    } else if (st.review && st.review.gid === g.id && st.review.state !== 'done') {
-      head = 'Review';
-      body = st.review.state === 'busy' ? '<p>Reviewing your moves… ' + Math.round(100 * st.review.frac) + '%</p>' : '<p>' + esc(st.review.err || 'The review failed.') + '</p>';
-    } else if (g.review && st.rv && g.review[st.rv - 1]) {
-      var e = g.review[st.rv - 1], dd = dropOf(e.qBest, e.qPlayed), tt = tierOf(dd), mine = g.history[st.rv - 1][g.userColor === S.B ? 0 : 1];
-      head = 'Review · turn ' + e.t;
-      body = '<p>You played ' + coord(mine) + ': <b class="tier ' + tt[0] + '">' + tt[1].toLowerCase() + '</b>, winning chance ' + pct(e.qPlayed) + '.' +
-        (mine === e.best || dd <= 0.005 ? ' The coach agrees.' : ' The coach preferred ' + coord(e.best) + ' (ringed, if still empty), keeping ' + pct(e.qBest) + '.') + '</p><p class="sub">' + reviewSummary(g.review) + '</p>';
-    } else if (g.review) {
-      head = 'Review';
-      body = '<p>' + reviewSummary(g.review) + ' Step through the game: each turn shows the coach’s view, and the turn list marks ?! ? ??.</p>';
+    } else if (fgaOf(g) || (st.fga && st.fga.g === g)) { // the full-game analysis
+      var A = fgaCalc(g), f = st.fga && st.fga.g === g ? st.fga : null, i = st.rv ? st.rv - 1 : -1, here = A && i >= 0 && A.mv[i];
+      head = 'Game analysis' + (here ? ' · turn ' + st.rv : '');
+      body = A && A.P.length ? fgaGraph(g, A) : '';
+      if (f && f.state === 'busy') body += '<p class="sub">Analysing both players’ moves… ' + Math.round(100 * f.frac) + '%</p>';
+      else if (f && f.state === 'error') body += '<p>' + esc(f.err || 'The analysis failed.') + '</p>';
+      else if (A && !A.done) body += '<p class="sub">Stopped after turn ' + A.n + ' of ' + A.total + '.</p>';
+      if (here) body += '<p>' + esc(fgaMoveText(0, A.mv[i][0])) + '</p><p>' + esc(fgaMoveText(1, A.mv[i][1])) + '</p>' + (A.luck[i] ? '<p>' + esc(fgaLuckText(A, i)) + '</p>' : '') + (A.mv[i].some(function (e) { return e.loss > FGA.inacc; }) ? '<p class="sub">The coach’s moves are ringed on the board, where still empty.</p>' : '');
+      if (A && A.n) body += '<p class="sub">' + esc(fgaSumText(A.sum[0], 0)) + '<br>' + esc(fgaSumText(A.sum[1], 1)) + '</p>' + fgaSwings(A) +
+        '<p class="sub">!! brilliant · ! only good move · ?! inaccuracy · ? mistake · ?? blunder. A move is judged against the other side’s likely moves, not the move it then played. Click the graph to go to a turn.</p>';
     }
     el.hidden = !head || (st.zen && st.zenRules); // (in zen mode the coach's answer shows where the rules banner does, one at a time)
     if (head) { $('coach-head').textContent = head; $('coach-body').innerHTML = body; }
@@ -3268,8 +3385,8 @@ function sgoMain() {
     var za = $('zen-ask'), was = za.hidden; za.hidden = !show; za.disabled = !show || ask.disabled; // the same button, small, among zen mode's buttons, with its key
     za.innerHTML = st.askLeft > 0 ? 'Ask coach<span class="zk"> (' + esc(st.prefs.kAsk) + ')</span> · ' + st.askLeft + ' left' : 'No questions left';
     if (st.zen && was !== za.hidden) fitZen();
-    var rb = $('reviewbtn'); rb.hidden = !reviewOK(g) || !!g.review;
-    rb.disabled = !!(st.review && st.review.state === 'busy');
+    var rb = $('reviewbtn'), F = fgaOf(g); rb.hidden = !fgaOK(g) || !!(F && F.done && F.n === g.history.length);
+    rb.textContent = fgaBusy(g) ? 'Stop analysis' : 'Analyse game';
   }
 
   // ---------- state ----------
@@ -3556,8 +3673,8 @@ function sgoMain() {
     g.px = ex.px || 0; g.disp = Number.isInteger(ex.disp) ? ex.disp : null; g.clk = null; g.init = ex.init ? { k: Array.from(ex.init.k), s: Array.from(ex.init.s), next: 1, ended: false } : null;
     return g;
   }
-  function resetTurn() { if (((st.review && st.review.state === 'busy') || (st.coach && st.coach.state === 'busy')) && coach.w) coach.w.postMessage({ type: 'stop' }); // (the coach's search for a game or turn left: dropped)
-    st.sel = -1; st.committed = null; st.aiReady = false; st.aiFrac = 0; st.animating = false; st.hover = -1; st.anim++; st.askLeft = ASK_MAX; st.coach = null; st.review = null; st.self0 = null; st.penHold = false; }
+  function resetTurn() { if (((st.fga && st.fga.state === 'busy') || (st.coach && st.coach.state === 'busy')) && coach.w) coach.w.postMessage({ type: 'stop' }); // (the coach's search for a game or turn left: dropped)
+    st.sel = -1; st.committed = null; st.aiReady = false; st.aiFrac = 0; st.animating = false; st.hover = -1; st.anim++; st.askLeft = ASK_MAX; st.coach = null; st.fga = null; st.self0 = null; st.penHold = false; }
   function startGame(rule, oppId, userColor, history, sid, size, ex) { // a live game against the opponent, continuing the given turns
     sandboxDrop(); // (a sandbox over a game: that game is the one left)
     if (net.g && net.g.ref && !net.g.ref.result && st.game && st.game.online && !st.game.ended) { net.g.rs = true; netPublish(); } // leaving a rated game gives it up
@@ -3988,7 +4105,7 @@ function sgoMain() {
   // as it is underneath (st.real: its context, the fields of st that belong to the game on view): its opponent's moves,
   // its clock and its count are handled there (withReal), and Back returns to it as it stands now. Nothing of the
   // sandbox is kept (Exit sandbox). A game against a bot takes the sandbox above instead, which Play from here continues. ----------
-  var CTX = ['game', 'committed', 'aiReady', 'aiFrac', 'animating', 'sel', 'hover', 'rv', 'self0', 'coach', 'review', 'askLeft'];
+  var CTX = ['game', 'committed', 'aiReady', 'aiFrac', 'animating', 'sel', 'hover', 'rv', 'self0', 'coach', 'fga', 'askLeft'];
   function ctxSave() { var c = {}; CTX.forEach(function (f) { c[f] = st[f]; }); return c; }
   function ctxLoad(c) { CTX.forEach(function (f) { st[f] = c[f]; }); }
   function realGame() { return st.real ? st.real.ctx.game : st.game; } // the game underneath a sandbox, else the game on view
@@ -4554,10 +4671,8 @@ function sgoMain() {
       marks += '<g class="anaspot ' + (ana.side ? 'aw' : 'ab') + '" transform="translate(' + fx(X(x.a)) + ' ' + fx(Y(x.a)) + ')"><circle r="' + fx((6 + 16 * Math.sqrt(x.share)) * SC) + '" style="opacity:' + (0.25 + 0.6 * Math.sqrt(x.share)).toFixed(2) + '"/>' +
         (j < 3 ? '<text y="' + fx(4 * SC) + '" style="font-size:' + fx(11 * SC) + 'px">' + Math.round(100 * x.share) + '</text>' : '') + '</g>';
     });
-    if (still && st.rv && g.review && g.review[st.rv - 1] && fx_.lastT === st.rv) {
-      var rb = g.review[st.rv - 1], mine = g.history[st.rv - 1][g.userColor === S.B ? 0 : 1];
-      if (rb.best >= 0 && rb.best !== mine && !k[rb.best]) marks += '<circle class="bestring" cx="' + fx(X(rb.best)) + '" cy="' + fx(Y(rb.best)) + '" r="' + fx(21 * SC) + '"/>';
-    }
+    var fa = still && st.rv && fx_.lastT === st.rv ? fgaCalc(g) : null, fm = fa && fa.mv[st.rv - 1]; // the game analysis: the coach's moves at a turn that lost (a ring of the player's color), where still empty
+    if (fm) fm.forEach(function (e, c) { if (e.loss > FGA.inacc && e.best >= 0 && e.best !== e.played && !k[e.best]) marks += '<circle class="bestring ' + (c ? 'bw' : 'bb') + '" cx="' + fx(X(e.best)) + '" cy="' + fx(Y(e.best)) + '" r="' + fx((c ? 17 : 21) * SC) + '"><title>' + (c ? 'White' : 'Black') + ': the coach’s move</title></circle>'; });
     if (still && g.puzzle) marks += puzzleMarks(k);
     $('area').innerHTML = area; $('stones').innerHTML = html; $('marks').innerHTML = marks;
     if (still) { $('lg-cy').hidden = !nCy; $('legend').hidden = !nCy; }
@@ -4715,14 +4830,14 @@ function sgoMain() {
   }
   var logSig = '';
   function renderLog() {
-    var g = st.game, list = $('turns'), sig = g.id + '|' + g.records.length + '|' + g.userColor + '|' + (g.review ? g.review.length : -1);
-    if (sig !== logSig) { // the rows: the game, its turns, the review's marks
+    var g = st.game, list = $('turns'), A = fgaCalc(g), sig = g.id + '|' + g.records.length + '|' + g.userColor + '|' + (A ? A.n + (A.done ? 'd' : '') : -1);
+    if (sig !== logSig) { // the rows: the game, its turns, the analysis's marks
       var rows = '';
       for (var u = g.records.length - 1; u >= 0; u--) {
-        var r = g.records[u];
+        var r = g.records[u], am = A && A.mv[r.t - 1];
         rows += '<li><button type="button" class="row" data-t="' + r.t + '" title="Show the board after turn ' + r.t + '">' +
-          '<span class="t">' + r.t + '</span><span class="mv' + (!g.watch && g.userColor === S.B ? ' you' : '') + '">' + stoneIcon(1) + coord(r.m0) + '</span>' +
-          '<span class="mv' + (!g.watch && g.userColor === S.W ? ' you' : '') + '">' + stoneIcon(2) + coord(r.m1) + '</span><span class="ev">' + (g.review ? reviewBadge(g.review[r.t - 1]) : '') + evChips(r) + '</span></button></li>';
+          '<span class="t">' + r.t + '</span><span class="mv' + (!g.watch && g.userColor === S.B ? ' you' : '') + '">' + stoneIcon(1) + coord(r.m0) + (am ? fgaBadge(am[0]) : '') + '</span>' +
+          '<span class="mv' + (!g.watch && g.userColor === S.W ? ' you' : '') + '">' + stoneIcon(2) + coord(r.m1) + (am ? fgaBadge(am[1]) : '') + '</span><span class="ev">' + (am && A.luck[r.t - 1] ? '<span class="rvb luck" title="The two moves met in ' + (A.luck[r.t - 1] === 1 ? 'Black' : 'White') + '’s favor">luck</span>' : '') + evChips(r) + '</span></button></li>';
       }
       list.innerHTML = rows || '<li class="empty">No turns yet.</li>'; logSig = sig;
     }
@@ -6214,7 +6329,14 @@ function sgoMain() {
     $('sc-agree').addEventListener('click', scAgree);
     $('sc-resume').addEventListener('click', function () { resumePlay(); });
     $('ask').addEventListener('click', askCoach);
-    $('reviewbtn').addEventListener('click', startReview);
+    $('reviewbtn').addEventListener('click', fgaToggle);
+    $('coach-body').addEventListener('click', function (e) { // the game analysis: a click on the graph, or on a swing, goes to that turn
+      var g = st.game, gr = e.target.closest && e.target.closest('svg.fgagraph'), sw = e.target.closest && e.target.closest('.fgago'), A = g && fgaCalc(g);
+      if (sw) { goto(+sw.getAttribute('data-t')); return; }
+      if (!gr || !A) return;
+      var r = gr.getBoundingClientRect(), t = Math.round((e.clientX - r.left) / Math.max(1, r.width) * A.total);
+      goto(Math.max(0, Math.min(g.records.length, t)));
+    });
     $('anabtn').addEventListener('click', function () { ana.on = !ana.on; renderAna(); drawCurrent(); });
     $('ana-body').addEventListener('click', function (e) { var t = e.target.closest('[data-side]'); if (!t) return; ana.side = +t.getAttribute('data-side'); renderAna(); drawCurrent(); });
     $('t-rated').addEventListener('click', function () { st.prefs.rated = !st.prefs.rated; save(); renderSetup(); renderOnline(); });

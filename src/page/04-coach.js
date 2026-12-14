@@ -1,5 +1,5 @@
   // ---------- assisted mode: the coach (coach.js in its own worker, net TOP9: g60 of the 9×9 line) evaluates a move the player is
-  // considering, without proposing one; after a game it reviews every turn ----------
+  // considering, without proposing one; after a game it analyses every turn (Analyse game, below) ----------
   var COACH_NET = TOP9, ASK_MAX = 2;
   var coach = { w: null, seq: 0, loaded: null, name: null, gpu: false };
   function coachNet(size) { return size !== 9 && NETS[size] ? NETS[size][0].net : COACH_NET; } // on a side with a line of nets of its own: the last of the line
@@ -26,7 +26,6 @@
   }
   function coachSims(gpu, cpu) { return coach.gpu ? gpu : cpu; } // the coach's budget: by where its net runs (it has no helper workers on the CPU)
   function trainOK(g) { return !!g && st.prefs.train && !g.online && !g.self && !g.puzzle && g.size === 9 && g.rule === 'D'; }
-  function reviewOK(g) { return !!g && !g.online && !g.self && !g.puzzle && !g.init && g.size === 9 && g.rule === 'D' && (g.ended || !g.live) && g.history.length > 0 && (g.userColor === S.B || g.userColor === S.W); }
   function chance(q) { return Math.max(0, Math.min(1, (q + 1) / 2)); }
   function pct(q) { return Math.round(100 * chance(q)) + '%'; }
   function dropOf(qBest, q) { return Math.max(0, chance(qBest) - chance(q)); }
@@ -39,14 +38,73 @@
       coach.w.postMessage({ type: 'advise', id: id, place: placeOf(g.rule, g.cm) | (g.px || 0), color: g.userColor, history: g.history, resumes: g.resumes || [], move: move, sims: coachSims(800, 200), seed: seed32() });
     }, function () { coachFail('The coach could not load its net.'); });
   }
-  function startReview() {
-    var g = st.game; if (!reviewOK(g) || (st.review && st.review.state === 'busy')) return;
-    var id = ++coach.seq; st.review = { id: id, state: 'busy', frac: 0, gid: g.id }; renderCoach(); renderLog();
-    coachReady().then(function () {
-      coach.w.postMessage({ type: 'review', id: id, place: placeOf(g.rule, g.cm) | (g.px || 0), color: g.userColor, history: g.history, resumes: g.resumes || [], sims: coachSims(200, 64), seed: seed32() });
+  // ---------- the full-game analysis (Analyse game): every turn of a finished game, a record, an online game over or a
+  // sandbox, both players' moves, by the coach of the board side (coach.js fullAnalysis). A move is judged against the
+  // other side's likely moves (the search's spread), never against the move the other side then played: its loss is
+  // the winning chance the best move kept less the chance of the move played. Marks: ?? a loss of more than 15 points,
+  // ? more than 6, ?! more than 3; ! the best move, by 10 points or more over the next best (the only good move); !! such
+  // a move that the net's policy alone gave less than 5% (found by reading, not by instinct). A turn is lucky for a
+  // side when the board after it is better for that side, by 15 points or more, than the two moves' losses foretold:
+  // the two moves met in its favor. The graph: Black's winning chance after every turn ----------
+  var FGA = { blunder: 0.15, mistake: 0.06, inacc: 0.03, only: 0.10, instinct: 0.05, luck: 0.15, swing: 0.10 };
+  var FGA_WORDS = { '!!': 'brilliant', '!': 'the only good move', '?!': 'an inaccuracy', '?': 'a mistake', '??': 'a blunder' };
+  function fgaOK(g) { return !!g && !overLive() && !g.puzzle && !g.demo && !g.init && !g.watch && (g.size === 9 || !!NETS[g.size]) && g.rule === 'D' && g.records.length > 0 && (g.online ? g.ended : g.ended || !g.live || !!g.self); }
+  function fgaKey(g, n) { return JSON.stringify([g.history.slice(0, n), (g.resumes || []).filter(function (r) { return r <= n; })]); }
+  function fgaOf(g) { var F = g && g.fga; return F && g.history.length >= F.n && fgaKey(g, F.n) === F.key ? F : null; } // (a sandbox's Undo below the turns analysed: gone)
+  function fgaBusy(g) { return !!(st.fga && st.fga.state === 'busy' && st.fga.g === g); }
+  function fgaToggle() {
+    var g = st.game; if (!fgaOK(g)) return;
+    if (fgaBusy(g)) { if (coach.w) coach.w.postMessage({ type: 'stop' }); st.fga = null; render(); return; } // stopped: what it found so far stays on view
+    var n = g.history.length, id = ++coach.seq;
+    g.fga = { n: n, key: fgaKey(g, n), turns: [], end: null, done: false };
+    st.fga = { id: id, state: 'busy', frac: 0, g: g, err: null }; render();
+    coachReady(g.size).then(function () { // (off 9×9 a search costs several times more: fewer simulations)
+      if (!st.fga || st.fga.id !== id) return;
+      coach.w.postMessage({ type: 'fga', id: id, place: placeOf(g.rule, g.cm) | (g.px || 0), history: g.history.slice(0, n), resumes: g.resumes || [], sims: g.size === 9 ? coachSims(200, 64) : coachSims(100, 32), seed: seed32() });
     }, function () { coachFail('The coach could not load its net.'); });
   }
-  function coachFail(msg) { if (st.coach && st.coach.state === 'busy') { st.coach.state = 'error'; st.coach.err = msg; } if (st.review && st.review.state === 'busy') { st.review.state = 'error'; st.review.err = msg; }
+  function onFga(m) {
+    var f = st.fga, F = f.g.fga;
+    if (m.type === 'fgastep') { if (F && m.step.t === F.turns.length + 1) F.turns.push(m.step); f.frac = m.frac; }
+    else if (m.type === 'fga') { if (F) { F.end = m.result.end; F.done = true; } st.fga = null; }
+    else if (m.type === 'error') { f.state = 'error'; f.err = m.message; }
+    if (f.g === st.game) { renderCoach(); renderLog(); drawCurrent(); }
+  }
+  // Black's winning chance at the end of the turns analysed: by the coach's search, or the result of the game over there
+  function fgaEnd(g, F) {
+    if (F.end) return chance((F.end.vB - F.end.vW) / 2);
+    var m = g.reason === 'time' || g.reason === 'resign' ? (g.tloser === S.B ? -1 : 1) : marginOf(g); return m > 0 ? 1 : m < 0 ? 0 : 0.5;
+  }
+  // what the analysis says, worked out from the coach's numbers (kept until more turns come): P[i] Black's chance before
+  // turn i + 1; mv[i][c] the move of side c at turn i + 1 (loss, mark, the coach's best); luck[i] 1 or 2: the side the
+  // turn's moves met in favor of (0 none); sum[c] the counts of the marks and the mean loss; swings: the largest changes
+  function fgaCalc(g) {
+    var F = fgaOf(g); if (!F) return null;
+    if (F.calc && F.calc.n === F.turns.length && F.calc.done === F.done) return F.calc;
+    var T = F.turns, P = [], mv = [], luck = [], swings = [];
+    T.forEach(function (x, i) { P[i] = chance((x.B.v - x.W.v) / 2); });
+    if (F.done) P[T.length] = fgaEnd(g, F);
+    T.forEach(function (x, i) {
+      mv[i] = [x.B, x.W].map(function (e, c) {
+        var played = g.history[i][c], loss = played === e.best ? 0 : e.qPlayed === null || e.qBest === null ? null : dropOf(e.qBest, e.qPlayed);
+        var gap = e.q2 === null ? 0 : chance(e.qBest) - chance(e.q2);
+        var mark = loss === null ? '' : loss > FGA.blunder ? '??' : loss > FGA.mistake ? '?' : loss > FGA.inacc ? '?!' : loss <= 0.005 && gap >= FGA.only ? (e.prior < FGA.instinct ? '!!' : '!') : '';
+        return { played: played, loss: loss, mark: mark, best: e.best, qBest: e.qBest, qPlayed: e.qPlayed, gap: gap, prior: e.prior };
+      });
+      var b = mv[i][0], w = mv[i][1];
+      luck[i] = 0;
+      if (P[i + 1] !== undefined && b.loss !== null && w.loss !== null) { var L = P[i + 1] - (P[i] - b.loss + w.loss); if (Math.abs(L) >= FGA.luck) luck[i] = L > 0 ? 1 : 2; luck[i] && (mv[i].luck = L); }
+      if (P[i + 1] !== undefined && Math.abs(P[i + 1] - P[i]) >= FGA.swing) swings.push(i);
+    });
+    swings.sort(function (a, b) { return Math.abs(P[b + 1] - P[b]) - Math.abs(P[a + 1] - P[a]); }); swings = swings.slice(0, 5);
+    var sum = [0, 1].map(function (c) {
+      var o = { '!!': 0, '!': 0, '?!': 0, '?': 0, '??': 0, lucky: 0, loss: 0, n: 0 };
+      mv.forEach(function (m, i) { var e = m[c]; if (e.mark) o[e.mark]++; if (e.loss !== null) { o.loss += e.loss; o.n++; } if (luck[i] === c + 1) o.lucky++; });
+      return o; });
+    F.calc = { n: T.length, done: F.done, total: F.n, P: P, mv: mv, luck: luck, sum: sum, swings: swings };
+    return F.calc;
+  }
+  function coachFail(msg) { if (st.coach && st.coach.state === 'busy') { st.coach.state = 'error'; st.coach.err = msg; } if (st.fga && st.fga.state === 'busy') { st.fga.state = 'error'; st.fga.err = msg; }
     if (ana.pend) { ana.bad = { g: ana.pend.g, k: ana.pend.k }; ana.pend = null; ana.err = msg; renderAna(); } // (an analysis under way: not left on "Searching…")
     renderCoach(); }
   function onCoach(m) {
@@ -62,12 +120,7 @@
       else if (m.type === 'error') { st.coach.state = 'error'; st.coach.err = m.message; }
       renderCoach(); drawCurrent(); return;
     }
-    if (st.review && m.id === st.review.id) {
-      if (m.type === 'progress') st.review.frac = m.frac;
-      else if (m.type === 'review') { st.review.state = 'done'; if (g && g.id === st.review.gid) g.review = m.result; }
-      else if (m.type === 'error') { st.review.state = 'error'; st.review.err = m.message; }
-      renderCoach(); if (m.type !== 'progress') { renderLog(); drawCurrent(); }
-    }
+    if (st.fga && m.id === st.fga.id) onFga(m);
   }
   // ---------- analysis mode: on a finished game or a loaded record (never in live play against an opponent), the
   // coach's visit spread for both sides at the position on view; in a training game (self play, 08-games.js) it runs

@@ -108,7 +108,7 @@
   // as it is underneath (st.real: its context, the fields of st that belong to the game on view): its opponent's moves,
   // its clock and its count are handled there (withReal), and Back returns to it as it stands now. Nothing of the
   // sandbox is kept (Exit sandbox). A game against a bot takes the sandbox above instead, which Play from here continues. ----------
-  var CTX = ['game', 'committed', 'aiReady', 'aiFrac', 'animating', 'sel', 'hover', 'rv', 'self0', 'coach', 'review', 'askLeft'];
+  var CTX = ['game', 'committed', 'aiReady', 'aiFrac', 'animating', 'sel', 'hover', 'rv', 'self0', 'coach', 'fga', 'askLeft'];
   function ctxSave() { var c = {}; CTX.forEach(function (f) { c[f] = st[f]; }); return c; }
   function ctxLoad(c) { CTX.forEach(function (f) { st[f] = c[f]; }); }
   function realGame() { return st.real ? st.real.ctx.game : st.game; } // the game underneath a sandbox, else the game on view

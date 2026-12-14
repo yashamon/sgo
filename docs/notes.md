@@ -307,7 +307,22 @@ turn is played in the page (`selfCommit`, 08-games.js); no bot is asked, there i
 AI assist button turns the analysis of `coach.js` on in live play: the coach's moves for both sides and Black's
 winning chance, with the board showing the side whose move is being chosen. The coach follows the board side: on 9×9
 its net is g60 (`TOP9`), on 11×11 and 19×19 the last net of that side's line (`coachNet`), with fewer simulations; the
-analysis of a finished game on those sides uses it too. Assisted mode and the review stay on 9×9. With the analysis on (Analysis, or AI assist) an
+analysis of a finished game on those sides uses it too, and so does Analyse game (below). Assisted mode stays on 9×9.
+
+Analyse game (the full-game analysis: coach.js `fullAnalysis`, 04-coach.js `fgaCalc`, 05-count.js) takes every turn of a
+finished game, a record, an online game over or a sandbox, on a board with a net (9, 11, 13, 19), and searches the
+position before it once from each side (as that side sees it). A move is judged against the other side's likely moves
+(the search's spread), never against the move the other side then played: its loss is the winning chance the best
+move kept less the chance of the move played (`moveValue`). Marks: ?? a loss of more than 15 points, ? more than 6, ?!
+more than 3; ! the best move by 10 points or more over the next best visited 8 times or more (the only good move); !!
+such a move that the net's policy alone gave less than 5% (found by reading, not by instinct). Luck: when Black's
+winning chance after the turn differs by 15 points or more from the chance before it less Black's loss plus White's,
+the two moves met in one side's favor; the turn list says "luck". The coach's panel shows Black's winning chance after
+every turn as a graph (a click goes to that turn), the turn on view (both moves, the coach's moves ringed on the board
+where a move lost more than 3 points), each player's marks and mean loss, and the five biggest swings (10 points or
+more), each with the move or the luck that did most of it. The analysis fills in turn by turn; Stop analysis keeps what
+it found. It is kept with the game while the page is open (not saved). Simulations a search: 200 on the GPU and 64 on
+the CPU on 9×9, 100 and 32 off it. With the analysis on (Analysis, or AI assist) an
 evaluation bar stands at the left of the board, as on Lichess (`renderEval`, 04-coach.js): Black's winning chance at the
 position on view, in black from the user's side (the bottom; the top when the user is White), the leading side's
 percentage at its end. While a position is searched it keeps the last value, faded; at the last position of a game over
@@ -495,7 +510,7 @@ seconds a move and play far weaker. A saved 19×19 game against one of them resu
 19×19 by the 9×9 recipe; its training stopped at generation 31 and goes on later. The nets are unrated: there is no
 19×19 ladder yet. On the CPU a 19×19 net takes about six seconds a move on one core (100 simulations), less with
 the helper workers of more cores. The count of a 19×19 game is by random playouts, as on the other sides off 9×9;
-assisted mode and the review stay 9×9; the analysis and AI assist use the 19×19 line's last net.
+assisted mode stays 9×9; the analysis, Analyse game and AI assist use the 19×19 line's last net.
 
 `python3 tools/znet_pack.py models/g31.pt web/nets/g31-19.txt` makes a net file from the training's `.pt` file;
 it needs numpy only (the `.pt` file is read without torch). Then `tools/znet_q8.py` makes its 8-bit file. The 13×13
@@ -635,7 +650,7 @@ away 0.09. The theory, the Nash bots and the references: [nash.md](nash.md).
 The nets' agents see the board from their own side (12-11). The rules treat the colors alike, and a net needs no colors:
 only its own stones and the other side's. So a bot is shown the board as Black, the colors exchanged when it plays White
 (`SGO.swapped`), and its Black move is its move (src/server.js `netMove`). The coach does the same for the user's
-color (advice, review); its analysis searches the board once from each side, half the simulations each, and its value
+color (advice); its analysis, and Analyse game, search the board once from each side, half the simulations each, and its value
 is the mean of the two sides' own; the count's playouts give each side's move from its own view. A net trained with
 colors swapped at random (the trainer's `train.py`) still leans one way or the other by generation: the sum of its
 values for a position and for the same position with the colors exchanged, over the openings of g60's self-play, is

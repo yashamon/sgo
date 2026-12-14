@@ -434,7 +434,15 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .coachopp { margin: 4px 0 0; padding-left: 1.3em; font-size: 14px; line-height: 1.45; display: grid; gap: 4px; }
 .tier.strong, .tier.good { color: var(--good); } .tier.dubious { color: #B7791F; } .tier.bad { color: var(--accent); }
 .rvb { font-family: var(--font-mono); font-size: 12px; font-weight: 700; margin-right: 4px; }
-.rvb.dubious { color: #B7791F; } .rvb.bad { color: var(--accent); }
+.rvb.dubious { color: #B7791F; } .rvb.bad { color: var(--accent); } .rvb.brill { color: #138A8A; } .rvb.fine { color: var(--good); }
+.mv .rvb { margin: 0 0 0 3px; } .rvb.luck { color: var(--muted); font-weight: 600; font-family: inherit; }
+/* the game analysis: Black's winning chance after every turn */
+.fgagraph { display: block; width: 100%; height: auto; margin: 4px 0 6px; cursor: pointer; }
+.fgagraph .gb { fill: var(--chip, #EEF1EF); } .fgagraph .ga { fill: var(--fg); opacity: .14; } .fgagraph .gm { stroke: var(--line); stroke-width: 1; stroke-dasharray: 3 3; }
+.fgagraph .gl { fill: none; stroke: var(--fg); stroke-width: 1.6; stroke-linejoin: round; } .fgagraph .gc { stroke: var(--accent); stroke-width: 1.2; }
+.fgagraph .gd { stroke: var(--surface); stroke-width: .8; } .fgagraph .gd.bad { fill: var(--accent); } .fgagraph .gd.dubious { fill: #B7791F; } .fgagraph .gd.brill { fill: #138A8A; } .fgagraph .gd.fine { fill: var(--good); }
+.fgasw { margin: 2px 0 6px; padding-left: 1.4em; font-size: 13.5px; line-height: 1.5; } .fgasw .ghostbtn { padding: 0 4px; font-size: 13px; }
+.bestring.bb { stroke: #1d1d1d; } .bestring.bw { stroke: #f4f4f4; }
 .coachmark circle { fill: var(--surface); stroke: var(--good); stroke-width: 1.6; opacity: .92; }
 .coachmark text { font-family: var(--font-mono); font-weight: 700; fill: var(--good); text-anchor: middle; }
 .anacols { display: flex; gap: 24px; flex-wrap: wrap; }
@@ -641,7 +649,7 @@ body.zen .firedpop { position: static; border: 0; padding: 0; box-shadow: none; 
   </section>
 
   <section class="log" aria-label="Turns">
-    <div class="log-head"><span class="label">Turns</span><span class="log-acts"><button type="button" id="reviewbtn" class="ghostbtn" hidden>Review game</button><button type="button" id="loadbtn" class="ghostbtn" aria-expanded="false" aria-controls="loadpanel">Load record</button><button type="button" id="copy" class="ghostbtn">Copy record</button></span></div>
+    <div class="log-head"><span class="label">Turns</span><span class="log-acts"><button type="button" id="reviewbtn" class="ghostbtn" hidden title="The coach analyses every turn of the game, both players: a graph of the winning chance, the marks of good and bad moves, the biggest swings">Analyse game</button><button type="button" id="loadbtn" class="ghostbtn" aria-expanded="false" aria-controls="loadpanel">Load record</button><button type="button" id="copy" class="ghostbtn">Copy record</button></span></div>
     <div id="loadpanel" class="loadpanel" hidden>
       <label for="loadtext" class="hint">Paste a record in the Copy record format, or choose a text file. The header line names the board, the players and the rules. A record keeps the rules its header names; a header that names none of the game’s additions (checkmate and the rest) is played under the paper’s rules, and moves without a header line under the game’s current rules.</label>
       <textarea id="loadtext" rows="6" spellcheck="false" placeholder="SGo 9x9, with checkmate, decoherence, two pseudo passes to end, simplified captures, no suicide, one stage, new stones not blocking, the Ko clause and mutual capture. Black: you. White: g60PNash.&#10;1 C3 F5&#10;2 C7 H5"></textarea>

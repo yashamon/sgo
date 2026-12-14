@@ -122,14 +122,14 @@
   }
   var logSig = '';
   function renderLog() {
-    var g = st.game, list = $('turns'), sig = g.id + '|' + g.records.length + '|' + g.userColor + '|' + (g.review ? g.review.length : -1);
-    if (sig !== logSig) { // the rows: the game, its turns, the review's marks
+    var g = st.game, list = $('turns'), A = fgaCalc(g), sig = g.id + '|' + g.records.length + '|' + g.userColor + '|' + (A ? A.n + (A.done ? 'd' : '') : -1);
+    if (sig !== logSig) { // the rows: the game, its turns, the analysis's marks
       var rows = '';
       for (var u = g.records.length - 1; u >= 0; u--) {
-        var r = g.records[u];
+        var r = g.records[u], am = A && A.mv[r.t - 1];
         rows += '<li><button type="button" class="row" data-t="' + r.t + '" title="Show the board after turn ' + r.t + '">' +
-          '<span class="t">' + r.t + '</span><span class="mv' + (!g.watch && g.userColor === S.B ? ' you' : '') + '">' + stoneIcon(1) + coord(r.m0) + '</span>' +
-          '<span class="mv' + (!g.watch && g.userColor === S.W ? ' you' : '') + '">' + stoneIcon(2) + coord(r.m1) + '</span><span class="ev">' + (g.review ? reviewBadge(g.review[r.t - 1]) : '') + evChips(r) + '</span></button></li>';
+          '<span class="t">' + r.t + '</span><span class="mv' + (!g.watch && g.userColor === S.B ? ' you' : '') + '">' + stoneIcon(1) + coord(r.m0) + (am ? fgaBadge(am[0]) : '') + '</span>' +
+          '<span class="mv' + (!g.watch && g.userColor === S.W ? ' you' : '') + '">' + stoneIcon(2) + coord(r.m1) + (am ? fgaBadge(am[1]) : '') + '</span><span class="ev">' + (am && A.luck[r.t - 1] ? '<span class="rvb luck" title="The two moves met in ' + (A.luck[r.t - 1] === 1 ? 'Black' : 'White') + '’s favor">luck</span>' : '') + evChips(r) + '</span></button></li>';
       }
       list.innerHTML = rows || '<li class="empty">No turns yet.</li>'; logSig = sig;
     }

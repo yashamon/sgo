@@ -1,6 +1,6 @@
 // The coach of assisted mode, in its own worker: it never proposes a move during play.  For a move the player is
 // considering it reports the winning chance against the best move's (without naming it), the opponent's likely moves
-// this turn, and what the rules would do to each pair.  After a game it reviews every turn.  Its net (g60 of the 9×9 line, g60-9n, on 9x9) runs here
+// this turn, and what the rules would do to each pair.  After a game it analyses every turn, both sides (fullAnalysis).  Its net (g60 of the 9×9 line, g60-9n, on 9x9) runs here
 // in WebAssembly, or on the page's GPU ('geval' messages, as the game server's).
 // The end-game judgment by the net: the position is played on to its end by the net with search, as its agents play
 // (a larger Search is this net with more search). Neither side passes while it has a move of the count (countMoves: the playout
@@ -154,18 +154,39 @@ function makeCoach(post) {
     }
     return { qBest: best.q, qMove: qMove, isBest: msg.move === best.a, opp: outs, sims: sims };
   }
-  async function review(msg) {
-    var place = msg.place, c = msg.color === S.B ? 0 : 1, rng = new S.Rng(msg.seed >>> 0), H = msg.history, out = [];
-    for (var t = 0; t < H.length; t++) {
+  // The full-game analysis (the page's Analyse game): for every turn, each side's search on the position before it, as
+  // that side sees it (as Black): its root value, its best move (the most visited) and that move's value, the value of
+  // the next best move (of those visited 8 times or more), the value of the move it played (moveValue: against the
+  // other side's likely moves, as the search spreads them), and the share the net's policy alone gave the move it
+  // played (its first instinct, without search). One message a turn ('fgastep'), so that the page fills in as it goes;
+  // at the end the root values of the position after the last turn, unless the game ended there.
+  async function prior(g, a, place) {
+    var x = new Float32Array(F); ZS.features(S, g, x, 0);
+    var L = (await evaluate(x, 1)).logits, ban = (place & 1024) !== 0, mx = -Infinity, tot = 0, p;
+    var ok = function (q) { return q === N || (g.k[q] === 0 && !(ban && S.banned(g.k, S.B, q))); };
+    for (p = 0; p <= N; p++) if (ok(p) && L[p] > mx) mx = L[p];
+    for (p = 0; p <= N; p++) if (ok(p)) tot += Math.exp(L[p] - mx);
+    var i = a < 0 ? N : a; return ok(i) && tot > 0 ? Math.exp(L[i] - mx) / tot : 0;
+  }
+  async function fullAnalysis(msg) {
+    var place = msg.place, rng = new S.Rng(msg.seed >>> 0), H = msg.history, n = H.length, c;
+    for (var t = 0; t < n; t++) {
       if (msg.alive && !msg.alive()) return null;
       var g = stateAt(H, t, place, msg.resumes); if (g.ended) break;
-      var gv = viewOf(g, c), r = await search(gv, msg.sims, place, rng), mine = stats(r, 0), best = bestOf(mine), played = H[t][c];
-      var q = played === best.a ? best.q : await moveValue(gv, r, 0, played, msg.sims, place, rng);
-      var root = r.value;
-      out.push({ t: t + 1, best: best.a, qBest: best.q, qPlayed: q, qRoot: root });
-      post({ type: 'progress', id: msg.id, frac: (t + 1) / H.length });
+      var step = { t: t + 1 };
+      for (c = 0; c < 2; c++) {
+        var gv = viewOf(g, c), r = await search(gv, msg.sims, place, rng); if (!r) return null;
+        var list = stats(r, 0), best = bestOf(list), played = H[t][c], q2 = null;
+        list.forEach(function (x) { if (x.a !== best.a && x.n >= 8 && (q2 === null || x.q > q2)) q2 = x.q; });
+        var q = played === best.a ? best.q : await moveValue(gv, r, 0, played, msg.sims, place, rng);
+        step[c ? 'W' : 'B'] = { v: r.value, best: best.a, qBest: best.q, q2: q2, qPlayed: q, prior: await prior(gv, played, place) };
+      }
+      if (msg.alive && !msg.alive()) return null;
+      post({ type: 'fgastep', id: msg.id, step: step, frac: (t + 1) / n });
     }
-    return out;
+    var ge = stateAt(H, n, place, msg.resumes), end = null;
+    if (!ge.ended) { end = {}; for (c = 0; c < 2; c++) { var re = await search(viewOf(ge, c), msg.sims, place, rng); if (!re) return null; end[c ? 'vW' : 'vB'] = re.value; } }
+    return { end: end };
   }
   // analysis mode (finished games and records only): both sides' visit spreads at one position, each move with its
   // mover's winning value, and the root value from Black's side. Each side's spread comes from a search on the board
@@ -189,11 +210,16 @@ function makeCoach(post) {
       Z.gpu = !!msg.gpu; var side = msg.side || 9;
       if (Z.name !== msg.name || Z.side !== side || (!Z.gpu && !Z.net)) { Z.name = msg.name; Z.side = side; setSide(side); Z.net = null;
         Z.ready = Z.gpu ? Promise.resolve() : ZNet.create(Z.wasm, msg.bytes, 16, side).then(function (z) { if (Z.name === msg.name && Z.side === side) Z.net = z; }); }
-    } else if (msg.type === 'advise' || msg.type === 'review') {
+    } else if (msg.type === 'advise') {
       var id = msg.id; cur = id; msg.alive = function () { return cur === id; };
-      Promise.resolve(Z.ready).then(function () { return msg.type === 'advise' ? advise(msg) : review(msg); })
+      Promise.resolve(Z.ready).then(function () { return advise(msg); })
         .then(function (r) { if (r) post({ type: msg.type, id: id, result: r }); },
               function (e) { post({ type: 'error', id: id, message: String(e && e.message || e) }); });
+    } else if (msg.type === 'fga') {
+      var fid = msg.id; cur = fid; msg.alive = function () { return cur === fid; };
+      Promise.resolve(Z.ready).then(function () { return fullAnalysis(msg); })
+        .then(function (r) { if (r) post({ type: 'fga', id: fid, result: r }); },
+              function (e) { post({ type: 'error', id: fid, message: String(e && e.message || e) }); });
     } else if (msg.type === 'analyse') {
       Promise.resolve(Z.ready).then(function () { return analyse(msg); })
         .then(function (r) { post({ type: 'analyse', id: msg.id, result: r }); },

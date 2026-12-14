@@ -14,7 +14,9 @@ module.exports = {
     await p.locator('#endbtn').click(); await until(async () => /Click a group/.test(await p.locator('#sc-body').innerText()), 'the count', 120000);
     has(await p.locator('#sc-body').innerText(), /The net g60 played the position out \d+ times|marked as random playouts judge them/, 'the count says who judged (the net, or the playouts alone when the net took over forty seconds)');
     await p.locator('#sc-agree').click(); await until(async () => /Game over/.test(await msg(p)), 'the count as the site marked it is agreed: the game is over');
-    await p.locator('#reviewbtn').click(); await sleep(1000);
+    await p.locator('#reviewbtn').click(); has(await p.locator('#reviewbtn').innerText(), /^Stop analysis$/, 'Analyse game: the coach analyses every turn, both players; the button stops it');
+    await until(async () => { const tx = await p.locator('#coach-body').innerText(); return /Black: [\s\S]*White: /.test(tx) && !/Analysing/.test(tx); }, 'the full-game analysis', 300000);
+    ok((await p.locator('#coach svg.fgagraph').count()) === 1 && (await p.locator('#reviewbtn').isHidden()), 'its graph of Black\'s winning chance; the button is gone once the game is analysed');
     await p.locator('#rp-prev').click(); await sleep(300);
     ok(await p.locator('#anabtn').isVisible(), 'a finished 9×9 game offers the analysis');
     await p.locator('#anabtn').click(); await until(async () => /%/.test(await p.locator('#ana').innerText()), 'the analysis', 240000);
