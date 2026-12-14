@@ -30,7 +30,7 @@
   function makeGame(rule, oppId, userColor, history, live, size, ex) {
     var size0 = NS; setSize(size || 9); ex = ex || {};
     var cm = ex.cm === undefined ? (ex.puzzle ? 0 : SITE_RULES) : ex.cm === true ? 1 : +ex.cm || 0; // (true: a game of an older page, at level 1)
-    if (!SWITCHES && oppId !== 'online' && !ex.puzzle && !ex.px && !ex.init) cm = SITE_RULES; // the website plays the game's current rules only (an online game goes by the level its two pages agreed on: 13-online.js lets in no other than the current one)
+    if (!SWITCHES && !(oppId === 'online' && live) && !ex.puzzle && !ex.px && !ex.init) cm = SITE_RULES; // the website plays the game's current rules only (an online game in progress goes by the level its two pages agreed on: 13-online.js lets in no other than the current one; its record, kept, is read as the others are, and so are a sandbox over it and Play from here)
     var r = replay(rule, history, ex.resumes, ex.init, cm, ex.px, !!(ex.self || ex.nm)); if (r.bad >= 0) { if (size0) setSize(size0); return null; } // (the board of before; a sandbox, or the record of one: no checkmate)
     var g = { id: ++st.seq, rule: rule, size: NS, h: r.h, agent: findAgent(rule, oppId, NS), userColor: userColor, aiColor: S.opp(userColor), history: history.slice(),
       records: r.recs, view: { k: Array.from(r.h.k), s: Array.from(r.h.s), next: r.h.next, ended: r.h.ended }, ended: r.h.ended,
@@ -40,6 +40,7 @@
     if (ex.time === 1 || ex.time === 2) { g.ended = true; g.reason = 'time'; g.tloser = ex.time; } // lost on time by that color
     if (ex.resign === 1 || ex.resign === 2) { g.ended = true; g.reason = 'resign'; g.tloser = ex.resign; } // given up by that color
     if (ex.nm) g.nm = true; // (the record of a sandbox)
+    if (oppId === 'online') g.onl = true; // (an online game's record: kept as such, snapGame)
     g.px = ex.px || 0; g.disp = Number.isInteger(ex.disp) ? ex.disp : null; g.clk = null; g.init = ex.init ? { k: Array.from(ex.init.k), s: Array.from(ex.init.s), next: 1, ended: false } : null;
     return g;
   }
@@ -50,7 +51,7 @@
     if (net.g && net.g.ref && !net.g.ref.result && st.game && st.game.online && !st.game.ended) { net.g.rs = true; netPublish(); } // leaving a rated game gives it up
     net.seek = null; netLeave();
     var kept = makeGame(rule, oppId, userColor, history || [], true, size, ex);
-    if (!kept) sid = null; // the turns could not be played: an empty game, which is another game (the saved one is not written over)
+    if (!kept) { sid = null; ex = ex ? { auto: ex.auto, self: ex.self, clock: ex.clock ? { key: ex.clock.key } : null } : ex; } // the turns could not be played: an empty game, which is another game (the saved one is not written over), with nothing of the old one (its clocks, the game a sandbox came from)
     st.game = kept || makeGame(rule, oppId, userColor, [], true, size);
     st.game.sid = sid || newId(); st.game.created = (sid && savedById(sid) && savedById(sid).created) || Date.now();
     st.game.auto = !!(ex && (ex.auto || ex.self || ex.puzzle)); // put up by the page itself, not asked for: zen mode does not begin in it (zenEnter); nor in a training game or a puzzle
@@ -61,6 +62,7 @@
     if (c0 && !st.game.ended) { if (typeof ck.my === 'number' && ck.my > 0) c0.my = ck.my; if (ck.op === null) c0.op = null; else if (typeof ck.op === 'number' && ck.op > 0) c0.op = ck.op; st.game.clk = c0; }
     sendNew();
     var g0 = st.game; if (g0.ended && g0.reason === 'pass' && !g0.agreed) { if (g0.self) sandboxPassOn(g0); else { g0.ended = false; enterScoring('pass'); } } // saved during a count (a sandbox: play goes on)
+    if (kept && g0.ended) persist(g0); // a game over as it is put up (a checkmate on its last turn: Play from here in a sandbox, or a kept game read under the current rules): your games say so
     save(); render();
   }
   function openRecord(rule, oppId, userColor, history, k, sid, size, label, ex) { // a loaded record, to step through; not played until "Play from here"

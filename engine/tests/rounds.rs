@@ -19,8 +19,8 @@ fn a_second_round() {
     assert_eq!(g.k[20], 2, "White keeps A5");
 }
 
-/// The example under the sheet's 4.5 now (4x4, the game's level 8): after B4/C4, D2/D4, pass/B3, pass/C2, pass/D1,
-/// the turn C3/D3 captures D2 in round 1 (4.1) and C3 in round 2 (4.1): with D2 gone, C4 has a liberty again.
+/// The example under the sheet's 4.5 (4x4; here at the game's level 8): after B4/C4, D2/D4, pass/B3, pass/C2, pass/D1,
+/// the turn C3/D3 captures D2 in round 1 and C3 in round 2, both by the plain capture (4.1a): with D2 gone, C4 has a liberty again.
 #[test]
 fn a_second_round_at_level_8() {
     let pt4 = |c: &str| -> i32 { if c == "pass" { return -1; } let b = c.as_bytes(); ((b[1] - b'1') as i32) * 4 + (b[0] - b'A') as i32 };

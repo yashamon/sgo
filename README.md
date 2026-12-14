@@ -100,7 +100,7 @@ SGo is free and has no ads. You can support its development through PayPal, in [
 AGPL-3.0 (see `LICENSE`). Whoever runs a changed version of the site or of its server for others must offer them its
 source. `src/qr.js` keeps the MIT notice of Project Nayuki's QR Code generator.
 
-[^rules]: The game's rules change the paper's in eight ways, to make the resolution more intuitive and to end games
+[^rules]: The game's rules change the paper's in nine ways, to make the resolution more intuitive and to end games
     sooner. The captures (rule 4 of the rules sheet): the paper's Condition 2 is dropped, and a q-stone next to removed groups of both
     colors stays a q-stone (rule 4.4). No suicide (rule 1.5): a move where the player's stone would trap nothing and its
     group would have no liberty is not allowed (before, a suicide was allowed, and at a conflict where one player's stone
@@ -108,12 +108,13 @@ source. `src/qr.js` keeps the MIT notice of Project Nayuki's QR Code generator.
     of a turn, a q-group without liberties next to stones of one color only, none of them without liberties, takes that
     color. A single stage: a turn's captures read the turn itself as "this turn" only (the paper's later stages, which
     read earlier turns, are gone). The plain capture (rule
-    4.1) leaves out the capturer's stone placed this turn: it does not block, so two new stones that take each other's
-    last liberty are both captured. Red stones block the plain and the suicidal capture only by the
+    4.1a) leaves out the capturer's stone placed this turn: it does not block, so two new stones that take each other's
+    last liberty are both captured when no other stone blocks. Red stones block the plain and the suicidal capture only by the
     Ko clause: a red stone placed this turn, next to the group and trapped by the group's color. A red stone placed
     earlier blocks neither. The capture at a conflict: on a turn that places a red stone, a group trapped on
     this turn is captured when the red stone is not trapped by the group's color, or is trapped by the other color too;
-    two groups that share their last liberty are both captured when both players take it on the same turn. The rules
+    two groups that share their last liberty are both captured when both players take it on the same turn and the red
+    stone there is trapped by both colors, or by neither. The rules
     sheet prints all of this as three rules for a trapped group: 4.1 when no stone placed next to it this turn is red
     (the plain and the suicidal capture), 4.2 when that stone is red, 4.3 for a group left standing earlier. The ending (rule 6.3): two pseudo passes in a row end the game, counted as it stands; End game opens a count, once. Checkmate
     (rule 6.4): after every turn each player's count is made, harsh on him; a count that wins ends the game. The count

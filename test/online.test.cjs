@@ -195,7 +195,7 @@ module.exports = {
     const hc = h, gc = g; await H.locator('#sc-resume').click(); await until(async () => /click a point/.test(await msg(G)), 'play resumed'); await sleep(500);
     await turn(H, G, 24, 56); await sleep(700);
     h = await banks(H); g = await banks(G); ok(h.my === g.op && h.op === g.my, 'the same times on both pages after the resumption (' + JSON.stringify([hc, h, gc, g]) + ')');
-    ok((hc.my - h.my) - (gc.my - g.my) > 1000, 'the host offered the count and resumed play itself: its time is the host\'s (' + JSON.stringify([hc, h, gc, g]) + ')');
+    ok(Math.abs((hc.my - h.my) - (gc.my - g.my)) < 1000, 'the host offered the count and resumed play itself: the count is charged to nobody (6.5; ' + JSON.stringify([hc, h, gc, g]) + ')');
     await G.reload(); await until(async () => /playing/.test(await G.locator('#on-status').innerText()), 'the guest back after a reload');
     await turn(H, G, 30, 50); await sleep(700);
     h = await banks(H); g = await banks(G); ok(h.my === g.op && h.op === g.my, 'the same times on both pages after a reload');

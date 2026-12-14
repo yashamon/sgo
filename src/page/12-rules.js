@@ -14,8 +14,8 @@
   // no capture at a conflict; 2 a game below level 9, where every trapped red stone blocked them, and the suicidal
   // capture read groups of trappers. Their lines carry the sheet's number of the same condition, and say so.
   function oldCaps(g) { if (!g) return 0; var f = placeOf(g.rule, g.cm) | (g.px || 0); return !(f & 16384) ? 2 : !(f & 32768) ? 1 : 0; }
-  function firedLines(ev, n, after, rec, old) { // rec: the turn's record (its banned moves)
-    var out = [], stands = [], deco = {}, k = after && after.k, rd = '', redT = -1; // redT: the red stone placed this turn, while it is red
+  function firedLines(ev, n, after, rec, old, red0) { // rec: the turn's record (its banned moves); red0: the red stone of the turn, when ev is a round of it (resolSteps)
+    var out = [], stands = [], deco = {}, k = after && after.k, rd = '', redT = red0 != null ? red0 : -1; // redT: the red stone placed this turn, while it is red
     old = old || 0;
     var heads = (ev || []).filter(function (e) { return e.e === 'round'; }).length > 1;
     if (rec && rec.banned) rec.banned.forEach(function (m, c) { if (m >= 0) out.push({ r: '1.5', t: (c ? 'White' : 'Black') + '’s ' + coordN(m, n) + ' would be a suicide, which is not allowed: the move counts as a pass.' }); }); // (an example, or an opponent's page that sent one)
@@ -83,6 +83,7 @@
       } else if (e.e === 'q') deco.push(e);
     });
     var many = rounds.length > 1 || rounds.some(function (x) { return x.st > 1; });
+    var redT = -1; ev.forEach(function (e) { if (e.e === 'conflict' && e.k === 3) redT = e.i; }); // the red stone of the turn, while it is red: a round's lines read it as the banner does
     rounds.forEach(function (x, j) {
       var gone = [], flip = [];
       x.ev.forEach(function (e) { if (e.e === 'cap') e.cells.forEach(function (c) { if (k[c]) gone.push([c, k[c]]); }); });
@@ -91,7 +92,8 @@
       var name = x.r ? roundName(x) : (many ? 'stage ' + x.st + ', step ' + (j + 1) : 'round 1');
       name = name.replace('round', 'capture round');
       steps.push({ title: name.charAt(0).toUpperCase() + name.slice(1), disp: { k: k.slice(), s: s }, gone: gone, flip: flip,
-        lines: firedLines(x.ev.filter(function (e) { return e.e !== 'round'; }), n, null, null, old) });
+        lines: firedLines(x.ev.filter(function (e) { return e.e !== 'round'; }), n, null, null, old, redT) });
+      x.ev.forEach(function (e) { if (e.e === 'q' && e.i === redT && e.k !== 3) redT = -1; });
     });
     if (deco.length) {
       var flip = []; deco.forEach(function (e) { if (e.k !== 3) { k[e.i] = e.k; flip.push([e.i, e.k]); } });
@@ -140,8 +142,8 @@
     { k: 'standoff', f: 'standoffs?', at: 'r-x-standoff', d: 'Trapped groups of different colors next to each other, none of them captured: each blocks the capture of the other.' },
     { k: 'capres', f: 'capture resolution', at: 'r-4', d: 'The capture rounds of a turn (4.4), applied again and again until a round removes no stone (4.5).' },
     { k: 'round', f: 'capture rounds?|rounds?', at: 'r-4.4', d: 'The groups captured on the board as it stands (4.1–4.3) removed at once, and the red stones next to them recolored. Capture rounds are applied until a round removes no stone (4.5).' },
-    { k: 'thisturn', f: 'this turn', at: 'r-4', d: 'The turn being resolved.' },
-    { k: 'region', f: 'regions?', at: 'r-6.2', d: 'Empty points joined by a path of neighboring empty points. A region counts for Black when it is next to a black stone and to no white stone.' },
+    { k: 'thisturn', f: 'this turn', at: 'r-3.2', d: 'The turn being resolved.' },
+    { k: 'region', f: 'regions?', at: 'r-6.2', d: 'A set of empty points joined by paths of neighboring empty points, as large as it can be (as a group, 1.2). A region counts for Black when it is next to a black stone and to no white stone.' },
     { k: 'area', f: 'areas?', at: 'r-6.2', d: 'A player’s stones plus the points of the regions that count for him. The larger area wins.' },
     { k: 'alone', f: 'moves alone|moving alone|plays? alone|playing alone', at: 'r-6.4', d: 'Playing every turn while the other player passes.' },
     { k: 'hole', f: 'holes?', at: 'r-6.4', d: 'A set of points outside a set of a player’s stones, holding empty points and the other player’s stones only, at least one point empty, all of whose neighbors lie in the hole or in the set.' },
@@ -263,6 +265,7 @@
 
   // ---------- the rules sheet: its examples are played on the page's engine, and their captions are the banner's lines ----------
   var EXAMPLES = {
+    epath: { n: 5, path: 'A1 B1 B2 C2 C3 D3 D4' }, // (1.2: a zigzag path of black stones, numbered in its order; no turn)
     e21: { n: 5, setup: [], turn: ['C3', 'D3'] },
     e22a: { n: 5, setup: [['B3', 'C3'], ['D3', 'pass'], ['C2', 'pass']], turn: ['C4', 'C4'] }, // (an atari: both play the last liberty of C3)
     efish: { n: 5, stones: { B: 'A1 A3 B3 C3 D2 D1', W: 'A2 B2 C2 C1' }, turn: ['B1', 'B1'] }, // (4.2: a shared last liberty, taken by both; both groups go)
@@ -339,6 +342,7 @@
     var E = SGO.make(ex.n), g = E.newGame(), place = placeOf(rule, SITE_RULES), n = ex.n, kinds = { B: 1, W: 2, Q: 3 };
     Object.keys(ex.stones || {}).forEach(function (c) { ex.stones[c].split(/\s+/).filter(Boolean).forEach(function (p) { g.k[ptN(n, p)] = kinds[c]; }); });
     (ex.setup || []).forEach(function (t) { E.turn(g, ptN(n, t[0]), ptN(n, t[1]), place); });
+    (ex.path || '').split(/\s+/).filter(Boolean).forEach(function (p, j) { g.k[ptN(n, p)] = 1; g.s[ptN(n, p)] = j + 1; }); // (a path: black stones, numbered in its order)
     var out = { n: n, start: { k: Array.from(g.k), s: Array.from(g.s) }, recs: [] };
     (ex.turns || (ex.turn ? [ex.turn] : [])).forEach(function (t) {
       var before = { k: Array.from(g.k), s: Array.from(g.s) }, rec = playTurn(E, g, ptN(n, t[0]), ptN(n, t[1]), place);
@@ -364,6 +368,12 @@
   function exMoveText(x, i) { var r = x.r.recs[i]; return 'Turn ' + r.t + ': Black ' + coordN(r.m0, x.n) + ', White ' + coordN(r.m1, x.n); }
   function exIdle(el) { // the board before the next turn, with its two moves marked
     var x = el._ex, n = x.n, btn = el.querySelector('.exboard'), mv = el.querySelector('.exmove');
+    if (x.ex.path) { // a board to look at: no turn
+      var ps = x.ex.path.split(/\s+/).filter(Boolean), L = ps.length;
+      btn.innerHTML = miniBoard(n, x.r.start.k, x.r.start.s, [], 'A zigzag path', {});
+      btn.setAttribute('aria-label', 'A zigzag path of ' + L + ' black stones, from ' + ps[0] + ' to ' + ps[L - 1] + ', numbered in its order.');
+      mv.innerHTML = 'A zigzag path S<sub>1</sub>, …, S<sub>' + L + '</sub> of black stones, numbered in its order: ' + ps.join(', ') + '. Each stone is next to the one before. The path joins ' + ps[0] + ' and ' + ps[L - 1] + '.'; return;
+    }
     if (x.ex.count) {
       btn.innerHTML = miniBoard(n, x.r.start.k, x.r.start.s, [], 'The final position', { tri: x.tri });
       btn.setAttribute('aria-label', 'The final position. Count it.');
@@ -379,6 +389,7 @@
     // a click while a turn lands is ignored: the turn plays out first (busy: when it began; a turn takes under two
     // seconds, so a stale mark from a failed animation lapses after four)
     var x = el._ex; if (!x || (x.busy && Date.now() - x.busy < 4000)) return;
+    if (x.ex.path) return; // (nothing to play)
     if (x.ex.count) return runCount(el);
     var tok = ++x.tok, n = x.n, btn = el.querySelector('.exboard'), box = el.querySelector('.exfired'), mv = el.querySelector('.exmove');
     if (x.at >= x.r.recs.length) { x.at = 0; box.hidden = true; exIdle(el); return; } // played through: back to the start

@@ -18,7 +18,7 @@
 // the field sc appeared (st: { field: its time }), and every list carries the server's time (now). The page's clocks
 // are computed from these stamps, so both players read the same times and neither measures the other.
 
-export const LIMITS = { lobby: 400, game: 8, watch: 60, msg: 2400, burst: 30, perSec: 8, addr: { lobby: 40, game: 4, watch: 8 } }; // game: the players' connections of a room; watch: its spectators; addr: of them, from one address
+export const LIMITS = { lobby: 400, game: 8, watch: 60, msg: 2400, burst: 30, perSec: 8, addr: { lobby: 40, game: 4, watch: 8, lobbyFree: 4 } }; // game: the players' connections of a room; watch: its spectators; addr: of them, from one address (lobbyFree: makesWay)
 export const ROOM_RE = /^(lobby|sgo-[0-9a-z]{6})$/;
 export const STAMPED = ['ck', 'rv', 'pair', 'ep'];
 import { newRef, step, tick, deadline, present, view, validClock, validP, KEEP_MS, CM } from './referee.js';
@@ -57,18 +57,42 @@ const addrFull = (atts, att) => !!att.ip && mine(atts, att).filter((a) => a.ip =
 export function admits(atts, att) {
   return !addrFull(atts, att) && mine(atts, att).length < (att.w ? LIMITS.watch : LIMITS[att.kind]);
 }
-// a game room full of players' connections: the one that makes way for a newcomer (its index in atts; -1: none, the
-// newcomer is refused), so that idle connections never keep a player out of its game. First the oldest that set no
-// presence. In a rated game under way (ref) then the oldest that is not signed in as one of its players, then the
-// oldest of the player who holds the most, when that is more than two. A player back from a reload always gets in.
+// a full room: the connection that makes way for a newcomer (its index in atts; -1: none, the newcomer is refused), so
+// that connections that are no player's never keep a player out of its game. Of the candidates, those of the address
+// that holds the most connections here go first, then the oldest (one address filling a room loses its own first). In a
+// game room: first a connection that set no presence, then any other that is neither the host's connection (it
+// publishes the game as its host) nor the guest's the host paired, nor in a rated game under way (ref) one signed in
+// as one of its players; then the oldest of the rated player who holds the most, when that is more than two. A player
+// back from a reload always gets in. In the lobby: a connection with no open game, of an address that holds more than
+// LIMITS.addr.lobbyFree of them (so that the lobby's own visitors do not push each other out).
 export function makesWay(atts, att, ref) {
-  if (att.w || att.kind !== 'game' || addrFull(atts, att)) return -1;
-  const live = atts.map((a, i) => [a, i]).filter(([a]) => a && !a.x && !a.w).sort((x, y) => (x[0].at || 0) - (y[0].at || 0));
-  const on = ref && !ref.result ? ref.uid : [], player = (a) => !!a.acct && on.indexOf(a.acct.uid) >= 0;
-  let c = live.find(([a]) => a.p === null && !player(a));
-  if (!c && on.length) c = live.find(([a]) => !player(a));
-  if (!c && on.length) { const n = on.map((u) => live.filter(([a]) => a.acct && a.acct.uid === u).length), u = n[0] >= n[1] ? 0 : 1; if (n[u] > 2) c = live.find(([a]) => a.acct && a.acct.uid === on[u]); }
+  if (att.w || addrFull(atts, att)) return -1;
+  const live = atts.map((a, i) => [a, i]).filter(([a]) => a && !a.x && !a.w), n = {};
+  for (const [a] of live) n[a.ip || ''] = (n[a.ip || ''] || 0) + 1;
+  live.sort((x, y) => n[y[0].ip || ''] - n[x[0].ip || ''] || (x[0].at || 0) - (y[0].at || 0));
+  if (att.kind === 'lobby') { const c = live.find(([a]) => a.p === null && n[a.ip || ''] > LIMITS.addr.lobbyFree); return c ? c[1] : -1; }
+  const code = att.code || '', on = ref && !ref.result ? ref.uid : [], player = (a) => !!a.acct && on.indexOf(a.acct.uid) >= 0;
+  const host = (a) => !!a.p && a.p.role === 'host' && a.p.code === code, pairs = live.filter(([a]) => host(a) && typeof a.p.pair === 'string').map(([a]) => a.p.pair);
+  const kept = (a) => player(a) || host(a) || pairs.indexOf(a.peer) >= 0;
+  let c = live.find(([a]) => a.p === null && !kept(a)) || live.find(([a]) => !kept(a));
+  if (!c && on.length) { const m = on.map((u) => live.filter(([a]) => a.acct && a.acct.uid === u).length), u = m[0] >= m[1] ? 0 : 1; if (m[u] > 2) c = live.slice().sort((x, y) => (x[0].at || 0) - (y[0].at || 0)).find(([a]) => a.acct && a.acct.uid === on[u]); }
   return c ? c[1] : -1;
+}
+// a presence in the lobby: an open game, as the pages publish it (13-online.js lobbyOpen: { open: { code, rule, size,
+// cm, hc, tc, q, rt } }), each field a short string or a small integer. Anything else is no presence (null): the lobby
+// lists only open games, and a presence it does not list is not sent to anyone
+const OPEN_KEYS = { code: 's', rule: 's', size: 'n', cm: 'n', hc: 's', tc: 's', q: 'n', rt: 'n' };
+export function lobbyPresence(p) {
+  const o = p && typeof p === 'object' && !Array.isArray(p) ? p.open : null;
+  if (!o || typeof o !== 'object' || Array.isArray(o)) return null;
+  const out = {};
+  for (const k of Object.keys(o)) {
+    const t = OPEN_KEYS[k], v = o[k]; if (!t) return null;
+    if (v === null || v === undefined) continue;
+    if (t === 's' ? typeof v !== 'string' || v.length > 12 : !Number.isInteger(v) || v < 0 || v > 99) return null;
+    out[k] = v;
+  }
+  return { open: out };
 }
 
 // conns: a function giving the room's connections now, [{ att, send(text), save(att) }] (called after my attachment is
@@ -80,17 +104,25 @@ function listFor(conns, kind) {
     if (c.att.acct) o.acct = c.att.acct;
     return o; });
 }
-export function broadcast(conns, ref) {
-  if (!conns.length) return;
+function peersText(conns, ref) {
   const m = { t: 'peers', now: Date.now(), list: listFor(conns, conns[0].att.kind) }; if (ref) m.ref = view(ref);
   const w = conns.filter((c) => c.att.w).length; if (w) m.w = w;
-  const text = JSON.stringify(m);
+  return JSON.stringify(m);
+}
+export function broadcast(conns, ref) {
+  if (!conns.length) return;
+  const text = peersText(conns, ref);
   for (const c of conns) { try { c.send(text); } catch (e) { /* closing */ } }
 }
+// the lobby's list to everyone, after a change: through env.soon when the platform has it (at most a few times a
+// second, however many change), else at once
+function lobbyChanged(conns, env) { if (env && env.soon) env.soon(() => broadcast(conns(), null)); else broadcast(conns(), null); }
+// what of a connection the lobby's list shows (null: it is not listed)
+const listed = (a) => (a.p !== null ? JSON.stringify([a.p, a.name, a.acct || null]) : null);
 // a message from me, within the rate limit: the parsed object, or null
-function parse(me, data) {
+function parse(me, data, at) {
   if (typeof data !== 'string' || data.length > LIMITS.msg) return null;
-  const a = me.att, now = Date.now();
+  const a = me.att, now = at || Date.now();
   a.tok = Math.min(LIMITS.burst, a.tok + ((now - a.ts) / 1000) * LIMITS.perSec); a.ts = now;
   if (a.tok < 1) { me.save(a); return null; }
   a.tok -= 1;
@@ -99,8 +131,9 @@ function parse(me, data) {
   return m;
 }
 function setPresence(me, m, now) {
-  const a = me.att, p = m.p === undefined ? null : m.p;
+  const a = me.att; let p = m.p === undefined ? null : m.p;
   if (p !== null && (typeof p !== 'object' || Array.isArray(p))) { me.save(a); return false; }
+  if (a.kind === 'lobby') p = lobbyPresence(p);
   if (a.kind === 'game') { // the stamps
     const st = a.st || {}, old = a.p || {}, nw = p || {};
     for (const k of STAMPED) if (JSON.stringify(old[k] === undefined ? null : old[k]) !== JSON.stringify(nw[k] === undefined ? null : nw[k])) st[k] = now;
@@ -191,7 +224,7 @@ async function referee(me, conns, env, now) {
 // came: a list entry left over from a room that died is cleared then). ----------
 const RULES = ['D']; // the paper's rules: the only rules the site plays (its variants A and B are gone)
 export function liveOf(conns, ref, code) {
-  if (ref) return ref.result ? null : { code, size: ref.size, rule: 'D', tc: ref.tc, rated: 1, name: ref.name, rt: ref.rt };
+  if (ref) return ref.result ? null : { code, size: ref.size, rule: 'D', cm: ref.cm || 0, tc: ref.tc, rated: 1, name: ref.name, rt: ref.rt };
   const at = (c, role) => !!c && !c.att.w && !!c.att.p && c.att.p.role === role && c.att.p.code === code;
   const H = conns.find((c) => at(c, 'host') && typeof c.att.p.pair === 'string' && RULES.indexOf(c.att.p.rule) >= 0 && POOLS.indexOf(c.att.p.size) >= 0);
   const G = H && conns.find((c) => c.att.peer === H.att.p.pair && at(c, 'guest'));
@@ -199,25 +232,34 @@ export function liveOf(conns, ref, code) {
   const over = (p) => p.ov === 1 || p.rs === true || !!p.tl || !!p.tw; // ended, resigned, out of time
   if (over(H.att.p) || over(G.att.p)) return null;
   const size = H.att.p.size, rt = (c) => (c.att.acct ? (c.att.acct.rt && c.att.acct.rt[size]) || [RATING.r, RATING.rd] : null);
-  return { code, size, rule: H.att.p.rule, tc: validClock(H.att.p.tc) ? H.att.p.tc : null, rated: 0, name: [H.att.name, G.att.name], rt: [rt(H), rt(G)] };
+  return { code, size, rule: H.att.p.rule, cm: Number.isInteger(H.att.p.cm) ? H.att.p.cm : 0, tc: validClock(H.att.p.tc) ? H.att.p.tc : null, rated: 0, name: [H.att.name, G.att.name], rt: [rt(H), rt(G)] };
 }
 // (the list is another object of the platform: when it cannot be reached the room goes on, and tells it at the next event)
 async function announce(list, ref, env, force) { if (env && env.code && env.live) { try { await env.live(liveOf(list, ref, env.code), !!force); } catch (e) { /* told again later */ } } }
 
-// a new connection. Like handle, closed and alarmed it must not overlap them (the platform queues them)
+// a new connection. Like handle, closed and alarmed it must not overlap them (the platform queues them). In the lobby
+// only the newcomer is sent the list (it is in it only once it opens a game)
 export async function opened(me, conns, env) {
   me.send(JSON.stringify({ t: 'hello', peer: me.att.peer, by: me.att.by }));
   const ref = env && env.code ? await env.ref.get() : null, list = conns();
+  if (me.att.kind === 'lobby') { try { me.send(peersText(list, null)); } catch (e) { /* closing */ } return; }
   await announce(list, ref, env, !!me.att.w);
   broadcast(list, ref);
 }
-// a message from me. Calls of handle, closed and alarmed for one room must not overlap (the platform queues them)
-export async function handle(me, data, conns, env) {
-  const m = parse(me, data); if (!m) return;
-  const a = me.att, now = Date.now();
+// a sign-in the platform looked up before the message's turn came (pre): SKIP, it did not look it up (too soon after
+// the connection's last one, or the call failed): the message changes nothing
+export const SKIP = { skip: 1 };
+// a message from me. Calls of handle, closed and alarmed for one room must not overlap (the platform queues them).
+// at: when the message came (the platform takes it as it queues the message, so that a queue held up by other events
+// never makes a player's seal late; by default now). pre: the account of a sign-in message, looked up by the platform
+// outside the queue (undefined: look it up here; env.preAuth: never here, the platform does it)
+export async function handle(me, data, conns, env, at, pre) {
+  const m = parse(me, data, at); if (!m) return;
+  const a = me.att, now = at || Date.now(), was = a.kind === 'lobby' ? listed(a) : null;
   if (a.w) { me.save(a); return; } // a spectator says nothing
   if (m.t === 'a') { // signing in or out on this connection
-    const acct = typeof m.a === 'string' ? await env.accounts.session(m.a, now) : null;
+    if (pre === SKIP || (pre === undefined && env.preAuth && typeof m.a === 'string')) { me.save(a); return; }
+    const acct = pre !== undefined ? pre : typeof m.a === 'string' ? await env.accounts.session(m.a, now) : null;
     // a player of a rated game in progress keeps its account on this connection till the game ends: a connection
     // signed out could publish a seal the referee does not hold (referee.js), and a page could take it for the real one
     const ref = a.kind === 'game' && a.acct && env.code ? await env.ref.get() : null;
@@ -226,19 +268,21 @@ export async function handle(me, data, conns, env) {
   } else if (m.t === 'p') { if (!setPresence(me, m, now)) return; }
   else if (m.t === 'n') { if (!a.acct) a.name = cleanName(m.n); me.save(a); }
   else { me.save(a); return; }
-  const ref = a.kind === 'game' ? await referee(me, conns, env, now) : null, list = conns();
+  if (a.kind === 'lobby') { if (listed(a) !== was) lobbyChanged(conns, env); return; }
+  const ref = await referee(me, conns, env, now), list = conns();
   await announce(list, ref, env);
   broadcast(list, ref);
 }
-export async function closed(conns, env) {
-  const list = conns(), now = Date.now(); let ref = null;
+export async function closed(conns, env, at) {
+  if (!(env && env.code)) { lobbyChanged(conns, env); return; }
+  const list = conns(), now = at || Date.now(); let ref = null;
   if (env && env.code) { ref = await env.ref.get(); if (ref && !ref.result) { const a = sides(ref, list, now), b = seats(ref, list); if (tick(ref, now) || a || b) await settle(ref, env, now); } }
   await announce(list, ref, env);
   broadcast(list, ref);
 }
 // the alarm asked for by settle: the clock or an absence may have ended the game
-export async function alarmed(conns, env) {
-  const ref = await env.ref.get(), now = Date.now(); if (!ref) return;
+export async function alarmed(conns, env, at) {
+  const ref = await env.ref.get(), now = at || Date.now(); if (!ref) return;
   if (ref.result && ref.result.w !== null && !ref.change) { await settle(ref, env, now); const list = conns(); broadcast(list, ref); return; } // a rating that failed: again
   if (ref.result) { if (now - ref.result.at >= KEEP_MS) await env.ref.del(); else env.alarm(deadline(ref)); return; } // a finished game is forgotten after an hour
   if (tick(ref, now)) { await settle(ref, env, now); const list = conns(); await announce(list, ref, env); broadcast(list, ref); } else env.alarm(deadline(ref));

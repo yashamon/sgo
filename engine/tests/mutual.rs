@@ -3,7 +3,7 @@
 //! trapped by the other color too.
 //! 1. A shared last liberty: both play it; the red stone is trapped by both; both groups are captured. At level 9
 //!    this was a standoff ("fishing": a group dead in Go lived by guessing the turn of the attack).
-//! 2. One player alone on that point captures as before (4.3).
+//! 2. One player alone on that point captures as before (the suicidal capture, 4.1b).
 //! 3. The Ko defense stands: the red stone is trapped by the defender's color alone, and nothing is captured.
 //! 4. The game of 12-14 (11x11): F1 by both removes White's ten stones and Black's D1, E1.
 //! 5. Level 10 captures what level 9 captures, and more only on a turn that places a red stone; the fast position

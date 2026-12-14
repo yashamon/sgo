@@ -131,12 +131,19 @@
     var isPt = function (x) { return Number.isInteger(x) && x >= 0 && x < size * size; };
     var ex = { resumes: Array.isArray(rec.resumes) ? rec.resumes.filter(Number.isInteger) : [], agreed: rec.reason === 'agreed' && Array.isArray(rec.dead) && rec.dead.every(isPt) ? { dead: rec.dead } : null,
       clock: typeof rec.tc === 'string' ? { key: rec.tc, my: rec.cl, op: typeof rec.co === 'number' ? rec.co : undefined } : null, time: rec.reason === 'time' ? tl : 0, resign: rec.reason === 'resign' ? tl : 0, cm: rec.cm >= 1 && rec.cm <= SITE_RULES ? rec.cm : 0, disp: Number.isInteger(rec.disp) && rec.disp >= 0 && rec.disp <= h.length ? rec.disp : null };
-    if (mode === 'resume' && !rec.ended && rec.opp !== 'online') { setPrefsFor(rec.rule, size, rec.opp); startGame(rec.rule, rec.opp, me, h, rec.id, size, ex);
-      if (Array.isArray(rec.bl) && st.game) st.game.botlog = rec.bl.filter(function (x) { return typeof x === 'string'; }).slice(-600); } // (the log goes on from where it was)
-    else if (!openRecord(rec.rule, rec.opp, me, h, h.length, rec.id, size, rec.opp === 'online' ? (rec.oppName || 'Opponent') : null, ex) && !SWITCHES && !onlineBusy()) toast('This game was played under older rules: its turns do not replay under the game’s current rules.');
-    if (!SWITCHES && mode === 'resume' && st.game && st.game.history.length < h.length) toast('This game was played under older rules: its turns do not replay under the game’s current rules. A new game is put up.');
+    var resume = mode === 'resume' && !rec.ended && rec.opp !== 'online', opened;
+    if (resume) { setPrefsFor(rec.rule, size, rec.opp); startGame(rec.rule, rec.opp, me, h, rec.id, size, ex); opened = !!st.game && st.game.sid === rec.id;
+      if (opened && Array.isArray(rec.bl)) st.game.botlog = rec.bl.filter(function (x) { return typeof x === 'string'; }).slice(-600); } // (the log goes on from where it was)
+    else opened = openRecord(rec.rule, rec.opp, me, h, h.length, rec.id, size, rec.opp === 'online' ? (rec.oppName || 'Opponent') : null, ex);
+    var note = !SWITCHES && (resume || !onlineBusy()) ? olderNote(rec.cm, opened, resume) : null; if (note) toast(note);
     renderGames();
     try { $('board').scrollIntoView({ block: 'nearest', behavior: reduceMotion ? 'auto' : 'smooth' }); } catch (e) {}
+  }
+  // the website's word on a kept game of older rules (null: none): read under the current rules, or not opened (its turns
+  // do not replay under them; put: a new game was put up in its place)
+  function olderNote(cm, opened, put) {
+    if (opened) return (cm || 0) === SITE_RULES ? null : 'This game was played under older rules. It is shown under the game’s current rules.';
+    return 'This game was played under older rules: its turns do not replay under the game’s current rules.' + (put ? ' A new game is put up.' : '');
   }
   function savedResult(rec) {
     if (!rec.ended) return 'In progress · turn ' + (Math.floor(rec.moves.length / 2) + 1);
@@ -177,10 +184,13 @@
     return c >= 0 && c < n && r >= 0 && r < n ? r * n + c : null;
   }
   function parseRecord(text) { // the format of Copy record; the header line and the result line are optional
-    text = text.replace(/(\bturn,\s*black,\s*white:)[ \t]*(?=\S)/i, '$1\n'); // (turns pasted on the header's line: they get their own)
+    // (a record pasted on one line: the turns after the header get lines of their own, and so do Dead:, Result:, Resume
+    // and Disputed after them; an error names the line of the text as pasted)
+    var TURN = /(\bturn,\s*black,\s*white:)[ \t]*(?=\S)/i, head = text.replace(TURN, '$1\n');
     // the header's rules: from “SGo 11x11” to “Black:” or the end of that line, whatever stands before it on the line
-    var mh = /\bsgo\s+\d{1,2}\s*[x×]\s*\d{1,2}((?:(?!black:)[^\n])*)/i.exec(text) || /^\s*sgo\b((?:(?!black:)[^\n])*)/im.exec(text), hd = mh ? mh[1] : '';
-    var out = { rule: null, size: null, black: null, white: null, hist: [], resumes: [], dead: null, time: 0, err: null, head: !!mh, nm: /\bwithout checkmate\b/i.test(hd), cm: /\bmutual capture\b/i.test(hd) ? 10 : /\bKo clause\b/i.test(hd) ? 9 : /\bnew stones not blocking\b/i.test(hd) ? 8 : /\bgroups of trappers\b/i.test(hd) ? 7 : /\bone stage\b/i.test(hd) ? 6 : /\bno suicide\b/i.test(hd) ? 5 : /\bsimplified captures\b/i.test(hd) ? 4 : /\btwo (double|pseudo) passes\b/i.test(hd) ? 3 : /\bdecoherence\b/i.test(hd) ? 2 : /\bcheckmate\b/i.test(hd) ? 1 : 0 }, lines = text.split(/\r?\n/); // cm: the header names checkmate (6.4)
+    var mh = /\bsgo\s+\d{1,2}\s*[x×]\s*\d{1,2}((?:(?!black:)[^\n])*)/i.exec(head) || /^\s*sgo\b((?:(?!black:)[^\n])*)/im.exec(head), hd = mh ? mh[1] : '';
+    var out = { rule: null, size: null, black: null, white: null, hist: [], resumes: [], dead: null, time: 0, err: null, head: !!mh, nm: /\bwithout checkmate\b/i.test(hd), cm: /\bmutual capture\b/i.test(hd) ? 10 : /\bKo clause\b/i.test(hd) ? 9 : /\bnew stones not blocking\b/i.test(hd) ? 8 : /\bgroups of trappers\b/i.test(hd) ? 7 : /\bone stage\b/i.test(hd) ? 6 : /\bno suicide\b/i.test(hd) ? 5 : /\bsimplified captures\b/i.test(hd) ? 4 : /\btwo (double|pseudo) passes\b/i.test(hd) ? 3 : /\bdecoherence\b/i.test(hd) ? 2 : /\bcheckmate\b/i.test(hd) ? 1 : 0 }, lines = [], lno = []; // cm: the header names checkmate (6.4)
+    text.split(/\r?\n/).forEach(function (l, i) { l.replace(TURN, '$1\n').replace(/[ \t]+(?=(?:dead:|result:|resume\b|disputed\b))/gi, '\n').replace(/^(resume|disputed)\b[ \t]*(?=\S)/gim, '$1\n').split('\n').forEach(function (x) { lines.push(x); lno.push(i + 1); }); });
     var ms = /\bsgo\s+(\d{1,2})\s*[x×]\s*(\d{1,2})/i.exec(text);
     if (ms && ms[1] === ms[2] && SIZES.indexOf(+ms[1]) >= 0) out.size = +ms[1];
     var n = out.size || st.prefs.size;
@@ -201,9 +211,9 @@
       if (all.length > 3 && all.length % 3 === 0 && all.every(function (x, i3) { return i3 % 3 !== 0 || /^\d+\.?$/.test(x); })) { rows = []; for (var q = 0; q < all.length; q += 3) rows.push(all.slice(q, q + 3)); } // (several turns on one line: “1 D4 E5 2 C3 pass”)
       for (var ri = 0; ri < rows.length; ri++) { var tok = rows[ri];
         if (tok.length === 3 && /^\d+\.?$/.test(tok[0])) tok = tok.slice(1);
-        if (tok.length !== 2) { out.err = 'Line ' + (li + 1) + ' should read “turn black white”, as in “12 D4 pass”.'; return out; }
+        if (tok.length !== 2) { out.err = 'Line ' + lno[li] + ' should read “turn black white”, as in “12 D4 pass”.'; return out; }
         var a = parsePoint(tok[0], n), b = parsePoint(tok[1], n);
-        if (a === null || b === null) { out.err = 'Line ' + (li + 1) + ': “' + (a === null ? tok[0] : tok[1]) + '” is not a point of the ' + n + '×' + n + ' board (columns A–' + COLS[n - 1] + ' without I, rows 1–' + n + ') or “pass”.'; return out; }
+        if (a === null || b === null) { out.err = 'Line ' + lno[li] + ': “' + (a === null ? tok[0] : tok[1]) + '” is not a point of the ' + n + '×' + n + ' board (columns A–' + COLS[n - 1] + ' without I, rows 1–' + n + ') or “pass”.'; return out; }
         out.hist.push([a, b]); }
     }
     if (!out.hist.length) out.err = 'No turns found. Each turn is a line like “12 D4 E5”.';

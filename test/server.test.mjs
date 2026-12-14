@@ -7,7 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { glicko2, makeAccounts, b64u, RATING, LIVE, PER_IP, netOf } from '../worker/src/accounts.js';
 import { newRef, step, tick, deadline, present, view, LATE, REVEAL_GRACE, ABORT_MS, AWAY_MS, REVEAL_MS, KEEP_MS } from '../worker/src/referee.js';
-import { newAttachment, admits, addrKey, makesWay, opened, handle, closed, alarmed, liveOf, LIMITS, RATE_RETRY_MS } from '../worker/src/room.js';
+import { newAttachment, admits, addrKey, makesWay, lobbyPresence, SKIP, opened, handle, closed, alarmed, liveOf, LIMITS, RATE_RETRY_MS } from '../worker/src/room.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 // the build first (tools/build.py): the server's engine module and the service worker are its output, and a test of an
@@ -340,12 +340,20 @@ await test('referee: "I ran out of time" is believed in a count too; of two play
   ok(ref.seal[0].t === 85000 && ref.seal[1].t === 15000 && !ref.result, 'the host sealed after 80 s, the guest after 10 s; neither reveals');
   ok(tick(ref, 300000) && ref.result.why === 'time' && ref.result.w === 1, 'an alarm long after both ran out: the host\'s time ended first (20 s left after the seals, the guest 80 s), though its bank was the larger: ' + JSON.stringify(ref.result));
 });
-await test('referee: an offered count is charged to the player who offered it; the view says which seals it holds; an absence outside a count sets no alarm', async () => {
+await test('referee: a rated game stored with the level it began at (a deployment came in between) goes on at that level', async () => {
+  const q = (c) => (c === 'pass' ? -1 : (+c.slice(1) - 1) * 5 + 'ABCDE'.indexOf(c[0]));
+  const turns = '1 C4 C2\n2 A4 pass\n3 E2 E3\n4 C3 C5\n5 A2 B4\n6 B5 D3\n7 C1 D4\n8 A3 B1\n9 B3 B3'.split('\n').map((l) => l.split(' ').slice(1).map(q));
+  const at = async (cm) => { const ref = fresh(); ref.cm = cm; const pl = players(ref); let t = 2000; for (const [b, w] of turns) await pl.turn(b, w, t += 2000); ok(!ref.result && ref.k === 9, 'level ' + cm + ': nine turns: ' + JSON.stringify(ref.result)); await pl.turn(q('C3'), -1, t += 2000); return ref; };
+  const r9 = await at(9), r10 = await at(10);
+  ok(r9.result && r9.result.why === 'illegal' && r9.result.w === 1, 'level 9: C3 still holds Black\'s stone (a standoff): Black\'s move there is illegal: ' + JSON.stringify(r9.result));
+  ok(!r10.result && r10.k === 10, 'level 10: C3 was emptied by the capture at a conflict, and Black plays there');
+});
+await test('referee: a count is charged to nobody, even when its offerer resumes; the view says which seals it holds; an absence outside a count sets no alarm', async () => {
   let ref = fresh(), pl = players(ref);
   await pl.turn(12, 7, 5000); const b = ref.bank.slice(); // turn 2 starts at 5000
   pl.P[1].sc = { k: 1, v: 0, d: '', ok: false }; await step(ref, 1, pl.P[1], 6000, E.make(5)); ok(ref.count && ref.count.by === 1, 'the guest offered a count at 6000');
   pl.P[1].sc = null; pl.P[1].ep = 1; await step(ref, 1, pl.P[1], 66000, E.make(5));
-  ok(ref.ep === 1 && ref.bank[1] === b[1] - 1000 - 60000 && ref.bank[0] === b[0] - 1000, 'resumed a minute later: the guest pays the minute, the host only its second before the offer: ' + JSON.stringify([b, ref.bank]));
+  ok(ref.ep === 1 && ref.bank[1] === b[1] - 1000 && ref.bank[0] === b[0] - 1000, 'resumed by the offerer a minute later: both pay only their second before the offer (a count charged to its offerer let the other player sit on it): ' + JSON.stringify([b, ref.bank]));
   ref = fresh(); ref.cm = 2; pl = players(ref); await pl.turn(12, 7, 5000); await pl.turn(-1, -1, 8000); // (a game of level 2: one double pass opens the count)
   const b2 = ref.bank.slice(); pl.P[1].sc = { k: 2, v: 0, d: '', ok: false }; await step(ref, 1, pl.P[1], 9000, E.make(5)); pl.P[1].sc = null; pl.P[1].ep = 1; await step(ref, 1, pl.P[1], 99000, E.make(5));
   ok(ref.ep === 1 && ref.bank[0] === b2[0] && ref.bank[1] === b2[1], 'a count after a double pass (level 2) is no one\'s: no charge');
@@ -415,6 +423,7 @@ await test('room: a player of a rated game keeps its account on its connection; 
   await say(h, { t: 'p', p: Object.assign(P[0], { cm: 4 }) }); ok(ref === null, 'nor of level 4, before the ban on suicide');
   await say(h, { t: 'p', p: Object.assign(P[0], { cm: 5 }) }); ok(ref === null, 'nor of level 5, before the single stage');
   await say(h, { t: 'p', p: Object.assign(P[0], { cm: 7 }) }); ok(ref === null, 'nor of level 7, before the new stone stopped blocking 4.1');
+  await say(h, { t: 'p', p: Object.assign(P[0], { cm: 9 }) }); ok(ref === null, 'nor of level 9, before the capture at a conflict (a page of the build before a deployment)');
   await say(h, { t: 'p', p: Object.assign(P[0], { cm: 10 }) }); ok(ref && ref.cm === 10, 'the game\'s rules: the referee takes it');
   await say(g, { t: 'a', a: null }); ok(g.att.acct && g.att.acct.uid === B.me.uid, 'the guest cannot sign out its connection while the game is on');
   const pl = players(ref); pl.P[0] = P[0]; pl.P[1] = P[1];
@@ -455,15 +464,43 @@ await test('room: a spectator hears the room and says nothing; players and spect
   let room = [from('h', { p: P0, at: 1 })].concat(idle(7, 'z'));
   ok(!admits(room, from('g')) && makesWay(room, from('g'), null) === 1, 'a full room: the oldest connection that set no presence makes way for the newcomer');
   room = [from('h', { p: P0, at: 1 })].concat(idle(7, 'z').map((a) => Object.assign(a, { p: { junk: 1 } })));
-  ok(makesWay(room, from('g'), null) === -1, 'a casual game whose connections all set a presence: the newcomer is refused');
+  const G0 = from('y', { at: 2, p: { v: 1, role: 'guest', code: 'abc123', ms: '' } }); room[1] = G0;
+  ok(makesWay(room, from('g', { code: 'abc123' }), null) === 3, 'a casual game: a connection that is neither its host\'s nor its guest\'s makes way, whatever it set, of the address holding the most first');
+  room[0].p = Object.assign({}, P0, { pair: G0.peer });
+  ok(makesWay(room.slice(0, 2).concat(Array.from({ length: 6 }, (_, i) => from('h', { at: 10 + i, p: P0 }))), from('g', { code: 'abc123' }), null) === -1, 'the host\'s connections and the guest it paired are never closed for another');
+  room[1] = from('z9', { at: 2, p: { junk: 1 } }); room[0].p = P0;
   const R = { uid: ['A', 'B'], result: null };
   room[0].acct = { uid: 'A' }; room[3].acct = { uid: 'B' };
-  ok(makesWay(room, from('g'), R) === 1 && makesWay(room, from('g'), Object.assign({}, R, { result: { w: 0 } })) === -1, 'a rated game under way: the oldest connection that is no player\'s makes way, whatever it set; not once the game is over');
+  ok(makesWay(room, from('g'), R) === 4 && makesWay(room, from('g'), Object.assign({}, R, { result: { w: 0 } })) === 3, 'a rated game under way: a connection that is no player\'s makes way, whatever it set, never one signed in as one of its players (once the game is over, any)');
   room = [from('h', { p: P0, at: 1, acct: { uid: 'A' } })].concat(idle(7, 'z').map((a) => Object.assign(a, { acct: { uid: 'B' }, p: P0 })));
   ok(makesWay(room, from('g'), R) === 1, 'all of them a player\'s: the oldest of the player who holds more than two');
   ok(makesWay(room.concat([]), from('z0'), R) === 1 && makesWay(Array.from({ length: 8 }, (_, i) => from('q', { at: i })), from('q'), R) === -1, 'never past the share of the newcomer\'s own address');
+  // the lobby: only an open game is a presence there, and a full lobby makes way for a newcomer from an address that holds many
+  ok(lobbyPresence({ open: { code: 'abc123', rule: 'D', size: 9, cm: 10, hc: 'b', tc: null, q: 1 } }).open.size === 9 && lobbyPresence({ open: null }) === null && lobbyPresence({ junk: 'x'.repeat(2000) }) === null && lobbyPresence({ open: { code: 'x'.repeat(40) } }) === null && lobbyPresence({ open: { size: 9, evil: 1 } }) === null, 'a lobby presence is an open game of short fields, or none');
+  const lob = (ip, o = {}) => Object.assign(newAttachment('lobby', 'x', 'n', false, ip), o);
+  const L = Array.from({ length: 6 }, (_, i) => lob('m', { at: 50 + i })).concat([lob('k', { at: 1 }), lob('k2', { at: 2, p: { open: {} } })]);
+  ok(makesWay(L, lob('new'), null) === 0 && makesWay(L.slice(2).concat([lob('a'), lob('b')]), lob('new'), null) === -1, 'the lobby: the oldest idle connection of an address that holds more than ' + LIMITS.addr.lobbyFree + '; none of the lobby\'s own visitors');
 });
 
+await test('room: a message is stamped when it came, not when its turn came; a sign-in the platform looked up; the lobby lists open games alone, and tells only a change', async () => {
+  const sent = [], set = [], conn = (room) => { const c = { att: newAttachment(room, 'b' + set.length, 'n', false), send: (t) => sent.push([c, t]), save: (a) => { c.att = a; } }; if (room !== 'lobby') c.att.code = room.slice(4); set.push(c); return c; };
+  const env = { code: 'abc123', preAuth: true, ref: { get: async () => null, put: async () => {}, del: async () => {} }, alarm: () => {}, accounts: { session: async () => { throw new Error('looked up in the queue'); } } };
+  const T = Date.now() + 5000, h = conn('sgo-abc123'), say = (m, at, pre) => handle(h, JSON.stringify(m), () => set, env, at, pre);
+  await say({ t: 'p', p: { v: 1, role: 'host', code: 'abc123', ms: '', ck: { k: 0, h: 'a'.repeat(32) } } }, T);
+  ok(h.att.st.ck === T, 'a seal is stamped at the time it came (a queue held up by other events does not make it late)');
+  await say({ t: 'a', a: 'tok' }, T + 1); ok(!h.att.acct, 'preAuth: a sign-in the platform did not look up changes nothing, and no call is made from the queue');
+  await say({ t: 'a', a: 'tok' }, T + 2, { uid: 'U', name: 'Ann' }); ok(h.att.acct && h.att.acct.uid === 'U' && h.att.name === 'Ann', 'one it looked up is taken');
+  await say({ t: 'a', a: 'tok2' }, T + 3, SKIP); ok(h.att.acct.uid === 'U', 'SKIP (too soon, or the call failed): nothing changes');
+  set.length = 0; sent.length = 0;
+  const L1 = conn('lobby'), L2 = conn('lobby'), envL = { code: null }, sayL = (c, m) => handle(c, JSON.stringify(m), () => set, envL);
+  await opened(L1, () => set, envL); const n0 = sent.length;
+  ok(n0 === 2 && sent.every(([c]) => c === L1), 'a newcomer to the lobby is sent hello and the list, and nobody else is told');
+  await sayL(L2, { t: 'p', p: { junk: 'x'.repeat(2000) } }); ok(L2.att.p === null && sent.length === n0, 'a presence that is no open game is none, and nobody is told');
+  await sayL(L2, { t: 'p', p: { open: { code: 'abc123', rule: 'D', size: 9, cm: 10, hc: 'b', tc: null } } });
+  ok(sent.length === n0 + 2 && JSON.parse(sent[sent.length - 1][1]).list.length === 1, 'an open game: everyone is told, and the list holds it alone');
+  await sayL(L2, { t: 'n', n: 'Bob' }); ok(sent.length === n0 + 4, 'a rename of a listed connection is told');
+  await sayL(L1, { t: 'n', n: 'Al' }); ok(sent.length === n0 + 4, 'of one not listed, not');
+});
 await test('room and accounts: the games in progress are listed while they last, the highest rated first', async () => {
   const st = memStore(), acc = makeAccounts(st), A = await signUp(acc, 'Ann');
   const set = [], sent = [], conn = (watch) => { const c = { att: newAttachment('sgo-abc123', 'x', watch ? 'Wat' : 'Guest 1', watch), send: (t) => sent.push([c, JSON.parse(t)]), save: (a) => { c.att = a; } }; set.push(c); return c; };

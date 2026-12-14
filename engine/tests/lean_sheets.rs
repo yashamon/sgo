@@ -9,7 +9,7 @@ use sgo_engine::rules::{ConflictWhy, Engine, Ev, Game, B, BAN, CLAUSE, DECO, FRE
 
 const PLACE: i32 = 4 | 16; // rule D: rule (2) of the placement rule, the extra route of def_captured
 /// The game's turn with the suicide clause: rule D without Condition 2, the plain capture leaving out the capturer's
-/// stone of this turn, red stones blocking 4.1 and 4.3 by the Ko clause alone, the capture at a conflict, the suicide
+/// stone of this turn, red stones blocking the plain and the suicidal capture by the Ko clause alone, the capture at a conflict, the suicide
 /// clause, the decoherence (the capture rule of level 10 under the clause of the levels before the ban).
 const SITE: i32 = PLACE | CLAUSE | DECO | NOC2 | TRAPG | FRESH | REDKO | MUTUAL;
 
@@ -117,7 +117,7 @@ fn make_site_games() {
     let th = |x: usize| { let s = x.to_string(); let b = s.as_bytes(); let mut o = String::new();
         for (i, c) in b.iter().enumerate() { if i > 0 && (b.len() - i) % 3 == 0 { o.push(','); } o.push(*c as char); } o };
     let head = format!("# Games under the game's turn (rule D without Condition 2, the plain capture leaving out the capturer's stone of\n\
-        # this turn, red stones blocking 4.1 and 4.3 by the Ko clause alone, the capture at a conflict, the suicide clause, the decoherence): the side; moves Black:White, p = pass; the display after each turn, kinds with stamps. Made by this engine (make_site_games);\n\
+        # this turn, red stones blocking the plain and the suicidal capture by the Ko clause alone, the capture at a conflict, the suicide clause, the decoherence): the side; moves Black:White, p = pass; the display after each turn, kinds with stamps. Made by this engine (make_site_games);\n\
         # Lean's resolveTurnSite replays all 748 (sgolean TestSite.lean, theorem site_sheet, native_decide). {} turns, {}\n\
         # conflicts; the clause acts {} times, the decoherence turns {} q-stones; on {} turns the paper's Condition 2 would\n\
         # resolve otherwise.\n", th(turns), th(confl), th(clause), th(deco), th(c2));
@@ -126,7 +126,7 @@ fn make_site_games() {
 }
 
 /// The game's turn of level 10: rule D without Condition 2, the ban on suicide, the single stage, the plain capture
-/// leaving out the capturer's stone of this turn, red stones blocking 4.1 and 4.3 by the Ko clause alone (and 4.3 on
+/// leaving out the capturer's stone of this turn, red stones blocking the plain and the suicidal capture by the Ko clause alone (and the suicidal capture on
 /// the groups of the other color, no groups of trappers), the capture at a conflict, the decoherence.
 const SITE1: i32 = PLACE | DECO | NOC2 | BAN | STAGE1 | TRAPG | FRESH | REDKO | MUTUAL;
 
@@ -178,7 +178,7 @@ fn make_site1_games() {
     let th = |x: usize| { let s = x.to_string(); let b = s.as_bytes(); let mut o = String::new();
         for (i, c) in b.iter().enumerate() { if i > 0 && (b.len() - i) % 3 == 0 { o.push(','); } o.push(*c as char); } o };
     let head = format!("# Games under the game's turn of level 10 (rule D without Condition 2, the ban on suicide, the single stage, the\n\
-        # plain capture leaving out the capturer's stone of this turn, red stones blocking 4.1 and 4.3 by the Ko clause\n\
+        # plain capture leaving out the capturer's stone of this turn, red stones blocking the plain and the suicidal capture by the Ko clause\n\
         # alone, the capture at a conflict, the decoherence): the side; moves Black:White, p = pass, every move legal; the display after each turn, kinds with\n\
         # stamps. Made by this engine (make_site1_games); Lean's resolveTurnSite1 replays all 748 (sgolean TestSite1.lean,\n\
         # theorem site1_sheet, native_decide). {} turns, {} conflicts; the decoherence turns {} q-stones; on {} turns\n\

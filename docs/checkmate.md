@@ -132,7 +132,9 @@ After every turn the game makes the count twice, once with each player as the at
 6. **The areas** are counted as in 6.2. If the attacker's area is the larger, the defender is checkmated. Equal areas
    are not enough.
 
-Both players are never checkmated at once.
+No position has been found where both players are checkmated at once (a sweep of 431,000 positions at level 10, each
+count compared with the count of the position with the colors swapped); no theorem says it cannot happen. If both
+counts won, the engine (`mate_check`) would call Black's.
 
 ## Why it never calls a false checkmate
 
@@ -161,17 +163,21 @@ the single stage, the plain capture leaving out the capturer's stone placed this
 and the suicidal capture only by the Ko clause, and the capture at a conflict, which never fires while one player
 moves alone; the sheet's 4.1, 4.2 and 4.3), in the second table. The first table is the same chain without the ban: suicide allowed, the
 suicide clause at a conflict, the thin alive sets (every point of a hole next to the group). Both are stated for the
-single stage. Games recorded at level 8 replay with 4.3 read on groups of trappers and every trapped red stone
-blocking 4.1, and their count rests on the same chains for that rule: sgolean's tag `level8`. Games recorded at level 7 replay with 4.1 blocked by the capturer's stone of this turn as well, and
-their count rests on the same chains for that rule: sgolean's tag `level7`. Games recorded at level 6 replay with 4.3
-read on groups and red groups apart, and their count rests on the same chains for that rule: sgolean's tag `level6`. Games recorded at levels 4 and 5 replay with the later stages, and their count rests on the same chains
+single stage. Games recorded at level 9 replay without the capture at a conflict, and their count rests on the same
+chains for that rule: sgolean's tag `level9`. Games recorded at level 8 replay with the suicidal capture read on groups
+of trappers and every trapped red stone blocking the plain capture, and their count rests on the same chains for that
+rule: sgolean's tag `level8`. Games recorded at level 7 replay with the plain capture blocked by the capturer's stone of
+this turn as well, and their count rests on the same chains for that rule: sgolean's tag `level7`. Games recorded at
+level 6 replay with the suicidal capture read on groups and red groups apart, and their count rests on the same chains
+for that rule: sgolean's tag `level6`. Games recorded at levels 4 and 5 replay with the later stages, and their count rests on the same chains
 for those turns: sgolean's tag `level5`. Games recorded at
 levels 1 to 3, before the simplified captures, still replay with the paper's Condition 2, and their count rests on the proofs of releases
 1.7 and 1.8 (tag v1.8), which were made for that rule.
 
 The proofs are part of sgolean, the Lean 4 formalization of SGo, from its release 1.7 (frozen zones and clusters,
 `SgoFrozen.lean` and `SgoCluster.lean`: release 1.8; the count runnable, `SgoCount.lean`, and the game's capture rule
-of rule 4, `SgoSimp.lean`: since 1.8, not yet in a release)
+of rule 4, `SgoSimp.lean`: release 1.9, which has the rules to level 9; level 10 is in sgolean's tag `level10`, not
+yet in a release)
 ([its page](https://yashamon.github.io/web2/papers/sgoleanformalization/); its section
 [The game's rules: checkmate](https://yashamon.github.io/web2/papers/sgoleanformalization/#the-games-rules-checkmate)
 maps every file). They use only Lean's standard axioms
@@ -188,14 +194,14 @@ tag `level5`.
 | Safe is alive, in a clean zone sealed by the attacker's alive stones | `SgoSafeZ.zsafe_alive`, `SgoDeco.zsafe_alive_app` | `SgoSafeZ.lean`, `SgoDeco.lean` |
 | **The theorem**: a stone the defender could keep lies in an open zone | `SgoDeco.noRobZ_app`, on `SgoMateZ.noRobZ` and `SgoMate.noRobQ_run` | `SgoDeco.lean`, `SgoMateZ.lean`, `SgoMateQ.lean` |
 | **The areas**: the count bounds both areas; a checkmate takes no win the defender could secure | `SgoScore.score_app`, `SgoScore.mate_safe` | `SgoScore.lean` |
-| The game's capture rule (rule 4): it treats both colors alike, its rounds end, and without q-stones, in a turn with one move, it is the paper's (with two moves it is not: a mutual annihilation, rule 4.1) | `SgoSimp.resolveTurnS_swapD`, `SgoSimp.capFixS_fix`, `SgoSimp.resolveTurnS1_classical` | `SgoSimp.lean` |
+| The game's capture rule (rule 4): it treats both colors alike, its rounds end, and without q-stones, in a turn with one move, it is the paper's (with two moves it is not: a mutual annihilation, rule 4.1a) | `SgoSimp.resolveTurnS_swapD`, `SgoSimp.capFixS_fix`, `SgoSimp.resolveTurnS1_classical` | `SgoSimp.lean` |
 | The game's turn, runnable: the suicide clause and decoherence | `SgoSite.resolveTurnSite`, `SgoSite.siteBlackRun_eq`, `SgoSite.siteWhiteRun_eq` | `SgoSite.lean` |
 | The largest alive set, computed as the engine computes it | `SgoAliveG.aliveG_max`, `SgoAliveG.aliveG_alive` | `SgoAliveG.lean` |
 | Frozen zones: such a zone never changes while the defender plays alone; with them the count still bounds both areas | `SgoFrozen.frozen_run`, `SgoFrozen.score_frz`, `SgoFrozen.mate_safe_frz` | `SgoFrozen.lean` |
 | Clusters: while the defender plays alone, the attacker's stones there stay and its q-stones turn only to him; with them the count still bounds both areas | `SgoCluster.cluster_run`, `SgoCluster.score_clu`, `SgoCluster.mate_safe_clu` | `SgoCluster.lean` |
 | The count, runnable (without frozen zones and clusters): where it says checkmate, it is one | `SgoCount.mateB`, `SgoCount.mate_cert` | `SgoCount.lean` |
 
-Under the ban on suicide (levels 5 to 8: the game's rules now):
+Under the ban on suicide (levels 5 to 10: the game's rules now):
 
 | What | Theorem | File |
 |---|---|---|
@@ -219,7 +225,7 @@ What Lean does not cover:
   engine's count (without frozen zones and clusters) calls a checkmate, `SgoCount.mateB` calls it too, so each is one.
   `TestMateB.lean` does the same at level 5 (the ban on suicide): on 114 positions where the engine's level-5 count
   calls a checkmate, `SgoCountB.mateBan` calls it too, so by `mate_certB` each is one under the ban (the sheet:
-  `engine/tests/data/mate_sheet_ban.txt`, made by `make_mate_sheet_ban`). All four are checked by `native_decide`.
+  `engine/tests/data/mate_sheet_ban.txt`, made by `make_mate_sheet_ban`). All five are checked by `native_decide`.
 - **Frozen zones and clusters in the runnable count.** They are proved (`SgoFrozen`, `SgoCluster`), but Lean's
   runnable count does not have them yet; a checkmate that needs them is tested only through the count without them.
 - **The turn cap.** The game itself has none: it ends when the players end it, by checkmate or on a clock. The

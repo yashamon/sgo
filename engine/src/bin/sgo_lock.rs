@@ -36,9 +36,12 @@ fn f64bits(x: f64) -> String { format!("{:016x}", x.to_bits()) }
 
 const RULES: [(usize, i32, u32); 12] = [(3, 20, 30), (4, 3, 20), (5, 20, 40), (5, 4, 30), (5, 1, 30), (7, 20, 20), (7, 1, 10), (9, 20, 20), (9, 4, 10), (9, 1, 10), (13, 20, 4), (19, 20, 1)];
 /// The site's rules (116: the suicide clause and the decoherence too; not the paper's; 244: and the ending by two double
-/// passes, with passes more often; 1012: level 4, with the frozen zones and the simplified captures; 2004: the game's
-/// rules now, level 5, the ban on suicide in place of the clause), traced by this engine alone.
-const SITE: [(usize, i32, u32); 10] = [(5, 116, 60), (7, 116, 30), (9, 116, 30), (13, 116, 6), (5, 244, 40), (9, 244, 12), (5, 1012, 40), (9, 1012, 12), (5, 2004, 40), (9, 2004, 12)];
+/// passes, with passes more often; 1012: level 4, with the frozen zones and the simplified captures; 2004: level 5, the
+/// ban on suicide in place of the clause; 32724: level 9, with the single stage, the groups of trappers, the new stone
+/// not blocking and the Ko clause; 65492: level 10, the game's rules now, the capture at a conflict), traced by this
+/// engine alone. (Levels 6 to 8 lie between 2004 and 32724; their flags are traced on the way to 9 and 10 natively,
+/// tests/fast.rs and tests/lean_sheets.rs.)
+const SITE: [(usize, i32, u32); 14] = [(5, 116, 60), (7, 116, 30), (9, 116, 30), (13, 116, 6), (5, 244, 40), (9, 244, 12), (5, 1012, 40), (9, 1012, 12), (5, 2004, 40), (9, 2004, 12), (5, 32724, 40), (9, 32724, 12), (5, 65492, 40), (9, 65492, 12)];
 
 fn rules(out: &mut impl std::io::Write, scale: u32, configs: &[(usize, i32, u32)]) {
     for &(n, place, games) in configs {

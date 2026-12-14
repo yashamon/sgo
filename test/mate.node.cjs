@@ -2,6 +2,8 @@
 // The app's count is the engine's (engine/src/mate.rs, E.mateCheck: the page's bots, the game server's referee and the
 // trainer all run it). src/mate.js (with life.js and stop.js), the JavaScript count it replaced, stays as the reference
 // of these tests: 4. checks that the two agree on every position of random games.
+// Sections 1 to 3 check that reference (src/mate.js, under the paper's rules, PLACE 4|16), not the app's count; 4 ties
+// the two together there; 5 to 8 check the engine's count itself (5 and 6 at level 3, 7 at level 5, 7b at level 10).
 // 1. Hand positions: the stop examples, a seki on the edge, a seki inside the attacker's area, a room the defender
 //    lives in, a room too small for him.
 // 2. Random positions (with and without q-stones): both players never checkmate at once; the attacker keeps every
@@ -212,6 +214,61 @@ small(5, 600 * Q, 0.55, 0.12); small(6, 300 * Q, 0.6, 0.1);
     }
   }
   console.log('under the ban: ' + positions + ' positions, ' + mates + ' checkmates, ' + runs + ' runs of the defender after them, the attacker\'s area the larger after each' + (big ? ' (' + big + ' searches too large)' : ''));
+}
+
+// ---------- 7b. at level 10, the game's rules now: frozen zones and clusters, and the two colors alike ----------
+// Random games on 5x5 and 6x6 at level 10 (65492), with many conflicts. Where the count says checkmate only with its
+// frozen zones and clusters (256), the defender plays on alone and then the attacker alone captures what he can, as in
+// 7: the attacker's area is then the larger. In every position the count of the position with the colors swapped is
+// the swapped one (no theorem says that both players are never checkmated at once: this is what checks it).
+{
+  const L10 = 4 | 16 | 64 | 128 | 256 | 512 | 1024 | 2048 | 4096 | 8192 | 16384 | 32768, NOF = L10 & ~256; let positions = 0, mates = 0, frozen = 0, runs = 0, big = 0, both = 0;
+  const sw = (k) => Int8Array.from(k, (x) => (x === 1 ? 2 : x === 2 ? 1 : x));
+  function capturable(E, k0, c, want) {
+    const lost = new Set(), seen = new Set([k0.join('')]), queue = [Int8Array.from(k0)]; let head = 0;
+    while (head < queue.length) {
+      const k = queue[head++];
+      for (let p = 0; p < E.N; p++) {
+        if (k[p] || E.banned(k, c, p)) continue;
+        const g = { k: Int8Array.from(k), s: new Int16Array(E.N), next: 1, streak: 0, ended: false, passes: 0 };
+        if (c === 1) E.turn(g, p, -1, L10); else E.turn(g, -1, p, L10);
+        want.forEach((i) => { if (g.k[i] !== 3 - c) lost.add(i); });
+        const key = g.k.join(''); if (!seen.has(key)) { seen.add(key); queue.push(g.k); }
+      }
+      if (seen.size > 8000) return null;
+    }
+    return lost;
+  }
+  for (const n of [5, 6]) {
+    const E = ENG.SGO.make(n), rng = new E.Rng(7100 + n);
+    for (let gi = 0; gi < 40 * Q; gi++) {
+      const g = { k: new Int8Array(E.N), s: new Int16Array(E.N), next: 1, streak: 0, ended: false, passes: 0 };
+      for (let guard = 0; !g.ended && guard < 300; guard++) {
+        const pick = (c) => { const m = E.randomMove(g.k, c, rng); return m >= 0 && E.banned(g.k, c, m) ? -1 : m; };
+        const m0 = rng.unit() < 0.05 ? -1 : pick(1), m1 = rng.unit() < 0.05 ? -1 : (rng.unit() < 0.3 && m0 >= 0 && !E.banned(g.k, 2, m0) ? m0 : pick(2));
+        E.turn(g, m0, m1, L10); if (g.ended) break; positions++; g.streak = 0; g.passes = 0;
+        const r = E.mateCheck(g, L10), rs = E.mateCheck({ k: sw(g.k), s: Int16Array.from(g.s), next: g.next, streak: 0, ended: false, passes: 0 }, L10);
+        if (r && r.by === 1 && rs && rs.by === 1) both++;
+        ok((r ? 3 - r.by : 0) === (rs ? rs.by : 0) && (!r || r.m === rs.m), n + 'x' + n + ': the count of the position with the colors swapped is not the swapped count: ' + Array.from(g.k).join(''));
+        if (!r) continue; mates++;
+        const r0 = E.mateCheck(g, NOF); if (r0 && r0.by === r.by) continue;
+        frozen++; const c = r.by, d = 3 - c;
+        for (let run = 0; run < 3; run++) {
+          const h = { k: Int8Array.from(g.k), s: Int16Array.from(g.s), next: g.next, streak: 0, ended: false, passes: 0 };
+          const len = Math.floor(rng.unit() * 12);
+          for (let u = 0; u < len; u++) { let m = E.randomMove(h.k, d, rng); if (m >= 0 && E.banned(h.k, d, m)) m = -1; if (d === 1) E.turn(h, m, -1, L10); else E.turn(h, -1, m, L10); h.ended = false; h.streak = 0; h.passes = 0; }
+          const want = []; for (let i = 0; i < E.N; i++) if (h.k[i] === d) want.push(i);
+          const lost = capturable(E, h.k, c, want); if (lost === null) { big++; continue; }
+          const end = Int8Array.from(h.k); lost.forEach((i) => { end[i] = 0; });
+          const mg = E.margin(end); runs++;
+          ok((c === 1 ? mg : -mg) > 0, n + 'x' + n + ': a checkmate by frozen zones or clusters that the defender\'s run undoes: ' + Array.from(g.k).join('') + ' -> ' + Array.from(h.k).join(''));
+        }
+      }
+    }
+  }
+  ok(both === 0, 'both players checkmated at once in ' + both + ' positions');
+  ok(frozen > 20, 'checkmates by frozen zones or clusters seen at level 10: ' + frozen);
+  console.log('level 10: ' + positions + ' positions, ' + mates + ' checkmates (' + frozen + ' by frozen zones or clusters; ' + runs + ' runs of the defender after them, the attacker\'s area the larger after each' + (big ? ', ' + big + ' searches too large' : '') + '); the colors swapped, the count swapped');
 }
 
 // 8. The record of a checkmate (src/server.js playTurn): the count's board gives the attacker's stones and the red stones

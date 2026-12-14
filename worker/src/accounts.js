@@ -28,7 +28,7 @@
 export const RATING = { r: 1500, rd: 500, vol: 0.09, tau: 0.75, minRd: 45, maxRd: 500, provisional: 110, perDay: 0.21436 };
 export const POOLS = [5, 7, 9, 11, 13, 19];
 const GAME_MAX = 500, GAME_RE = /^[0-9a-z]{6,24}$/;
-const ASKS = ['/api/register/begin', '/api/login/begin', '/api/link/begin', '/api/recover/begin'];
+const ASKS = ['/api/register/begin', '/api/login/begin', '/api/link/begin', '/api/recover/begin', '/api/fresh/begin']; // (each writes a challenge: a limit per address)
 const LINK_MS = 10 * 60000;
 const FRESH_MS = 10 * 60000, B32 = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 const SCALE = 173.7178, CH_MS = 5 * 60000, SESSION_MS = 90 * 86400000, NAME_RE = /^[A-Za-z][A-Za-z0-9_-]{2,19}$/;
@@ -135,7 +135,7 @@ function cleanGame(g, now) {
   if (g.tl === 1 || g.tl === 2) o.tl = g.tl;
   if (typeof g.oppName === 'string') o.oppName = text(g.oppName, 60);
   if (int(g.disp, 0, 1200)) o.disp = g.disp; // the turn at which a count ended in play resuming
-  if (int(g.cm, 1, 10)) o.cm = g.cm; // the level of the site's rules: 1 checkmate (rule 6.4) and the suicide clause (the old 5.1), 2 the decoherence (5.1) too, 3 the ending by two pseudo passes (6.3) as well, 4 the simplified captures (rule 4) as well, 5 the ban on suicide (1.5) in place of the clause, 6 the single stage, 7 the suicidal capture on groups of trappers, 8 the capturer's stone of this turn left out of the plain capture, 9 red stones blocking a capture only by the Ko clause
+  if (int(g.cm, 1, 10)) o.cm = g.cm; // the level of the site's rules: 1 checkmate (rule 6.4) and the suicide clause (the old 5.1), 2 the decoherence (5.1) too, 3 the ending by two pseudo passes (6.3) as well, 4 the simplified captures (rule 4) as well, 5 the ban on suicide (1.5) in place of the clause, 6 the single stage, 7 the suicidal capture on groups of trappers, 8 the capturer's stone of this turn left out of the plain capture, 9 red stones blocking a capture only by the Ko clause, 10 the capture at a conflict (rule 4.2)
   return o;
 }
 
@@ -239,7 +239,7 @@ export function makeAccounts(store) {
       have.delete(out[0]); await store.delete('v:' + out[0]);
     }
     have.set(q.code, i.rated ? 1 : 0); liveMade = null;
-    await store.put('v:' + q.code, { code: q.code, size: i.size, rule: i.rule, tc: i.tc || null, rated: i.rated ? 1 : 0, name: [String(i.name[0]), String(i.name[1])], rt: [i.rt[0] || null, i.rt[1] || null], at: q.now || Date.now() });
+    await store.put('v:' + q.code, { code: q.code, size: i.size, rule: i.rule, cm: Number.isInteger(i.cm) && i.cm >= 0 && i.cm <= 99 ? i.cm : null, tc: i.tc || null, rated: i.rated ? 1 : 0, name: [String(i.name[0]), String(i.name[1])], rt: [i.rt[0] || null, i.rt[1] || null], at: q.now || Date.now() });
   }
   async function liveList(now) {
     if (liveMade && now - liveMade.at < LIVE.cache && now >= liveMade.at) return liveMade.out;
@@ -247,7 +247,7 @@ export function makeAccounts(store) {
     for (const [k, g] of await store.list('v:')) { if (now - g.at > LIVE.ms) { await store.delete(k); have.delete(k.slice(2)); } else all.push(g); }
     const key = (g) => { const r = g.rt.filter(Boolean).map((x) => x[0]); return r.length ? r.reduce((a, b) => a + b, 0) / r.length : -1; };
     all.sort((a, b) => key(b) - key(a) || b.at - a.at || (a.code < b.code ? -1 : 1));
-    const out = all.slice(0, LIVE.top).map((g) => ({ code: g.code, size: g.size, rule: g.rule, tc: g.tc, rated: g.rated, name: g.name, rt: g.rt.map((x) => (x ? [Math.round(x[0]), Math.round(x[1])] : null)), at: g.at }));
+    const out = all.slice(0, LIVE.top).map((g) => ({ code: g.code, size: g.size, rule: g.rule, cm: g.cm === undefined ? null : g.cm, tc: g.tc, rated: g.rated, name: g.name, rt: g.rt.map((x) => (x ? [Math.round(x[0]), Math.round(x[1])] : null)), at: g.at }));
     liveMade = { at: now, out }; return out;
   }
 

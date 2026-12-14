@@ -13,7 +13,7 @@ const src = (f) => fs.readFileSync(path.join(__dirname, '..', 'src', f), 'utf8')
 const SGOW = new Function(src('engine_wasm.js') + '\nreturn SGOW;')(), ZNet = new Function(src('znet.js') + '\nreturn ZNet;')();
 const ENG = SGOW.createSync(fs.readFileSync(path.join(__dirname, '..', 'src', 'wasm', 'engine.wasm'))), SGO = ENG.SGO, ZS = ENG.ZS;
 const NETWASM = fs.readFileSync(path.join(__dirname, '..', 'src', 'wasm', 'net.wasm'));
-const SRV = new Function('ZS', 'ZNet', src('server.js') + '\nreturn { makeServer: makeServer, placeOf: placeOf };')(ZS, ZNet);
+const SRV = new Function('ZS', 'ZNet', src('server.js') + '\nreturn { makeServer: makeServer, placeOf: placeOf, SITE_RULES: SITE_RULES };')(ZS, ZNet);
 const COACH = new Function('SGO', 'ZS', 'ZNet', src('coach.js') + '\nreturn { makeCoach: makeCoach, netJudge: netJudge, policyJudge: policyJudge };')(SGO, ZS, ZNet);
 let failed = 0, ran = 0;
 const ok = (c, what) => { ran++; if (!c) { failed++; console.log('FAIL  ' + what); } };
@@ -24,13 +24,14 @@ function madeUp() { // the layout of the real nets, small, with weights of no me
   for (let i = 0; i < n; i++) dv.setUint16(32 + 2 * i, (rnd() < 0.5 ? 0x8000 : 0) | ((9 + Math.floor(rnd() * 5)) << 10) | Math.floor(rnd() * 1024), true);
   return buf;
 }
-const NET = madeUp(), S = SGO, PLACE = SRV.placeOf('D', 5);
-// a game of random moves (no suicide), and the same game with each turn's moves exchanged
+const NET = madeUp(), S = SGO, PLACE = SRV.placeOf('D', SRV.SITE_RULES);
+// a game of random moves (no suicide), a third of its turns conflicts (the Ko clause and the capture at a conflict act
+// there), and the same game with each turn's moves exchanged
 function randomGame(turns) {
   const g = S.newGame(), h = [];
   for (let t = 0; t < turns && !g.ended; t++) {
     const pick = (c) => { if (rnd() < 0.05) return -1; for (let k = 0; k < 50; k++) { const p = Math.floor(rnd() * S.N); if (!g.k[p] && !S.banned(g.k, c, p)) return p; } return -1; };
-    const m = [pick(1), pick(2)]; h.push(m); S.turn(g, m[0], m[1], PLACE); g.ended = false;
+    const b = pick(1), m = [b, b >= 0 && rnd() < 0.3 && !S.banned(g.k, 2, b) ? b : pick(2)]; h.push(m); S.turn(g, m[0], m[1], PLACE); g.ended = false;
   }
   return h;
 }
@@ -48,7 +49,7 @@ const sameRec = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   async function botMove(history, aiColor) {
     const got = [], srv = SRV.makeServer(S, (m) => got.push(m));
     srv.handle({ type: 'init', wasm: NETWASM, helperSrc: null });
-    srv.handle({ type: 'new', id: 1, rule: 'D', size: 9, aiColor, seed: 77, history, resumes: [], mate: 5, opp: { kind: 'net', name: 'made-up', bytes: NET, sims: 48, rm: { k: 8, gamma: 0.2, mode: 3 } } });
+    srv.handle({ type: 'new', id: 1, rule: 'D', size: 9, aiColor, seed: 77, history, resumes: [], mate: SRV.SITE_RULES, opp: { kind: 'net', name: 'made-up', bytes: NET, sims: 48, rm: { k: 8, gamma: 0.2, mode: 3 } } });
     const t0 = Date.now(); while (!got.some((m) => m.type === 'ready' || m.type === 'error') && Date.now() - t0 < 60000) await new Promise((r) => setTimeout(r, 5));
     const log = got.find((m) => m.type === 'botlog'); srv.handle({ type: 'stop' });
     return log ? log.line.replace(/^t\d+ [BW] /, '') : 'none: ' + JSON.stringify(got.filter((m) => m.type === 'error'));

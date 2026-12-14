@@ -15,7 +15,7 @@ module.exports = {
     ok(await p.locator('#pass').isEnabled(), 'play goes on: Pass is on');
     ok(!/Checkmate/.test(await p.locator('#fired-list').innerText()), 'no checkmate in the banner');
     const srec = await record(p);
-    has(srec, /^SGo 5x5, without checkmate, decoherence, two pseudo passes to end, simplified captures, no suicide, one stage, new stones not blocking, the Ko clause and mutual capture\./, 'the sandbox\'s record names the rules, without checkmate'); ok(!/Result:/.test(srec), 'and no result');
+    has(srec, /^SGo 5x5, without checkmate; with decoherence, two pseudo passes to end, simplified captures, no suicide, one stage, new stones not blocking, the Ko clause and mutual capture\./, 'the sandbox\'s record names the rules, without checkmate'); ok(!/Result:/.test(srec), 'and no result');
     // the same turns as a game: checkmate after B1
     await loadMated(p);
     has(await msg(p), /after turn 11 of 11/, 'all its turns, on view at the end');
@@ -32,7 +32,7 @@ module.exports = {
     await p.locator('#loadbtn').click(); await p.locator('#loadtext').fill(srec + '\n12 A1 pass'); await p.locator('#loadgo').click();
     await until(async () => /Loaded record/.test(await msg(p)) && /after turn 12 of 12/.test(await msg(p)), 'the sandbox\'s record loaded, with a turn after the position of the checkmate');
     ok(!/Checkmate/.test(await p.locator('#fired-list').innerText()) && !/checkmate/.test(await msg(p)), 'no checkmate in it');
-    has(await record(p), /^SGo 5x5, without checkmate, /, 'and it stays a sandbox\'s record');
+    has(await record(p), /^SGo 5x5, without checkmate; with /, 'and it stays a sandbox\'s record');
     await p.locator('#loadbtn').click(); await p.locator('#loadtext').fill(rec.replace(', with checkmate, decoherence, two pseudo passes to end, simplified captures, no suicide, one stage, new stones not blocking, the Ko clause and mutual capture', '')); await p.locator('#loadgo').click();
     await until(async () => /Loaded record/.test(await msg(p)), 'the record without the rule loaded');
     ok(!(await p.locator('#fired').isVisible()) || !/Checkmate/.test(await p.locator('#fired-list').innerText()), 'an old record: no checkmate in the banner');
@@ -262,6 +262,16 @@ module.exports = {
     has(await record(a), /^SGo 5x5\. Black:/, 'and the record names none');
     await load(a, head + 'new stones not blocking, the Ko clause and mutual capture.\n' + body);
     ok(await both(a), 'the current rules named: played under them');
+  },
+  'the website: a game kept in the browser at older rules is put up under the current rules, and the page says so': async (t) => {
+    const N = 5, P = (c) => (c === 'pass' ? -1 : pt(N, c));
+    const h = '1 C4 C2\n2 A4 pass\n3 E2 E3\n4 C3 C5\n5 A2 B4\n6 B5 D3\n7 C1 D4\n8 A3 B1\n9 B3 B3'.split('\n').map((l) => l.split(' ').slice(1).map(P));
+    const G = { rule: 'D', opp: 'random', userColor: 1, history: h, ended: false, live: true, rv: null, sid: 'kept9', size: N, auto: 0, self: 0, nm: 0, from: null, resumes: [], agreed: null, clock: null, time: 0, resign: 0, cm: 9, disp: null };
+    const p = await open(t, { init: 'if (!sessionStorage.getItem("x")) { sessionStorage.setItem("x", "1"); localStorage.setItem("sgo-arena-v1", ' + JSON.stringify(JSON.stringify({ prefs: { pv: 3 }, game: G })) + '); }' });
+    await until(async () => /after turn 9|Turn 10/.test(await msg(p)), 'the kept game put up: ' + (await msg(p)));
+    const b = (await board(p)).occ;
+    ok(!(pt(N, 'C3') in b) && !(pt(N, 'C4') in b) && !(pt(N, 'B4') in b) && b[pt(N, 'B3')] === '3', 'its turns read at level 10: both groups captured at the conflict');
+    has(await p.locator('#toast').innerText(), /^This game was played under older rules\. It is shown under the game’s current rules\.$/, 'the notice');
   },
   'the rules sheet has rule 6.4, and the banner\'s number opens it': async (t) => {
     const p = await open(t); await loadMated(p);

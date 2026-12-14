@@ -1,4 +1,4 @@
-// The tutorial (src/lessons.js) on the engine, under the game's rules (level 9):   node test/lessons.node.cjs [-v]
+// The tutorial (src/lessons.js) on the engine, under the game's rules (level 10):   node test/lessons.node.cjs [-v]
 // Every lesson is replayed step by step, as the page plays it (src/page/08t-tutorial.js): each accepted move of a step
 // is legal and not a suicide, White's scripted answer is a move he may choose, and after the turn
 //   - the rules the banner names for the turn (the engine's events, as src/page/12-rules.js reads them) are the ones the

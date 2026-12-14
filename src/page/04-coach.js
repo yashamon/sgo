@@ -54,6 +54,7 @@
       if (r.err && GPU.ok) { GPU.ok = false; GPU.state = 'failed'; gpuDropAll(); coach.loaded = null; try { localStorage.removeItem(GPU_KEY); } catch (e) {} toast('The GPU stopped; the nets play on the CPU.'); renderSetup(); } // (as when a bot's search loses it, 07-server-sound.js: the coach loads its net again, on the CPU, at the next request)
       coach.w.postMessage(r); }); return; }
     if (m.type === 'judged' || m.type === 'judgefail' || m.type === 'judging') { onJudged(m); return; } // the count's estimate (05-count.js)
+    if (m.type === 'error') coach.loaded = null; // (a net the worker could not build, say: the next request sends it again; the worker builds a net it does not hold)
     if (ana.pend && m.id === ana.pend.id) { onAna(m); return; }
     var g = st.game;
     if (st.coach && m.id === st.coach.id) {

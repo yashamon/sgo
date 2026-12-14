@@ -232,13 +232,14 @@ impl Fast {
     fn trapg(&self) -> bool { (self.place & TRAPG) != 0 }
     /// FRESH: Condition 3 leaves out the stone of the other color placed this turn.
     fn fresh_x(&self) -> bool { (self.place & FRESH) != 0 }
-    /// REDKO (level 9): a red stone blocks 4.1 and 4.3 only as the Ko clause (placed this turn, next to the group,
-    /// trapped by its color), and in 4.3 the chains of the other color are read alone (no groups of trappers).
+    /// REDKO (level 9): a red stone blocks the plain and the suicidal capture only as the Ko clause (placed this turn,
+    /// next to the group, trapped by its color), and in the suicidal capture the chains of the other color are read alone
+    /// (no groups of trappers).
     fn redko(&self) -> bool { (self.place & REDKO) != 0 }
     /// MUTUAL (level 10): the capture at a conflict (rules::MUTUAL).
     fn mutual(&self) -> bool { (self.place & MUTUAL) != 0 }
     /// TRAPG: the group of trappers of z (the stones of the other color than c and the red stones, joined by adjacency)
-    /// is trapped on turn t and holds no stone of turn t that is not red: it blocks the suicidal capture (4.3).
+    /// is trapped on turn t and holds no stone of turn t that is not red: it blocks the suicidal capture (4.1b).
     fn trapper_blocks(&mut self, p: &Pos, z: usize, c: i8, t: i32) -> bool {
         let a = opp(c);
         let m = self.fresh();
@@ -314,15 +315,16 @@ impl Fast {
         if self.is_captured9(p, rep, c, t) { return true; }
         if !self.mutual() || p.plib[rep] != 0 { return false; }
         // the capture at a conflict (MUTUAL): the chain is trapped on this turn, and a red stone of this turn next to
-        // it is not trapped by c, or is trapped by the other color too
-        if self.mark > 30000 - 2 * MAXC as i32 - 8 { self.seen = [0; MAXC]; self.mark = 0; }
-        let m = self.fresh(); if self.max_stamp_around(p, rep, m) as i32 != t { return false; }
-        let mut s = rep;
-        loop {
-            for &z in self.g.nbrs(s) { let z = z as usize; if p.k[z] == R && p.s[z] as i32 == t && (!self.stone_trapped_by_any(p, z, c) || self.stone_trapped_by_any(p, z, opp(c))) { return true; } }
+        // it is not trapped by c, or is trapped by the other color too. (The red stone is looked for first: most chains
+        // have none, and the walk of trapped on this turn is then saved.)
+        let mut s = rep; let mut red = false;
+        'chain: loop {
+            for &z in self.g.nbrs(s) { let z = z as usize; if p.k[z] == R && p.s[z] as i32 == t && (!self.stone_trapped_by_any(p, z, c) || self.stone_trapped_by_any(p, z, opp(c))) { red = true; break 'chain; } }
             s = p.nxt[s] as usize; if s == rep { break; }
         }
-        false
+        if !red { return false; }
+        if self.mark > 30000 - 2 * MAXC as i32 - 8 { self.seen = [0; MAXC]; self.mark = 0; }
+        let m = self.fresh(); self.max_stamp_around(p, rep, m) as i32 == t
     }
     /// The conditions of level 9 (and below, by the flags).
     fn is_captured9(&mut self, p: &Pos, rep: usize, c: i8, t: i32) -> bool {
@@ -381,7 +383,7 @@ impl Fast {
         true
     }
     /// The black or white chain of `rep`, without liberties, stands at every reading of the turn: rule 4 takes it
-    /// neither at the turn it is trapped on (4.1, 4.3) nor at any other (4.2, the extra route). Read on p as it is.
+    /// neither at the turn it is trapped on (4.1, 4.2) nor at any other (4.3, the extra route). Read on p as it is.
     pub(crate) fn chain_stands(&mut self, p: &Pos, rep: usize) -> bool {
         if self.mark > 30000 - 2 * MAXC as i32 - 8 { self.seen = [0; MAXC]; self.mark = 0; }
         let m = self.fresh(); let t = self.max_stamp_around(p, rep, m) as i32; let c = p.k[rep];

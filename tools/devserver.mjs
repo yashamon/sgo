@@ -67,8 +67,9 @@ server.on('upgrade', async (req, sock) => {
   if (url.pathname !== '/ws' || !ROOM_RE.test(room) || !/^[0-9a-f]{32}$/.test(secret)) { sock.end('HTTP/1.1 400 Bad Request\r\n\r\n'); return; }
   const set = rooms.get(room) || new Set(); rooms.set(room, set);
   const att = newAttachment(room, await playerId(secret), cleanName(url.searchParams.get('n')), url.searchParams.get('w') === '1');
+  if (att.kind === 'game') att.code = room.slice(4); // (as on the site: makesWay keeps the game's host)
   if (!admits([...set].map((c) => c.att), att)) { // full: in a game room a connection that is no player's makes way (room.js makesWay), as on the site
-    const list = [...set], j = room === 'lobby' ? -1 : makesWay(list.map((c) => c.att), att, refs.get(room) || null);
+    const list = [...set], j = makesWay(list.map((c) => c.att), att, room === 'lobby' ? null : refs.get(room) || null);
     if (j < 0) { sock.end('HTTP/1.1 429 Too Many Requests\r\n\r\n'); return; }
     list[j].drop();
   }

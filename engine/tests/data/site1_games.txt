@@ -1,5 +1,5 @@
 # Games under the game's turn of level 10 (rule D without Condition 2, the ban on suicide, the single stage, the
-# plain capture leaving out the capturer's stone of this turn, red stones blocking 4.1 and 4.3 by the Ko clause
+# plain capture leaving out the capturer's stone of this turn, red stones blocking the plain and the suicidal capture by the Ko clause
 # alone, the capture at a conflict, the decoherence): the side; moves Black:White, p = pass, every move legal; the display after each turn, kinds with
 # stamps. Made by this engine (make_site1_games); Lean's resolveTurnSite1 replays all 748 (sgolean TestSite1.lean,
 # theorem site1_sheet, native_decide). 22,395 turns, 7,651 conflicts; the decoherence turns 555 q-stones; on 535 turns

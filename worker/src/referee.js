@@ -15,16 +15,15 @@
 //   - the game ends by the rules (the board unchanged twice, full, or the turn cap: counted as it stands), by checkmate
 //     (rule 6.4: after a turn, a player whose checkmate count wins wins, by that count; ref.cm: a game with the site's
 //     rules, every rated game since: up to level 4 with the suicide clause (the old rule 5.1), from level 5 with the ban
-//     on suicide of rule 1.5 in its place, from level 6 a single stage), by a count
+//     on suicide of rule 1.5 in its place, from level 6 a single stage, and so on to level 10, placeOf), by a count
 //     both players agree to (the same dead stones, both ok), by resignation, on time, or by a move that breaks the
 //     protocol (a reveal that does not match its seal, a changed seal, an occupied point, from level 5 a suicide);
 //   - before the first turn is complete nothing is rated: a resignation, a time-out or a player away for ABORT_MS
 //     aborts the game;
-//   - a count holds the clocks, so a player who stays away from a count for AWAY_MS loses on time. A count a player
-//     offered (End game) and then ended itself, by resuming play, is charged to that player's clock: from the offer to
-//     the resumption (the pages charge the same, by the server's stamps of the two), so an offer is no free pause.
-//     When the other player resumes, nobody is charged: the offerer could not end the wait, and a player who sat on
-//     the offer would run the offerer's clock out;
+//   - a count holds the clocks, so a player who stays away from a count for AWAY_MS loses on time. A count is charged to
+//     nobody, whoever resumes play (a count charged to its offerer let the other player sit on the offer, present and
+//     silent, until the offerer gave up and resumed: the offerer then paid for the whole wait). It is offered at most
+//     once a game (ep 0), and the other player can end it at once by resuming;
 //   - the referee reads each player from one connection, its seat (ref.peer, set by the room: room.js seats), and
 //     only presence objects the pages take from each other (validP, the pages' own test): the view names the seats,
 //     and the pages read the opponent from its seat alone, so the referee and the opponent's page hear the same;
@@ -56,7 +55,7 @@ export function validP(p) {
 }
 const dec = (s) => (s === '--' ? -1 : parseInt(s, 36));
 export const CM = 10; // the level of the site's rules a rated game is played with (a page of older rules plays unrated)
-const placeOf = (ref) => (ref.cm ? PLACE | (ref.cm >= 5 ? 1024 : 32) : PLACE) | (ref.cm >= 2 ? 64 : 0) | (ref.cm >= 3 ? 128 | 256 : 0) | (ref.cm >= 4 ? 512 : 0) | (ref.cm >= 6 ? 2048 : 0) | (ref.cm >= 7 ? 4096 : 0) | (ref.cm >= 8 ? 8192 : 0) | (ref.cm >= 9 ? 16384 : 0) | (ref.cm >= 10 ? 32768 : 0); // the site's rules (ref.cm, a level): 1 the suicide clause (32) too, 2 the decoherence (64) as well, 3 the ending by two pseudo passes in a row (128) and the checkmate count's frozen zones and clusters (256), 4 the simplified captures (512: no Condition 2 of the paper's rule 4), 5 the ban on suicide (1024, rule 1.5) in place of the clause, 6 the single stage (2048), 7 the suicidal capture on groups of trappers (4096), 8 the capturer's stone of this turn left out of 4.1 (8192), 9 red stones blocking a capture only by the Ko clause of 4.1 and 4.3 (16384)
+const placeOf = (ref) => (ref.cm ? PLACE | (ref.cm >= 5 ? 1024 : 32) : PLACE) | (ref.cm >= 2 ? 64 : 0) | (ref.cm >= 3 ? 128 | 256 : 0) | (ref.cm >= 4 ? 512 : 0) | (ref.cm >= 6 ? 2048 : 0) | (ref.cm >= 7 ? 4096 : 0) | (ref.cm >= 8 ? 8192 : 0) | (ref.cm >= 9 ? 16384 : 0) | (ref.cm >= 10 ? 32768 : 0); // the site's rules (ref.cm, a level): 1 the suicide clause (32) too, 2 the decoherence (64) as well, 3 the ending by two pseudo passes in a row (128) and the checkmate count's frozen zones and clusters (256), 4 the simplified captures (512: no Condition 2 of the paper's rule 4), 5 the ban on suicide (1024, rule 1.5) in place of the clause, 6 the single stage (2048), 7 the suicidal capture on groups of trappers (4096), 8 the capturer's stone of this turn left out of the plain capture (8192), 9 red stones blocking a capture only by the Ko clause (16384), 10 the capture at a conflict (32768, rule 4.2 of the sheet)
 async function digest(str) { // as the pages seal: SHA-256, the first 128 bits in hex
   const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
   return Array.from(new Uint8Array(d).slice(0, 16), (b) => b.toString(16).padStart(2, '0')).join('');
@@ -132,7 +131,6 @@ export async function step(ref, i, p, now, E) {
   if (p.tl && p.tl.k === ref.k) return lose(ref, i, 'time', now); // "I ran out of time" is believed (in a count too: the other page believes it)
   let changed = false;
   if (ref.count && p.ep === ref.ep + 1) { // play resumes from the same turn; the seals are made again
-    if (ref.count.by === i) ref.bank[i] = Math.max(0, ref.bank[i] - Math.max(0, now - ref.count.t)); // a count its own offerer ends: its time is the offerer's (the other player resuming charges nobody)
     ref.ep++; ref.count = null; if (ref.passed) { ref.resumes.push(ref.k); ref.passed = false; }
     ref.t0 = now; ref.seal = [null, null]; ref.rev = [null, null]; changed = true;
   }

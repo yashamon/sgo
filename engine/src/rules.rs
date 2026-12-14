@@ -54,29 +54,32 @@ pub const BAN: i32 = 1024;
 /// read an earlier turn as "this turn", are not run. The decoherence follows. Lean SgoSimp (the turn with stage fuel 1),
 /// and the checkmate theorems, proved for every fuel.
 pub const STAGE1: i32 = 2048;
-/// The flag of the game's suicidal capture on groups of trappers (from level 7; not the paper's): in Condition 5 (rule
-/// 4.3 of the sheet) the stones next to a white group that block it are read in groups of trappers, the black stones
+/// (Rule numbers below are the sheet's of 12-14: 4.1a the plain capture, Condition 3; 4.1b the suicidal capture,
+/// Condition 5; 4.2 the capture at a conflict; 4.3 Condition 4.)
+/// The flag of the game's suicidal capture on groups of trappers (from level 7; not the paper's): in Condition 5 (the
+/// suicidal capture) the stones next to a white group that block it are read in groups of trappers, the black stones
 /// and the red stones joined by adjacency (for a black group, the white and the red stones). A group of trappers next
 /// to it that is trapped on this turn must hold a stone placed this turn that is not red. Without it the black groups and
 /// the q-groups are read apart. Lean SgoSimp.capCond5T.
 pub const TRAPG: i32 = 4096;
 /// The flag of the game's plain capture leaving out the capturer's stone of this turn (from level 8; not the paper's):
-/// in Condition 3 (rule 4.1 of the sheet) the stone of the other color placed this turn does not block, trapped on this
-/// turn or not. Two stones of this turn that take each other's last liberty are then both captured. Without red stones
+/// in Condition 3 (rule 4.1a) the stone of the other color placed this turn does not block, trapped on this turn or
+/// not. Two stones of this turn that take each other's last liberty are then both captured, when no other stone blocks. Without red stones
 /// and with one move it changes nothing. Lean SgoSimp.capCond3X.
 pub const FRESH: i32 = 8192;
-/// The flag of the game's red stones blocking 4.1 and 4.3 only by the Ko clause (from level 9; not the paper's): a red
+/// The flag of the game's red stones blocking the plain and the suicidal capture only by the Ko clause (from level 9; not
+/// the paper's): a red
 /// stone blocks the capture of a group trapped on this turn only when it was placed this turn, is next to the group and
 /// is trapped by the group's color (read alone as a stone of the other color it has no liberty). A red stone placed
-/// earlier blocks neither rule, and in Condition 5 (rule 4.3) the stones next to the group are read in groups of the
-/// other color alone: a red stone joins nothing (no groups of trappers). Condition 4 (rule 4.2) is unchanged. Then
+/// earlier blocks neither rule, and in Condition 5 (rule 4.1b) the stones next to the group are read in groups of the
+/// other color alone: a red stone joins nothing (no groups of trappers). Condition 4 (rule 4.3) is unchanged. Then
 /// the suicidal capture fires without the plain capture only where the capturer's stone of this turn lies in a group
 /// without a liberty. Lean SgoSimp.capCond3K, capCond5K (koBlock), capCond5K_suicidal.
 pub const REDKO: i32 = 16384;
 /// Level 10, the capture at a conflict (Lean SgoSimp.capCondM): a black or white component trapped on this turn is
 /// captured as well when a red stone placed this turn, next to it, is not trapped by the component's color, or is
-/// trapped by the other color too. Two groups that share their last liberty are both captured when both players take
-/// it on the same turn. The Ko clause protects the component only where the red stone is trapped by its color alone:
+/// trapped by the other color too (rule 4.2). Two groups that share their last liberty are both captured when both
+/// players take it on the same turn and the red stone there is trapped by both colors, or by neither. The Ko clause protects the component only where the red stone is trapped by its color alone:
 /// the capturer's stone there would have had no liberty, the defender's one.
 pub const MUTUAL: i32 = 32768;
 /// A pass, as a move of a turn. (The page's `PASS` is another thing: the pass's index, n * n, in a policy array.)

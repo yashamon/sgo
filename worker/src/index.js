@@ -3,7 +3,7 @@
 // accounts and ratings (/api: one Durable Object, Accounts, holding them all), and the Android app's link check
 // (/.well-known/assetlinks.json, from the ASSETLINKS variable in wrangler.jsonc).
 import { DurableObject } from 'cloudflare:workers';
-import { ROOM_RE, cleanName, playerId, newAttachment, addrKey, admits, makesWay, opened, handle, closed, alarmed } from './room.js';
+import { ROOM_RE, LIMITS, SKIP, cleanName, playerId, newAttachment, addrKey, admits, makesWay, opened, handle, closed, alarmed } from './room.js';
 import { makeAccounts } from './accounts.js';
 import SGOW from './engine_gen.js'; // made by tools/build.py, with engine.wasm
 import engineWasm from './engine.wasm';
@@ -12,6 +12,10 @@ let ENGINE = null; // the rules engine, for the referee of rated games
 const engine = (size) => (ENGINE || (ENGINE = SGOW.createSync(engineWasm))).SGO.make(size);
 const LOCAL = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
 const accountsOf = (env) => env.ACCOUNTS.get(env.ACCOUNTS.idFromName('main'));
+// SIGNIN_MS: a connection's sign-ins are looked up at most this often; LIVE_MS: a game's entry in the list of games in
+// progress is told again (names, ratings, a spectator's coming) at most this often; LOBBY_MS: the lobby's list is sent
+// at most this often
+const SIGNIN_MS = 2000, LIVE_MS = 10000, LOBBY_MS = 250;
 
 export default {
   async fetch(req, env) {
@@ -94,28 +98,39 @@ export class Room extends DurableObject {
     this.queue = Promise.resolve(); // one event of the room at a time
     this.ref = undefined; // the referee's state of a rated game, as kept in storage (undefined: not read yet)
     this.liveSent = undefined; // what this room last told the list of games in progress (JSON), as kept in storage (undefined: not read yet)
+    this.liveAt = 0; // when it last told it
+    this.signin = new WeakMap(); // a connection: when its last sign-in was looked up
+    this.soonT = null; // the lobby's list, to be sent (LOBBY_MS)
   }
   conns(except) { return this.ctx.getWebSockets().filter((w) => w !== except).map(wrap).filter((c) => c.att && !c.att.x); } // (x: closed by the room to make way, room.js makesWay)
+  // one event of the room at a time, in the order they came; f is given the time its event came (taken here, as it is
+  // queued: an event held up behind others keeps its own time, so a seal is never stamped late by a queue)
   run(f) {
-    const p = this.queue.then(f, f);
+    const at = Date.now(), g = () => f(at), p = this.queue.then(g, g);
     this.queue = p.then(() => {}, (e) => { if (e instanceof WebAssembly.RuntimeError) ENGINE = null; }); // an engine that trapped is not used again: the next game makes a new one
     return p;
   }
   // what the room logic needs of the platform (room.js); code: the game's code, null in the lobby
   platform(code) {
     const st = this.ctx.storage, acc = accountsOf(this.env);
-    return { code, engine,
+    return { code, engine, preAuth: true,
       accounts: { session: (t, now) => acc.session(t, now), rate: (q) => acc.rate(q) },
+      soon: (f) => { if (!this.soonT) this.soonT = setTimeout(() => { this.soonT = null; this.run(f); }, LOBBY_MS); },
       ref: { get: async () => (this.ref !== undefined ? this.ref : (this.ref = (await st.get('ref')) || null)), put: async (r) => { this.ref = r; await st.put('ref', r); }, del: async () => { this.ref = null; await st.delete('ref'); } },
       alarm: (t) => { if (t) st.setAlarm(t); else st.deleteAlarm(); },
       // the list of games in progress (kept with the accounts): told only when it changes, or when asked to (force).
       // What was told is kept in storage: a room that slept would otherwise forget that its game is listed, and leave it there
       live: async (info, force) => {
-        const s = JSON.stringify(info);
+        const s = JSON.stringify(info), now = Date.now();
         if (this.liveSent === undefined) this.liveSent = (await st.get('live')) || 'null';
         if (!force && s === this.liveSent) return;
+        // a game's start and end are told at once; a change within it (a name, a rating) and a spectator's coming at
+        // most every LIVE_MS (the next event tells what was held back)
+        const change = s !== this.liveSent;
+        if (now - this.liveAt < LIVE_MS && !(change && (!info || this.liveSent === 'null'))) return;
         await acc.live({ code, info }); // (first: what was told is noted only once it was told, so a call that failed is made again)
-        this.liveSent = s; if (info) await st.put('live', s); else await st.delete('live');
+        this.liveAt = now;
+        if (change) { this.liveSent = s; if (info) await st.put('live', s); else await st.delete('live'); }
       } };
   }
   async fetch(req) {
@@ -125,11 +140,11 @@ export class Room extends DurableObject {
     if (att.kind === 'game') att.code = room.slice(4);
     const socks = this.ctx.getWebSockets(), atts = socks.map((w) => w.deserializeAttachment());
     if (!admits(atts, att)) { // full: in a game room a connection that is no player's makes way (room.js makesWay); else the newcomer is refused
-      const j = att.code ? makesWay(atts, att, await this.platform(att.code).ref.get()) : -1;
+      const j = makesWay(atts, att, att.code ? await this.platform(att.code).ref.get() : null);
       if (j < 0) return new Response('room full', { status: 429 });
       const old = socks[j]; atts[j].x = 1; old.serializeAttachment(atts[j]);
       try { old.close(1008, 'room full'); } catch (e) { /* already closing */ }
-      await this.run(() => closed(() => this.conns(), this.platform(att.code)));
+      await this.run((at) => closed(() => this.conns(), this.platform(att.code || null), at));
     }
     const [client, server] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(server);
@@ -140,10 +155,25 @@ export class Room extends DurableObject {
   }
   async webSocketMessage(ws, data) {
     if (typeof data !== 'string') return;
+    // a sign-in: its account is looked up here, before the message is queued, so that the call to the accounts never
+    // holds up the room's other events; at most one a connection every SIGNIN_MS (room.js handle: pre)
+    let pre;
+    if (data.length <= LIMITS.msg && data.indexOf('"a"') >= 0) {
+      let m = null; try { m = JSON.parse(data); } catch (e) { /* not taken: handle */ }
+      const att = m && m.t === 'a' ? ws.deserializeAttachment() : null;
+      if (att && !att.w && !att.x) {
+        if (typeof m.a !== 'string') pre = null;
+        else {
+          const now = Date.now();
+          if (now - (this.signin.get(ws) || 0) < SIGNIN_MS) pre = SKIP;
+          else { this.signin.set(ws, now); try { pre = await accountsOf(this.env).session(m.a, now); } catch (e) { pre = SKIP; } }
+        }
+      }
+    }
     // (the attachment is read when the message's turn comes: an earlier message of this connection may still be changing it)
-    await this.run(() => { const me = wrap(ws); return me.att && !me.att.x ? handle(me, data, () => this.conns(), this.platform(me.att.code || null)) : undefined; });
+    await this.run((at) => { const me = wrap(ws); return me.att && !me.att.x ? handle(me, data, () => this.conns(), this.platform(me.att.code || null), at, pre) : undefined; });
   }
-  async gone(ws) { const att = ws.deserializeAttachment(); await this.run(() => closed(() => this.conns(ws), this.platform((att && att.code) || null))); }
+  async gone(ws) { const att = ws.deserializeAttachment(); await this.run((at) => closed(() => this.conns(ws), this.platform((att && att.code) || null), at)); }
   async webSocketClose(ws, code) {
     try { ws.close(code === 1005 || code === 1006 ? 1000 : code, 'bye'); } catch (e) { /* already closed */ }
     await this.gone(ws);
@@ -153,6 +183,6 @@ export class Room extends DurableObject {
     await this.gone(ws);
   }
   async alarm() { // the clock of a rated game, or an absence before its first turn
-    await this.run(async () => { const ref = (await this.ctx.storage.get('ref')) || null; if (ref) await alarmed(() => this.conns(), this.platform(ref.code)); });
+    await this.run(async (at) => { const ref = (await this.ctx.storage.get('ref')) || null; if (ref) await alarmed(() => this.conns(), this.platform(ref.code), at); });
   }
 }

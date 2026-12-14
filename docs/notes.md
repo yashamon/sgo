@@ -21,10 +21,10 @@ game ends, counted as it stands), checkmate (6.4; under the ban the attacker's a
 condition, Lean SgoCountB), and the simplified captures (rule 4 without the paper's Condition 2; a q-stone next to
 removed groups of both colors stays a q-stone, 4.4; Lean SgoSimp), and the single stage (a turn's captures read the
 turn itself as "this turn" only; the paper's later stages, which read earlier turns, are gone; Lean SgoSimp.resolveTurnS1,
-SgoSite.resolveTurnSite1, every checkmate theorem stated for it), the plain capture leaving out the capturer's stone placed this turn (4.1)
-and red stones blocking 4.1 and 4.3 only by the Ko clause (a red stone placed this turn, next to the group and trapped
+SgoSite.resolveTurnSite1, every checkmate theorem stated for it), the plain capture leaving out the capturer's stone placed this turn (4.1a)
+and red stones blocking the plain and the suicidal capture only by the Ko clause (a red stone placed this turn, next to the group and trapped
 by the group's color; a red stone placed earlier blocks neither; Lean SgoSimp.capCond3K, capCond5K), and the capture
-at a conflict (4.3a: on a turn that places a red stone, a group trapped on this turn is captured when that stone is
+at a conflict (4.2: on a turn that places a red stone, a group trapped on this turn is captured when that stone is
 not trapped by the group's color, or is trapped by the other color too; Lean SgoSimp.capCondM,
 SgoKoPrint.isCapturedS_conflict). The rules sheet prints the capture rule in three rules for a trapped group G,
 without a Ko clause: 4.1 when G is trapped on this turn and no stone placed next to G on this turn is red (4.1a the
@@ -258,9 +258,19 @@ A spectator joins the game's room on a connection marked as watching (`w=1`). Th
 does not list it; the players see only how many are watching. A room takes sixty spectators, apart from its players'
 eight connections, and one address has a share of each (four of a game's players' connections, eight of its
 spectators', forty of the lobby's 400; an IPv6 address counts by its /64). A game room full of players' connections
-makes way for a newcomer (`room.js`, `makesWay`): the oldest connection that set no presence is closed; in a rated
-game under way then the oldest that is not signed in as one of its players, then the oldest of the player who holds
-more than two. So idle connections never keep a player out of its game. The spectator's page reads what the players' pages publish to each other (`src/page/13w-watch.js`):
+makes way for a newcomer (`room.js`, `makesWay`): first a connection that set no presence, then any other that is
+neither the host's (it publishes the game as its host) nor the guest's the host paired, nor in a rated game under way
+one signed in as one of its players; of these, those of the address that holds the most connections in the room go
+first, then the oldest. Then the oldest of the rated player who holds more than two. So connections that are no
+player's (an address filling the room with presences of its own) never keep a player out of its game. The lobby takes
+as a presence only an open game of short fields (`lobbyPresence`); anything else is no presence, and is not listed or
+sent. It sends a newcomer the list alone, and everyone the list only when what it lists changed, at most four times a
+second (index.js `soon`). A full lobby makes way for a newcomer: the oldest idle connection of an address that holds
+more than four. A room's events are queued and each is given the time it came (index.js `run`), so a seal held up
+behind other events is stamped when it came. A sign-in (`{t:'a'}`) is looked up before it is queued, at most once
+every two seconds a connection, so the call to the accounts never holds up the room. A game's entry in the list of
+games in progress is told at once when the game begins or ends, and its changes (names, ratings) at most every ten
+seconds. The spectator's page reads what the players' pages publish to each other (`src/page/13w-watch.js`):
 the moves revealed, the seal of the turn in hand, the count, a resignation, a loss on time, and in a rated game the
 referee's view. So a move is seen when both players have revealed it, never before. The board is the host's: the host
 is Black. For spectators the players' pages also say the turn counts after which play resumed (`rm`), the clocks at
@@ -411,10 +421,10 @@ both clocks run from the second turn; the bot's stops when it has chosen its mov
 of each timed turn the page sends the bot's time left (`clock`); the server lets the bot think for a fifteenth of it
 plus 0.8 of the increment, never closer than 1.5 s to the end, and then stops its search early (a net's search ends
 after the round under way, the Monte Carlo agent takes the best candidate so far, `sgo_mc_stop`). A bot can still lose on
-time. A count holds the clocks. Online, a count a player offered (End game) and then ended, by resuming play, is charged
-to that player's clock, from the offer to the resumption: the referee and both pages charge it alike, by the
-server's stamps of the two (so an offer is no free pause). When the other player resumes, nobody is charged: the
-offerer could not end the wait, and a player who sat on the offer would run the offerer's clock out.
+time. A count holds the clocks, and is charged to nobody, whoever resumes play (rule 6.5). Until 12-14 a count was
+charged to its offerer when the offerer resumed: the other player could then sit on the offer, present and silent,
+until the offerer gave up and resumed, and the offerer paid for the whole wait. A count is offered at most once a
+game, and the other player can end it at once by resuming.
 
 A rated game is heard by its referee and by each page from the same connections. The referee reads each player
 from one connection, the player's seat (`room.js`, `seats`: of the connections signed in as the player that publish
@@ -520,7 +530,7 @@ captures nothing): the event `round` (stage, round), tag 7 of the module's log, 
 It is not in the traces, so it left the hashes as they were; `engine/tests/rounds.rs` checks it on a turn of two
 rounds. The banner names only the rules that fired (a capture, a recolor, the decoherence, a conflict, a banned move); a
 group trapped on the turn and still trapped at its end gets a line without a number, "Capture of … was blocked by …".
-It heads each round of a turn of two rounds or more ("round 1: 4.3 · round 2: 4.1"), and its button Replay the
+It heads each round of a turn of two rounds or more ("round 1: 4.1b · round 2: 4.1a"), and its button Replay the
 resolution steps through the turn on the board (`resolSteps` in `src/page/12-rules.js`): the stones placed, each round
 with the stones it removed drawn faint and the q-stones it recolored ringed, the decoherence, and the board after the
 turn; the replay is offered only when its steps end on that board. The rules sheet's examples play the rounds one after

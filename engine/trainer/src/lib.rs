@@ -45,7 +45,8 @@ struct Cfg {
     /// The plain capture leaving out the capturer's stone of this turn (rules::FRESH, the game's rules from level 8;
     /// sz_set_fresh).
     fresh: bool,
-    /// Red stones blocking 4.1 and 4.3 only by the Ko clause, and 4.3 on the groups of the other color alone
+    /// Red stones blocking the plain and the suicidal capture only by the Ko clause, and the suicidal capture on the
+    /// groups of the other color alone
     /// (rules::REDKO, the game's rules from level 9; sz_set_redko).
     redko: bool,
     /// The capture at a conflict (rules::MUTUAL, the game's rules from level 10; sz_set_mutual).
@@ -947,7 +948,8 @@ fn new_pool(mode: i32, games: i32, slots: i32, seed: u64) -> Pool {
 #[no_mangle]
 pub extern "C" fn sz_config(n: i32, place: i32, orphan: i32, eyedef: i32, cap: i32) {
     let n = n as usize; let mut g = CFG.lock().unwrap();
-    // as the C++: the game, the app's rules and the opening samples stay; the komi and the ko go back to SGo's
+    // as the C++: the game, the rules of clause, deco, pass2, mate and noc2, and the opening samples stay; the komi and the ko go back to SGo's,
+    // and ban, stage1, trapg, fresh, redko and mutual go off (Rules sets them after this call)
     let (game, clause, deco, pass2, mate, me, mt, os, rk, rg, rr, df, dr, dc, dl, cd, sm, tv, nc) = match g.as_ref() { Some(c) => (c.game, c.clause, c.deco, c.pass2, c.mate, c.mate_every, c.mate_tree, c.open_sample, c.rm_k, c.rm_gamma, c.rm_mode, c.do_first, c.do_rounds, c.do_cross, c.do_fill, c.cand, c.solve_min, c.tv, c.noc2), None => (0, false, false, false, false, 1, false, 0, 0, 0.2, 0, DO_FIRST, DO_ROUNDS, 0, 2, false, 0, false, true) };
     *g = Some(Cfg { n, nn: n * n, na: n * n + 1, place, orphan: orphan != 0, eyedef: eyedef != 0, cap, game, komi: 0.0, ko: false, clause, deco, pass2, mate, mate_every: me, mate_tree: mt, open_sample: os, noc2: nc, ban: false, stage1: false, trapg: false, fresh: false, redko: false, mutual: false, rm_k: rk, rm_gamma: rg, rm_mode: rr, do_first: df, do_rounds: dr, do_cross: dc, do_fill: dl, cand: cd, solve_min: sm, tv });
 }
@@ -1119,7 +1121,8 @@ pub extern "C" fn sz_set_trapg(on: i32) { with_cfg(|c| c.trapg = on != 0); }
 /// unless set on.
 #[no_mangle]
 pub extern "C" fn sz_set_fresh(on: i32) { with_cfg(|c| c.fresh = on != 0); }
-/// Red stones blocking 4.1 and 4.3 only by the Ko clause (the game's rules from level 9: rules::REDKO): off unless set
+/// Red stones blocking the plain and the suicidal capture only by the Ko clause (the game's rules from level 9:
+/// rules::REDKO): off unless set
 /// on.
 #[no_mangle]
 pub extern "C" fn sz_set_redko(on: i32) { with_cfg(|c| c.redko = on != 0); }
@@ -1129,7 +1132,7 @@ pub extern "C" fn sz_set_mutual(on: i32) { with_cfg(|c| c.mutual = on != 0); }
 /// Mixed play in SGo's searches: k candidate moves a player (and the pass), exploration gamma, mode (Cfg::rm_mode); k = 0
 /// turns it off.
 #[no_mangle]
-pub extern "C" fn sz_set_rm(k: i32, gamma: f32, mode: i32) { with_cfg(|c| { c.rm_k = k.max(0) as usize; c.rm_gamma = gamma.clamp(0.0, 1.0); c.rm_mode = mode.clamp(0, 5) as u8; }); }
+pub extern "C" fn sz_set_rm(k: i32, gamma: f32, mode: i32) { with_cfg(|c| { c.rm_k = k.max(0) as usize; c.rm_gamma = gamma.clamp(0.0, 1.0); c.rm_mode = mode.clamp(0, 4) as u8; }); } // (mode 5, the one-turn table, is for matches alone: sz_arena_rm 15 or 25; self-play by it would have no visits to learn from)
 /// Mode 3 (the double oracle): the first pass's share of the simulations in thousandths, and the number of rounds (0
 /// leaves the engine's, DO_FIRST and DO_ROUNDS); cross: the other player's candidates (0 not, 1 tried first in a
 /// round, 2 the static table); fill: the static table's visits a pair (0: two).
@@ -1152,7 +1155,7 @@ pub unsafe extern "C" fn sz_take_zt(p: *mut Pool, zt: *mut f32) { let p = &*p; l
 /// noise, sims_fast on the others; no mixed play), keeps a sample of each full search (its visit shares of both
 /// players; the game's result) and draws its move from its visits at self-play's temperature; the results are kept too.
 #[no_mangle]
-pub unsafe extern "C" fn sz_set_br(p: *mut Pool, sims_full: i32, sims_fast: i32, p_full: f32) { let p = &mut *p; p.mode = 2; p.sims_full = sims_full; p.sims_fast = sims_fast; p.p_full = p_full; }
+pub unsafe extern "C" fn sz_set_br(p: *mut Pool, sims_full: i32, sims_fast: i32, p_full: f32) { let p = &mut *p; p.mode = 2; p.sims_full = sims_full; p.sims_fast = sims_fast; p.p_full = p_full; p.c.open_sample = 0; } // (open_sample: the opening of a ladder game, which an evaluation before may have set: B plays as it was set, from turn 1)
 #[no_mangle]
 pub extern "C" fn sz_set_mate(on: i32) { with_cfg(|c| c.mate = on != 0 && c.game != 1); }
 #[no_mangle]

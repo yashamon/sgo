@@ -43,9 +43,9 @@
     if (m.type === 'geval') { gpuEval(m); return; }
     if (m.type === 'judged') { onJudged(m); return; }
     if (m.type === 'gpufail') { GPU.ok = false; GPU.state = 'failed'; gpuDropAll(); coach.loaded = null; try { localStorage.removeItem(GPU_KEY); } catch (e) {} toast('The GPU stopped; the nets play on the CPU.'); renderSetup(); return; } // (the coach loads its net again, on the CPU)
-    var g = st.game; if (!g || !g.live || g.online || m.id !== g.id) return;
+    var g = st.game; if (!g || !g.live || g.online || !(m.id === g.id || (g.bots && m.id === g.bots.id))) return; // (bots: the id of their run, or the game's for the demo's)
     if (m.type === 'botlog') { (g.botlog = g.botlog || []).push(m.line); if (g.botlog.length > 600) g.botlog.shift(); return; } // the log of the net's moves (server.js netMove), kept in the game's record
-    if (g.bots) { botsMsg(g, m); return; } // (the bots of a sandbox: 08s-sandbox.js)
+    if (g.bots) { if (m.id === (g.bots.id || g.id)) botsMsg(g, m); return; } // (the bots of a sandbox: 08s-sandbox.js; a message of a run stopped since is not taken)
     if (g.self) return; // (a sandbox plays its own turns: a message here is from bots stopped since, posted before the stop)
     if (g.ended || g.scoring) return; // (a message of the bot after the game ended or a count opened here: a resignation, a flag)
     if (m.type === 'thinking') { if (!st.aiReady) { st.aiFrac = m.frac; renderAI(); } }

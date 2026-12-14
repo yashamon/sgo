@@ -253,7 +253,7 @@ pub extern "C" fn sgo_pick(n: i32, sample: i32) -> i32 {
 /// can be under way at once; `sgo_search_free` gives the handle back.
 #[no_mangle]
 pub extern "C" fn sgo_search_begin(n: i32, place: i32, sims: i32, batch: i32, force_c: i32, force_a: i32) -> i32 {
-    with(n, |c, e| { let g = c.game(e.nn); let mut s = Search::new(e, &g, place, sims, (batch.clamp(1, MAXB as i32)) as usize); s.force_c = force_c; s.force_a = force_a; slot(&mut c.searches, (e.n, s)) })
+    with(n, |c, e| { let g = c.game(e.nn); let mut s = Search::new(e, &g, place, sims, (batch.clamp(1, MAXB as i32)) as usize); s.force_c = if (0..=1).contains(&force_c) { force_c } else { -1 }; s.force_a = force_a; /* (a side out of range forces nothing: search.rs indexes by it) */ slot(&mut c.searches, (e.n, s)) })
 }
 
 /// Mixed play for search h (before its first round): regret matching among each player's k moves of highest prior and the

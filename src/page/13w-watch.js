@@ -174,7 +174,7 @@
   // while it is open; the server orders it by rating ----------
   function watchLoad() {
     if (!HOST || !HOST.live) return;
-    HOST.live().then(function (j) { watchList.games = (j && Array.isArray(j.games) ? j.games : []).filter(function (x) { return x && CODE_RE.test(x.code) && Array.isArray(x.name) && Array.isArray(x.rt); }); watchList.state = 'ok'; renderWatchList(); },
+    HOST.live().then(function (j) { watchList.games = (j && Array.isArray(j.games) ? j.games : []).filter(function (x) { return x && CODE_RE.test(x.code) && Array.isArray(x.name) && Array.isArray(x.rt) && (x.cm == null || cmKnown(x.cm)); }); /* (a game of rules this page does not show is not listed: it would be refused) */ watchList.state = 'ok'; renderWatchList(); },
       function () { watchList.state = 'error'; renderWatchList(); });
   }
   function watchOpen() {

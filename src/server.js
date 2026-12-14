@@ -10,16 +10,17 @@
 // ending by two pseudo passes in a row (6.3: double passes, or turns that change nothing) as well; 4 the simplified
 // captures as well (rule 4 without the paper's Condition 2; 4.4); 5 the ban on suicide in place of the clause (1.5:
 // a move that would be a suicide is not legal; the engine's flag 1024); 6 the single stage as well (the engine's flag 2048: a
-// turn's captures read the turn itself as "this turn" only); 7 the suicidal capture on groups of trappers (4.3; the
+// turn's captures read the turn itself as "this turn" only); 7 the suicidal capture on groups of trappers (the
 // engine's flag 4096: the black and red stones next to a white group read joined by adjacency); 8 the plain capture
-// leaving out the capturer's stone of this turn (4.1; the engine's flag 8192); 9 red stones blocking a capture only by
-// the Ko clause (4.1 and 4.3: a red stone placed this turn, next to the group and trapped by its owner; the engine's flag
-// 16384: red stones placed earlier block neither, and the black groups of 4.3 are plain black groups again).
+// leaving out the capturer's stone of this turn (4.1a; the engine's flag 8192); 9 red stones blocking a capture only by
+// the Ko clause (a red stone placed this turn, next to the group and trapped by its owner; the engine's flag 16384: red
+// stones placed earlier block neither, and the black groups of the suicidal capture are plain black groups again); 10
+// the capture at a conflict (4.2; the engine's flag 32768). (Rule numbers: the sheet's of 12-14.)
 // The game then ends ('mate'), and the record says by whom: mate = { by, margin (Black's), dead: the defender's stones
 // the count takes off, given: the attacker's stones and the red stones it gives to the defender (those stand, and are
 // drawn with a square of his color), k: the board of the count }
 function playTurn(SGO, g, m0, m1, place, mate) {
-  if (mate) place |= ((place & 1024) || mate >= 5 ? 1024 : 32) | (mate >= 2 ? 64 : 0) | (mate >= 3 ? 128 | 256 : 0) | (mate >= 4 ? 512 : 0) | (mate >= 6 ? 2048 : 0) | (mate >= 7 ? 4096 : 0) | (mate >= 8 ? 8192 : 0) | (mate >= 9 ? 16384 : 0) | (mate >= 10 ? 32768 : 0); // the site's rules come together, by their level (placeOf): checkmate and the suicide clause; the decoherence; the ending by two pseudo passes and the count's frozen zones and clusters; the simplified captures; the ban on suicide in place of the clause; the single stage; the suicidal capture on groups of trappers; the capturer's stone of this turn left out of 4.1; red stones blocking by the Ko clause alone
+  if (mate) place |= ((place & 1024) || mate >= 5 ? 1024 : 32) | (mate >= 2 ? 64 : 0) | (mate >= 3 ? 128 | 256 : 0) | (mate >= 4 ? 512 : 0) | (mate >= 6 ? 2048 : 0) | (mate >= 7 ? 4096 : 0) | (mate >= 8 ? 8192 : 0) | (mate >= 9 ? 16384 : 0) | (mate >= 10 ? 32768 : 0); // the site's rules come together, by their level (placeOf): checkmate and the suicide clause; the decoherence; the ending by two pseudo passes and the count's frozen zones and clusters; the simplified captures; the ban on suicide in place of the clause; the single stage; the suicidal capture on groups of trappers; the capturer's stone of this turn left out of the plain capture; red stones blocking by the Ko clause alone; the capture at a conflict
   var t = g.next, placed = SGO.copyGame(g), fired = [];
   // a move the ban forbids (1.5: a suicide) counts as a pass; the record keeps it (banned), and the banner says so
   var b0 = m0 >= 0 && (place & 1024) !== 0 && SGO.banned(g.k, SGO.B, m0), b1 = m1 >= 0 && (place & 1024) !== 0 && SGO.banned(g.k, SGO.W, m1);
@@ -58,16 +59,17 @@ function playTurn(SGO, g, m0, m1, place, mate) {
 // the ban the clause never acts, Lean SgoBan; the count reads the attacker's walls by Benson's condition, Lean SgoCountB),
 // 6 and the single stage (the flag 2048: a turn's captures read the turn itself as "this turn" only, no later stages;
 // Lean SgoSimp.resolveTurnS1, SgoSite.resolveTurnSite1),
-// 7 and the suicidal capture on groups of trappers (the flag 4096: in 4.3 the black and red stones next to a white group
+// 7 and the suicidal capture on groups of trappers (the flag 4096: in it the black and red stones next to a white group
 // are read joined by adjacency; Lean SgoSimp.capCond5T),
-// 8 and the plain capture leaving out the capturer's stone of this turn (the flag 8192: in 4.1 the black stone placed
+// 8 and the plain capture leaving out the capturer's stone of this turn (the flag 8192: in it the black stone placed
 // this turn does not block the capture of a white group; Lean SgoSimp.capCond3X).
-// 9 and red stones blocking only by the Ko clause (the flag 16384: in 4.1 and 4.3 a red stone blocks the capture of a
+// 9 and red stones blocking only by the Ko clause (the flag 16384: in the plain and the suicidal capture a red stone blocks the capture of a
 // white group only when it was placed this turn, is next to the group and is trapped by White; a red stone placed
-// earlier blocks neither, and 4.3 reads plain black groups again; 4.2 is as it was; Lean SgoSimp.capCond3K, capCond5K).
-// 0 (false): the paper's rules (a game from before checkmate, a puzzle).
+// earlier blocks neither, and the suicidal capture reads plain black groups again; Condition 4 is as it was; Lean
+// SgoSimp.capCond3K, capCond5K).
 // 10 and the capture at a conflict (the sheet's rule 4.2, which also holds the Ko defense; the flag 32768: on a turn that places a red stone, a group trapped on
 // this turn is captured too, unless that stone is trapped by the group's color alone).
+// 0 (false): the paper's rules (a game from before checkmate, a puzzle).
 var SITE_RULES = 10;
 function placeOf(rule, cm) { return (rule === 'B' ? 1 : rule === 'D' ? (4 | 16) : 4) | (cm && cm < 5 ? 32 : 0) | (cm >= 2 ? 64 : 0) | (cm >= 3 ? 128 | 256 : 0) | (cm >= 4 ? 512 : 0) | (cm >= 5 ? 1024 : 0) | (cm >= 6 ? 2048 : 0) | (cm >= 7 ? 4096 : 0) | (cm >= 8 ? 8192 : 0) | (cm >= 9 ? 16384 : 0) | (cm >= 10 ? 32768 : 0); }
 
@@ -89,8 +91,10 @@ function makeServer(ROOT, post) {
   function keyOf(g) { return g.k.join(''); }
   function view(g) { return { k: Array.from(g.k), s: Array.from(g.s), next: g.next, ended: g.ended }; }
   // after the user's pass the agent passes too when it leads on the current area count, or (a net) when its search
-  // sees the game as lost: both passing on one turn (on two turns in a row, by the site's rules of level 3) ends the game
-  function userPassed(c) { var h = cur.history; return h.length > 0 && h[h.length - 1][c === SGO.B ? 1 : 0] === -1; }
+  // sees the game as lost: both passing on one turn (on two turns in a row, by the site's rules of level 3) ends the game.
+  // Only a pass played in this game counts (h0: the turns it was given): a turn drawn in a sandbox holds a pass for the
+  // side that drew nothing
+  function userPassed(c) { var h = cur.history; return h.length > cur.h0 && h[h.length - 1][c === SGO.B ? 1 : 0] === -1; }
   function leads(c) { var m = SGO.margin(cur.g.k); return c === SGO.B ? m > 0 : m < 0; }
   // ---------- the nets: the forward pass in WebAssembly (znet.js), here and in helper workers that share each round of
   // leaves; Z.wasm and Z.helperSrc arrive with the 'init' message ----------
@@ -299,6 +303,7 @@ function makeServer(ROOT, post) {
         (msg.history || []).forEach(function (t, u) { if (cur.g.ended) return; var k0 = keyOf(cur.g); if (cur.bots) { cur.seen.add(SGO.B + '|' + k0); cur.seen.add(SGO.W + '|' + k0); } else cur.seen.add(k0);
           playTurn(SGO, cur.g, t[0], t[1], place, msg.nmh ? 0 : cur.mate); cur.history.push(t); // (nmh: the turns before are a sandbox's, played without the checkmate count; the level's flags are in place)
           if (rs.indexOf(u + 1) >= 0) { cur.g.ended = false; cur.g.streak = 0; cur.g.passes = 0; } });
+        cur.h0 = cur.history.length;
         post({ type: 'state', id: cur.id, state: view(cur.g) });
         if (!cur.g.ended) think();
       } else if (msg.type === 'move') {

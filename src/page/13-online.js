@@ -67,7 +67,7 @@
       net.room = r[0]; net.user = r[1];
       if (!net.room) { net.state = 'none'; renderOnline(); return; }
       net.state = 'ready';
-      net.room.onPeers(function () { if (net.state === 'none') net.state = 'ready'; net.lobby = net.room.peers().filter(function (p) { return !p.sameTab && p.kind === 'viewer' && p.presence && validOpen(p.presence.open); })
+      net.room.onPeers(function () { if (net.state === 'none') net.state = 'ready'; net.lobby = net.room.peers().filter(function (p) { return !p.sameTab && p.kind === 'viewer' && p.presence && validOpen(p.presence.open) && (cmKnown(p.presence.open.cm) || (Number.isInteger(p.presence.open.cm) && p.presence.open.cm > SITE_RULES)); }) // (a game of older rules than this page plays is not listed: it could not be joined)
         .map(function (p) { var o = p.presence.open; return { code: o.code, rule: o.rule, size: o.size, cm: o.cm, hc: o.hc, tc: o.tc || null, q: !!o.q, rt: !!o.rt, acct: p.acct || null, by: p.by, guest: p.guest }; });
         nameLookup(net.lobby.map(function (x) { return x.by; })); seekStep(); renderOnline(); }, function () { net.state = 'none'; renderOnline(); });
       renderOnline();
@@ -214,6 +214,7 @@
       oppCk: raw.oppCk || {}, oppPeer: null, oppBy: raw.oppBy || null, sid: raw.sid || newId(), created: raw.created || Date.now(), resumed: true,
       ep: Number.isInteger(raw.ep) ? raw.ep : 0, resumes: Array.isArray(raw.resumes) ? raw.resumes : [], sc: null,
       clk: raw.clk && typeof raw.clk.key === 'string' && typeof raw.clk.my === 'number' && typeof raw.clk.op === 'number' && typeof raw.clk.ts === 'number' ? raw.clk : null, sv: raw.sv && typeof raw.sv === 'object' ? raw.sv : null, quick: !!raw.quick, rated: !!raw.rated };
+    if (g.role === 'host' && !g.oppBy && !g.myMoves.length && !g.oppMoves.length) g.cm = SITE_RULES; // an open game nobody joined yet is opened again under this page's rules (one of a page before a deployment would wait for a guest of its level for ever)
     if (g.quick && g.role === 'host' && !g.myMoves.length && !g.oppBy) net.seek = seekOf(g.rule, g.size, g.clk ? g.clk.key : 'none', g.rated); // the search goes on
     var hist = []; for (var i = 0; i < Math.min(g.myMoves.length, g.oppMoves.length); i++) hist.push(g.myColor === S.B ? [g.myMoves[i], g.oppMoves[i]] : [g.oppMoves[i], g.myMoves[i]]);
     if (g.clk) g.clk.blind = true; // the page was away
@@ -379,9 +380,6 @@
           var S2 = Math.max(sv.pmy, sv.pop); c.my = Math.max(0, c.my - Math.max(0, sv.rmy - S2 - RGRACE)); if (c.op !== null) c.op = Math.max(0, c.op - Math.max(0, sv.rop - S2 - RGRACE)); }
       }
       if (t0 === null) return;
-      if (sv.epk === k && sv.cOffer && sv.cK === k && sv.cEp === ep - 1 && typeof sv.cE === 'number') { // play resumed after a count a player offered, by that player: its time is that player's (referee.js)
-        var charge = sv.cMine === (a !== null && (b === null || a <= b)) ? Math.max(0, t0 - sv.cE) : 0; // (only when the offerer itself resumed: the first of the two resumption stamps is the resumer's)
-        if (sv.cMine) c.my = Math.max(0, c.my - charge); else if (c.op !== null) c.op = Math.max(0, c.op - charge); sv.cOffer = false; }
       sv.t0 = t0; sv.t0k = k; sv.t0ep = ep; if (c.held === null && c.ts) c.ts = t0 + off; netSave();
     }
     var cur = function (stamp) { return !(sv.epk === k && stamp < sv.t0); }; // a seal from before the resumption does not count
@@ -391,11 +389,10 @@
       if (!game.scoring || !c.hb) return;
       var e1 = mp.sc && mp.sc.k === k && ms.sc && cur(ms.sc) ? ms.sc : null, e2 = opp && os && opp.sc && opp.sc.k === k && os.sc && cur(os.sc) ? os.sc : null;
       var E = e1 !== null && e2 !== null ? Math.min(e1, e2) : e1 !== null ? e1 : e2; if (E === null) return;
-      // who opened the count, and when: an offered count's time is charged at the resumption. The earliest stamp seen
-      // of this count stands: the opener's own is gone from its presence once it has resumed play
+      // when the count opened: the earliest stamp seen of this count stands (the opener's own is gone from its presence
+      // once it has resumed play). A count is charged to nobody (referee.js)
       if (sv.cK === k && sv.cEp === ep && typeof sv.cE === 'number' && sv.cE <= E) E = sv.cE;
-      else { sv.cE = E; sv.cMine = e1 !== null && e1 === E; sv.cK = k; sv.cEp = ep; }
-      sv.cOffer = game.scoring.from !== 'pass';
+      else { sv.cE = E; sv.cK = k; sv.cEp = ep; }
       c.my = Math.max(0, c.hb.my - Math.max(0, (sv.my != null ? Math.min(sv.my, E) : E) - sv.t0));
       c.op = Math.max(0, c.hb.op - Math.max(0, (sv.op != null ? Math.min(sv.op, E) : E) - sv.t0));
       return;

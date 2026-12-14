@@ -29,8 +29,10 @@
         from: c.from && typeof c.from.opp === 'string' ? { opp: c.from.opp, uc: c.from.uc === 2 ? 2 : 1, disp: Number.isInteger(c.from.disp) && c.from.disp >= 0 ? c.from.disp : null, sid: typeof c.from.sid === 'string' ? c.from.sid : null, t: Number.isInteger(c.from.t) ? c.from.t : 0, zen: c.from.zen === true,
           back: c.from.back && typeof c.from.back.sid === 'string' ? { sid: c.from.back.sid, live: !!c.from.back.live } : null, // (Exit sandbox and its key: back to the game, from the saved games)
           clock: c.from.clock && typeof c.from.clock.key === 'string' ? { key: c.from.clock.key, my: +c.from.clock.my || 0, op: c.from.clock.op === null ? null : typeof c.from.clock.op === 'number' ? c.from.clock.op : undefined } : null } : null };
-      if (c.live === false) ok = openRecord(c.rule, c.opp, c.userColor, c.history, c.rv, csid, cs, null, cex);
-      else if (!c.ended) { startGame(c.rule, c.opp, c.userColor, c.history, csid, cs, cex); ok = true; if (typeof c.rv === 'number') goto(c.rv); }
+      var older = null; // (the website: a game of older rules, read under the current ones, or not opened)
+      if (c.live === false) { ok = openRecord(c.rule, c.opp === 'online' ? 'online' : c.opp, c.userColor, c.history, c.rv, csid, cs, typeof c.label === 'string' ? c.label.slice(0, 60) : null, cex); if (!SWITCHES) older = olderNote(c.cm, ok, false); }
+      else if (!c.ended) { startGame(c.rule, c.opp, c.userColor, c.history, csid, cs, cex); ok = true; if (typeof c.rv === 'number') goto(c.rv); if (!SWITCHES) older = olderNote(c.cm, !!st.game && st.game.history.length === c.history.length, true); }
+      if (older) toast(older);
     } } catch (e) { ok = false; }
     // a game in progress came back: zen mode is open to it. Nothing to resume: the page puts a game up by itself (no
     // zen mode in it), unless a game the user had just started, with no turn played yet, was on view

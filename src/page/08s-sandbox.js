@@ -171,7 +171,7 @@
   // being chosen (Black; White once Black's move or pass is held), and that color stays for the next click: after a
   // white stone Black's pass is held. A drag with the button down lays such a stone on every point the pointer crosses
   // (the points between two readings filled in along the grid). Each stone is a turn of the sandbox: undo takes it back ----------
-  function drawOK() { var g = st.game; return !!g && g.self && g.live && !g.ended && !g.scoring && st.rv === null && !botsOn(g); }
+  function drawOK() { var g = st.game; return !!g && g.self && g.live && !g.demo && !g.ended && !g.scoring && st.rv === null && !botsOn(g); }
   function penColor() { return st.self0 === null ? S.B : S.W; }
   function drawStone(i, c) {
     var g = st.game; if (!drawOK() || i < 0 || g.view.k[i] || bannedAt(g, c, i)) return false; // (a suicide under the ban: not laid)
@@ -209,9 +209,10 @@
     if (a.kind !== 'net') return Promise.resolve({ kind: 'mc', budget: a.budget });
     return netBytes(a.net).then(function (bytes) { return { kind: 'net', name: a.net, bytes: bytes, sims: a.sims || 100, gpu: GPU.ok, rm: a.rm || false }; }); // (rm: a PNash bot's mixed play)
   }
+  var botsSeq = 0;
   function botsStart() {
     var g = st.game; if (!botsStartOK(g)) return;
-    var ids = botIds(g), a = ids.map(function (id) { return findAgent(g.rule, id, g.size); }), run = g.bots = { ids: [a[0].id, a[1].id], loading: true };
+    var ids = botIds(g), a = ids.map(function (id) { return findAgent(g.rule, id, g.size); }), run = g.bots = { ids: [a[0].id, a[1].id], loading: true, id: g.id + '#' + (++botsSeq) }; // (id: the server's game for this run alone: a turn of a run stopped since is not taken)
     st.self0 = null; st.penHold = false; st.sel = -1; ana.side = 0;
     render();
     var nets = a.some(function (x) { return x.kind === 'net'; });
@@ -219,7 +220,7 @@
     probe.then(function () { return Promise.all(a.map(botSpec)); }).then(function (opps) {
       if (st.game !== g || g.bots !== run) return;
       run.loading = false;
-      send({ type: 'new', id: g.id, rule: g.rule, size: g.size, aiColor: S.W, seed: seed32(), history: g.history, resumes: g.resumes || [], opp: opps[1], bots: opps, mate: +g.cm || 0, nmh: noMate(g) ? 1 : 0, init: g.init ? { k: g.init.k, s: g.init.s } : null, px: g.px || 0 });
+      send({ type: 'new', id: run.id, rule: g.rule, size: g.size, aiColor: S.W, seed: seed32(), history: g.history, resumes: g.resumes || [], opp: opps[1], bots: opps, mate: +g.cm || 0, nmh: noMate(g) ? 1 : 0, init: g.init ? { k: g.init.k, s: g.init.s } : null, px: g.px || 0 });
       render();
     }, function (e) { if (g.bots === run) botsOff(g, 'A bot could not be downloaded (' + (e && e.message || 'network') + ').'); });
   }
@@ -247,7 +248,7 @@
       if (st.game !== g || g.bots !== run) return;
       if (g.demo && document.hidden) { setTimeout(next, 1000); return; }
       if (st.animating) { setTimeout(next, 100); return; }
-      setTimeout(function () { if (st.game === g && g.bots === run) send({ type: 'next', id: g.id }); }, BOT_PAUSE);
+      setTimeout(function () { if (st.game === g && g.bots === run) send({ type: 'next', id: run.id || g.id }); }, BOT_PAUSE);
     })();
   }
   function botsLine(g) {
