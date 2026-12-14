@@ -30,6 +30,7 @@
   function makeGame(rule, oppId, userColor, history, live, size, ex) {
     var size0 = NS; setSize(size || 9); ex = ex || {};
     var cm = ex.cm === undefined ? (ex.puzzle ? 0 : SITE_RULES) : ex.cm === true ? 1 : +ex.cm || 0; // (true: a game of an older page, at level 1)
+    if (!SWITCHES && oppId !== 'online' && !ex.puzzle && !ex.px && !ex.init) cm = SITE_RULES; // the website plays the game's current rules only (an online game goes by the level its two pages agreed on: 13-online.js lets in no other than the current one)
     var r = replay(rule, history, ex.resumes, ex.init, cm, ex.px, !!(ex.self || ex.nm)); if (r.bad >= 0) { if (size0) setSize(size0); return null; } // (the board of before; a sandbox, or the record of one: no checkmate)
     var g = { id: ++st.seq, rule: rule, size: NS, h: r.h, agent: findAgent(rule, oppId, NS), userColor: userColor, aiColor: S.opp(userColor), history: history.slice(),
       records: r.recs, view: { k: Array.from(r.h.k), s: Array.from(r.h.s), next: r.h.next, ended: r.h.ended }, ended: r.h.ended,

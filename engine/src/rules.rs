@@ -73,6 +73,12 @@ pub const FRESH: i32 = 8192;
 /// the suicidal capture fires without the plain capture only where the capturer's stone of this turn lies in a group
 /// without a liberty. Lean SgoSimp.capCond3K, capCond5K (koBlock), capCond5K_suicidal.
 pub const REDKO: i32 = 16384;
+/// Level 10, the capture at a conflict (Lean SgoSimp.capCondM): a black or white component trapped on this turn is
+/// captured as well when a red stone placed this turn, next to it, is not trapped by the component's color, or is
+/// trapped by the other color too. Two groups that share their last liberty are both captured when both players take
+/// it on the same turn. The Ko clause protects the component only where the red stone is trapped by its color alone:
+/// the capturer's stone there would have had no liberty, the defender's one.
+pub const MUTUAL: i32 = 32768;
 /// A pass, as a move of a turn. (The page's `PASS` is another thing: the pass's index, n * n, in a policy array.)
 pub const PASS: i32 = -1;
 
@@ -168,6 +174,7 @@ pub struct Engine {
     trapg: bool,
     fresh: bool,
     redko: bool,
+    mutual: bool,
     why: i32,
     logstage: i32,
     log: Option<Vec<Ev>>,
@@ -194,7 +201,7 @@ impl Engine {
             comp: (0..6).map(|_| Comp::new(nn)).collect(),
             stack: vec![0; nn], adj: vec![0; nn], seenadj: vec![0; nn], capb: vec![0; nn], capw: vec![0; nn],
             seen: vec![0; nn], seen2: vec![0; nn], bk: vec![0; nn], bs: vec![0; nn], bt: vec![0; nn], mseen: vec![0; nn], mst: vec![0; nn],
-            emp: vec![0; nn], pool: Vec::new(), extra_route: false, noc2: false, trapg: false, fresh: false, redko: false, why: 0, logstage: 0, log: None,
+            emp: vec![0; nn], pool: Vec::new(), extra_route: false, noc2: false, trapg: false, fresh: false, redko: false, mutual: false, why: 0, logstage: 0, log: None,
         }
     }
     pub fn new_game(&self) -> Game { Game::new(self.nn) }
@@ -279,8 +286,24 @@ impl Engine {
         if k[z] == defender { self.component(k, z, CC); return self.no_lib(k, CC); }
         false
     }
-    /// def_captured for the component in scratch CA, of color c, at turn t. Sets `why` to the condition that fired.
+    /// def_captured for the component in scratch CA, of color c, at turn t. Sets `why` to the condition that fired
+    /// (6: the capture at a conflict, MUTUAL, where no condition of level 9 fires).
     fn is_captured(&mut self, k: &mut [i8], s: &[i16], c: i8, t: i32) -> bool {
+        if self.is_captured9(k, s, c, t) { return true; }
+        if !self.mutual || !self.trapped_on_turn(k, s, CA, t) { return false; }
+        // a red stone of this turn next to C that is not trapped by c, or is trapped by the other color too
+        let sz = self.comp[CA].sz;
+        for u in 0..sz {
+            let p = self.comp[CA].cells[u] as usize;
+            for a in 0..self.nbc[p] as usize {
+                let z = self.nb0[p * 4 + a] as usize;
+                if k[z] == R && s[z] as i32 == t && (!self.stone_trapped_any(k, z, c) || self.stone_trapped_any(k, z, opp(c))) { self.why = 6; return true; }
+            }
+        }
+        false
+    }
+    /// The conditions of level 9 (and below, by the flags).
+    fn is_captured9(&mut self, k: &mut [i8], s: &[i16], c: i8, t: i32) -> bool {
         let on_turn = self.trapped_on_turn(k, s, CA, t);
         if !on_turn && !(self.extra_route && self.no_lib(k, CA)) { return false; }
         let sz = self.comp[CA].sz;
@@ -462,6 +485,7 @@ impl Engine {
         self.trapg = (place & TRAPG) != 0;
         self.fresh = (place & FRESH) != 0;
         self.redko = (place & REDKO) != 0;
+        self.mutual = (place & MUTUAL) != 0;
         self.place_joint(k, s, t, m0, m1, place);
         let mut st = t;
         while st >= 1 { self.logstage = t - st + 1; if !self.cap_fix(k, s, st) || (place & STAGE1) != 0 { break; } st -= 1; }

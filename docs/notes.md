@@ -14,7 +14,7 @@ SGo comes in three forms, built from the same source:
 
 On an iPhone or a desktop, open the website; it can be added to the home screen and then works offline against the bots.
 
-The game is the paper's rules, which the code calls rule D, with the game's eight changes: the ban on suicide (1.5: a
+The game is the paper's rules, which the code calls rule D, with the game's nine changes: the ban on suicide (1.5: a
 move that would be a classical suicide is not legal; Lean SgoBan), the decoherence (5.1), the ending by two pseudo
 passes in a row (6.3: a pseudo pass is a double pass, or a turn that leaves the board, stamps included, as it was; the
 game ends, counted as it stands), checkmate (6.4; under the ban the attacker's alive sets are read by Benson's
@@ -23,8 +23,19 @@ removed groups of both colors stays a q-stone, 4.4; Lean SgoSimp), and the singl
 turn itself as "this turn" only; the paper's later stages, which read earlier turns, are gone; Lean SgoSimp.resolveTurnS1,
 SgoSite.resolveTurnSite1, every checkmate theorem stated for it), the plain capture leaving out the capturer's stone placed this turn (4.1)
 and red stones blocking 4.1 and 4.3 only by the Ko clause (a red stone placed this turn, next to the group and trapped
-by the group's color; a red stone placed earlier blocks neither; Lean SgoSimp.capCond3K, capCond5K); the level
-`cm` 9, the engine's flags 64, 128, 256, 512, 1024, 2048, 4096, 8192 and 16384 with checkmate after every turn. Games of the
+by the group's color; a red stone placed earlier blocks neither; Lean SgoSimp.capCond3K, capCond5K), and the capture
+at a conflict (4.3a: on a turn that places a red stone, a group trapped on this turn is captured when that stone is
+not trapped by the group's color, or is trapped by the other color too; Lean SgoSimp.capCondM,
+SgoKoPrint.isCapturedS_conflict); the level
+`cm` 10, the engine's flags 64, 128, 256, 512, 1024, 2048, 4096, 8192, 16384 and 32768 with checkmate after every turn.
+The rules of the levels before are the engine's switches (placeOf). The claude.ai artifact keeps them: a record is
+played under the rules its header names (a header that names none: the paper's rules; moves without a header line:
+the current rules), and a game kept in the browser under the level it was played at. The website plays the current
+rules only (`SWITCHES` in 01-board.js is off there): every record, and every game kept in the browser or with the
+account, is read under them, with a notice; one whose turns do not replay is not opened. Two exceptions on the
+website: an online game goes by the level its two pages agreed on, and a page lets in no other than the current one
+(13-online.js `cmKnown`; a rated game in progress across a deployment keeps the referee's level); the fixed demo game
+of a first visit is a recording of level 5 (08d-demo.js). Under the switches, games of the
 levels before keep their rules: levels 1 to 4 had the suicide clause (the engine's flag 32: a conflict where one
 stone would be a suicide and the other not gives the other's) in place of the ban, levels 1 to 5 the later stages,
 levels 1 to 6 read 4.3 on chains and red groups apart, levels 1 to 7 let the new stone block 4.1, levels 7 and 8 read 4.3 on groups of trappers (the black and the red stones next to a white group, joined by adjacency), and levels 1 to 8 let every trapped red stone next to a group block its capture by 4.1. With a single stage the rules sheet no longer speaks of
@@ -347,7 +358,7 @@ side alone.
 The tutorial (`src/lessons.js`, played by `src/page/08t-tutorial.js`) is for players new to Go: lessons of a few
 steps on a small board, the rules first (How to play), then a little strategy. The user is Black; White's move on
 each turn is the lesson's (`white` of a step). A lesson runs as a puzzle does (`g.puzzle`, with `L` the lesson: not
-saved, no count, no clock, no bot), under the puzzles' rules (level 9 without checkmate and without the ending by two pseudo passes; a step marked `mate` is
+saved, no count, no clock, no bot), under the puzzles’ rules (level 10 without checkmate and without the ending by two pseudo passes; a step marked `mate` is
 played with it). A step asks for a move (`play`), for a suicide that is then refused (`tryBan`), or nothing (a step to
 read). A wrong move is not played: the step's hint shows, and the user tries again. After the turn the step's text
 says what happened, the banner names the rules, and Next goes on; a step with `rows` starts from a position of its

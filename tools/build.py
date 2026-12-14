@@ -46,6 +46,8 @@ WEB_TEXT = [
      'Every game is saved after each turn, in this browser, and with your account when you are signed in; Your games resumes or reviews them.'),
     ('Online games go through claude.ai: each move is sealed with a hash before either player’s move is shown.',
      'Online games go through the game server: each move is sealed with a hash before either player’s move is shown.'),
+    ('A record keeps the rules its header names; a header that names none of the game’s additions (checkmate and the rest) is played under the paper’s rules, and moves without a header line under the game’s current rules.',
+     'The site plays every record under the game’s current rules.'),
 ]
 
 def web():

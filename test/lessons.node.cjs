@@ -16,7 +16,7 @@ const load = (f, name) => new Function(fs.readFileSync(path.join(__dirname, '..'
 const SGOW = load('engine_wasm.js', 'SGOW'), SGOL = load('life.js', 'SGOL'), SGOT = load('lessons.js', 'SGOT'), SGOPS = load('puzsolve.js', 'SGOPS');
 const SRV = new Function(fs.readFileSync(path.join(__dirname, '..', 'src', 'server.js'), 'utf8') + '\nreturn { playTurn: playTurn, placeOf: placeOf };')();
 const ENG = SGOW.createSync(fs.readFileSync(path.join(__dirname, '..', 'src', 'wasm', 'engine.wasm')));
-const LEVEL = 9, PLACE = SGOPS.PLACE, COLS = 'ABCDEFGHJKLMNOPQRST', verbose = process.argv.includes('-v');
+const LEVEL = 10, PLACE = SGOPS.PLACE, COLS = 'ABCDEFGHJKLMNOPQRST', verbose = process.argv.includes('-v');
 let failed = 0, checked = 0;
 const ok = (c, what) => { checked++; if (!c) { failed++; console.log('FAIL  ' + what); } };
 const pt = (n, c) => c === 'pass' ? -1 : (+c.slice(1) - 1) * n + COLS.indexOf(c[0]);
@@ -32,7 +32,7 @@ function rulesOf(rec) {
   if (rec.banned) rec.banned.forEach((m) => { if (m >= 0) out.push('1.5'); });
   (rec.fired || []).forEach((e) => {
     if (e.e === 'conflict') out.push(e.why === 'trap' ? '2.2a' : e.why === 'one' ? '2.2b' : e.why === 'clause' ? '2.2' : '2.2c');
-    else if (e.e === 'cap') out.push(e.how === 3 ? '4.1' : e.how === 5 ? '4.3' : '4.2');
+    else if (e.e === 'cap') out.push(e.how === 3 ? '4.1' : e.how === 5 ? '4.3' : e.how === 6 ? '4.3a' : '4.2');
     else if (e.e === 'q') out.push(e.st === 0 ? '5.1' : '4.4');
     // (a group trapped on this turn that stays trapped: the banner says what blocked it, with no rule number)
     else if (e.e === 'left') out.push('4.2');

@@ -3,7 +3,7 @@
 use sgo_engine::fast::{Fast, SGame};
 use sgo_engine::mt::Mt64;
 use sgo_engine::rng::Rng;
-use sgo_engine::rules::{Engine, Ev, B, BAN, FRESH, NOC2, PASS2, REDKO, STAGE1, TRAPG, W};
+use sgo_engine::rules::{Engine, Ev, B, BAN, FRESH, MUTUAL, NOC2, PASS2, REDKO, STAGE1, TRAPG, W};
 
 fn lockstep(n: usize, place: i32, games: usize, seed: u32) -> (usize, usize) {
     let mut e = Engine::new(n);
@@ -48,7 +48,8 @@ fn fast_equals_display() {
         4 | 16 | 64 | PASS2 | NOC2 | BAN, 4 | 16 | BAN, 4 | 16 | 64 | PASS2 | NOC2 | BAN | STAGE1, 4 | 16 | STAGE1,
         4 | 16 | 64 | PASS2 | NOC2 | BAN | STAGE1 | TRAPG, 4 | 16 | 32 | 64 | NOC2 | TRAPG, 4 | 16 | TRAPG,
         4 | 16 | 64 | PASS2 | NOC2 | BAN | STAGE1 | TRAPG | FRESH, 4 | 16 | 32 | 64 | NOC2 | TRAPG | FRESH, 4 | 16 | FRESH,
-        4 | 16 | 64 | PASS2 | NOC2 | BAN | STAGE1 | TRAPG | FRESH | REDKO, 4 | 16 | 32 | 64 | NOC2 | TRAPG | FRESH | REDKO, 4 | 16 | FRESH | REDKO] {
+        4 | 16 | 64 | PASS2 | NOC2 | BAN | STAGE1 | TRAPG | FRESH | REDKO, 4 | 16 | 32 | 64 | NOC2 | TRAPG | FRESH | REDKO, 4 | 16 | FRESH | REDKO,
+        4 | 16 | 64 | PASS2 | NOC2 | BAN | STAGE1 | TRAPG | FRESH | REDKO | MUTUAL, 4 | 16 | NOC2 | FRESH | REDKO | MUTUAL] {
         for &n in &[5usize, 7, 9, 13, 19] { // (the larger boards: the widest marks and stamps, a few games each)
             let (t, q) = lockstep(n, place, match n { 9 => 150, 13 => 20, 19 => 6, _ => 300 }, 7 + n as u32 + place as u32);
             eprintln!("place {} n {}: {} turns, {} q-stone sightings", place, n, t, q);

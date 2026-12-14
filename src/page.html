@@ -643,8 +643,8 @@ body.zen .firedpop { position: static; border: 0; padding: 0; box-shadow: none; 
   <section class="log" aria-label="Turns">
     <div class="log-head"><span class="label">Turns</span><span class="log-acts"><button type="button" id="reviewbtn" class="ghostbtn" hidden>Review game</button><button type="button" id="loadbtn" class="ghostbtn" aria-expanded="false" aria-controls="loadpanel">Load record</button><button type="button" id="copy" class="ghostbtn">Copy record</button></span></div>
     <div id="loadpanel" class="loadpanel" hidden>
-      <label for="loadtext" class="hint">Paste a record in the Copy record format, or choose a text file. The header line names the board, the players and the rules; a record whose header names none of the game’s additions (checkmate and the rest) is played under the paper’s rules.</label>
-      <textarea id="loadtext" rows="6" spellcheck="false" placeholder="SGo 9x9, with checkmate, decoherence, two pseudo passes to end, simplified captures, no suicide, one stage, new stones not blocking and the Ko clause. Black: you. White: g60PNash.&#10;1 C3 F5&#10;2 C7 H5"></textarea>
+      <label for="loadtext" class="hint">Paste a record in the Copy record format, or choose a text file. The header line names the board, the players and the rules. A record keeps the rules its header names; a header that names none of the game’s additions (checkmate and the rest) is played under the paper’s rules, and moves without a header line under the game’s current rules.</label>
+      <textarea id="loadtext" rows="6" spellcheck="false" placeholder="SGo 9x9, with checkmate, decoherence, two pseudo passes to end, simplified captures, no suicide, one stage, new stones not blocking, the Ko clause and mutual capture. Black: you. White: g60PNash.&#10;1 C3 F5&#10;2 C7 H5"></textarea>
       <div class="loadrow">
         <button type="button" id="loadgo" class="btn primary">Load</button>
         <input type="file" id="loadfile" class="vh" accept=".txt,text/plain"><label for="loadfile" class="btn filebtn">Choose file</label>
@@ -904,7 +904,7 @@ body.zen .firedpop { position: static; border: 0; padding: 0; box-shadow: none; 
     <p class="rl" id="r-3.3"><b>3.3</b> A black stone is trapped by White when it is trapped. A red stone is trapped by White when it would be trapped if it alone were a black stone. Swap the colors for trapped by Black. A red stone can be trapped by White, by Black, by both or by neither.</p>
 
     <h3>4 · Capture and capture resolution</h3>
-    <p id="r-4"><span class="rlead">A white group G is captured on this turn when at least one of 4.1, 4.2 and 4.3 holds. For a black group swap the colors.</span> “This turn” is the turn being resolved. 4.1 is the plain capture. 4.2 takes a white group left standing earlier. 4.3 is the suicidal capture. The capture resolution removes what they capture, in capture rounds (4.4, 4.5).</p>
+    <p id="r-4"><span class="rlead">A white group G is captured on this turn when at least one of 4.1, 4.2, 4.3 and 4.3a holds. For a black group swap the colors.</span> “This turn” is the turn being resolved. 4.1 is the plain capture. 4.2 takes a white group left standing earlier. 4.3 is the suicidal capture. 4.3a is the capture at a conflict. The capture resolution removes what they capture, in capture rounds (4.4, 4.5).</p>
     <p class="rl" id="r-4.1"><b>4.1</b> G is trapped on this turn. No black stone next to G is trapped on this turn, except the black stone placed this turn. A red stone placed this turn is not trapped by White.</p>
     <div class="ex" data-ex="e43"></div>
     <p class="rl" id="r-4.2"><b>4.2</b> G is trapped, and no black stone or red stone next to G is trapped by White. Unlike 4.1, this names no turn.</p>
@@ -914,6 +914,9 @@ body.zen .firedpop { position: static; border: 0; padding: 0; box-shadow: none; 
     <div class="ex" data-ex="e45"></div>
     <p class="note">An example where suicidal capture is blocked.</p>
     <div class="ex" data-ex="eqblock"></div>
+    <p class="rl" id="r-4.3a"><b>4.3a</b> Capture at a conflict. A red stone was placed this turn, and G is trapped on this turn. The red stone is not trapped by White, or it is trapped by Black too.</p>
+    <p class="note">Both play B1, the last liberty of the white group and of A1. The red stone is trapped by both, so both are captured.</p>
+    <div class="ex" data-ex="efish"></div>
 
     <p class="rl" id="r-4.4"><b>4.4</b> All captured groups are removed at the same moment. Then each red stone next to a removed white group, and to no removed black group, turns black. Each red stone next to a removed black group, and to no removed white group, turns white. A red stone next to removed groups of both colors stays a red stone. The above is called a capture round.</p>
     <div class="ex" data-ex="e52"></div>

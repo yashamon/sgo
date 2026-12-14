@@ -7,7 +7,7 @@
   function encMv(m) { return m < 0 ? '--' : (m < 36 ? '0' : '') + m.toString(36); }
   function decMv(s) { return s === '--' ? -1 : parseInt(s, 36); }
   function encMoves(a) { return a.map(encMv).join(''); }
-  function cmKnown(c) { return c == null || c === true || c === false || (Number.isInteger(c) && c >= 0 && c <= SITE_RULES); } // a level of the rules this page can play
+  function cmKnown(c) { return SWITCHES ? c == null || c === true || c === false || (Number.isInteger(c) && c >= 0 && c <= SITE_RULES) : c === SITE_RULES; } // a level of the rules this page can play (the website: the game's current rules only)
   function cmNorm(c) { return Number.isInteger(c) && c >= 2 && c <= SITE_RULES ? c : 1; } // as a game is played: an older page's game (no level, or true) at level 1
   function randHex(nb) { var a = new Uint8Array(nb); try { crypto.getRandomValues(a); } catch (e) { for (var i = 0; i < nb; i++) a[i] = Math.random() * 256 | 0; } return Array.prototype.map.call(a, function (x) { return (x < 16 ? '0' : '') + x.toString(16); }).join(''); }
   function digest(str) { // SHA-256, first 128 bits in hex (FNV-1a as a fallback where SubtleCrypto is missing)
@@ -265,7 +265,7 @@
         net.elsewhere = peers.some(function (p) { return p.peer === hp.pair && p.isMe; }); op = null;
       }
       if (op && !g.rule && hp.rt && !(HOST && HOST.account.signedIn())) { net.msg = 'That game is rated. Sign in to join it.'; seekSkip(g.code); netLeave(); seekStep(); renderOnline(); render(); return; }
-      if (op && !g.rule && !cmKnown(hp.cm)) { net.msg = 'That game was opened by a page with newer rules. Reload this page to play it.'; seekSkip(g.code); netLeave(); seekStep(); renderOnline(); render(); return; }
+      if (op && !g.rule && !cmKnown(hp.cm)) { net.msg = Number.isInteger(hp.cm) && hp.cm > SITE_RULES ? 'That game was opened by a page with newer rules. Reload this page to play it.' : 'That game was opened by a page with older rules. Its player needs to reload the page.'; seekSkip(g.code); netLeave(); seekStep(); renderOnline(); render(); return; }
       if (op && !g.rule && hp.rt && hp.cm !== SITE_RULES) { net.msg = 'That rated game was opened by a page with older rules. Its player needs to reload the page.'; seekSkip(g.code); netLeave(); seekStep(); renderOnline(); render(); return; } // (the referee plays the game's rules: it would not judge that game)
       // a player sent here by Find opponent takes the game only once the host has paired it: that host may be on its
       // way out, to another seeker's game

@@ -27,7 +27,7 @@
     if (g.reason === 'time' || g.reason === 'resign') r.tl = g.tloser;
     if (g.online) { r.opp = 'online'; r.oppName = (g.agent.name || 'Opponent').slice(0, 60); }
     if (g.botlog && g.botlog.length) r.bl = g.botlog.slice(); // the log of the net's moves (server.js netMove): for the record of what the bot saw
-    if (g.cm) r.cm = +g.cm; // the level of the site's rules: 1 checkmate (6.4) and the suicide clause (the old 5.1), 2 the decoherence (5.1) too, 3 the ending by two pseudo passes in a row (6.3) as well, 4 the simplified captures (rule 4) as well, 5 the ban on suicide (1.5) in place of the clause, 6 the single stage, 7 the suicidal capture on groups of trappers, 8 the capturer's stone of this turn left out of the plain capture, 9 red stones blocking a capture only by the Ko clause; a record without it is from before
+    if (g.cm) r.cm = +g.cm; // the level of the site's rules: 1 checkmate (6.4) and the suicide clause (the old 5.1), 2 the decoherence (5.1) too, 3 the ending by two pseudo passes in a row (6.3) as well, 4 the simplified captures (rule 4) as well, 5 the ban on suicide (1.5) in place of the clause, 6 the single stage, 7 the suicidal capture on groups of trappers, 8 the capturer's stone of this turn left out of the plain capture, 9 red stones blocking a capture only by the Ko clause, 10 the capture at a conflict (4.3a); a record without it is from before
     return r;
   }
   function historyOf(rec) { var h = []; for (var i = 0; i + 1 < rec.moves.length; i += 2) h.push([rec.moves[i], rec.moves[i + 1]]); return h; }
@@ -133,7 +133,8 @@
       clock: typeof rec.tc === 'string' ? { key: rec.tc, my: rec.cl, op: typeof rec.co === 'number' ? rec.co : undefined } : null, time: rec.reason === 'time' ? tl : 0, resign: rec.reason === 'resign' ? tl : 0, cm: rec.cm >= 1 && rec.cm <= SITE_RULES ? rec.cm : 0, disp: Number.isInteger(rec.disp) && rec.disp >= 0 && rec.disp <= h.length ? rec.disp : null };
     if (mode === 'resume' && !rec.ended && rec.opp !== 'online') { setPrefsFor(rec.rule, size, rec.opp); startGame(rec.rule, rec.opp, me, h, rec.id, size, ex);
       if (Array.isArray(rec.bl) && st.game) st.game.botlog = rec.bl.filter(function (x) { return typeof x === 'string'; }).slice(-600); } // (the log goes on from where it was)
-    else openRecord(rec.rule, rec.opp, me, h, h.length, rec.id, size, rec.opp === 'online' ? (rec.oppName || 'Opponent') : null, ex);
+    else if (!openRecord(rec.rule, rec.opp, me, h, h.length, rec.id, size, rec.opp === 'online' ? (rec.oppName || 'Opponent') : null, ex) && !SWITCHES && !onlineBusy()) toast('This game was played under older rules: its turns do not replay under the game’s current rules.');
+    if (!SWITCHES && mode === 'resume' && st.game && st.game.history.length < h.length) toast('This game was played under older rules: its turns do not replay under the game’s current rules. A new game is put up.');
     renderGames();
     try { $('board').scrollIntoView({ block: 'nearest', behavior: reduceMotion ? 'auto' : 'smooth' }); } catch (e) {}
   }
@@ -176,7 +177,10 @@
     return c >= 0 && c < n && r >= 0 && r < n ? r * n + c : null;
   }
   function parseRecord(text) { // the format of Copy record; the header line and the result line are optional
-    var out = { rule: null, size: null, black: null, white: null, hist: [], resumes: [], dead: null, time: 0, err: null, nm: /^\s*sgo\b(?:(?!black:)[^\n])*\bwithout checkmate\b/im.test(text), cm: /^\s*sgo\b(?:(?!black:)[^\n])*\bKo clause\b/im.test(text) ? 9 : /^\s*sgo\b(?:(?!black:)[^\n])*\bnew stones not blocking\b/im.test(text) ? 8 : /^\s*sgo\b(?:(?!black:)[^\n])*\bgroups of trappers\b/im.test(text) ? 7 : /^\s*sgo\b(?:(?!black:)[^\n])*\bone stage\b/im.test(text) ? 6 : /^\s*sgo\b(?:(?!black:)[^\n])*\bno suicide\b/im.test(text) ? 5 : /^\s*sgo\b(?:(?!black:)[^\n])*\bsimplified captures\b/im.test(text) ? 4 : /^\s*sgo\b(?:(?!black:)[^\n])*\btwo (double|pseudo) passes\b/im.test(text) ? 3 : /^\s*sgo\b(?:(?!black:)[^\n])*\bdecoherence\b/im.test(text) ? 2 : /^\s*sgo\b(?:(?!black:)[^\n])*\bcheckmate\b/im.test(text) ? 1 : 0 }, lines = text.split(/\r?\n/); // cm: the header names checkmate (6.4)
+    text = text.replace(/(\bturn,\s*black,\s*white:)[ \t]*(?=\S)/i, '$1\n'); // (turns pasted on the header's line: they get their own)
+    // the header's rules: from “SGo 11x11” to “Black:” or the end of that line, whatever stands before it on the line
+    var mh = /\bsgo\s+\d{1,2}\s*[x×]\s*\d{1,2}((?:(?!black:)[^\n])*)/i.exec(text) || /^\s*sgo\b((?:(?!black:)[^\n])*)/im.exec(text), hd = mh ? mh[1] : '';
+    var out = { rule: null, size: null, black: null, white: null, hist: [], resumes: [], dead: null, time: 0, err: null, head: !!mh, nm: /\bwithout checkmate\b/i.test(hd), cm: /\bmutual capture\b/i.test(hd) ? 10 : /\bKo clause\b/i.test(hd) ? 9 : /\bnew stones not blocking\b/i.test(hd) ? 8 : /\bgroups of trappers\b/i.test(hd) ? 7 : /\bone stage\b/i.test(hd) ? 6 : /\bno suicide\b/i.test(hd) ? 5 : /\bsimplified captures\b/i.test(hd) ? 4 : /\btwo (double|pseudo) passes\b/i.test(hd) ? 3 : /\bdecoherence\b/i.test(hd) ? 2 : /\bcheckmate\b/i.test(hd) ? 1 : 0 }, lines = text.split(/\r?\n/); // cm: the header names checkmate (6.4)
     var ms = /\bsgo\s+(\d{1,2})\s*[x×]\s*(\d{1,2})/i.exec(text);
     if (ms && ms[1] === ms[2] && SIZES.indexOf(+ms[1]) >= 0) out.size = +ms[1];
     var n = out.size || st.prefs.size;
@@ -193,12 +197,14 @@
       if (/^dead:/i.test(line)) { var dt = line.replace(/^dead:/i, '').split(/[\s,;]+/).filter(Boolean); out.dead = [];
         for (var di = 0; di < dt.length; di++) { if (/^none$/i.test(dt[di])) continue; var dp = parsePoint(dt[di], n); if (dp === null || dp < 0) { out.err = 'The Dead line: “' + dt[di] + '” is not a point of the board.'; return out; } out.dead.push(dp); }
         continue; }
-      var tok = line.split(/[\s,;]+/).filter(Boolean);
-      if (tok.length === 3 && /^\d+\.?$/.test(tok[0])) tok = tok.slice(1);
-      if (tok.length !== 2) { out.err = 'Line ' + (li + 1) + ' should read “turn black white”, as in “12 D4 pass”.'; return out; }
-      var a = parsePoint(tok[0], n), b = parsePoint(tok[1], n);
-      if (a === null || b === null) { out.err = 'Line ' + (li + 1) + ': “' + (a === null ? tok[0] : tok[1]) + '” is not a point of the ' + n + '×' + n + ' board (columns A–' + COLS[n - 1] + ' without I, rows 1–' + n + ') or “pass”.'; return out; }
-      out.hist.push([a, b]);
+      var all = line.split(/[\s,;]+/).filter(Boolean), rows = [all];
+      if (all.length > 3 && all.length % 3 === 0 && all.every(function (x, i3) { return i3 % 3 !== 0 || /^\d+\.?$/.test(x); })) { rows = []; for (var q = 0; q < all.length; q += 3) rows.push(all.slice(q, q + 3)); } // (several turns on one line: “1 D4 E5 2 C3 pass”)
+      for (var ri = 0; ri < rows.length; ri++) { var tok = rows[ri];
+        if (tok.length === 3 && /^\d+\.?$/.test(tok[0])) tok = tok.slice(1);
+        if (tok.length !== 2) { out.err = 'Line ' + (li + 1) + ' should read “turn black white”, as in “12 D4 pass”.'; return out; }
+        var a = parsePoint(tok[0], n), b = parsePoint(tok[1], n);
+        if (a === null || b === null) { out.err = 'Line ' + (li + 1) + ': “' + (a === null ? tok[0] : tok[1]) + '” is not a point of the ' + n + '×' + n + ' board (columns A–' + COLS[n - 1] + ' without I, rows 1–' + n + ') or “pass”.'; return out; }
+        out.hist.push([a, b]); }
     }
     if (!out.hist.length) out.err = 'No turns found. Each turn is a line like “12 D4 E5”.';
     return out;
@@ -213,10 +219,17 @@
     var ms = !known && /^(.+)s(\d+)$/.exec(name || ''), base = ms && agentByKey(rule, ms[1], size); // a net with a search of its own: g60pnashs400 (recordText)
     var opp = known ? known.id : base && base.kind === 'net' ? withSims(base, +ms[2], size).id : findAgent(rule, prefOpp(st.prefs), size).id;
     var prev = st.game; setSize(size);
-    var r = replay(rule, p.hist, p.resumes, undefined, p.cm, undefined, p.nm); // (nm: the record of a sandbox, without the checkmate count)
-    if (r.bad >= 0) { if (prev) setSize(prev.size); return 'Turn ' + (r.bad + 1) + ': ' + r.why + '.'; }
+    // The rules the record is played under. The artifact: those its header names (a header that names none: the
+    // paper's). Moves without a header line, and every record on the website: the game's current rules.
+    var named = p.head ? p.cm : null, cm = SWITCHES && p.head ? p.cm : SITE_RULES;
+    var r = replay(rule, p.hist, p.resumes, undefined, cm, undefined, p.nm); // (nm: the record of a sandbox, without the checkmate count)
+    if (r.bad >= 0) { if (prev) setSize(prev.size); return 'Turn ' + (r.bad + 1) + ': ' + r.why + '.' + (named !== cm ? ' The record is read under the game’s current rules' + (named !== null && !SWITCHES ? ': the site plays no others.' : '.') : ''); }
     setPrefsFor(rule, size, opp);
-    openRecord(rule, opp, userColor, p.hist, undefined, null, size, null, { resumes: p.resumes, agreed: p.dead ? { dead: p.dead } : null, time: p.time, resign: p.resign, cm: p.cm, nm: p.nm, disp: p.disp == null ? null : p.disp });
+    openRecord(rule, opp, userColor, p.hist, undefined, null, size, null, { resumes: p.resumes, agreed: p.dead ? { dead: p.dead } : null, time: p.time, resign: p.resign, cm: cm, nm: p.nm, disp: p.disp == null ? null : p.disp });
+    // a notice, where the rules are not the ones the header names, or not the game's current ones
+    if (named === null) toast('No header line: the record is played under the game’s current rules.');
+    else if (cm < SITE_RULES) toast(named === 0 ? 'The header names none of the game’s rules: the record is played under the paper’s rules.' : 'This record is played under the older rules its header names.');
+    else if (named !== cm) toast(named === 0 ? 'The header names no rules: the record is played under the game’s current rules.' : 'This record names older rules. The site plays it under the game’s current rules.');
     return null;
   }
 

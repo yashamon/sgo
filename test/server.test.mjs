@@ -228,7 +228,7 @@ await test('referee: turns, the clock, a count both agree to', async () => {
 });
 await test('referee: checkmate ends a rated game, by the count (rule 6.4)', async () => {
   const ref = fresh(), pl = players(ref);
-  ok(ref.cm === 9, 'a new rated game has the site\'s rules: checkmate, the decoherence of 5.1, the ending of 6.3, the simplified captures of rule 4, the ban on suicide of 1.5, the single stage, the new stone not blocking 4.1, the Ko clause of 4.1 and 4.3');
+  ok(ref.cm === 10, 'a new rated game has the site\'s rules: checkmate, the decoherence of 5.1, the ending of 6.3, the simplified captures of rule 4, the ban on suicide of 1.5, the single stage, the new stone not blocking 4.1, the Ko clause of 4.1 and 4.3, the capture at a conflict of 4.3a');
   const black = [10, 11, 12, 13, 14, 5, 6, 7, 8, 9, 1]; let t = 2000; // Black builds three rows with two eyes, White passes
   for (const m of black) { ok(!ref.result, 'no end before turn ' + (ref.k + 1)); await pl.turn(m, -1, t += 2000); }
   ok(ref.result && ref.result.why === 'mate' && ref.result.w === 0 && ref.result.margin === 5 && ref.k === 11,
@@ -365,14 +365,14 @@ await test('room: a rated game from pairing to the new ratings; a casual game ha
   const h = conn('sgo-abc123'), g = conn('sgo-abc123'), say = (c, m) => handle(c, JSON.stringify(m), () => set, env);
   await say(h, { t: 'a', a: A.token }); await say(g, { t: 'a', a: B.token });
   ok(h.att.acct.name === 'Ann' && h.att.name === 'Ann' && g.att.acct.uid === B.me.uid, 'the connections carry the accounts');
-  const P = [{ v: 1, role: 'host', code: 'abc123', ms: '', ck: null, rv: null, ep: 0, sc: null, rule: 'D', cm: 9, size: 5, tc: '3+5', pair: null }, { v: 1, role: 'guest', code: 'abc123', ms: '', ck: null, rv: null, ep: 0, sc: null }];
+  const P = [{ v: 1, role: 'host', code: 'abc123', ms: '', ck: null, rv: null, ep: 0, sc: null, rule: 'D', cm: 10, size: 5, tc: '3+5', pair: null }, { v: 1, role: 'guest', code: 'abc123', ms: '', ck: null, rv: null, ep: 0, sc: null }];
   await say(g, { t: 'p', p: P[1] }); await say(h, { t: 'p', p: Object.assign(P[0], { pair: g.att.peer }) });
   ok(ref === null, 'not rated unless the host says so');
   await say(h, { t: 'p', p: Object.assign(P[0], { rt: 1 }) });
   ok(ref === null, 'nor unless the guest joined it as rated');
   await say(g, { t: 'p', p: Object.assign(P[1], { rt: 1 }) });
   ok(ref === null, 'nor unless the guest names the board, the clock and the rules it joined');
-  await say(g, { t: 'p', p: Object.assign(P[1], { cm: 9, size: 5, tc: '1+0' }) });
+  await say(g, { t: 'p', p: Object.assign(P[1], { cm: 10, size: 5, tc: '1+0' }) });
   ok(ref === null, 'nor when they are not the host\'s now (a host that changed the clock after the guest joined)');
   await say(g, { t: 'p', p: Object.assign(P[1], { tc: '3+5' }) });
   ok(ref && ref.uid[0] === A.me.uid && ref.uid[1] === B.me.uid && alarm > 0, 'the referee takes the game');
@@ -408,14 +408,14 @@ await test('room: a player of a rated game keeps its account on its connection; 
   const env = { code: 'abc123', accounts: { session: (t, n) => acc.session(t, n), rate }, engine: (n) => E.make(n), ref: { get: async () => ref, put: async (r) => { ref = structuredClone(r); }, del: async () => { ref = null; } }, alarm: (t) => { alarm = t; } };
   const h = conn('sgo-abc123'), g = conn('sgo-abc123'), say = (c, m) => handle(c, JSON.stringify(m), () => set, env);
   await say(h, { t: 'a', a: A.token }); await say(g, { t: 'a', a: B.token });
-  const P = [{ v: 1, role: 'host', code: 'abc123', ms: '', ck: null, rv: null, ep: 0, sc: null, rule: 'D', cm: 2, size: 5, tc: '3+5', pair: null, rt: 1 }, { v: 1, role: 'guest', code: 'abc123', ms: '', ck: null, rv: null, ep: 0, sc: null, rt: 1, cm: 9, size: 5, tc: '3+5' }];
+  const P = [{ v: 1, role: 'host', code: 'abc123', ms: '', ck: null, rv: null, ep: 0, sc: null, rule: 'D', cm: 2, size: 5, tc: '3+5', pair: null, rt: 1 }, { v: 1, role: 'guest', code: 'abc123', ms: '', ck: null, rv: null, ep: 0, sc: null, rt: 1, cm: 10, size: 5, tc: '3+5' }];
   await say(g, { t: 'p', p: P[1] }); await say(h, { t: 'p', p: Object.assign(P[0], { pair: g.att.peer }) });
   ok(ref === null, 'a host page of older rules (cm 2): no referee, the game is not rated');
   await say(h, { t: 'p', p: Object.assign(P[0], { cm: 3 }) }); ok(ref === null, 'nor of level 3, before the simplified captures');
   await say(h, { t: 'p', p: Object.assign(P[0], { cm: 4 }) }); ok(ref === null, 'nor of level 4, before the ban on suicide');
   await say(h, { t: 'p', p: Object.assign(P[0], { cm: 5 }) }); ok(ref === null, 'nor of level 5, before the single stage');
   await say(h, { t: 'p', p: Object.assign(P[0], { cm: 7 }) }); ok(ref === null, 'nor of level 7, before the new stone stopped blocking 4.1');
-  await say(h, { t: 'p', p: Object.assign(P[0], { cm: 9 }) }); ok(ref && ref.cm === 9, 'the game\'s rules: the referee takes it');
+  await say(h, { t: 'p', p: Object.assign(P[0], { cm: 10 }) }); ok(ref && ref.cm === 10, 'the game\'s rules: the referee takes it');
   await say(g, { t: 'a', a: null }); ok(g.att.acct && g.att.acct.uid === B.me.uid, 'the guest cannot sign out its connection while the game is on');
   const pl = players(ref); pl.P[0] = P[0]; pl.P[1] = P[1];
   const mv = async (i, f) => { f(); await say(i ? g : h, { t: 'p', p: pl.P[i] }); };

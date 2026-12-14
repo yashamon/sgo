@@ -7,7 +7,7 @@
 //! turn against the plain display rules (`rules`) by `tests/fast.rs`.
 
 use crate::mt::Mt64;
-use crate::rules::{opp, Engine, B, BAN, DECO, EMPTY, FRESH, NOC2, ORPHAN, PASS2, R, REDKO, STAGE1, TRAPG, W};
+use crate::rules::{opp, Engine, B, BAN, DECO, EMPTY, FRESH, MUTUAL, NOC2, ORPHAN, PASS2, R, REDKO, STAGE1, TRAPG, W};
 use std::collections::HashSet;
 
 pub const MAXC: usize = 361;
@@ -235,6 +235,8 @@ impl Fast {
     /// REDKO (level 9): a red stone blocks 4.1 and 4.3 only as the Ko clause (placed this turn, next to the group,
     /// trapped by its color), and in 4.3 the chains of the other color are read alone (no groups of trappers).
     fn redko(&self) -> bool { (self.place & REDKO) != 0 }
+    /// MUTUAL (level 10): the capture at a conflict (rules::MUTUAL).
+    fn mutual(&self) -> bool { (self.place & MUTUAL) != 0 }
     /// TRAPG: the group of trappers of z (the stones of the other color than c and the red stones, joined by adjacency)
     /// is trapped on turn t and holds no stone of turn t that is not red: it blocks the suicidal capture (4.3).
     fn trapper_blocks(&mut self, p: &Pos, z: usize, c: i8, t: i32) -> bool {
@@ -309,6 +311,21 @@ impl Fast {
         true
     }
     fn is_captured(&mut self, p: &Pos, rep: usize, c: i8, t: i32) -> bool {
+        if self.is_captured9(p, rep, c, t) { return true; }
+        if !self.mutual() || p.plib[rep] != 0 { return false; }
+        // the capture at a conflict (MUTUAL): the chain is trapped on this turn, and a red stone of this turn next to
+        // it is not trapped by c, or is trapped by the other color too
+        if self.mark > 30000 - 2 * MAXC as i32 - 8 { self.seen = [0; MAXC]; self.mark = 0; }
+        let m = self.fresh(); if self.max_stamp_around(p, rep, m) as i32 != t { return false; }
+        let mut s = rep;
+        loop {
+            for &z in self.g.nbrs(s) { let z = z as usize; if p.k[z] == R && p.s[z] as i32 == t && (!self.stone_trapped_by_any(p, z, c) || self.stone_trapped_by_any(p, z, opp(c))) { return true; } }
+            s = p.nxt[s] as usize; if s == rep { break; }
+        }
+        false
+    }
+    /// The conditions of level 9 (and below, by the flags).
+    fn is_captured9(&mut self, p: &Pos, rep: usize, c: i8, t: i32) -> bool {
         if self.mark > 30000 - 2 * MAXC as i32 - 8 { self.seen = [0; MAXC]; self.mark = 0; }
         let m0 = self.fresh();
         if p.plib[rep] != 0 { return false; }

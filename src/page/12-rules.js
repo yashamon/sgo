@@ -23,7 +23,8 @@
       } else if (e.e === 'cap') {
         var who = CN[e.c] + ' ' + pts(e.cells, n), stg = e.st > 1 ? ' This is stage ' + e.st + ' of a game before level 6: the conditions read with turn ' + e.t + ' as this turn.' : '';
         var ko = ' A red stone placed this turn is not trapped by ' + CN[e.c] + '.'; // (such a stone is next to the group: it is the only stone of the turn, and the group is trapped on this turn)
-        if (e.how === 3 && !old) out.push({ r: '4.1', t: who + ' captured: trapped on this turn. No ' + CL[3 - e.c] + ' stone next to it is trapped on this turn, other than the ' + CL[3 - e.c] + ' stone placed this turn.' + ko + stg });
+        if (e.how === 6) out.push({ r: '4.3a', t: who + ' captured at the conflict: trapped on this turn, and the red stone placed this turn is not trapped by ' + CN[e.c] + ', or it is trapped by ' + CN[3 - e.c] + ' too.' + stg });
+        else if (e.how === 3 && !old) out.push({ r: '4.1', t: who + ' captured: trapped on this turn. No ' + CL[3 - e.c] + ' stone next to it is trapped on this turn, other than the ' + CL[3 - e.c] + ' stone placed this turn.' + ko + stg });
         else if (e.how === 5 && !old) out.push({ r: '4.3', t: who + ' captured by a suicidal capture: none of its stones was placed this turn. Each ' + CL[3 - e.c] + ' group next to it that is trapped on this turn contains a stone placed this turn.' + ko + stg });
         else if (e.how === 3) out.push({ r: '4.1', t: who + ' captured: trapped on this turn, and no ' + CL[3 - e.c] + ' stone or red stone next to it, other than the ' + CL[3 - e.c] + ' stone placed this turn, trapped by ' + CN[e.c] + ' on this turn.' + stg });
         else if (e.how === 5) out.push({ r: '4.3', t: who + ' captured by a suicidal capture: it holds no stone placed this turn, and each group of ' + CL[3 - e.c] + ' and red stones next to it that is trapped on this turn holds a stone placed this turn that is not red (the rule of a game before level 9).' + stg });
@@ -254,6 +255,7 @@
   var EXAMPLES = {
     e21: { n: 5, setup: [], turn: ['C3', 'D3'] },
     e22a: { n: 5, setup: [['B3', 'C3'], ['D3', 'pass'], ['C2', 'pass']], turn: ['C4', 'C4'] }, // (an atari: both play the last liberty of C3)
+    efish: { n: 5, stones: { B: 'A1 A3 B3 C3 D2 D1', W: 'A2 B2 C2 C1' }, turn: ['B1', 'B1'] }, // (4.3a: a shared last liberty, taken by both; both groups go)
     eqblock: { n: 5, setup: [['B1', 'C1'], ['C2', 'D1'], ['D2', 'E2']], turn: ['E1', 'E1'] }, // (a trapping conflict whose red stone blocks the capture)
     e22b: { n: 5, setup: [['B2', 'D4'], ['C3', 'E5']], turn: ['C2', 'C2'] },
     e22c: { n: 5, setup: [['B3', 'D3']], turn: ['C3', 'C3'] },

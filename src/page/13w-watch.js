@@ -42,7 +42,7 @@
     if (G && w.hp) { w.gp = G.presence; w.gs = G.st || {}; w.gby = G.by || w.gby; w.gn = watchWho(G, w.hp.size); }
     w.here = [!!H, !!G];
     if (!w.hp || !w.gp) { renderOnline(); return; } // not both heard yet
-    if (!cmKnown(w.hp.cm)) { w.msg = 'this game is played by newer rules than this page knows: reload the page to watch it'; renderOnline(); return; } // (not shown by other rules)
+    if (!cmKnown(w.hp.cm)) { w.msg = Number.isInteger(w.hp.cm) && w.hp.cm > SITE_RULES ? 'this game is played by newer rules than this page knows: reload the page to watch it' : 'this game is played by older rules: the site shows the game’s current rules only'; renderOnline(); return; } // (not shown by other rules)
     var hp = w.hp, gp = w.gp, rule = hp.rule, size = hp.size, cm = cmNorm(hp.cm); // (the level of the site's rules the game is played with)
     w.short = ref ? [ref.name[0], ref.name[1]] : [w.hn[0], w.gn[0]];
     w.names = ref ? [ref.name[0] + ' (' + rtShow(ref.rt[0][0], ref.rt[0][1]) + ')', ref.name[1] + ' (' + rtShow(ref.rt[1][0], ref.rt[1][1]) + ')'] : [w.hn[1], w.gn[1]];

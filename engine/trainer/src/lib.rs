@@ -22,7 +22,7 @@
 use sgo_engine::fast::{mix64, Fast, Geo, GoGame, GoOpts, Pos, SGame, MAXC};
 use sgo_engine::mt::{Gamma, Mt64};
 use sgo_engine::rm::{RmNode, TableDo};
-use sgo_engine::rules::{B, BAN, CLAUSE, DECO, EMPTY, FRESH, FROZEN, NOC2, ORPHAN, PASS2, R, REDKO, STAGE1, TRAPG, W};
+use sgo_engine::rules::{B, BAN, CLAUSE, DECO, EMPTY, FRESH, FROZEN, MUTUAL, NOC2, ORPHAN, PASS2, R, REDKO, STAGE1, TRAPG, W};
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, AtomicI32, AtomicUsize, Ordering};
 use std::sync::{Condvar, Mutex, OnceLock};
@@ -48,6 +48,8 @@ struct Cfg {
     /// Red stones blocking 4.1 and 4.3 only by the Ko clause, and 4.3 on the groups of the other color alone
     /// (rules::REDKO, the game's rules from level 9; sz_set_redko).
     redko: bool,
+    /// The capture at a conflict (rules::MUTUAL, the game's rules from level 10; sz_set_mutual).
+    mutual: bool,
     /// Mixed play (SGo): regret matching at each node among each player's rm_k moves of highest prior and the pass,
     /// exploring with the prior at the share rm_gamma; the policy targets are the players' mixes at the root, and the
     /// moves are drawn from them (sgo_engine::rm). 0: the decoupled PUCT with the visit shares. rm_mode: 0 regret matching
@@ -77,7 +79,7 @@ struct Cfg {
 impl Cfg {
     // (FROZEN: the checkmate count's frozen zones, with checkmate and the decoherence, as the game's rules; NOC2: the
     // game's capture rule, with the suicide clause)
-    fn flags(&self) -> i32 { self.place | if self.orphan { ORPHAN } else { 0 } | if self.clause && !self.ban { CLAUSE } else { 0 } | if self.deco { DECO } else { 0 } | if self.pass2 { PASS2 } else { 0 } | if self.mate && self.deco { FROZEN } else { 0 } | if (self.clause || self.ban) && self.noc2 { NOC2 } else { 0 } | if self.ban { BAN } else { 0 } | if self.stage1 { STAGE1 } else { 0 } | if self.trapg { TRAPG } else { 0 } | if self.fresh { FRESH } else { 0 } | if self.redko { REDKO } else { 0 } }
+    fn flags(&self) -> i32 { self.place | if self.orphan { ORPHAN } else { 0 } | if self.clause && !self.ban { CLAUSE } else { 0 } | if self.deco { DECO } else { 0 } | if self.pass2 { PASS2 } else { 0 } | if self.mate && self.deco { FROZEN } else { 0 } | if (self.clause || self.ban) && self.noc2 { NOC2 } else { 0 } | if self.ban { BAN } else { 0 } | if self.stage1 { STAGE1 } else { 0 } | if self.trapg { TRAPG } else { 0 } | if self.fresh { FRESH } else { 0 } | if self.redko { REDKO } else { 0 } | if self.mutual { MUTUAL } else { 0 } }
     fn fast(&self) -> Fast { Fast::new(self.n, self.flags(), self.eyedef) }
     fn go(&self) -> GoOpts { GoOpts { ko: self.ko, komi: self.komi, cap: self.cap } }
 }
@@ -947,7 +949,7 @@ pub extern "C" fn sz_config(n: i32, place: i32, orphan: i32, eyedef: i32, cap: i
     let n = n as usize; let mut g = CFG.lock().unwrap();
     // as the C++: the game, the app's rules and the opening samples stay; the komi and the ko go back to SGo's
     let (game, clause, deco, pass2, mate, me, mt, os, rk, rg, rr, df, dr, dc, dl, cd, sm, tv, nc) = match g.as_ref() { Some(c) => (c.game, c.clause, c.deco, c.pass2, c.mate, c.mate_every, c.mate_tree, c.open_sample, c.rm_k, c.rm_gamma, c.rm_mode, c.do_first, c.do_rounds, c.do_cross, c.do_fill, c.cand, c.solve_min, c.tv, c.noc2), None => (0, false, false, false, false, 1, false, 0, 0, 0.2, 0, DO_FIRST, DO_ROUNDS, 0, 2, false, 0, false, true) };
-    *g = Some(Cfg { n, nn: n * n, na: n * n + 1, place, orphan: orphan != 0, eyedef: eyedef != 0, cap, game, komi: 0.0, ko: false, clause, deco, pass2, mate, mate_every: me, mate_tree: mt, open_sample: os, noc2: nc, ban: false, stage1: false, trapg: false, fresh: false, redko: false, rm_k: rk, rm_gamma: rg, rm_mode: rr, do_first: df, do_rounds: dr, do_cross: dc, do_fill: dl, cand: cd, solve_min: sm, tv });
+    *g = Some(Cfg { n, nn: n * n, na: n * n + 1, place, orphan: orphan != 0, eyedef: eyedef != 0, cap, game, komi: 0.0, ko: false, clause, deco, pass2, mate, mate_every: me, mate_tree: mt, open_sample: os, noc2: nc, ban: false, stage1: false, trapg: false, fresh: false, redko: false, mutual: false, rm_k: rk, rm_gamma: rg, rm_mode: rr, do_first: df, do_rounds: dr, do_cross: dc, do_fill: dl, cand: cd, solve_min: sm, tv });
 }
 #[no_mangle]
 pub extern "C" fn sz_nplanes(fs: i32) -> i32 { nplanes(fs) as i32 }
@@ -1121,6 +1123,9 @@ pub extern "C" fn sz_set_fresh(on: i32) { with_cfg(|c| c.fresh = on != 0); }
 /// on.
 #[no_mangle]
 pub extern "C" fn sz_set_redko(on: i32) { with_cfg(|c| c.redko = on != 0); }
+/// The capture at a conflict (the game's rules from level 10: rules::MUTUAL): off unless set on.
+#[no_mangle]
+pub extern "C" fn sz_set_mutual(on: i32) { with_cfg(|c| c.mutual = on != 0); }
 /// Mixed play in SGo's searches: k candidate moves a player (and the pass), exploration gamma, mode (Cfg::rm_mode); k = 0
 /// turns it off.
 #[no_mangle]

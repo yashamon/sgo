@@ -19,7 +19,7 @@
 // the count takes off, given: the attacker's stones and the red stones it gives to the defender (those stand, and are
 // drawn with a square of his color), k: the board of the count }
 function playTurn(SGO, g, m0, m1, place, mate) {
-  if (mate) place |= ((place & 1024) || mate >= 5 ? 1024 : 32) | (mate >= 2 ? 64 : 0) | (mate >= 3 ? 128 | 256 : 0) | (mate >= 4 ? 512 : 0) | (mate >= 6 ? 2048 : 0) | (mate >= 7 ? 4096 : 0) | (mate >= 8 ? 8192 : 0) | (mate >= 9 ? 16384 : 0); // the site's rules come together, by their level (placeOf): checkmate and the suicide clause; the decoherence; the ending by two pseudo passes and the count's frozen zones and clusters; the simplified captures; the ban on suicide in place of the clause; the single stage; the suicidal capture on groups of trappers; the capturer's stone of this turn left out of 4.1; red stones blocking by the Ko clause alone
+  if (mate) place |= ((place & 1024) || mate >= 5 ? 1024 : 32) | (mate >= 2 ? 64 : 0) | (mate >= 3 ? 128 | 256 : 0) | (mate >= 4 ? 512 : 0) | (mate >= 6 ? 2048 : 0) | (mate >= 7 ? 4096 : 0) | (mate >= 8 ? 8192 : 0) | (mate >= 9 ? 16384 : 0) | (mate >= 10 ? 32768 : 0); // the site's rules come together, by their level (placeOf): checkmate and the suicide clause; the decoherence; the ending by two pseudo passes and the count's frozen zones and clusters; the simplified captures; the ban on suicide in place of the clause; the single stage; the suicidal capture on groups of trappers; the capturer's stone of this turn left out of 4.1; red stones blocking by the Ko clause alone
   var t = g.next, placed = SGO.copyGame(g), fired = [];
   // a move the ban forbids (1.5: a suicide) counts as a pass; the record keeps it (banned), and the banner says so
   var b0 = m0 >= 0 && (place & 1024) !== 0 && SGO.banned(g.k, SGO.B, m0), b1 = m1 >= 0 && (place & 1024) !== 0 && SGO.banned(g.k, SGO.W, m1);
@@ -66,8 +66,10 @@ function playTurn(SGO, g, m0, m1, place, mate) {
 // white group only when it was placed this turn, is next to the group and is trapped by White; a red stone placed
 // earlier blocks neither, and 4.3 reads plain black groups again; 4.2 is as it was; Lean SgoSimp.capCond3K, capCond5K).
 // 0 (false): the paper's rules (a game from before checkmate, a puzzle).
-var SITE_RULES = 9;
-function placeOf(rule, cm) { return (rule === 'B' ? 1 : rule === 'D' ? (4 | 16) : 4) | (cm && cm < 5 ? 32 : 0) | (cm >= 2 ? 64 : 0) | (cm >= 3 ? 128 | 256 : 0) | (cm >= 4 ? 512 : 0) | (cm >= 5 ? 1024 : 0) | (cm >= 6 ? 2048 : 0) | (cm >= 7 ? 4096 : 0) | (cm >= 8 ? 8192 : 0) | (cm >= 9 ? 16384 : 0); }
+// 10 and the capture at a conflict (rule 4.3a; the flag 32768: on a turn that places a red stone, a group trapped on
+// this turn is captured too, unless that stone is trapped by the group's color alone).
+var SITE_RULES = 10;
+function placeOf(rule, cm) { return (rule === 'B' ? 1 : rule === 'D' ? (4 | 16) : 4) | (cm && cm < 5 ? 32 : 0) | (cm >= 2 ? 64 : 0) | (cm >= 3 ? 128 | 256 : 0) | (cm >= 4 ? 512 : 0) | (cm >= 5 ? 1024 : 0) | (cm >= 6 ? 2048 : 0) | (cm >= 7 ? 4096 : 0) | (cm >= 8 ? 8192 : 0) | (cm >= 9 ? 16384 : 0) | (cm >= 10 ? 32768 : 0); }
 
 function makeServer(ROOT, post) {
   var SGO = ROOT; // the engine of the board side in play (ROOT.make(size))

@@ -7,6 +7,10 @@ function sgoMain() {
   var S = SGO, N = 81, NS = 9, DS = 40, M0 = 50, SC = 1, COLS = 'ABCDEFGHJKLMNOPQRST', KEY = 'sgo-arena-v1';
   var SIZES = [5, 7, 9, 11, 13, 19];
   var HOST = window.SGO_STANDALONE || null; // the standalone site (standalone.js): its own game server instead of claude.ai
+  // The rules of a record or a kept game. The claude.ai artifact plays it under the rules it was played with (the
+  // engine's switches by level, placeOf). The website plays the game's current rules only: every record and every game
+  // kept in the browser or with the account is read under them. (window.SGO_SWITCHES: the tests choose.)
+  var SWITCHES = window.SGO_SWITCHES != null ? !!window.SGO_SWITCHES : !HOST;
   function $(id) { return document.getElementById(id); }
   function coord(i) { return i < 0 ? 'pass' : COLS[i % NS] + (((i / NS) | 0) + 1); }
   function X(i) { return M0 + DS * (i % NS); }
