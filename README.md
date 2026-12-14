@@ -114,7 +114,7 @@ source. `src/qr.js` keeps the MIT notice of Project Nayuki's QR Code generator.
     earlier blocks neither. The capture at a conflict: on a turn that places a red stone, a group trapped on
     this turn is captured when the red stone is not trapped by the group's color, or is trapped by the other color too;
     two groups that share their last liberty are both captured when both players take it on the same turn. The rules
-    sheet prints all of this as three rules: 4.1 for a turn whose stones are black or white (the plain and the suicidal
-    capture), 4.2 for a turn whose stone is red, 4.3 for a group left standing earlier. The ending (rule 6.3): two pseudo passes in a row end the game, counted as it stands; End game opens a count, once. Checkmate
+    sheet prints all of this as three rules for a trapped group: 4.1 when no stone placed next to it this turn is red
+    (the plain and the suicidal capture), 4.2 when that stone is red, 4.3 for a group left standing earlier. The ending (rule 6.3): two pseudo passes in a row end the game, counted as it stands; End game opens a count, once. Checkmate
     (rule 6.4): after every turn each player's count is made, harsh on him; a count that wins ends the game. The count
     and its proof: [docs/checkmate.md](docs/checkmate.md).

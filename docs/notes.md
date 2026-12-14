@@ -26,10 +26,12 @@ and red stones blocking 4.1 and 4.3 only by the Ko clause (a red stone placed th
 by the group's color; a red stone placed earlier blocks neither; Lean SgoSimp.capCond3K, capCond5K), and the capture
 at a conflict (4.3a: on a turn that places a red stone, a group trapped on this turn is captured when that stone is
 not trapped by the group's color, or is trapped by the other color too; Lean SgoSimp.capCondM,
-SgoKoPrint.isCapturedS_conflict). The rules sheet prints the capture rule in three rules, without a Ko clause: 4.1 for
-a group trapped on this turn when no stone placed this turn is red (4.1a the plain capture, 4.1b the suicidal
-capture), 4.2 when the stone placed this turn is red (it is not trapped by the group's color, or it is trapped by the
-other color too: the Ko defense is the case that fails), 4.3 for a group left standing (the old 4.2). Lean proves this
+SgoKoPrint.isCapturedS_conflict). The rules sheet prints the capture rule in three rules for a trapped group G,
+without a Ko clause: 4.1 when G is trapped on this turn and no stone placed next to G on this turn is red (4.1a the
+plain capture, 4.1b the suicidal capture), 4.2 when the stone placed next to G on this turn is red (it is not trapped
+by G's color, or it is trapped by the other color too: the Ko defense is the case that fails), 4.3 for a group left
+standing (the old 4.2). 4.1 needs "trapped on this turn": without it a standoff would be captured on the next turn,
+and a stone of this turn inside G with none next to it would be read otherwise (Lean SgoKoPrint, header). Lean proves this
 is the game's test at every round of a turn (SgoKoPrint.sheet_print, sheet_rule). The banner names 4.2 for every
 capture of a group trapped on this turn while the red stone of the turn is red (12-rules.js firedLines). The numbers
 in the comments on older levels, here and in the engine, are the sheet's of their time: 4.1 the plain capture, 4.2

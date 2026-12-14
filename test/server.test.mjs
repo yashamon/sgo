@@ -228,7 +228,7 @@ await test('referee: turns, the clock, a count both agree to', async () => {
 });
 await test('referee: checkmate ends a rated game, by the count (rule 6.4)', async () => {
   const ref = fresh(), pl = players(ref);
-  ok(ref.cm === 10, 'a new rated game has the site\'s rules: checkmate, the decoherence of 5.1, the ending of 6.3, the simplified captures of rule 4, the ban on suicide of 1.5, the single stage, the new stone not blocking 4.1a, the rule 4.2 of a turn whose stone is red (the Ko defense, the capture at a conflict)');
+  ok(ref.cm === 10, 'a new rated game has the site\'s rules: checkmate, the decoherence of 5.1, the ending of 6.3, the simplified captures of rule 4, the ban on suicide of 1.5, the single stage, the new stone not blocking 4.1a, rule 4.2 for a red stone placed next to the group (the Ko defense, the capture at a conflict)');
   const black = [10, 11, 12, 13, 14, 5, 6, 7, 8, 9, 1]; let t = 2000; // Black builds three rows with two eyes, White passes
   for (const m of black) { ok(!ref.result, 'no end before turn ' + (ref.k + 1)); await pl.turn(m, -1, t += 2000); }
   ok(ref.result && ref.result.why === 'mate' && ref.result.w === 0 && ref.result.margin === 5 && ref.k === 11,

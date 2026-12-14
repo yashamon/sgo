@@ -229,7 +229,7 @@ module.exports = {
     has(await p.locator('#fired-list').innerText(), /Capture of Black C3 C4 was blocked by White B4\.[\s\S]*Capture of White B4 was blocked by Black C4\./, 'the banner says what blocked each capture');
     await load(head + 'new stones not blocking, the Ko clause and mutual capture.\n' + body);
     { const b = (await board(p)).occ; ok(!(pt(N, 'C3') in b) && !(pt(N, 'C4') in b) && !(pt(N, 'B4') in b) && b[pt(N, 'B3')] === '3', 'level 10: both groups are captured at the conflict; the red stone B3 stays'); }
-    has(await p.locator('#fired-list').innerText(), /4\.2[\s\S]*Black C3 C4 captured: trapped on this turn, and the stone placed this turn is red\. It is not trapped by Black, or it is trapped by White too\.[\s\S]*4\.2[\s\S]*White B4 captured: trapped on this turn/, 'the banner names 4.2 for each');
+    has(await p.locator('#fired-list').innerText(), /4\.2[\s\S]*Black C3 C4 captured: trapped, and the stone placed next to it this turn is red\. It is not trapped by Black, or it is trapped by White too\.[\s\S]*4\.2[\s\S]*White B4 captured: trapped, and the stone placed next to it/, 'the banner names 4.2 for each');
   },
   'a record on the website is played under the game\'s current rules; the artifact keeps the rules its header names; moves without a header play the current rules; a notice says which': async (t) => {
     const N = 5, body = '1 C4 C2\n2 A4 pass\n3 E2 E3\n4 C3 C5\n5 A2 B4\n6 B5 D3\n7 C1 D4\n8 A3 B1\n9 B3 B3', head = 'SGo 5x5, with checkmate, decoherence, two pseudo passes to end, simplified captures, no suicide, one stage, ';
