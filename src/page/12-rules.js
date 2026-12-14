@@ -5,36 +5,45 @@
   // the lines of a turn's log: { r: the rule number of the sheet, t: plain text }; a turn whose captures took two rounds or
   // more (4.5) has a heading line for each round (head), and the lines of a round carry its name (rd)
   function roundName(e) { return (e.st > 1 ? 'stage ' + e.st + ', ' : '') + 'round ' + e.r; }
-  // old: a game below level 9 (oldCaps), whose 4.1 and 4.3 read every trapped red stone, and 4.3 groups of trappers
-  function oldCaps(g) { return !!g && !((placeOf(g.rule, g.cm) | (g.px || 0)) & 16384); }
+  // The sheet's rule 4, from level 10: 4.1 (a the plain capture, b the suicidal capture) on a turn whose stone is not
+  // red, 4.2 on a turn whose stone is red, 4.3 for a group left standing. The engine names the condition that fired
+  // (how: 3 plain, 5 suicidal, 6 the capture at a conflict, else left standing); with the red stone of the turn on the
+  // board every capture of a group trapped on this turn is one by 4.2 (Lean SgoKoPrint.sheet_print).
+  // old (oldCaps): 0 the game's rules; 1 a game of level 9, whose plain and suicidal captures carried the Ko clause, with
+  // no capture at a conflict; 2 a game below level 9, where every trapped red stone blocked them, and the suicidal
+  // capture read groups of trappers. Their lines carry the sheet's number of the same condition, and say so.
+  function oldCaps(g) { if (!g) return 0; var f = placeOf(g.rule, g.cm) | (g.px || 0); return !(f & 16384) ? 2 : !(f & 32768) ? 1 : 0; }
   function firedLines(ev, n, after, rec, old) { // rec: the turn's record (its banned moves)
-    var out = [], stands = [], deco = {}, k = after && after.k, rd = '';
+    var out = [], stands = [], deco = {}, k = after && after.k, rd = '', redT = -1; // redT: the red stone placed this turn, while it is red
+    old = old || 0;
     var heads = (ev || []).filter(function (e) { return e.e === 'round'; }).length > 1;
     if (rec && rec.banned) rec.banned.forEach(function (m, c) { if (m >= 0) out.push({ r: '1.5', t: (c ? 'White' : 'Black') + '’s ' + coordN(m, n) + ' would be a suicide, which is not allowed: the move counts as a pass.' }); }); // (an example, or an opponent's page that sent one)
     (ev || []).forEach(function (e) {
       if (e.e === 'round') { if (heads) { rd = roundName(e); out.push({ r: '4.5', head: true, rd: rd, t: (e.st > 1 ? 'Stage ' + e.st + ' (a game before level 6), capture round ' : 'Capture round ') + e.r }); } return; }
       var n0 = out.length;
       if (e.e === 'conflict') {
-        var at = coordN(e.i, n);
+        var at = coordN(e.i, n); if (e.k === 3) redT = e.i;
         if (e.why === 'trap') out.push({ r: '2.2a', t: 'Both played ' + at + '. A black or a white stone there would take the last liberty of a group of the other color, so a red stone is placed.' });
         else if (e.why === 'clause') out.push({ r: '2.2', t: 'Both played ' + at + '. A ' + CL[3 - e.k] + ' stone there would be a suicide, and a ' + CL[e.k] + ' stone would not, so the stone there is ' + CL[e.k] + ' (the suicide clause of the rules before the ban on suicide).' });
         else if (e.why === 'one') out.push({ r: '2.2b', t: 'Both played ' + at + '. It is next to ' + CL[e.k] + ' stones, and to no ' + CL[3 - e.k] + ' stone or red stone, so a ' + CL[e.k] + ' stone is placed.' });
         else out.push({ r: '2.2c', t: 'Both played ' + at + '. It is next to ' + (e.why === 'q' ? 'a red stone' : e.why === 'both' ? 'stones of both colors' : 'no stone') + ', so a red stone is placed.' });
       } else if (e.e === 'cap') {
         var who = CN[e.c] + ' ' + pts(e.cells, n), stg = e.st > 1 ? ' This is stage ' + e.st + ' of a game before level 6: the conditions read with turn ' + e.t + ' as this turn.' : '';
-        var ko = ' A red stone placed this turn is not trapped by ' + CN[e.c] + '.'; // (such a stone is next to the group: it is the only stone of the turn, and the group is trapped on this turn)
-        if (e.how === 6) out.push({ r: '4.3a', t: who + ' captured at the conflict: trapped on this turn, and the red stone placed this turn is not trapped by ' + CN[e.c] + ', or it is trapped by ' + CN[3 - e.c] + ' too.' + stg });
-        else if (e.how === 3 && !old) out.push({ r: '4.1', t: who + ' captured: trapped on this turn. No ' + CL[3 - e.c] + ' stone next to it is trapped on this turn, other than the ' + CL[3 - e.c] + ' stone placed this turn.' + ko + stg });
-        else if (e.how === 5 && !old) out.push({ r: '4.3', t: who + ' captured by a suicidal capture: none of its stones was placed this turn. Each ' + CL[3 - e.c] + ' group next to it that is trapped on this turn contains a stone placed this turn.' + ko + stg });
-        else if (e.how === 3) out.push({ r: '4.1', t: who + ' captured: trapped on this turn, and no ' + CL[3 - e.c] + ' stone or red stone next to it, other than the ' + CL[3 - e.c] + ' stone placed this turn, trapped by ' + CN[e.c] + ' on this turn.' + stg });
-        else if (e.how === 5) out.push({ r: '4.3', t: who + ' captured by a suicidal capture: it holds no stone placed this turn, and each group of ' + CL[3 - e.c] + ' and red stones next to it that is trapped on this turn holds a stone placed this turn that is not red (the rule of a game before level 9).' + stg });
-        else out.push({ r: '4.2', t: who + ' captured: it has no liberties, and none of the ' + CL[3 - e.c] + ' stones or red stones next to it is trapped by ' + CN[e.c] + '.' + stg });
+        var ko = ' A red stone placed this turn is not trapped by ' + CN[e.c] + '.', was = ' (the rule of a game before level 10)', red = redT >= 0;
+        var plain = who + ' captured: trapped on this turn. No ' + CL[3 - e.c] + ' stone next to it is trapped on this turn, other than the ' + CL[3 - e.c] + ' stone placed this turn.';
+        var suic = who + ' captured by a suicidal capture: none of its stones was placed this turn. Each ' + CL[3 - e.c] + ' group next to it that is trapped on this turn contains a stone placed this turn.';
+        if (!old && (e.how === 6 || ((e.how === 3 || e.how === 5) && red))) out.push({ r: '4.2', t: who + ' captured: trapped on this turn, and the stone placed this turn is red. It is not trapped by ' + CN[e.c] + ', or it is trapped by ' + CN[3 - e.c] + ' too.' + stg });
+        else if (e.how === 3 && old < 2) out.push({ r: '4.1a', t: plain + (old && red ? ko + was : '') + stg });
+        else if (e.how === 5 && old < 2) out.push({ r: '4.1b', t: suic + (old && red ? ko + was : '') + stg });
+        else if (e.how === 3) out.push({ r: '4.1a', t: who + ' captured: trapped on this turn, and no ' + CL[3 - e.c] + ' stone or red stone next to it, other than the ' + CL[3 - e.c] + ' stone placed this turn, trapped by ' + CN[e.c] + ' on this turn (the rule of a game before level 9).' + stg });
+        else if (e.how === 5) out.push({ r: '4.1b', t: who + ' captured by a suicidal capture: it holds no stone placed this turn, and each group of ' + CL[3 - e.c] + ' and red stones next to it that is trapped on this turn holds a stone placed this turn that is not red (the rule of a game before level 9).' + stg });
+        else out.push({ r: '4.3', t: who + ' captured: it has no liberties, and none of the ' + CL[3 - e.c] + ' stones or red stones next to it is trapped by ' + CN[e.c] + '.' + stg });
       } else if (e.e === 'q' && e.st === 0) deco[e.k] = (deco[e.k] || []).concat([e.i]);
-      else if (e.e === 'q') out.push({ r: '4.4', t: 'The red stone ' + coordN(e.i, n) + (e.k === 3 ? ' stays a red stone: it was next to captured stones of both colors.' : ' turns ' + CL[e.k] + ': it was next to captured ' + CL[3 - e.k] + ' stones only.') });
+      else if (e.e === 'q') { out.push({ r: '4.4', t: 'The red stone ' + coordN(e.i, n) + (e.k === 3 ? ' stays a red stone: it was next to captured stones of both colors.' : ' turns ' + CL[e.k] + ': it was next to captured ' + CL[3 - e.k] + ' stones only.') }); if (e.i === redT && e.k !== 3) redT = -1; } // (a red stone of the turn that took a color: in the next round the stone placed this turn is not red)
       else if (e.e === 'stand') {
         if (e.why.r === 'c2') out.push({ r: '4', t: CN[e.c] + ' ' + pts(e.cells, n) + ' has no liberties but stays: the red stone ' + coordN(e.why.q, n) + ' next to it is also next to the trapped ' + CN[e.why.o] + ' ' + pts(e.why.oc, n) + ' (a rule of the games before the simplified captures).' });
         else stands.push(e);
-      } else if (e.e === 'left') out.push({ r: '4.2', t: CN[e.c] + ' ' + pts(e.cells, n) + ' stays without liberties for good: nothing next to it is trapped any more. Rule 4.2 would capture it.' });
+      } else if (e.e === 'left') out.push({ r: '4.3', t: CN[e.c] + ' ' + pts(e.cells, n) + ' stays without liberties for good: nothing next to it is trapped any more. Rule 4.3 would capture it.' });
       else if (e.e === 'end') out.push({ r: e.why === 'full' ? '6.1' : '6.3', t: 'Game over: ' + ({ pass: 'both passed', still: 'the board stayed the same for two turns', full: 'the board is full' }[e.why] || 'the end') + '.' });
       if (rd && (e.e === 'cap' || (e.e === 'q' && e.st > 0))) for (var j = n0; j < out.length; j++) out[j].rd = rd;
     });
@@ -95,7 +104,7 @@
     return steps;
   }
   // the rules of a turn's lines in one line: each rule once, in order; a turn of two rounds or more names them
-  // ("round 1: 4.3 · round 2: 4.1")
+  // ("round 1: 4.1b · round 2: 4.1a")
   function firedSum(lines) {
     var out = [], seg = null;
     lines.forEach(function (l) {
@@ -119,7 +128,7 @@
     { k: 'trapconf', f: 'trapping conflicts?', at: 'r-2.2a', d: 'A conflict at a point where a black stone would take the last liberty of a white group, or a white stone the last liberty of a black group. It gives a red stone.' },
     { k: 'pseudo', f: 'pseudo pass(?:es)?', at: 'r-6.3', d: 'A turn after which the board is as it was; a double pass is one too. Two in a row end the game, counted as it stands.' },
     { k: 'conflict', f: 'conflicts?', at: 'r-2.2', d: 'Both players choose the same point. One stone is placed there, by 2.2a, 2.2b and 2.2c in decreasing priority.' },
-    { k: 'suicap', f: 'suicidal capture', at: 'r-4.3', d: 'A capture by 4.3. As in Go, a stone that joins older stones and leaves their group with no liberty still captures: the group is trapped on this turn too, and it holds a stone of this turn. A lone new stone with no liberty captures by 4.1.' },
+    { k: 'suicap', f: 'suicidal capture', at: 'r-4.1b', d: 'A capture by 4.1b. As in Go, a stone that joins older stones and leaves their group with no liberty still captures: the group is trapped on this turn too, and it holds a stone of this turn. A lone new stone with no liberty captures by 4.1a.' },
     { k: 'suicide', f: 'suicides?', at: 'r-1.5', d: 'A move to a point where the player’s stone would trap no group of the other color, while its own group would have no liberty. It is not allowed (1.5).' },
     { k: 'qgroup', f: 'red groups?', at: 'r-1.2', d: 'A group of the red stones (1.2).' },
     { k: 'bgroup', f: 'black groups?', at: 'r-1.2', d: 'A group of the black stones (1.2).' },
@@ -255,14 +264,14 @@
   var EXAMPLES = {
     e21: { n: 5, setup: [], turn: ['C3', 'D3'] },
     e22a: { n: 5, setup: [['B3', 'C3'], ['D3', 'pass'], ['C2', 'pass']], turn: ['C4', 'C4'] }, // (an atari: both play the last liberty of C3)
-    efish: { n: 5, stones: { B: 'A1 A3 B3 C3 D2 D1', W: 'A2 B2 C2 C1' }, turn: ['B1', 'B1'] }, // (4.3a: a shared last liberty, taken by both; both groups go)
-    eqblock: { n: 5, setup: [['B1', 'C1'], ['C2', 'D1'], ['D2', 'E2']], turn: ['E1', 'E1'] }, // (a trapping conflict whose red stone blocks the capture)
+    efish: { n: 5, stones: { B: 'A1 A3 B3 C3 D2 D1', W: 'A2 B2 C2 C1' }, turn: ['B1', 'B1'] }, // (4.2: a shared last liberty, taken by both; both groups go)
+    eqblock: { n: 5, setup: [['B1', 'C1'], ['C2', 'D1'], ['D2', 'E2']], turn: ['E1', 'E1'] }, // (4.2: the red stone is trapped by White only; the white group stays)
     e22b: { n: 5, setup: [['B2', 'D4'], ['C3', 'E5']], turn: ['C2', 'C2'] },
     e22c: { n: 5, setup: [['B3', 'D3']], turn: ['C3', 'C3'] },
     e43: { n: 5, setup: [['B3', 'C3'], ['C4', 'E5'], ['D3', 'E4']], turn: ['C2', 'A5'] },
     emutual: { n: 5, setup: [['B2', 'A2'], ['C1', 'pass']], turn: ['A1', 'B1'] }, // (mutual annihilation: each new stone takes the other's last liberty)
     e44: { n: 3, setup: [['pass', 'C3'], ['C2', 'C1'], ['B3', 'B2']], turn: ['B1', 'pass'] },
-    e45: { n: 5, setup: [['A2', 'A3'], ['C1', 'B1'], ['C2', 'B2'], ['B3', 'pass']], turn: ['A1', 'E5'] }, // (a new stone joined to an older one, both trapped: 4.3)
+    e45: { n: 5, setup: [['A2', 'A3'], ['C1', 'B1'], ['C2', 'B2'], ['B3', 'pass']], turn: ['A1', 'E5'] }, // (a new stone joined to an older one, both trapped: 4.1b)
     e46: { n: 4, setup: [['B4', 'C4'], ['D2', 'D4'], ['pass', 'B3'], ['pass', 'C2'], ['pass', 'D1']], turn: ['C3', 'D3'] }, // (a capture in a second round)
     e52: { n: 5, setup: [['B1', 'A1']], turn: ['A2', 'A2'] },
     e52b: { n: 5, setup: [['A2', 'A1'], ['C1', 'D1'], ['E5', 'C2']], turn: ['B1', 'B1'] }, // (a red stone next to removed groups of both colors)
@@ -279,7 +288,7 @@
   // stones leaving, flip = { point: 1 } of red stones taking a color
   // the red stones a capture is blocked through, drawn cyan when the option is on (st.prefs.cyan): a red stone next
   // to a black or white group without liberties, when as a stone of the other color it would be trapped too (it fails
-  // 4.2 for the group, and 4.1 and 4.3 on the turn it is placed; below level 9, 4.1 on any turn); in a game before the simplified captures (c2), also when it is next to a group of the
+  // 4.3 for the group, and 4.2 on the turn it is placed; below level 9, the plain capture on any turn); in a game before the simplified captures (c2), also when it is next to a group of the
   // other color without liberties as well
   function blockedQ(n, k, c2) {
     var out = {};
@@ -361,7 +370,7 @@
     }
     var i = x.at, rec = x.r.recs[i], d = i === 0 ? x.r.start : x.r.recs[i - 1].after, marks = moveMarks(rec);
     btn.innerHTML = miniBoard(n, d.k, d.s, marks, 'Before turn ' + rec.t, { tri: i === 0 ? x.tri : [] });
-    var many = x.r.recs.length > 1, text = esc(exMoveText(x, i)) + (x.rule !== 'D' ? ' · without 4.2' : '') + '. Numbers are the turns the stones were placed on.';
+    var many = x.r.recs.length > 1, text = esc(exMoveText(x, i)) + (x.rule !== 'D' ? ' · without 4.3' : '') + '. Numbers are the turns the stones were placed on.';
     btn.setAttribute('aria-label', exMoveText(x, i) + '. Play the turn.');
     mv.innerHTML = text + ' <span class="exhint">' + (many ? 'Click the board to play turn ' + rec.t + (i ? '' : ' (of ' + x.r.recs.length + ')') : 'Click the board to play the turn') + '.</span>';
   }

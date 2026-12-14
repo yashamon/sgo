@@ -157,8 +157,9 @@ Go, sealed off by the attacker's alive stones. There safe and alive are the same
 ## In Lean
 
 The proofs below are for the game's rules now (level 10: the ban on suicide of 1.5, the simplified captures of rule 4,
-the single stage, 4.1 leaving out the capturer's stone placed this turn, red stones blocking 4.1 and 4.3 only by
-the Ko clause, and the capture at a conflict of 4.3a, which never fires while one player moves alone), in the second table. The first table is the same chain without the ban: suicide allowed, the
+the single stage, the plain capture leaving out the capturer's stone placed this turn, red stones blocking the plain
+and the suicidal capture only by the Ko clause, and the capture at a conflict, which never fires while one player
+moves alone; the sheet's 4.1, 4.2 and 4.3), in the second table. The first table is the same chain without the ban: suicide allowed, the
 suicide clause at a conflict, the thin alive sets (every point of a hole next to the group). Both are stated for the
 single stage. Games recorded at level 8 replay with 4.3 read on groups of trappers and every trapped red stone
 blocking 4.1, and their count rests on the same chains for that rule: sgolean's tag `level8`. Games recorded at level 7 replay with 4.1 blocked by the capturer's stone of this turn as well, and

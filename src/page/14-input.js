@@ -326,7 +326,9 @@
         if (!pop) { pop = document.createElement('div'); pop.className = 'rulepop'; pop.setAttribute('role', 'tooltip'); }
         var h = r.previousElementSibling; while (h && h.tagName !== 'H3') h = h.previousElementSibling;
         var lead = h && h.nextElementSibling ? h.nextElementSibling.querySelector('.rlead') : null; // the sentence that says how the section's rules combine
-        pop.innerHTML = (h ? '<p class="sec">' + esc(h.textContent) + '</p>' : '') + (lead && !r.contains(lead) ? '<p class="lead">' + lead.innerHTML + '</p>' : '') + '<p>' + r.innerHTML + '</p><p class="popfoot">Click the number for the rules sheet.</p>';
+        var up = /[a-z]$/.test(r.id) ? document.getElementById(r.id.replace(/[a-z]$/, '')) : null; // a rule like 4.1a: the rule it is a case of (4.1) comes first
+        if (up && (up === r || (lead && up.contains(lead)))) up = null;
+        pop.innerHTML = (h ? '<p class="sec">' + esc(h.textContent) + '</p>' : '') + (lead && !r.contains(lead) ? '<p class="lead">' + lead.innerHTML + '</p>' : '') + (up ? '<p>' + up.innerHTML + '</p>' : '') + '<p>' + r.innerHTML + '</p><p class="popfoot">Click the number for the rules sheet.</p>';
         (el.closest('dialog') || document.body).appendChild(pop); pop.hidden = false; // inside an open dialog, or it would lie under it
         var b = el.getBoundingClientRect(), w = pop.offsetWidth, hh = pop.offsetHeight, x = Math.max(12, Math.min(b.left, window.innerWidth - w - 12));
         var y = b.bottom + 6; if (y + hh > window.innerHeight - 8 && b.top - hh - 6 > 8) y = b.top - hh - 6;

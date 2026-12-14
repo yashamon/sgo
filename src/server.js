@@ -66,7 +66,7 @@ function playTurn(SGO, g, m0, m1, place, mate) {
 // white group only when it was placed this turn, is next to the group and is trapped by White; a red stone placed
 // earlier blocks neither, and 4.3 reads plain black groups again; 4.2 is as it was; Lean SgoSimp.capCond3K, capCond5K).
 // 0 (false): the paper's rules (a game from before checkmate, a puzzle).
-// 10 and the capture at a conflict (rule 4.3a; the flag 32768: on a turn that places a red stone, a group trapped on
+// 10 and the capture at a conflict (the sheet's rule 4.2, which also holds the Ko defense; the flag 32768: on a turn that places a red stone, a group trapped on
 // this turn is captured too, unless that stone is trapped by the group's color alone).
 var SITE_RULES = 10;
 function placeOf(rule, cm) { return (rule === 'B' ? 1 : rule === 'D' ? (4 | 16) : 4) | (cm && cm < 5 ? 32 : 0) | (cm >= 2 ? 64 : 0) | (cm >= 3 ? 128 | 256 : 0) | (cm >= 4 ? 512 : 0) | (cm >= 5 ? 1024 : 0) | (cm >= 6 ? 2048 : 0) | (cm >= 7 ? 4096 : 0) | (cm >= 8 ? 8192 : 0) | (cm >= 9 ? 16384 : 0) | (cm >= 10 ? 32768 : 0); }

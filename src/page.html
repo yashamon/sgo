@@ -904,19 +904,20 @@ body.zen .firedpop { position: static; border: 0; padding: 0; box-shadow: none; 
     <p class="rl" id="r-3.3"><b>3.3</b> A black stone is trapped by White when it is trapped. A red stone is trapped by White when it would be trapped if it alone were a black stone. Swap the colors for trapped by Black. A red stone can be trapped by White, by Black, by both or by neither.</p>
 
     <h3>4 · Capture and capture resolution</h3>
-    <p id="r-4"><span class="rlead">A white group G is captured on this turn when at least one of 4.1, 4.2, 4.3 and 4.3a holds. For a black group swap the colors.</span> “This turn” is the turn being resolved. 4.1 is the plain capture. 4.2 takes a white group left standing earlier. 4.3 is the suicidal capture. 4.3a is the capture at a conflict. The capture resolution removes what they capture, in capture rounds (4.4, 4.5).</p>
-    <p class="rl" id="r-4.1"><b>4.1</b> G is trapped on this turn. No black stone next to G is trapped on this turn, except the black stone placed this turn. A red stone placed this turn is not trapped by White.</p>
+    <p id="r-4"><span class="rlead">A white group G is captured on this turn when one of 4.1, 4.2, 4.3 holds. For a black group swap the colors.</span> “This turn” is the turn being resolved. 4.1 is for a turn whose stones are black or white: the plain capture (4.1a) and the suicidal capture (4.1b). 4.2 is for a turn whose stone is red. 4.3 takes a white group left standing earlier. The capture resolution removes what they capture, in capture rounds (4.4, 4.5).</p>
+    <p class="rl" id="r-4.1"><b>4.1</b> G is trapped on this turn, and no stone placed this turn is red. One of these holds:</p>
+    <p class="rl sub" id="r-4.1a"><b>4.1a</b> No black stone next to G is trapped on this turn, except the black stone placed this turn.</p>
     <div class="ex" data-ex="e43"></div>
-    <p class="rl" id="r-4.2"><b>4.2</b> G is trapped, and no black stone or red stone next to G is trapped by White. Unlike 4.1, this names no turn.</p>
-    <div class="ex" data-ex="e44" data-rule="D"></div>
-    <p class="rl" id="r-4.3"><b>4.3</b> Suicidal capture. G is trapped on this turn, and none of its stones was placed this turn. If a black group next to G is trapped on this turn, it contains a stone placed this turn. A red stone placed this turn is not trapped by White.</p>
+    <p class="rl sub" id="r-4.1b"><b>4.1b</b> Suicidal capture. None of G’s stones was placed this turn. If a black group next to G is trapped on this turn, it contains a stone placed this turn.</p>
     <p>This is analogous to Go’s suicidal capture.</p>
     <div class="ex" data-ex="e45"></div>
-    <p class="note">An example where suicidal capture is blocked.</p>
-    <div class="ex" data-ex="eqblock"></div>
-    <p class="rl" id="r-4.3a"><b>4.3a</b> Capture at a conflict. A red stone was placed this turn, and G is trapped on this turn. The red stone is not trapped by White, or it is trapped by Black too.</p>
+    <p class="rl" id="r-4.2"><b>4.2</b> G is trapped on this turn, and the stone placed this turn is red. It is not trapped by White, or it is trapped by Black too.</p>
     <p class="note">Both play B1, the last liberty of the white group and of A1. The red stone is trapped by both, so both are captured.</p>
     <div class="ex" data-ex="efish"></div>
+    <p class="note">An example where the red stone is trapped by White only: the white group is not captured.</p>
+    <div class="ex" data-ex="eqblock"></div>
+    <p class="rl" id="r-4.3"><b>4.3</b> G is trapped. No black stone or red stone next to G is trapped by White. Unlike 4.1 and 4.2, this names no turn.</p>
+    <div class="ex" data-ex="e44" data-rule="D"></div>
 
     <p class="rl" id="r-4.4"><b>4.4</b> All captured groups are removed at the same moment. Then each red stone next to a removed white group, and to no removed black group, turns black. Each red stone next to a removed black group, and to no removed white group, turns white. A red stone next to removed groups of both colors stays a red stone. The above is called a capture round.</p>
     <div class="ex" data-ex="e52"></div>
@@ -936,13 +937,13 @@ body.zen .firedpop { position: static; border: 0; padding: 0; box-shadow: none; 
     <h3 id="r-7">7 · More complex examples</h3>
     <p class="note">A turn’s moves are written Black/White. Stones without a number were on the board before turn 1.</p>
     <h4>A Ko</h4>
-    <p>SGo has no Ko rule. Turn 1 is F7/D6. White’s D6 captures D7. Black may recapture at D7. White can meet this on the same turn by playing D7 too. Turn 2 is D7/D7. The conflict is trapping, so it gives a red stone (2.2a). The red stone D7 blocks Black’s recapture of D6. Turn 3 is C5/C5. A white stone at C5 would take the last liberty of C6, so this conflict gives a red stone too. Nothing blocks this capture: C6 is captured (4.1), and C5 turns white (4.4). D6 has a liberty again, so D7 blocks nothing now. By 5.1 it then turns white: it is trapped, every stone next to it is white, and none of them is trapped. White need not defend this way. Then repetition is possible, as in Go without a Ko rule. The Ko fight remains open.</p>
+    <p>SGo has no Ko rule. Turn 1 is F7/D6. White’s D6 captures D7. Black may recapture at D7. White can meet this on the same turn by playing D7 too. Turn 2 is D7/D7. The conflict is trapping, so it gives a red stone (2.2a). The red stone D7 blocks Black’s recapture of D6. Turn 3 is C5/C5. A white stone at C5 would take the last liberty of C6, so this conflict gives a red stone too. The red stone is not trapped by Black: C6 is captured (4.2), and C5 turns white (4.4). D6 has a liberty again, so D7 blocks nothing now. By 5.1 it then turns white: it is trapped, every stone next to it is white, and none of them is trapped. White need not defend this way. Then repetition is possible, as in Go without a Ko rule. The Ko fight remains open.</p>
     <div class="ex" data-ex="p_ko"></div>
     <h4>Quantum effects</h4>
-    <p id="r-x-standoff">After pass/C3, C2/C1 and B3/B2, C3 and C2 are trapped yet uncaptured: each blocks the capture of the other. This is a standoff. There is no red stone anywhere. Call the two orders of the moves B3 and B2 the branches. In one branch Black’s B3 has captured C3. In the other White’s B2 has captured C2. Now B1/A3. The resolution captures both B3 and C1 (4.1). In the first branch only C1 would be captured, in the second only B3. So the resolution makes a joint capture that no order of the moves makes.</p>
+    <p id="r-x-standoff">After pass/C3, C2/C1 and B3/B2, C3 and C2 are trapped yet uncaptured: each blocks the capture of the other. This is a standoff. There is no red stone anywhere. Call the two orders of the moves B3 and B2 the branches. In one branch Black’s B3 has captured C3. In the other White’s B2 has captured C2. Now B1/A3. The resolution captures both B3 and C1 (4.1a). In the first branch only C1 would be captured, in the second only B3. So the resolution makes a joint capture that no order of the moves makes.</p>
     <div class="ex" data-ex="p_quantum"></div>
     <h4>Mutual annihilation</h4>
-    <p>Black plays A1 and White plays B1. Each new stone takes the last liberty of the other. A stone placed this turn does not block its own player’s capture (4.1). So 4.1 holds for both, and both are captured. In Go the player who moved second would capture alone.</p>
+    <p>Black plays A1 and White plays B1. Each new stone takes the last liberty of the other. A stone placed this turn does not block its own player’s capture (4.1a). So 4.1a holds for both, and both are captured. In Go the player who moved second would capture alone.</p>
     <div class="ex" data-ex="emutual"></div>
     <h4>Life and death</h4>
     <p>The black group is alive: White, playing alone, cannot capture it. It has two eyes, A4 and A6, beside the red stones A3 and A5. A white stone in either eye would trap nothing and have no liberty: a suicide, which is not allowed (1.5). In the diagram White tries A4: the move counts as a pass.</p>

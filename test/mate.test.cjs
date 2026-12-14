@@ -58,14 +58,14 @@ module.exports = {
     await turn('A5', 'A5'); await turn('E5', 'E5'); await turn('B4', 'B5'); await turn('D5', 'D4'); await turn('C4', 'C5');
     const b = (await board(p)).occ;
     ok(b[pt(5, 'B5')] === '2' && b[pt(5, 'C5')] === '2' && !(pt(5, 'D5') in b), 'White C5 B5 stay, Black D5 is captured: ' + JSON.stringify(b));
-    has(await p.locator('#fired-sum').innerText(), /what the rules did: 4\.1 · 4\.4$/, 'the line: the capture (4.1: White\'s new C5 does not block it) and the red stone it recolors');
-    { const li = await p.locator('#fired-list li').allInnerTexts(); ok(li.length === 2 && /^4\.1\s*Black D5 captured/.test(li[0]) && /^4\.4\s*The red stone/.test(li[1]), 'two lines: White C5 B5, trapped by C4 and free again, gets none: ' + JSON.stringify(li)); }
+    has(await p.locator('#fired-sum').innerText(), /what the rules did: 4\.1a · 4\.4$/, 'the line: the capture (4.1a: White\'s new C5 does not block it) and the red stone it recolors');
+    { const li = await p.locator('#fired-list li').allInnerTexts(); ok(li.length === 2 && /^4\.1a\s*Black D5 captured/.test(li[0]) && /^4\.4\s*The red stone/.test(li[1]), 'two lines: White C5 B5, trapped by C4 and free again, gets none: ' + JSON.stringify(li)); }
     // mutual annihilation, in section 7: each new stone takes the other's last liberty, and neither blocks the other's capture
     await p.locator('#rules-open').click(); await until(async () => p.locator('#r-7').isVisible(), 'the rules sheet');
     const ex = p.locator('.ex[data-ex="emutual"]'); await ex.locator('.exboard').scrollIntoViewIfNeeded(); await ex.locator('.exboard').click();
     await until(async () => /play it again/.test(await ex.locator('.exmove').innerText()), 'the example has played', 5000);
     const t2 = await ex.locator('.fired-list').innerText();
-    has(t2, /4\.1\s*Black A1 captured[\s\S]*4\.1\s*White B1 captured|4\.1\s*White B1 captured[\s\S]*4\.1\s*Black A1 captured/, 'both captured by 4.1: ' + t2);
+    has(t2, /4\.1a\s*Black A1 captured[\s\S]*4\.1a\s*White B1 captured|4\.1a\s*White B1 captured[\s\S]*4\.1a\s*Black A1 captured/, 'both captured by 4.1a: ' + t2);
   },
 
   'the ban on suicide (rule 1.5): White\'s last eye is no move for White; Black\'s stone there captures. A record of level 4 keeps the suicide clause': async (t) => {
@@ -90,7 +90,7 @@ module.exports = {
   'the rules sheet: its terms show their definitions on hover, link to the rule, and not where they are defined; the banner too': async (t) => {
     const p = await open(t); await p.locator('#rules-open').click(); await until(async () => p.locator('#r-4\\.3').isVisible(), 'the rules sheet');
     const n = await p.locator('#sheet-body .gl').count(); ok(n > 100, 'many terms are linked: ' + n);
-    ok((await p.locator('#r-4\\.3 .gl[data-gl="bgroup"]').count()) === 1 && (await p.locator('#r-4\\.1 .gl[data-gl="trappedby"]').count()) === 1, '4.3 reads a black group (1.2), and the Ko clause of 4.1 a red stone trapped by White (3.3)');
+    ok((await p.locator('#r-4\\.1b .gl[data-gl="bgroup"]').count()) === 1 && (await p.locator('#r-4\\.2 .gl[data-gl="trappedby"]').count()) >= 1, '4.1b reads a black group (1.2), and 4.2 a red stone trapped by White (3.3)');
     ok(await p.locator('#r-7 ~ p .gl[data-gl="suicide"]').count() >= 1 && (await p.locator('#r-1\\.5 .gl[data-gl="suicide"]').count()) === 0, 'suicide: linked in section 7, defined in 1.5');
     ok((await p.locator('#r-1\\.2 .gl[data-gl="group"], #r-3\\.1 .gl[data-gl="liberty"]').count()) === 0, 'no link where 1.2 defines group, nor where 3.1 defines liberty');
     ok((await p.locator('#r-6\\.2 .gl[data-gl="region"]').count()) === 0 && (await p.locator('#r-6\\.4 .gl[data-gl="region"]').count()) === 0, 'region: not in 6.2, which defines it, nor in 6.4, which speaks of zones');
@@ -102,7 +102,7 @@ module.exports = {
     await until(async () => /Checkmate/.test(await p.locator('#fired-list').innerText()), 'the checkmate');
     ok(await p.locator('#fired-list .gl[data-gl="zone"]').count() >= 1 && await p.locator('#fired-list .gl[data-gl="alive"]').count() >= 1, 'the banner\'s line links zone and alive');
   },
-  'the rules sheet: 2.2a\'s example is an atari: both play C4, the last liberty of C3; the red stone takes C3 and turns black. The blocking red stone has its own example under the note after 4.3': async (t) => {
+  'the rules sheet: 2.2a\'s example is an atari: both play C4, the last liberty of C3; the red stone takes C3 and turns black. The red stone that keeps a group has its own example under the note in 4.2': async (t) => {
     const p = await open(t); await p.locator('#rules-open').click(); await until(async () => p.locator('#r-2\\.2a').isVisible(), 'the rules sheet');
     has(await p.locator('#r-2\\.2a').innerText(), /^2\.2a A trapping conflict gives a red stone\. A conflict is trapping when/, 'the rule');
     has(await p.locator('#r-2\\.2').innerText(), /in decreasing priority: 2\.2a, 2\.2b and 2\.2c\.$/, '2.2 names the order'); has(await p.locator('#r-1\\.5').innerText(), /^1\.5 There is no Ko rule and no komi\. Suicide is not allowed: a player may not choose a point where his stone would trap no group of the other color, while the group of his color holding it would have no liberty \(3\.1\)\. Any other empty point may be chosen\.$/, '1.4 bans suicide');
@@ -113,7 +113,7 @@ module.exports = {
       has(await ex.locator('.fired-list').innerText(), re, 'what ' + key + ' shows'); await p.keyboard.press('Escape'); await sleep(200);
     }
   },
-  'the rules sheet: 2.2c\'s example plays enlarged; Esc, Close or a click beside it puts it back; 4.3 captures a white group': async (t) => {
+  'the rules sheet: 2.2c\'s example plays enlarged; Esc, Close or a click beside it puts it back; 4.1b captures a white group': async (t) => {
     const p = await open(t); await p.locator('#rules-open').click(); await until(async () => p.locator('#r-2\\.2').isVisible(), 'the rules sheet');
     const ex = p.locator('.ex[data-ex="e22c"]'), b = ex.locator('.exboard');
     await b.scrollIntoViewIfNeeded(); const w0 = (await b.boundingBox()).width;
@@ -129,10 +129,10 @@ module.exports = {
     await p.mouse.click(5, 5); await until(async () => !(await p.locator('#exzoom').isVisible()), 'a click beside it closes it');
     ok(await p.locator('#sheet').evaluate((d) => d.open), 'the sheet stays open');
     const e45 = p.locator('.ex[data-ex="e45"]'); await e45.locator('.exboard').scrollIntoViewIfNeeded(); await e45.locator('.exboard').click();
-    await until(async () => /play it again/.test(await e45.locator('.exmove').innerText()), 'the 4.3 example has played', 5000);
-    has(await e45.locator('.fired-list').innerText(), /4\.3[\s\S]*White B1 B2 captured by a suicidal capture/, 'the 4.3 example captures a white group, as the rule says');
-    await e45.locator('.fired-list button.rn[data-rule="4.3"]').click();
-    await until(async () => !(await p.locator('#exzoom').isVisible()) && (await p.locator('#r-4\\.3').getAttribute('class')).includes('hit'), 'its rule number goes to 4.3, the example put back');
+    await until(async () => /play it again/.test(await e45.locator('.exmove').innerText()), 'the 4.1b example has played', 5000);
+    has(await e45.locator('.fired-list').innerText(), /4\.1b[\s\S]*White B1 B2 captured by a suicidal capture/, 'the 4.1b example captures a white group, as the rule says');
+    await e45.locator('.fired-list button.rn[data-rule="4.1b"]').click();
+    await until(async () => !(await p.locator('#exzoom').isVisible()) && (await p.locator('#r-4\\.1b').getAttribute('class')).includes('hit'), 'its rule number goes to 4.1b, the example put back');
     await p.locator('.exzoom-close').count().then((c) => ok(c === 1, 'one popup'));
   },
   'the rules sheet: the example of life and death: White\'s move into an eye is a suicide, not allowed; it counts as a pass': async (t) => {
@@ -159,9 +159,9 @@ module.exports = {
     const rec = 'SGo 9x9, with checkmate, decoherence, two pseudo passes to end, simplified captures, no suicide and one stage.\n1 B9 C9\n2 pass B8\n3 pass A7\n4 A8 A9';
     await p.locator('#loadbtn').click(); await p.locator('#loadtext').fill(rec); await p.locator('#loadgo').click();
     await until(async () => /Loaded record/.test(await msg(p)), 'the record loaded');
-    has(await p.locator('#fired-sum').innerText(), /Turn 4 · what the rules did: round 1: 4\.3 · round 2: 4\.1$/, 'the banner\'s line names the two rounds');
+    has(await p.locator('#fired-sum').innerText(), /Turn 4 · what the rules did: round 1: 4\.1b · round 2: 4\.1a$/, 'the banner\'s line names the two rounds');
     await p.locator('#fired-open').click(); await until(async () => p.locator('#fired-pop').isVisible(), 'the banner open');
-    has(await p.locator('#fired-list').innerText(), /^4\.5\s+Capture round 1\s+4\.3\s+Black B9 captured by a suicidal capture[\s\S]*4\.5\s+Capture round 2\s+4\.1\s+Black A8 captured: trapped on this turn/, 'each round has its heading, and its captures under it');
+    has(await p.locator('#fired-list').innerText(), /^4\.5\s+Capture round 1\s+4\.1b\s+Black B9 captured by a suicidal capture[\s\S]*4\.5\s+Capture round 2\s+4\.1a\s+Black A8 captured: trapped on this turn/, 'each round has its heading, and its captures under it');
     ok(await p.locator('#fired-list .gl[data-gl="round"]').count() >= 1, 'round is a term of the sheet');
     const occ = async () => (await board(p)).occ, at = (c) => pt(N, c);
     { const b = await occ(); ok(!(at('B9') in b) && !(at('A8') in b) && b[at('A9')] === '2', 'after the turn: B9 and A8 gone, A9 White: ' + JSON.stringify(b)); }
@@ -171,10 +171,10 @@ module.exports = {
     { const b = await occ(); ok(b[at('B9')] === '1' && b[at('A8')] === '1' && b[at('A9')] === '2', 'the board shows them placed, nothing removed: ' + JSON.stringify(b)); }
     ok(await p.locator('#fired-prev').isDisabled(), 'no step before the first');
     await p.locator('#fired-next').click(); has(await head(), /step 2 of 4: Capture round 1$/i, 'step 2: round 1');
-    has(await p.locator('#fired-list').innerText(), /^4\.3\s+Black B9 captured by a suicidal capture/, 'its capture');
+    has(await p.locator('#fired-list').innerText(), /^4\.1b\s+Black B9 captured by a suicidal capture/, 'its capture');
     { const b = await occ(); ok(b[at('A8')] === '1' && await p.locator('#stones .body.rmv').count() === 1, 'A8 still on the board; B9 drawn faint, removed: ' + JSON.stringify(b)); }
     await p.keyboard.press('ArrowRight'); has(await head(), /step 3 of 4: Capture round 2$/i, 'the arrow key steps: round 2');
-    has(await p.locator('#fired-list').innerText(), /^4\.1\s+Black A8 captured/, 'its capture');
+    has(await p.locator('#fired-list').innerText(), /^4\.1a\s+Black A8 captured/, 'its capture');
     await p.locator('#fired-next').click(); has(await head(), /step 4 of 4: After the turn/i, 'the last step');
     has(await p.locator('#fired-list').innerText(), /^4\.5\s+The next capture round removes no stone: the capture resolution ends\.$/, 'the end of the resolution');
     ok(await p.locator('#fired-next').isDisabled(), 'no step after the last');
@@ -187,7 +187,7 @@ module.exports = {
     // a turn of one round: no headings; the replay has three steps
     await p.locator('#loadbtn').click(); await p.locator('#loadtext').fill(rec.replace(/\n4 A8 A9$/, '\n4 pass A9')); await p.locator('#loadgo').click();
     await until(async () => /after turn 4 of 4/.test(await msg(p)), 'the record without the second round');
-    has(await p.locator('#fired-sum').innerText(), /what the rules did: 4\.1$/, 'one round: the rule alone');
+    has(await p.locator('#fired-sum').innerText(), /what the rules did: 4\.1a$/, 'one round: the rule alone');
     await p.locator('#fired-open').click(); ok(!/Capture round 1/.test(await p.locator('#fired-list').innerText()), 'no heading');
     await p.locator('#fired-replay').click(); has(await head(), /step 1 of 3/i, 'three steps');
     await p.locator('#fired-done').click();
@@ -200,7 +200,7 @@ module.exports = {
     ok(/8 · Playing on a real board\s*$/.test((await p.locator('#sheet-body h3').allInnerTexts()).slice(-3, -2)[0] + ''), 'after section 7, the last section of the rules'); ok((await p.locator('#r-5\\.2').count()) === 0 && !/\bstages?\b/i.test(await p.locator('#sheet-body').innerText()), 'no stages any more');
     const ex = p.locator('.ex[data-ex="e46"]'); await ex.locator('.exboard').scrollIntoViewIfNeeded(); await ex.locator('.exboard').click();
     await until(async () => /play it again/.test(await ex.locator('.exmove').innerText()), 'the example has played', 6000);
-    has(await ex.locator('.fired-list').innerText(), /^4\.5\s+Capture round 1\s+4\.1\s+Black D2 captured[\s\S]*4\.5\s+Capture round 2\s+4\.1\s+Black C3 captured/, 'the example\'s banner: two rounds');
+    has(await ex.locator('.fired-list').innerText(), /^4\.5\s+Capture round 1\s+4\.1a\s+Black D2 captured[\s\S]*4\.5\s+Capture round 2\s+4\.1a\s+Black C3 captured/, 'the example\'s banner: two rounds');
   },
   'the single stage (level 6): a record of level 5 keeps its later stages; the same turns at level 6 do not capture across turns': async (t) => {
     const p = await open(t, { init: 'window.SGO_SWITCHES = true;' }), N = 9, nm = (i) => i < 0 ? 'pass' : 'ABCDEFGHJ'[i % 9] + (((i / 9) | 0) + 1);
@@ -210,26 +210,26 @@ module.exports = {
     const WG = ['G6', 'H6', 'G7', 'H7', 'G8', 'H8', 'J8'].map((c) => pt(N, c));
     await load(head + '.\n' + body);
     { const b = (await board(p)).occ; ok(WG.every((i) => !(i in b)), 'level 5: White\'s group G6 … J8 is captured'); }
-    has(await p.locator('#fired-sum').innerText(), /round 1: 4\.1 · stage 2, round 1: 4\.1/, 'by stage 2: the banner names it');
+    has(await p.locator('#fired-sum').innerText(), /round 1: 4\.1a · stage 2, round 1: 4\.1a/, 'by stage 2: the banner names it');
     await load(head + ' and one stage.\n' + body);
     { const b = (await board(p)).occ; ok(WG.every((i) => b[i] === '2') && !(pt(N, 'J5') in b), 'level 6: White\'s group stays; J5 is captured all the same'); }
-    has(await p.locator('#fired-sum').innerText(), /what the rules did: 4\.1$/, 'the banner: J5 alone');
+    has(await p.locator('#fired-sum').innerText(), /what the rules did: 4\.1a$/, 'the banner: J5 alone');
     const rec = await record(p); has(rec, /^SGo 9x9, with checkmate, decoherence, two pseudo passes to end, simplified captures, no suicide and one stage\./, 'the record keeps its level');
   },
-  'the Ko clause (level 9): a record of level 8 keeps its groups of trappers; the same turns at level 9 end in a standoff, and at level 10 in the capture of both groups (4.3a)': async (t) => {
+  'the Ko clause (level 9): a record of level 8 keeps its groups of trappers; the same turns at level 9 end in a standoff, and at level 10 in the capture of both groups (4.2)': async (t) => {
     const p = await open(t, { init: 'window.SGO_SWITCHES = true;' }), N = 5;
     const body = '1 C4 C2\n2 A4 pass\n3 E2 E3\n4 C3 C5\n5 A2 B4\n6 B5 D3\n7 C1 D4\n8 A3 B1\n9 B3 B3', head = 'SGo 5x5, with checkmate, decoherence, two pseudo passes to end, simplified captures, no suicide, one stage, ';
     const load = async (text) => { await p.locator('#loadbtn').click(); await p.locator('#loadtext').fill(text); await p.locator('#loadgo').click(); await until(async () => /after turn 9 of 9/.test(await msg(p)), 'the record loaded'); };
     await load(head + 'groups of trappers and new stones not blocking.\n' + body);
     { const b = (await board(p)).occ; ok(!(pt(N, 'C3') in b) && !(pt(N, 'C4') in b) && !(pt(N, 'B4') in b) && b[pt(N, 'B3')] === '3', 'level 8: Black\'s C3, C4 and White\'s B4 are captured; the red stone B3 stays'); }
-    has(await p.locator('#fired-list').innerText(), /4\.3[\s\S]*Black C3 C4 captured by a suicidal capture: it holds no stone placed this turn, and each group of white and red stones next to it that is trapped on this turn holds a stone placed this turn that is not red \(the rule of a game before level 9\)/, 'the banner words the rule of level 8');
+    has(await p.locator('#fired-list').innerText(), /4\.1b[\s\S]*Black C3 C4 captured by a suicidal capture: it holds no stone placed this turn, and each group of white and red stones next to it that is trapped on this turn holds a stone placed this turn that is not red \(the rule of a game before level 9\)/, 'the banner words the rule of level 8');
     { const rec = await record(p); has(rec, /^SGo 5x5, with checkmate, decoherence, two pseudo passes to end, simplified captures, no suicide, one stage, groups of trappers and new stones not blocking\./, 'the record keeps its level'); }
     await load(head + 'new stones not blocking and the Ko clause.\n' + body);
     { const b = (await board(p)).occ; ok(b[pt(N, 'C3')] === '1' && b[pt(N, 'C4')] === '1' && b[pt(N, 'B4')] === '2' && b[pt(N, 'B3')] === '3', 'level 9: a standoff, nothing is captured'); }
     has(await p.locator('#fired-list').innerText(), /Capture of Black C3 C4 was blocked by White B4\.[\s\S]*Capture of White B4 was blocked by Black C4\./, 'the banner says what blocked each capture');
     await load(head + 'new stones not blocking, the Ko clause and mutual capture.\n' + body);
     { const b = (await board(p)).occ; ok(!(pt(N, 'C3') in b) && !(pt(N, 'C4') in b) && !(pt(N, 'B4') in b) && b[pt(N, 'B3')] === '3', 'level 10: both groups are captured at the conflict; the red stone B3 stays'); }
-    has(await p.locator('#fired-list').innerText(), /4\.3a[\s\S]*Black C3 C4 captured at the conflict: trapped on this turn, and the red stone placed this turn is not trapped by Black, or it is trapped by White too\.[\s\S]*4\.3a[\s\S]*White B4 captured at the conflict/, 'the banner names 4.3a for each');
+    has(await p.locator('#fired-list').innerText(), /4\.2[\s\S]*Black C3 C4 captured: trapped on this turn, and the stone placed this turn is red\. It is not trapped by Black, or it is trapped by White too\.[\s\S]*4\.2[\s\S]*White B4 captured: trapped on this turn/, 'the banner names 4.2 for each');
   },
   'a record on the website is played under the game\'s current rules; the artifact keeps the rules its header names; moves without a header play the current rules; a notice says which': async (t) => {
     const N = 5, body = '1 C4 C2\n2 A4 pass\n3 E2 E3\n4 C3 C5\n5 A2 B4\n6 B5 D3\n7 C1 D4\n8 A3 B1\n9 B3 B3', head = 'SGo 5x5, with checkmate, decoherence, two pseudo passes to end, simplified captures, no suicide, one stage, ';

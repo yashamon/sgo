@@ -30,12 +30,13 @@ function position(rows) {
 function rulesOf(rec) {
   const out = [];
   if (rec.banned) rec.banned.forEach((m) => { if (m >= 0) out.push('1.5'); });
+  let redT = -1; // the red stone placed this turn, while it is red: with it every capture of a group trapped on this turn is one by 4.2
   (rec.fired || []).forEach((e) => {
-    if (e.e === 'conflict') out.push(e.why === 'trap' ? '2.2a' : e.why === 'one' ? '2.2b' : e.why === 'clause' ? '2.2' : '2.2c');
-    else if (e.e === 'cap') out.push(e.how === 3 ? '4.1' : e.how === 5 ? '4.3' : e.how === 6 ? '4.3a' : '4.2');
-    else if (e.e === 'q') out.push(e.st === 0 ? '5.1' : '4.4');
+    if (e.e === 'conflict') { if (e.k === 3) redT = e.i; out.push(e.why === 'trap' ? '2.2a' : e.why === 'one' ? '2.2b' : e.why === 'clause' ? '2.2' : '2.2c'); }
+    else if (e.e === 'cap') out.push(e.how === 6 || ((e.how === 3 || e.how === 5) && redT >= 0) ? '4.2' : e.how === 3 ? '4.1a' : e.how === 5 ? '4.1b' : '4.3');
+    else if (e.e === 'q') { out.push(e.st === 0 ? '5.1' : '4.4'); if (e.st > 0 && e.i === redT && e.k !== 3) redT = -1; }
     // (a group trapped on this turn that stays trapped: the banner says what blocked it, with no rule number)
-    else if (e.e === 'left') out.push('4.2');
+    else if (e.e === 'left') out.push('4.3');
   });
   if (rec.mate) out.push('6.4');
   return out.filter((r, i) => out.indexOf(r) === i);
