@@ -5,16 +5,16 @@
   // engine/src/search.rs DoRoot): each player's most visited moves make a table of pairs, valued by the search, solved
   // for each player's mix, with short rounds that look for an answer the table lacks (100 simulations more, on top of the search: src/server.js
   // DO_CHECK); the move is drawn from the mix
-  // (src/server.js). On 9×9: g60 PNash, generation 60 of the 9×9 line trained from scratch under the game's rules
-  // (sgoz9n: 10 residual blocks of 128 channels; the suicide clause, checkmate, decoherence, two pseudo passes, 6.3),
-  // unrated, and the paper's Monte Carlo agents, rated on the ladder played under the game's rules (sgoz9d
-  // runs/ladder_site_o4.txt, 12-02: Bradley-Terry, 96 games a neighbouring pair and 32 a second neighbour, the first
-  // four turns sampled, mc26 = 0; random is not placed). The rule letter stays in games, records and messages: a
-  // record or game of another rule is refused.
-  var TOP9 = 'g60-9n', TOP9_NAME = 'g60'; // the 9×9 net of the coach and of the count's estimate (g60 PNash's), and its name in the count's text
+  // (src/server.js). On 9×9: g60 PNash, generation 60 of the 9×9 line trained from scratch under the game's rules of
+  // level 10 (sgoz9x, 12-14: 10 residual blocks of 128 channels), and its earlier generations, unrated as PNash bots. The
+  // plain nets have a ladder (sgoz9x runs/ladder_site_o4.txt, 12-15: Bradley-Terry, 96 games a neighbouring pair and 32
+  // a second neighbour, the first four turns sampled, 100 simulations, mc26 = 0): g60 +2860, level with g44 to g56 (the
+  // line stopped gaining there). The rule letter stays in games, records and messages: a record or game of another rule
+  // is refused.
+  var TOP9 = 'g60-9x', TOP9_NAME = 'g60'; // the 9×9 net of the coach and of the count's estimate (g60 PNash's), and its name in the count's text
   var PNASH_RM = { k: 8, gamma: 0.2, mode: 3 }; // (k: each player's candidates, the most visited moves; gamma: not used by mode 3)
   var AGENTS = {
-    D: line(9, [60, 56, 52, 48, 44, 40, 36, 32, 28, 24, 20, 16, 12, 8, 4], 'n') // (every fourth generation and the last; no Monte Carlo agent where there are PNash bots)
+    D: line(9, [60, 56, 52, 48, 44, 40, 36, 32, 28, 24, 20, 16, 12, 8, 4], 'x') // (every fourth generation and the last; no Monte Carlo agent where there are PNash bots)
   };
   function setPrefsFor(rule, size, opp) { // the setup follows the game on view (its bot, and a net's search)
     var p = st.prefs, a = findAgent('D', opp, size); p.size = size; p.rule = 'D'; p.opp = a.base || a.id; if (a.kind === 'net') p.sims = fitSims(a.sims || 100);
@@ -37,16 +37,17 @@
   var MC_ALL = [{ id: 'mc3277', kind: 'mc', budget: 3277 }, { id: 'mc819', kind: 'mc', budget: 819 }, { id: 'mc205', kind: 'mc', budget: 205 },
     { id: 'mc26', kind: 'mc', budget: 26 }, { id: 'mc3', kind: 'mc', budget: 3 }, { id: 'random', kind: 'mc', budget: 0 }];
   var MAXBUDGET = { 5: 3277, 7: 3277, 11: 819, 13: 819, 19: 205 }, PLAYOUT_MS = { 5: 0.07, 7: 0.2, 9: 0.5, 11: 0.9, 13: 1.6, 19: 6.3 };
-  // the sides with nets of their own lines (the same net, trained from scratch on that side by the 9×9 recipe), unrated:
-  // there is no ladder of them yet. Their nets play as PNash (line), every fourth generation and the last, and no Monte
-  // Carlo agent plays where they do. 11×11: the line trained from scratch under the game's rules (sgoz11p), to g40.
+  // the sides with nets of their own lines (the same net, trained from scratch on that side by the 9×9 recipe), unrated
+  // as PNash bots. Their nets play as PNash (line), every fourth generation and the last, and no Monte Carlo agent plays
+  // where they do. 11×11: the line trained from scratch under the game's rules of level 10 (sgoz11x, 12-15), to g40 (its
+  // plain nets' ladder: sgoz11x runs/ladder_site_o4.txt, g40 +3713, still gaining).
   // 13×13: the same (sgoz13d), to g40. 19×19: the paper's rules, to g31 (a 19×19 line under the game's rules is in
-  // training). Only the 8-bit files of the nets are needed (nets/g36-11p.q8.txt; tools/build.py). The net files are named by generation and side, with the letter of the line where the side had an older
-  // one (nets/g31-19.txt; nets/g60-9n.txt, sgoz9n; nets/g40-11p.txt, sgoz11p); the ids are the generations, within the
+  // training). Only the 8-bit files of the nets are needed (nets/g36-11x.q8.txt; tools/build.py). The net files are named by generation and side, with the letter of the line where the side had an older
+  // one (nets/g31-19.txt; nets/g60-9x.txt, sgoz9x; nets/g40-11x.txt, sgoz11x); the ids are the generations, within the
   // side's list. (The Nash
   // nets of 11×11, sgoz11n, trained with regret matching in self-play, are gone: docs/nash.md)
   function line(side, gens, suf) { return gens.map(function (k) { return { id: 'g' + k + ' PNash', kind: 'net', net: 'g' + k + '-' + side + (suf || ''), gen: k, elo: null, line: side, pnash: true, rm: PNASH_RM }; }); }
-  var NETS = { 11: line(11, [40, 36, 32, 28, 24, 20, 16, 12, 8, 4], 'p'), 13: line(13, [40, 36, 32, 28, 24, 20, 16, 12, 8, 4]), 19: line(19, [31, 28, 24, 20, 16, 12, 8, 4]) };
+  var NETS = { 11: line(11, [40, 36, 32, 28, 24, 20, 16, 12, 8, 4], 'x'), 13: line(13, [40, 36, 32, 28, 24, 20, 16, 12, 8, 4]), 19: line(19, [31, 28, 24, 20, 16, 12, 8, 4]) };
   function mcFor(size) { return MC_ALL.filter(function (a) { return a.budget <= (MAXBUDGET[size] || 205); }); }
   function agentsFor(rule, size) {
     if ((size || 9) === 9) return AGENTS.D;

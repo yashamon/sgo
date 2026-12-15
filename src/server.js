@@ -176,7 +176,7 @@ function makeServer(ROOT, post) {
     }
     // the bot sees the board from its own side: as Black. Its color matters only to the rules, which treat the colors
     // alike, so the net is shown the game with the colors exchanged when the bot plays White, and its Black move is the
-    // bot's. The bot then plays alike with either color, whatever leaning the net has (g60-9n leans to Black)
+    // bot's. The bot then plays alike with either color, whatever leaning the net has (sgoz9n's g60 leaned to Black)
     var mine = c === SGO.B ? cur.g : SGO.swapped(cur.g);
     try { r = await s.run(mine, sims, function (x, k) {
       var p = gpu ? gpuEval(x, k) : evaluate(x, k);

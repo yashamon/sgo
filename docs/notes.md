@@ -494,15 +494,15 @@ The net is fully convolutional: one file serves every board side, and the page g
 `engine/net`, sides 3 to 19). Only the global pooling depends on the side (KataGo's `mean * (side - 14) / 10`).
 The engine's features and search already took any side.
 
-On 9×9 (12-02) the opponents are g60 and the Monte Carlo agents. g60 is the GPU line (sgoz) trained from scratch under
-the paper's rules to g56, then on to g60 under the game's rules (sgoz9d). The nets that learned only the paper's rules
-(g1-g48) are gone; a 9×9 line from scratch under the game's rules (sgoz9n, in `sgoz/queue.sh`) will fill the ladder
-between the Monte Carlo agents and g60. The Elo values are those of the ladder played under the game's rules
-(sgoz9d `runs/ladder_site_o4.txt`: the paper's method, the first four turns of a game sampled from the search; mc26 =
-0, g60 +3458, the old nets as rungs). A saved 9×9 game against a net no longer offered resumes against g60.
-
-On 11×11 the opponent is g60 of the 11×11 line (`nets/g60-11.txt`: the paper's rules to g54, then the game's), with the
-Monte Carlo agents below it (up to mc819), unrated.
+On 9×9 and 11×11 (12-15) the opponents are the PNash bots of the lines trained from scratch under the game's rules
+of level 10: sgoz9x on 9×9 (g4 to g60, every fourth generation; `nets/g60-9x.txt` and so on) and sgoz11x on 11×11
+(g4 to g40; `nets/g40-11x.txt`). They replace sgoz9n (9×9, trained under the rules of 12-02: the suicide clause,
+Condition 2, the later stages) and sgoz11p (11×11, 12-07). The PNash bots are unrated; the plain nets have ladders
+(`runs/ladder_site_o4.txt` of each line, 12-15: 96 games a neighbouring pair and 32 a second neighbour, the first
+four turns sampled from the search, 100 simulations, mc26 = 0). On 9×9 g60 is at +2860, level with g44 to g56: the
+line stopped gaining from g44 on (sgoz9n's ladder still rose to its g60, +3052, under its own rules). On 11×11 g40 is
+at +3713, still gaining. A saved game against a generation keeps its name (g60 PNash) and resumes against the new
+line's net of that generation. The coach and the count's estimate on 9×9 use g60-9x (`TOP9`).
 
 On 19×19 the opponents are the nets of the 19×19 line: every fourth generation and the last (g4, g8,
 … g28, g31; files `nets/g31-19.txt` and so on). The Monte Carlo agents are not offered there: on 19×19 they take

@@ -38,7 +38,7 @@ module.exports = {
     await p.locator('#anabtn').click();
     await load('SGo 11x11, with checkmate, decoherence and two double passes to end. Black: you. White: g60.\n1 F6 D4\n2 E6 D5');
     await p.locator('#anabtn').click(); await until(async () => /winning chance \d+%/.test(await p.locator('#ana').innerText()), 'the analysis of an 11×11 game', 240000);
-    ok(await p.evaluate(() => performance.getEntriesByType('resource').some((r) => /g40-11p/.test(r.name))), 'by the 11×11 net');
+    ok(await p.evaluate(() => performance.getEntriesByType('resource').some((r) => /g40-11x/.test(r.name))), 'by the 11×11 net');
   },
   'training on 9×9: AI assist shows the coach\'s moves for the side being chosen, turn after turn': async (t) => {
     const p = await open(t); await sandbox(p, 9);
@@ -119,8 +119,8 @@ module.exports = {
   },
   'a net whose 8-bit file is missing is read from the full file': async (t) => {
     const p = await open(t, { size: 9 }); let asked = 0, full = 0; // (9×9 at first: the 11×11 net is not loaded yet)
-    await p.route('**/nets/g40-11p.q8.txt*', (r) => { asked++; return r.fulfill({ status: 404, body: 'not found' }); }); // (11×11: a net the page has not loaded yet; ?v=: the file's hash)
-    p.on('request', (r) => { if (/\/nets\/g40-11p\.txt(\?v=[0-9a-f]{12})?$/.test(r.url())) full++; });
+    await p.route('**/nets/g40-11x.q8.txt*', (r) => { asked++; return r.fulfill({ status: 404, body: 'not found' }); }); // (11×11: a net the page has not loaded yet; ?v=: the file's hash)
+    p.on('request', (r) => { if (/\/nets\/g40-11x\.txt(\?v=[0-9a-f]{12})?$/.test(r.url())) full++; });
     await p.locator('#new-open').click(); await p.locator('#size-11').click(); await p.locator('#ladder button[data-id="g40 PNash"]').click(); await p.locator('#new').click();
     const i = await free(p, [40]); await click(p, i);
     await until(async () => (await rows(p)) === 1, 'the turn against the net', 120000);
@@ -143,7 +143,7 @@ module.exports = {
     await p.locator('#ladder button[data-id="g40 PNash"]').click(); ok(!(await p.locator('#opp-detail').isVisible()), 'no line under the list');
     await p.locator('#new').click(); await sleep(500);
     await play(p, [60], 240000); ok((await rows(p)) === 1, 'the net answered the first move');
-    ok(await p.evaluate(() => performance.getEntriesByType('resource').some((r) => /nets\/g40-11p/.test(r.name))), 'by the net of sgoz11p (g40-11p)');
+    ok(await p.evaluate(() => performance.getEntriesByType('resource').some((r) => /nets\/g40-11x/.test(r.name))), 'by the net of sgoz11x (g40-11x)');
   },
   'the 9×9 opponents: the PNash bots every fourth generation, unrated; the word PNash explains itself on a hover; g60 PNash draws its move from its double oracle\'s mix': async (t) => {
     const p = await open(t);
@@ -158,7 +158,7 @@ module.exports = {
     has(await p.locator('#ladder button[data-id="g60 PNash"]').innerText(), /PNash net/, 'its kind');
     await p.locator('#new').click(); await sleep(500);
     await play(p, [40], 180000); await sleep(300);
-    ok(await p.evaluate(() => performance.getEntriesByType('resource').some((r) => /nets\/g60-9n/.test(r.name))), 'the net of the 9×9 line trained under the game\'s rules (g60-9n)');
+    ok(await p.evaluate(() => performance.getEntriesByType('resource').some((r) => /nets\/g60-9x/.test(r.name))), 'the net of the 9×9 line trained under the game\'s rules (g60-9x)');
     const bl = await p.evaluate((k) => { const a = JSON.parse(localStorage.getItem(k) || '[]'); return a[0] && a[0].bl; }, 'sgo-arena-games-v1');
     ok(Array.isArray(bl) && bl.length === 1 && / mix3 /.test(bl[0]), 'its move: the double oracle (mix3): ' + JSON.stringify(bl));
   },
@@ -197,10 +197,10 @@ module.exports = {
   },
   'a net that gives no numbers (NaN weights) is said to have stopped; its move is not made a pass': async (t) => {
     const p = await open(t, { size: 9 }), fs = require('fs'), path = require('path'); // (9×9 at first: the 11×11 net is not loaded yet)
-    const zn = Buffer.from(fs.readFileSync(path.join(__dirname, '..', 'web', 'nets', 'g40-11p.txt'), 'utf8'), 'base64');
+    const zn = Buffer.from(fs.readFileSync(path.join(__dirname, '..', 'web', 'nets', 'g40-11x.txt'), 'utf8'), 'base64');
     for (let i = 32; i + 1 < zn.length; i += 2) { zn[i] = 0x00; zn[i + 1] = 0x7e; } // every weight a NaN (half precision)
     const body = zn.toString('base64');
-    await p.route('**/nets/g40-11p*', (r) => r.fulfill({ status: 200, contentType: 'text/plain', body }));
+    await p.route('**/nets/g40-11x*', (r) => r.fulfill({ status: 200, contentType: 'text/plain', body }));
     await p.locator('#new-open').click(); await p.locator('#size-11').click(); await p.locator('#ladder button[data-id="g40 PNash"]').click(); await p.locator('#new').click(); await sleep(500);
     const i = await free(p, [60]); await click(p, i);
     await until(async () => /stopped: the net gave no numbers/.test(await p.locator('body').innerText()), 'the bot said it stopped', 120000);
@@ -208,7 +208,7 @@ module.exports = {
   },
   'a move made while the net is still downloading is kept, and played when the net has loaded': async (t) => {
     const p = await open(t, { size: 9 }); // (9×9 at first: the 11×11 net is not loaded yet)
-    await p.route('**/nets/g40-11p*', async (r) => { await sleep(2500); await r.continue(); }); // a slow download (11×11: a net the page has not loaded yet)
+    await p.route('**/nets/g40-11x*', async (r) => { await sleep(2500); await r.continue(); }); // a slow download (11×11: a net the page has not loaded yet)
     await p.locator('#new-open').click(); await p.locator('#size-11').click(); await p.locator('#ladder button[data-id="g40 PNash"]').click(); await p.locator('#new').click();
     await sleep(300); has(await p.locator('#ai-text').innerText().catch(() => '') + ' ' + await msg(p), /Loading g40/, 'the net is loading');
     const i = await free(p, [40]); await click(p, i);
