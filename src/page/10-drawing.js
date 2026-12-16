@@ -62,11 +62,57 @@
       marks += '<g class="anaspot ' + (ana.side ? 'aw' : 'ab') + '" transform="translate(' + fx(X(x.a)) + ' ' + fx(Y(x.a)) + ')"><circle r="' + fx((6 + 16 * Math.sqrt(x.share)) * SC) + '" style="opacity:' + (0.25 + 0.6 * Math.sqrt(x.share)).toFixed(2) + '"/>' +
         (j < 3 ? '<text y="' + fx(4 * SC) + '" style="font-size:' + fx(11 * SC) + 'px">' + Math.round(100 * x.share) + '</text>' : '') + '</g>';
     });
-    var fa = still && st.rv && fx_.lastT === st.rv ? fgaCalc(g) : null, fm = fa && fa.mv[st.rv - 1]; // the game analysis: the coach's moves at a turn that lost (a ring of the player's color), where still empty
-    if (fm) fm.forEach(function (e, c) { if (e.loss > FGA.inacc && e.best >= 0 && e.best !== e.played && !k[e.best]) marks += '<circle class="bestring ' + (c ? 'bw' : 'bb') + '" cx="' + fx(X(e.best)) + '" cy="' + fx(Y(e.best)) + '" r="' + fx((c ? 17 : 21) * SC) + '"><title>' + (c ? 'White' : 'Black') + ': the coach’s move</title></circle>'; });
+    if (still && fgaView(g)) marks += fgaMarks(g, st.rv === null ? g.records.length : st.rv, k); // the game analysis on view
     if (still && g.puzzle) marks += puzzleMarks(k);
     $('area').innerHTML = area; $('stones').innerHTML = html; $('marks').innerHTML = marks;
     if (still) { $('lg-cy').hidden = !nCy; $('legend').hidden = !nCy; }
+  }
+  // ---------- the game analysis on the board (04-coach.js; the position after kk turns is on view, k its points) ----------
+  // each side's top moves there, by point: [Black's number or 0, White's]. The first choice always, the others from
+  // FGA.show of the visits; a pass has no point
+  function fgaSpots(g, kk, k) {
+    var tp = fgaTops(g, kk), out = {}; if (!tp) return out;
+    tp.forEach(function (e, c) { e.top.forEach(function (x, j) { if (x.a < 0 || k[x.a] || (j && x.share < FGA.show)) return; (out[x.a] = out[x.a] || [0, 0])[c] = j + 1; }); });
+    return out;
+  }
+  function fgaMarks(g, kk, k) {
+    var out = '', sp = fgaSpots(g, kk, k), R = 17.8 * SC, r = fx(R), f1 = fx(Math.max(14 * SC, 8.5)), f2 = fx(Math.max(12 * SC, 7)); // (the numbers stay readable on 19×19)
+    Object.keys(sp).forEach(function (p) {
+      var v = sp[p], h = '<g class="fgag" data-p="' + p + '" transform="translate(' + fx(X(+p)) + ' ' + fx(Y(+p)) + ')">';
+      if (v[0] && v[1]) h += '<path class="gs b" fill="url(#gB)" d="M0 -' + r + 'A' + r + ' ' + r + ' 0 0 0 0 ' + r + 'Z"/><path class="gs w" fill="url(#gW)" d="M0 -' + r + 'A' + r + ' ' + r + ' 0 0 1 0 ' + r + 'Z"/>' +
+        '<text class="b" x="' + fx(-R * 0.48) + '" y="' + fx(f2 * 0.35) + '" style="font-size:' + f2 + 'px">' + v[0] + '</text><text class="w" x="' + fx(R * 0.48) + '" y="' + fx(f2 * 0.35) + '" style="font-size:' + f2 + 'px">' + v[1] + '</text>';
+      else h += '<circle class="gs ' + (v[0] ? 'b' : 'w') + '" r="' + r + '" fill="url(#' + GRAD[v[0] ? 1 : 2] + ')"/><text class="' + (v[0] ? 'b' : 'w') + '" y="' + fx(f1 * 0.35) + '" style="font-size:' + f1 + 'px">' + (v[0] || v[1]) + '</text>';
+      out += h + '</g>';
+    });
+    var A = fgaCalc(g), m = kk >= 1 && A ? A.mv[kk - 1] : null; // the marks of the turn on view
+    if (m) { var same = m[0].played === m[1].played, br = 8.8 * Math.max(SC, 0.62), d = 12.6 * SC;
+      m.forEach(function (e, c) {
+        if (!e.mark || e.played < 0) return;
+        out += '<g class="fgab ' + fgaCls(e.mark) + '" transform="translate(' + fx(X(e.played) + (same && !c ? -d : d)) + ' ' + fx(Y(e.played) - d) + ')"><circle r="' + fx(br) + '"/><text y="' + fx(br * 0.4) + '" style="font-size:' + fx(br * (e.mark.length > 1 ? 1.12 : 1.4)) + 'px">' + e.mark + '</text><title>' + (c ? 'White' : 'Black') + '’s ' + coord(e.played) + ': ' + FGA_WORDS[e.mark] + '</title></g>';
+      }); }
+    return out;
+  }
+  // the top move under the pointer (st.hover), or the one tapped (st.tip): its winning chance when the other side
+  // plays its own first choice, in a small box next to the stone (no banner: the panel stays as it is)
+  function fgaTipLines(g, kk, p) {
+    var tp = fgaTops(g, kk), out = []; if (!tp) return out;
+    tp.forEach(function (e, c) { e.top.forEach(function (x, j) {
+      if (x.a !== p || (j && x.share < FGA.show)) return;
+      var who = c ? 'White' : 'Black', opp = c ? 'Black' : 'White', cond = x.qt !== null && x.qt !== undefined;
+      out.push('<div class="tl">' + stoneIcon(c + 1) + '<b>' + who + ' ' + (j + 1) + ' · ' + coord(p) + '</b>: wins <span class="pc">' + pct(cond ? x.qt : x.q) + '</span><span class="sub">' +
+        (cond ? 'if ' + opp + (e.vs < 0 ? ' passes' : ' plays ' + coord(e.vs)) + ', ' + opp + '’s 1' : 'against ' + opp + '’s likely moves') + '</span></div>'); }); });
+    return out;
+  }
+  function fgaTip() {
+    var g = st.game, tip = $('fgatip'), on = !!g && fgaView(g) && !st.animating && !resolShown();
+    var kk = on ? (st.rv === null ? g.records.length : st.rv) : 0, k = on ? (st.rv === null ? g.view.k : displayAt(st.rv).k) : null, sp = on ? fgaSpots(g, kk, k) : {};
+    var p = sp[st.hover] ? st.hover : sp[st.tip] ? st.tip : -1, lines = p >= 0 ? fgaTipLines(g, kk, p) : [];
+    if (!lines.length) { tip.hidden = true; return; }
+    var html = lines.join(''); if (tip.dataset.h !== html) { tip.innerHTML = html; tip.dataset.h = html; }
+    tip.hidden = false;
+    var w = tip.parentNode, W = w.clientWidth, H = w.clientHeight, px = X(p) / 420 * W, py = Y(p) / 420 * H, rr = 19 * SC / 420 * H + 5, tw = tip.offsetWidth, th = tip.offsetHeight;
+    tip.style.left = Math.round(Math.max(2, Math.min(W - tw - 2, px - tw / 2))) + 'px';
+    tip.style.top = Math.round(py - rr - th >= 2 ? py - rr - th : py + rr) + 'px'; // (above the stone; under it at the top of the board)
   }
   function drawCurrent() {
     var R = resolShown(); if (R) { var sp = R.steps[R.i], t = st.rv === null ? st.game.records.length : st.rv; // the replay of a turn's resolution
@@ -80,6 +126,7 @@
       if (st.kbd) out += '<rect class="cursor" x="' + fx(X(st.cursor) - 19 * SC) + '" y="' + fx(Y(st.cursor) - 19 * SC) + '" width="' + fx(38 * SC) + '" height="' + fx(38 * SC) + '" rx="' + fx(5 * SC) + '"/>';
     }
     $('hover').innerHTML = out;
+    fgaTip();
   }
   function playAnim(rec, done) { // the placement, then the captures fading and the red stones turning
     var tok = ++st.anim; st.animating = true; st.hover = -1; drawHover();

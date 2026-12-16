@@ -442,6 +442,22 @@ button { font: inherit; color: inherit; }
   }
   .table { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 16px); }
 }
+/* the game analysis on view (body.fgaon, 05-count.js renderFga): its panel takes the place of Your games, at the right of
+   the board above the turns (under the board on a narrow window), the players and the swings under the turns, New game
+   under them. The right column is wider where the window has the room beside the board at its full size: the board
+   moves left for it */
+.fgapanel { grid-area: fga; } .fgasum { grid-area: fsum; }
+.fgapanel, .fgasum { min-width: 0; display: grid; gap: 8px; } .fgapanel[hidden], .fgasum[hidden] { display: none; }
+body.fgaon .games { display: none; }
+body.fgaon .arena { grid-template-areas: "head" "table" "fga" "log" "fsum" "play" "foot"; }
+@media (min-width: 920px) {
+  body.fgaon .arena {
+    grid-template-columns: minmax(0, max(300px, calc(100vh - 220px))) clamp(344px, calc(100vw - max(300px, 100vh - 220px) - 112px), 430px); grid-template-rows: auto auto auto auto 1fr auto;
+    grid-template-areas: "table head" "table fga" "table log" "table fsum" "table play" "table foot";
+  }
+  body.fgaon .turns { max-height: 236px; }
+  #fga-body { min-height: 172px; } /* (the graph and two moves of two lines: the turns under it stay where they are from turn to turn) */
+}
 
 /* zen mode (an option, off by default): a click on the board leaves the board alone, as large as the window allows, with the
    faded title and small buttons at the right: a column at mid height where there is room beside the board (.side), else a row under the board. The
@@ -518,7 +534,7 @@ body.zen #fired, body.zen #coach { position: fixed; top: var(--zx-top, auto); bo
 @supports (height: 100svh) { .table { --bw: max(300px, calc(100svh - 220px)); } }
 .bar { width: min(100%, var(--bw)); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
 .board-wrap { width: min(100%, var(--bw)); aspect-ratio: 1; max-width: 100%; position: relative; }
-/* the evaluation bar, at the left of the board in analysis mode (and AI assist), as on Lichess: Black's winning chance
+/* the evaluation bar, at the left of the board in the game analysis (and AI assist), as on Lichess: Black's winning chance
    in black from the user's side (the bottom, or the top when the user is White), the leading side's percentage at its end;
    faded while the position on view is searched, still showing the last one */
 .evalbar { position: absolute; top: 0; bottom: 0; right: calc(100% + 8px); width: 16px; border-radius: 4px; overflow: hidden; background: var(--stone-w); box-shadow: 0 0 0 1px var(--line); transition: opacity .2s; }
@@ -717,7 +733,8 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .rp:disabled { opacity: .4; cursor: default; }
 #rp-slider { flex: 1 1 0; width: 0; min-width: 40px; accent-color: var(--accent); } /* width 0: a range input's intrinsic width would widen the column on phones */
 .rp-label { flex: none; font-family: var(--font-mono); font-size: 13px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; min-width: 6.5em; text-align: right; }
-.rp-acts { display: flex; gap: 8px; }
+.rp-acts { display: flex; gap: 8px; } .rp-acts .btn { white-space: nowrap; }
+@media (max-width: 480px) { .rp-acts { gap: 6px; } .rp-acts .btn { padding-inline: 10px; } } /* (three buttons in a phone's row) */
 .record { width: 100%; font-family: var(--font-mono); font-size: 12px; color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px; resize: vertical; }
 
 /* the rules */
@@ -790,19 +807,35 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .rvb.dubious { color: #B7791F; } .rvb.bad { color: var(--accent); } .rvb.brill { color: #138A8A; } .rvb.fine { color: var(--good); }
 .mv .rvb { margin: 0 0 0 3px; } .rvb.luck { color: var(--muted); font-weight: 600; font-family: inherit; }
 /* the game analysis: Black's winning chance after every turn */
-.fgagraph { display: block; width: 100%; height: auto; margin: 4px 0 6px; cursor: pointer; }
-.fgagraph .gb { fill: var(--chip, #EEF1EF); } .fgagraph .ga { fill: var(--fg); opacity: .14; } .fgagraph .gm { stroke: var(--line); stroke-width: 1; stroke-dasharray: 3 3; }
-.fgagraph .gl { fill: none; stroke: var(--fg); stroke-width: 1.6; stroke-linejoin: round; } .fgagraph .gc { stroke: var(--accent); stroke-width: 1.2; }
+.fgagraph { display: block; width: 100%; height: auto; margin: 4px 0 6px; cursor: pointer; border-radius: 6px; }
+.fgagraph .gb { fill: var(--chip, #EEF1EF); } .fgagraph .ga { fill: var(--fg); opacity: .2; } .fgagraph .gm { stroke: var(--line); stroke-width: 1; stroke-dasharray: 3 3; }
+.fgagraph .gl { fill: none; stroke: var(--fg); stroke-width: 2; stroke-linejoin: round; } .fgagraph .gc { stroke: var(--accent); stroke-width: 1.6; }
 .fgagraph .gd { stroke: var(--surface); stroke-width: .8; } .fgagraph .gd.bad { fill: var(--accent); } .fgagraph .gd.dubious { fill: #B7791F; } .fgagraph .gd.brill { fill: #138A8A; } .fgagraph .gd.fine { fill: var(--good); }
 .fgasw { margin: 2px 0 6px; padding-left: 1.4em; font-size: 13.5px; line-height: 1.5; } .fgasw .ghostbtn { padding: 0 4px; font-size: 13px; }
-.bestring.bb { stroke: #1d1d1d; } .bestring.bw { stroke: #f4f4f4; }
+.fgabody p { margin: 4px 0; font-size: 14px; line-height: 1.45; } .fgabody .sub { color: var(--muted); font-size: 13px; }
+.fgapanel .fgagraph { margin: 0 0 4px; }
+.btn.smallbtn { min-height: 30px; padding: 3px 12px; font-size: 13px; }
+/* on the board: each side's top moves at the position on view, as numbered translucent stones (a point both sides want: a
+   stone in two halves, Black's number at the left); the marks of the turn on view, at the corner of its stones (at a point
+   both played: Black's at the left) */
+.fgag { pointer-events: none; }
+.fgag .gs { opacity: .56; } .fgag .gs.w { opacity: .66; stroke: #6b5a3e; stroke-width: .7; }
+.fgag text { font-family: var(--font-mono); font-weight: 700; text-anchor: middle; }
+.fgag text.b { fill: #fbf8f1; } .fgag text.w { fill: #1c1a17; }
+.fgab { pointer-events: none; } .fgab circle { stroke: var(--surface); stroke-width: 1.2; }
+.fgab.bad circle { fill: var(--accent); } .fgab.dubious circle { fill: #B7791F; } .fgab.brill circle { fill: #138A8A; } .fgab.fine circle { fill: var(--good); }
+.fgab text { font-family: var(--font-mono); font-weight: 700; text-anchor: middle; fill: #fff; }
+.fgatip { position: absolute; z-index: 5; pointer-events: none; max-width: min(260px, 92%); padding: 6px 10px; border-radius: 8px; background: var(--surface); color: var(--fg); border: 1px solid var(--line); box-shadow: 0 8px 22px -10px var(--shadow), 0 1px 3px -1px var(--shadow); font-size: 13px; line-height: 1.35; white-space: nowrap; }
+.fgatip[hidden] { display: none; } .fgatip .tl + .tl { margin-top: 5px; padding-top: 5px; border-top: 1px solid var(--line); }
+.fgatip b { font-weight: 600; } .fgatip .pc { font-family: var(--font-mono); font-weight: 600; } .fgatip .sub { display: block; color: var(--muted); font-size: 12px; }
+.fgatip .st { margin-right: 5px; }
 .coachmark circle { fill: var(--surface); stroke: var(--good); stroke-width: 1.6; opacity: .92; }
 .coachmark text { font-family: var(--font-mono); font-weight: 700; fill: var(--good); text-anchor: middle; }
 .anacols { display: flex; gap: 24px; flex-wrap: wrap; }
 .anacol ol { margin: 4px 0 0; padding-left: 22px; font-size: 13.5px; line-height: 1.5; }
 .anaside { font: inherit; font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; padding: 2px 10px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--muted); cursor: pointer; }
 .anaside.on { background: var(--fg); color: var(--bg); border-color: var(--fg); }
-#anabtn[aria-pressed="true"], #assist[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
+#reviewbtn[aria-pressed="true"], #assist[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
 .anaspot.ab circle { fill: #1c1a17; }
 .anaspot.aw circle { fill: #fbf8f1; stroke: #6b5a3e; stroke-width: .8; }
 .anaspot text { font-family: var(--font-mono); font-weight: 700; text-anchor: middle; }
@@ -823,7 +856,6 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .tutbox { margin: 0; }
 .newdlg #puz-list { max-height: 340px; }
 .glist .res .tick { color: var(--good); margin-left: 6px; }
-.bestring { fill: none; stroke: var(--good); stroke-width: 2.6; stroke-dasharray: 5 3; }
 .coachbtn { border-color: var(--good); }
 .fired { width: min(100%, var(--bw)); border: 1px solid var(--line); border-left: 3px solid var(--accent); background: var(--surface); border-radius: 8px; padding: 8px 12px; }
 .fired-head { margin: 0 0 4px; font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
@@ -955,6 +987,7 @@ body.zen .firedpop { position: static; border: 0; padding: 0; box-shadow: none; 
         <g class="grid" id="grid"></g><g class="hoshi" id="hoshi"></g><g class="coords" id="coords" aria-hidden="true"></g>
         <g id="area"></g><g id="stones"></g><g id="marks"></g><g id="hover"></g>
       </svg>
+      <div class="fgatip" id="fgatip" role="tooltip" hidden></div>
     </div>
     <div class="bar bottom">
       <div class="msgs"><div id="msg" class="msg" aria-live="polite">Loading the engine…</div><div id="last" class="last"></div></div>
@@ -983,13 +1016,18 @@ body.zen .firedpop { position: static; border: 0; padding: 0; box-shadow: none; 
         <button type="button" class="rp" id="rp-last" aria-label="Last turn" title="Last turn">»</button>
         <span class="rp-label" id="rp-label">Live</span>
       </div>
-      <div class="rp-acts"><button type="button" id="rp-sandbox" class="btn" hidden>Sandbox</button><button type="button" id="anabtn" class="btn" aria-pressed="false" hidden>Analysis</button><button type="button" id="rp-play" class="btn" hidden>Play from here</button><button type="button" id="rp-live" class="btn" hidden>Back to game</button></div>
+      <div class="rp-acts"><button type="button" id="rp-sandbox" class="btn" hidden>Sandbox</button><button type="button" id="reviewbtn" class="btn" aria-pressed="false" hidden title="The coach analyses every turn of the game, both players: the winning chance after every turn, the marks of good and bad moves, the biggest swings, and each side’s top moves on the board">Analyse game</button><button type="button" id="rp-play" class="btn" hidden>Play from here</button><button type="button" id="rp-live" class="btn" hidden>Back to game</button></div>
     </div>
     <div class="bar legendbar" id="legend" hidden>
       <span id="lg-cy" hidden><i class="st cy"></i>a red stone that blocks a capture (section 4)</span>
     </div>
     <div class="zenclock" id="zenclock" role="timer" aria-label="Time left" hidden><div class="zrow op"><span class="zc" id="zc-op" hidden></span><span class="zn" id="zn-op"></span></div><div class="zrow my"><span class="zc" id="zc-my" hidden></span><span class="zn" id="zn-my"></span></div></div>
     <div class="zenbar" id="zenbar" hidden><button type="button" id="zen-title" class="titlebtn zentitle" aria-haspopup="dialog" title="Open the rules of SGo"><svg class="mark" viewBox="-20 -20 40 40" aria-hidden="true"><circle r="18.4" fill="url(#gQ)"/></svg><span>SGo</span><span class="tsub">Rules</span></button><span class="zbreak" aria-hidden="true"></span><button type="button" id="zen-ask" class="btn zenbtn coachbtn" title="Ask the coach about the point you selected" hidden disabled>Ask coach</button><button type="button" id="zen-sandbox" class="btn zenbtn" title="Explore the position in a sandbox (the sandbox is not zen mode; Exit sandbox comes back here)" hidden>Sandbox</button><button type="button" id="zen-rules" class="btn zenbtn" aria-pressed="false" title="What the rules did on the last turn">What the rules did</button><button type="button" id="zen-exit" class="btn zenbtn" title="Leave zen mode (Esc)">Exit zen mode<span class="zk"> (Esc)</span></button><button type="button" id="zen-stamps" class="btn zenbtn" aria-pressed="false" title="Stamps: show on each stone the turn it was placed">Stamps</button></div>
+  </section>
+
+  <section class="fgapanel" id="fgapanel" aria-label="Game analysis" hidden>
+    <div class="log-head"><span class="label" id="fga-head">Game analysis</span><span class="log-acts"><button type="button" id="fga-stop" class="ghostbtn" hidden title="Stop the analysis: what it found so far stays">Stop</button><button type="button" id="fga-more" class="ghostbtn" hidden title="Analyse the turns not analysed yet">Continue</button><button type="button" id="fga-exit" class="btn smallbtn" title="Back to the page as it was. The analysis is kept with the game.">Exit analysis</button></span></div>
+    <div id="fga-body" class="fgabody"></div>
   </section>
 
   <section class="play" aria-label="Play">
@@ -1002,7 +1040,7 @@ body.zen .firedpop { position: static; border: 0; padding: 0; box-shadow: none; 
   </section>
 
   <section class="log" aria-label="Turns">
-    <div class="log-head"><span class="label">Turns</span><span class="log-acts"><button type="button" id="reviewbtn" class="ghostbtn" hidden title="The coach analyses every turn of the game, both players: a graph of the winning chance, the marks of good and bad moves, the biggest swings">Analyse game</button><button type="button" id="loadbtn" class="ghostbtn" aria-expanded="false" aria-controls="loadpanel">Load record</button><button type="button" id="copy" class="ghostbtn">Copy record</button></span></div>
+    <div class="log-head"><span class="label">Turns</span><span class="log-acts"><button type="button" id="loadbtn" class="ghostbtn" aria-expanded="false" aria-controls="loadpanel">Load record</button><button type="button" id="copy" class="ghostbtn">Copy record</button></span></div>
     <div id="loadpanel" class="loadpanel" hidden>
       <label for="loadtext" class="hint">Paste a record in the Copy record format, or choose a text file. The header line names the board, the players and the rules. The site plays every record under the game’s current rules.</label>
       <textarea id="loadtext" rows="6" spellcheck="false" placeholder="SGo 9x9, with checkmate, decoherence, two pseudo passes to end, simplified captures, no suicide, one stage, new stones not blocking, the Ko clause and mutual capture. Black: you. White: g60PNash.&#10;1 C3 F5&#10;2 C7 H5"></textarea>
@@ -1015,6 +1053,11 @@ body.zen .firedpop { position: static; border: 0; padding: 0; box-shadow: none; 
     </div>
     <textarea id="record" class="record" rows="6" readonly hidden aria-label="Game record"></textarea>
     <ol class="turns" id="turns"></ol>
+  </section>
+
+  <section class="fgasum" id="fgasum" aria-label="Game analysis: the players and the swings" hidden>
+    <div class="log-head"><span class="label">Players and swings</span></div>
+    <div id="fgasum-body" class="fgabody"></div>
   </section>
 
   <section class="games" aria-label="Saved games">
@@ -2240,7 +2283,13 @@ function makeCoach(post) {
   // the next best move (of those visited 8 times or more), the value of the move it played (moveValue: against the
   // other side's likely moves, as the search spreads them), and the share the net's policy alone gave the move it
   // played (its first instinct, without search). One message a turn ('fgastep'), so that the page fills in as it goes;
-  // at the end the root values of the position after the last turn, unless the game ended there.
+  // at the end the two sides at the position after the last turn, unless the game ended there. msg.from: the turns
+  // the page holds already (an analysis stopped and taken up again, a sandbox's line that grew).
+  // The page's numbered stones: each side's top moves (the three most visited: a, its share of the visits, q its value
+  // against the other side's likely moves) and, of each, qt: its value when the other side plays its first choice (vs).
+  // That is a second search of the side's, with the other side's move fixed at the root (half the simulations); a
+  // top move it visited less than twice has the net's value of the position after the two moves. The two first choices
+  // against each other are one pair of moves, with one value: the mean of the two sides' own.
   async function prior(g, a, place) {
     var x = new Float32Array(F); ZS.features(S, g, x, 0);
     var L = (await evaluate(x, 1)).logits, ban = (place & 1024) !== 0, mx = -Infinity, tot = 0, p;
@@ -2249,24 +2298,51 @@ function makeCoach(post) {
     for (p = 0; p <= N; p++) if (ok(p)) tot += Math.exp(L[p] - mx);
     var i = a < 0 ? N : a; return ok(i) && tot > 0 ? Math.exp(L[i] - mx) / tot : 0;
   }
+  var FGA_TOP = 3;
+  async function bothSides(g, sims, place, rng, alive) {
+    var out = [], c;
+    for (c = 0; c < 2; c++) {
+      var gv = viewOf(g, c), r = await search(gv, sims, place, rng); if (!r || (alive && !alive())) return null;
+      var list = stats(r, 0), best = bestOf(list), q2 = null, tot = 0;
+      list.forEach(function (x) { tot += x.n; if (x.a !== best.a && x.n >= 8 && (q2 === null || x.q > q2)) q2 = x.q; });
+      var top = list.filter(function (x) { return x.n > 0; }).sort(function (x, y) { return y.n - x.n; }).slice(0, FGA_TOP)
+        .map(function (x) { return { a: x.a, share: x.n / tot, q: x.q, qt: null }; });
+      out.push({ gv: gv, r: r, e: { v: r.value, best: best.a, qBest: best.q, q2: q2, top: top, vs: null } });
+    }
+    for (c = 0; c < 2; c++) { // each side's top moves against the other side's first choice
+      var me = out[c], o = out[1 - c].e.best, rf = await search(me.gv, Math.max(24, sims >> 1), place, rng, { c: 1, a: o }); if (!rf || (alive && !alive())) return null;
+      var lf = stats(rf, 0), miss = []; me.e.vs = o;
+      me.e.top.forEach(function (x) { var z = byA(lf, x.a); if (z && z.n >= 2) x.qt = z.q; else miss.push(x); });
+      if (miss.length) { // (the search with the other's move fixed left the move aside: the position after the two moves, by the net)
+        var xs = new Float32Array(miss.length * F), hs = miss.map(function (x, j) {
+          var h = S.copyGame(g); S.turn(h, c === 0 ? x.a : o, c === 0 ? o : x.a, place); ZS.features(S, viewOf(h, c), xs, j * F); return h; });
+        var ev = await evaluate(xs, miss.length);
+        miss.forEach(function (x, j) { x.qt = hs[j].ended ? (c === 0 ? 1 : -1) * Math.sign(S.margin(hs[j].k)) : ev.value[j]; });
+      }
+    }
+    // the two first choices against each other are one pair of moves: one value for it, the mean of the two sides' own
+    var b1 = out[0].e.top[0], w1 = out[1].e.top[0];
+    if (b1 && w1 && b1.qt !== null && w1.qt !== null) { var v = (b1.qt - w1.qt) / 2; b1.qt = v; w1.qt = -v; }
+    return out;
+  }
   async function fullAnalysis(msg) {
     var place = msg.place, rng = new S.Rng(msg.seed >>> 0), H = msg.history, n = H.length, c;
-    for (var t = 0; t < n; t++) {
+    for (var t = Math.max(0, Math.min(n, msg.from | 0)); t < n; t++) {
       if (msg.alive && !msg.alive()) return null;
       var g = stateAt(H, t, place, msg.resumes); if (g.ended) break;
+      var sd = await bothSides(g, msg.sims, place, rng, msg.alive); if (!sd) return null;
       var step = { t: t + 1 };
       for (c = 0; c < 2; c++) {
-        var gv = viewOf(g, c), r = await search(gv, msg.sims, place, rng); if (!r) return null;
-        var list = stats(r, 0), best = bestOf(list), played = H[t][c], q2 = null;
-        list.forEach(function (x) { if (x.a !== best.a && x.n >= 8 && (q2 === null || x.q > q2)) q2 = x.q; });
-        var q = played === best.a ? best.q : await moveValue(gv, r, 0, played, msg.sims, place, rng);
-        step[c ? 'W' : 'B'] = { v: r.value, best: best.a, qBest: best.q, q2: q2, qPlayed: q, prior: await prior(gv, played, place) };
+        var e = sd[c].e, played = H[t][c];
+        e.qPlayed = played === e.best ? e.qBest : await moveValue(sd[c].gv, sd[c].r, 0, played, msg.sims, place, rng);
+        e.prior = await prior(sd[c].gv, played, place);
+        step[c ? 'W' : 'B'] = e;
       }
       if (msg.alive && !msg.alive()) return null;
       post({ type: 'fgastep', id: msg.id, step: step, frac: (t + 1) / n });
     }
     var ge = stateAt(H, n, place, msg.resumes), end = null;
-    if (!ge.ended) { end = {}; for (c = 0; c < 2; c++) { var re = await search(viewOf(ge, c), msg.sims, place, rng); if (!re) return null; end[c ? 'vW' : 'vB'] = re.value; } }
+    if (!ge.ended) { var se = await bothSides(ge, msg.sims, place, rng, msg.alive); if (!se) return null; end = { vB: se[0].e.v, vW: se[1].e.v, B: se[0].e, W: se[1].e }; }
     return { end: end };
   }
   // analysis mode (finished games and records only): both sides' visit spreads at one position, each move with its
@@ -2970,37 +3046,62 @@ function sgoMain() {
       coach.w.postMessage({ type: 'advise', id: id, place: placeOf(g.rule, g.cm) | (g.px || 0), color: g.userColor, history: g.history, resumes: g.resumes || [], move: move, sims: coachSims(800, 200), seed: seed32() });
     }, function () { coachFail('The coach could not load its net.'); });
   }
-  // ---------- the full-game analysis (Analyse game): every turn of a finished game, a record, an online game over or a
+  // ---------- the game analysis (Analyse game): every turn of a finished game, a record, an online game over or a
   // sandbox, both players' moves, by the coach of the board side (coach.js fullAnalysis). A move is judged against the
   // other side's likely moves (the search's spread), never against the move the other side then played: its loss is
   // the winning chance the best move kept less the chance of the move played. Marks: ?? a loss of more than 15 points,
   // ? more than 6, ?! more than 3; ! the best move, by 10 points or more over the next best (the only good move); !! such
   // a move that the net's policy alone gave less than 5% (found by reading, not by instinct). A turn is lucky for a
   // side when the board after it is better for that side, by 15 points or more, than the two moves' losses foretold:
-  // the two moves met in its favor. The graph: Black's winning chance after every turn ----------
-  var FGA = { blunder: 0.15, mistake: 0.06, inacc: 0.03, only: 0.10, instinct: 0.05, luck: 0.15, swing: 0.10 };
+  // the two moves met in its favor. The graph: Black's winning chance after every turn.
+  // The analysis is a view of the page (st.fgav: the game it is on; body.fgaon): its panel stands at the right of the
+  // board in the place of Your games (under the board on a narrow window), the turn list carries the marks, the board
+  // shows the marks on the stones of the turn on view and, as numbered translucent stones, each side's top moves at
+  // the position on view (10-drawing.js fgaMarks; the winning chance of one under the pointer: fgaTip), and the
+  // evaluation bar stands beside the board. Exit analysis brings the page back; what was analysed is kept with the
+  // game while the page is open, and an analysis stopped goes on from where it stopped ----------
+  var FGA = { blunder: 0.15, mistake: 0.06, inacc: 0.03, only: 0.10, instinct: 0.05, luck: 0.15, swing: 0.10, show: 0.08 }; // (show: a top move other than the first is drawn from this share of the visits)
+  var HOVER = false; try { HOVER = window.matchMedia('(hover: hover) and (pointer: fine)').matches; } catch (e) {} // (a pointer that can stand over a stone)
   var FGA_WORDS = { '!!': 'brilliant', '!': 'the only good move', '?!': 'an inaccuracy', '?': 'a mistake', '??': 'a blunder' };
   function fgaOK(g) { return !!g && !overLive() && !g.puzzle && !g.demo && !g.init && !g.watch && (g.size === 9 || !!NETS[g.size]) && g.rule === 'D' && g.records.length > 0 && (g.online ? g.ended : g.ended || !g.live || !!g.self); }
   function fgaKey(g, n) { return JSON.stringify([g.history.slice(0, n), (g.resumes || []).filter(function (r) { return r <= n; })]); }
   function fgaOf(g) { var F = g && g.fga; return F && g.history.length >= F.n && fgaKey(g, F.n) === F.key ? F : null; } // (a sandbox's Undo below the turns analysed: gone)
   function fgaBusy(g) { return !!(st.fga && st.fga.state === 'busy' && st.fga.g === g); }
-  function fgaToggle() {
-    var g = st.game; if (!fgaOK(g)) return;
-    if (fgaBusy(g)) { if (coach.w) coach.w.postMessage({ type: 'stop' }); st.fga = null; render(); return; } // stopped: what it found so far stays on view
-    var n = g.history.length, id = ++coach.seq;
-    g.fga = { n: n, key: fgaKey(g, n), turns: [], end: null, done: false };
-    st.fga = { id: id, state: 'busy', frac: 0, g: g, err: null }; render();
+  function fgaView(g) { return !!g && st.fgav === g && fgaOK(g) && (!!fgaOf(g) || !!(st.fga && st.fga.g === g)); } // the analysis is on view for game g
+  function fgaWhole(g) { var F = fgaOf(g); return !!(F && F.done && F.n === g.history.length); } // every turn of g is analysed
+  function fgaStop() { // stopped by the user: what it found so far stays, and it goes on only when asked (Continue; held)
+    if (st.fga && st.fga.state === 'busy' && coach.w) coach.w.postMessage({ type: 'stop' });
+    if (st.fga && st.fga.g.fga) st.fga.g.fga.held = true;
+    st.fga = null;
+  }
+  // a sandbox's line cut back to its first k turns (Undo, Back to this turn): their analysis stays
+  function fgaCut(g, k) { var F = g.fga; if (!F || F.n <= k) return; F.turns = F.turns.slice(0, k); F.n = k; F.key = fgaKey(g, k); F.end = null; F.done = false; F.calc = null; }
+  // in a sandbox in play the analysis on view follows the line: a turn played or taken back is analysed by itself
+  function fgaFollow(g) { return fgaView(g) && !!g.self && g.live && !st.fga && !fgaWhole(g) && !(g.fga && g.fga.held) && !st.animating; }
+  function fgaStart(g) { // the turns analysed already are kept: the coach goes on after them
+    var n = g.history.length, id = ++coach.seq, old = fgaOf(g), keep = old ? old.turns.slice(0, n) : [];
+    g.fga = { n: n, key: fgaKey(g, n), turns: keep, end: null, done: false, held: false };
+    st.fga = { id: id, state: 'busy', frac: n ? keep.length / n : 0, g: g, err: null };
     coachReady(g.size).then(function () { // (off 9×9 a search costs several times more: fewer simulations)
       if (!st.fga || st.fga.id !== id) return;
-      coach.w.postMessage({ type: 'fga', id: id, place: placeOf(g.rule, g.cm) | (g.px || 0), history: g.history.slice(0, n), resumes: g.resumes || [], sims: g.size === 9 ? coachSims(200, 64) : coachSims(100, 32), seed: seed32() });
+      coach.w.postMessage({ type: 'fga', id: id, place: placeOf(g.rule, g.cm) | (g.px || 0), history: g.history.slice(0, n), resumes: g.resumes || [], from: keep.length, sims: g.size === 9 ? coachSims(200, 64) : coachSims(100, 32), seed: seed32() });
     }, function () { coachFail('The coach could not load its net.'); });
   }
+  function fgaEnter() { // Analyse game
+    var g = st.game; if (!fgaOK(g)) return;
+    st.fgav = g; st.tip = -1;
+    if (!fgaWhole(g) && !fgaBusy(g)) fgaStart(g);
+    render();
+  }
+  function fgaExit() { fgaStop(); st.fgav = null; st.tip = -1; render(); } // Exit analysis: the page as it was
+  function fgaToggle() { if (fgaView(st.game)) fgaExit(); else fgaEnter(); }
+  function fgaMore() { var g = st.game; if (fgaView(g) && !fgaBusy(g) && !fgaWhole(g)) { fgaStart(g); render(); } } // an analysis stopped, or a line that grew: on from there
   function onFga(m) {
     var f = st.fga, F = f.g.fga;
     if (m.type === 'fgastep') { if (F && m.step.t === F.turns.length + 1) F.turns.push(m.step); f.frac = m.frac; }
     else if (m.type === 'fga') { if (F) { F.end = m.result.end; F.done = true; } st.fga = null; }
     else if (m.type === 'error') { f.state = 'error'; f.err = m.message; }
-    if (f.g === st.game) { renderCoach(); renderLog(); drawCurrent(); }
+    if (f.g === st.game) { renderFga(); renderAna(); renderLog(); drawCurrent(); drawHover(); } // (renderAna: the evaluation bar)
   }
   // Black's winning chance at the end of the turns analysed: by the coach's search, or the result of the game over there
   function fgaEnd(g, F) {
@@ -3037,8 +3138,8 @@ function sgoMain() {
     return F.calc;
   }
   function coachFail(msg) { if (st.coach && st.coach.state === 'busy') { st.coach.state = 'error'; st.coach.err = msg; } if (st.fga && st.fga.state === 'busy') { st.fga.state = 'error'; st.fga.err = msg; }
-    if (ana.pend) { ana.bad = { g: ana.pend.g, k: ana.pend.k }; ana.pend = null; ana.err = msg; renderAna(); } // (an analysis under way: not left on "Searching…")
-    renderCoach(); }
+    if (ana.pend) { ana.bad = { g: ana.pend.g, k: ana.pend.k }; ana.pend = null; ana.err = msg; renderAna(); } // (an assist under way: not left on "Searching…")
+    renderCoach(); renderFga(); }
   function onCoach(m) {
     if (m.type === 'geval') { gpuEval(m, function (r) {
       if (r.err && GPU.ok) { GPU.ok = false; GPU.state = 'failed'; gpuDropAll(); coach.loaded = null; try { localStorage.removeItem(GPU_KEY); } catch (e) {} toast('The GPU stopped; the nets play on the CPU.'); renderSetup(); } // (as when a bot's search loses it, 07-server-sound.js: the coach loads its net again, on the CPU, at the next request)
@@ -3054,55 +3155,59 @@ function sgoMain() {
     }
     if (st.fga && m.id === st.fga.id) onFga(m);
   }
-  // ---------- analysis mode: on a finished game or a loaded record (never in live play against an opponent), the
-  // coach's visit spread for both sides at the position on view; in a training game (self play, 08-games.js) it runs
-  // in live play too, as the AI assist: there it shows the side whose move is being chosen; in a simultaneous game good play is a mix of moves, so it shows the spread,
-  // not one best move ----------
+  // ---------- AI assist: in a sandbox (self play, 08-games.js), in live play, the coach's visit spread for both sides
+  // at the position on view; it shows the side whose move is being chosen. In a simultaneous game good play is a mix
+  // of moves, so it shows the spread, not one best move. (A game over or a record has Analyse game, above: while that
+  // is on view the assist stands aside) ----------
   var ana = { on: false, side: 0, pend: null, err: null, bad: null };
   function overLive() { var r = st.real; return !!(r && r.kind === 'online' && r.ctx.game && !r.ctx.game.ended); } // a sandbox over an online game in progress: no coach, no bots there
   function analysisOK(g) { return !!g && !g.online && !overLive() && !g.puzzle && !g.demo && !g.init && (g.size === 9 || !!NETS[g.size]) && g.rule === 'D' && (g.ended || !g.live || !!g.self) && (g.records.length > 0 || !!g.self); }
+  function assistOK(g) { return analysisOK(g) && !!g.self && g.live && !g.ended && !g.scoring; } // the sandbox in play
+  function assistOn(g) { return ana.on && assistOK(g) && !fgaView(g); }
   function anaK() { return st.rv === null ? st.game.records.length : st.rv; }
   function analyse() {
-    var g = st.game; if (!ana.on || !analysisOK(g) || ana.pend) return;
+    var g = st.game; if (!assistOn(g) || ana.pend) return;
     var k = anaK(); g.ana = g.ana || {};
     if (g.ana[k] || overAt(k) || (ana.bad && ana.bad.g === g && ana.bad.k === k)) return; // (a position whose analysis failed is not asked again and again)
     var id = ++coach.seq; ana.pend = { id: id, g: g, k: k, line: JSON.stringify([g.history.slice(0, k), g.resumes || []]) }; ana.err = null;
-    var ready; try { ready = coachReady(g.size); } catch (e) { ana.bad = { g: g, k: k }; ana.pend = null; ana.err = 'The analysis could not start in this browser.'; return; }
+    var ready; try { ready = coachReady(g.size); } catch (e) { ana.bad = { g: g, k: k }; ana.pend = null; ana.err = 'The assist could not start in this browser.'; return; }
     ready.then(function () { // (off 9×9 a search costs several times more: fewer simulations)
       coach.w.postMessage({ type: 'analyse', id: id, place: placeOf(g.rule, g.cm) | (g.px || 0), history: g.history, resumes: g.resumes || [], upto: k, sims: g.size === 9 ? coachSims(1600, 400) : coachSims(800, 100), seed: seed32() });
-    }, function () { ana.bad = { g: g, k: k }; ana.pend = null; ana.err = 'The analysis could not load its net.'; renderAna(); });
+    }, function () { ana.bad = { g: g, k: k }; ana.pend = null; ana.err = 'The assist could not load its net.'; renderAna(); });
   }
   function onAna(m) {
     var p = ana.pend; ana.pend = null;
     var same = p.g.history.length >= p.k && JSON.stringify([p.g.history.slice(0, p.k), p.g.resumes || []]) === p.line; // (a sandbox's Undo may have changed the line since it was asked)
-    if (!same) {} else if (m.type === 'analyse') { p.g.ana = p.g.ana || {}; p.g.ana[p.k] = m.result; } else { ana.err = m.message || 'The analysis failed.'; ana.bad = { g: p.g, k: p.k }; }
+    if (!same) {} else if (m.type === 'analyse') { p.g.ana = p.g.ana || {}; p.g.ana[p.k] = m.result; } else { ana.err = m.message || 'The assist failed.'; ana.bad = { g: p.g, k: p.k }; }
     renderAna(); drawCurrent(); analyse();
   }
-  // the evaluation bar beside the board (as on Lichess): Black's winning chance at the position on view; the result at the
-  // end of the game; while a position is searched, the last value, faded
+  // the evaluation bar beside the board (as on Lichess): Black's winning chance at the position on view, by the game
+  // analysis (the chance before the next turn) or by the assist; the result at the end of the game; while a position
+  // is searched, the last value, faded
   function renderEval(g, on) {
     var e = $('evalbar'); e.hidden = !on; if (!on) return;
-    var k = anaK(), r = anaRes(), end = g.ended && k === g.records.length, b = null, tip = '';
+    var k = anaK(), end = g.ended && k === g.records.length, b = null, tip = '', shown = false;
     // (the last position of a game over: its result, however it ended)
     if (end) { var m = g.reason === 'time' || g.reason === 'resign' ? (g.tloser === S.B ? -1 : 1) : marginOf(g); b = m > 0 ? 1 : m < 0 ? 0 : 0.5; tip = resultText(g); }
-    else if (r && !r.ended) { b = chance(r.value); tip = 'Black’s winning chance ' + pct(r.value); }
+    else if (fgaView(g)) { var A = fgaCalc(g); if (A && A.P[k] !== undefined) { b = A.P[k]; shown = true; } }
+    else { var r = anaRes(); if (r && !r.ended) { b = chance(r.value); shown = true; } }
+    if (shown) tip = 'Black’s winning chance ' + Math.round(100 * b) + '%';
     e.classList.toggle('wait', b === null); var top = g.userColor === S.W; e.classList.toggle('top', top); // (the user's side at the bottom)
     if (b === null && e.dataset.gid !== String(g.id)) b = 0.5; // (another game: no value of the one before; even, faded, while searched)
     if (b === null) return;
     e.dataset.gid = String(g.id);
     $('eb-fill').style.height = (100 * b).toFixed(1) + '%';
-    var lead = b >= 0.5, n = $('eb-n'); n.textContent = end || !r ? '' : String(Math.min(99, Math.round(100 * (lead ? b : 1 - b))));
+    var lead = b >= 0.5, n = $('eb-n'); n.textContent = shown ? String(Math.min(99, Math.round(100 * (lead ? b : 1 - b)))) : '';
     n.className = 'eb-n ' + (lead !== top ? 'lo' : 'hi') + (lead ? ' onb' : ' onw');
     e.setAttribute('aria-valuenow', String(Math.round(100 * b))); e.setAttribute('aria-valuetext', tip); e.title = tip;
   }
-  function anaRes() { var g = st.game; return ana.on && analysisOK(g) && g.ana ? g.ana[anaK()] || null : null; }
+  function anaRes() { var g = st.game; return assistOn(g) && g.ana ? g.ana[anaK()] || null : null; }
   function renderAna() {
-    var g = st.game, el = $('ana'), btn = $('anabtn'), ok = analysisOK(g), as = $('assist'), tr = !!g.self && !g.demo && g.live && !g.ended && !g.scoring;
+    var g = st.game, el = $('ana'), fv = fgaView(g), ok = analysisOK(g), as = $('assist'), tr = !!g.self && !g.demo && g.live && !g.ended && !g.scoring && !fv, on = assistOn(g);
     as.hidden = !tr; as.disabled = !ok; as.textContent = !ok ? 'AI assist: ' + netSides() : ana.on ? 'AI assist on' : 'AI assist'; as.setAttribute('aria-pressed', ok && ana.on ? 'true' : 'false');
-    btn.hidden = !ok; btn.textContent = ana.on ? 'Analysis on' : 'Analysis'; btn.setAttribute('aria-pressed', ana.on ? 'true' : 'false');
-    el.hidden = !(ok && ana.on); renderEval(g, !el.hidden); if (el.hidden) return;
+    el.hidden = !on; renderEval(g, on || fv); if (!on) return;
     var k = anaK(), r = anaRes(), body;
-    $('ana-head').textContent = (tr && st.rv === null ? 'AI assist' : 'Analysis') + ' · turn ' + (k + 1) + ', both sides to move';
+    $('ana-head').textContent = 'AI assist · turn ' + (k + 1) + ', both sides to move';
     if (overAt(k) || (r && r.ended)) body = '<p>The game is over at this position.</p>';
     else if (!r) body = ana.err ? '<p>' + esc(ana.err) + '</p>' : '<p>Searching…</p>';
     else {
@@ -3310,25 +3415,26 @@ function sgoMain() {
     if (!e || !e.mark) return '';
     return '<span class="rvb ' + fgaCls(e.mark) + '" title="' + FGA_WORDS[e.mark] + (e.loss > 0.005 ? ': ' + ptsOf(e.loss) + ' of winning chance lost' : '') + '">' + e.mark + '</span>';
   }
-  function fgaGraph(g, A) { // Black's winning chance after every turn; the marks as dots; the turn on view as a line
-    var W = 600, H = 64, n = Math.max(1, A.total), x = function (i) { return (W * i / n).toFixed(1); }, y = function (p) { return (3 + (1 - p) * (H - 6)).toFixed(1); };
-    var line = A.P.map(function (p, i) { return x(i) + ',' + y(p); }).join(' '), dots = '', k = st.rv === null ? g.records.length : st.rv;
-    A.mv.forEach(function (m, i) { [0, 1].forEach(function (c) { var e = m[c]; if (!e.mark) return; var p = A.P[i + 1] !== undefined ? A.P[i + 1] : A.P[i];
-      dots += '<circle class="gd ' + fgaCls(e.mark) + '" cx="' + x(i + 1) + '" cy="' + y(p) + '" r="2.8"><title>Turn ' + (i + 1) + ': ' + (c ? 'White' : 'Black') + ' ' + coord(e.played) + ', ' + FGA_WORDS[e.mark] + '</title></circle>'; }); });
+  function fgaSpan(g, A) { return Math.max(1, g.history.length, A ? A.total : 0); } // the turns the graph spans (a sandbox's line may have grown since)
+  function fgaGraph(g, A) { // Black's winning chance after every turn; the marks as dots; the turn on view as a line (A null: nothing analysed yet, the empty frame)
+    var W = 600, H = 96, P = A ? A.P : [], n = fgaSpan(g, A), x = function (i) { return (W * i / n).toFixed(1); }, y = function (p) { return (4 + (1 - p) * (H - 8)).toFixed(1); };
+    var line = P.map(function (p, i) { return x(i) + ',' + y(p); }).join(' '), dots = '', k = st.rv === null ? g.records.length : st.rv;
+    if (A) A.mv.forEach(function (m, i) { [0, 1].forEach(function (c) { var e = m[c]; if (!e.mark) return; var p = P[i + 1] !== undefined ? P[i + 1] : P[i];
+      dots += '<circle class="gd ' + fgaCls(e.mark) + '" cx="' + x(i + 1) + '" cy="' + y(p) + '" r="3.4"><title>Turn ' + (i + 1) + ': ' + (c ? 'White' : 'Black') + ' ' + coord(e.played) + ', ' + FGA_WORDS[e.mark] + '</title></circle>'; }); });
     return '<svg class="fgagraph" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Black’s winning chance after every turn. Click a turn to see it.">' +
-      '<rect class="gb" x="0" y="0" width="' + W + '" height="' + H + '"/>' + (A.P.length > 1 ? '<polygon class="ga" points="0,' + H + ' ' + line + ' ' + x(A.P.length - 1) + ',' + H + '"/>' : '') +
-      '<line class="gm" x1="0" x2="' + W + '" y1="' + y(0.5) + '" y2="' + y(0.5) + '"/><polyline class="gl" points="' + line + '"/>' + dots +
+      '<rect class="gb" x="0" y="0" width="' + W + '" height="' + H + '"/>' + (P.length > 1 ? '<polygon class="ga" points="0,' + H + ' ' + line + ' ' + x(P.length - 1) + ',' + H + '"/>' : '') +
+      '<line class="gm" x1="0" x2="' + W + '" y1="' + y(0.5) + '" y2="' + y(0.5) + '"/>' + (P.length ? '<polyline class="gl" points="' + line + '"/>' : '') + dots +
       '<line class="gc" x1="' + x(k) + '" x2="' + x(k) + '" y1="0" y2="' + H + '"/></svg>';
   }
-  function fgaMoveText(c, e) {
-    var who = c ? 'White' : 'Black', opp = c ? 'Black' : 'White', mv = who + '’s ' + coord(e.played);
+  function fgaMoveText(c, e) { // (two lines at most in the panel: the turns under it stay where they are)
+    var who = c ? 'White' : 'Black', mv = who + '’s ' + coord(e.played);
     if (e.loss === null) return mv + ': not judged.';
-    if (e.loss <= 0.005) return mv + ' was the coach’s choice' + (e.mark === '!!' ? ': brilliant (!!). It was the only good move, by ' + ptsOf(e.gap) + ', and the net’s first instinct gave it ' + Math.round(100 * e.prior) + '%.' : e.mark === '!' ? ': the only good move (!), by ' + ptsOf(e.gap) + '.' : '.');
-    return mv + ' lost ' + ptsOf(e.loss) + (e.mark ? ': ' + FGA_WORDS[e.mark] + ' (' + e.mark + ')' : '') + '. Its winning chance against ' + opp + '’s likely moves: ' + pct(e.qPlayed) + '. The coach preferred ' + coord(e.best) + ', with ' + pct(e.qBest) + '.';
+    if (e.loss <= 0.005) return mv + (e.mark === '!!' ? ': brilliant (!!). The only good move, by ' + ptsOf(e.gap) + '; the net’s first instinct gave it ' + Math.round(100 * e.prior) + '%.' : e.mark === '!' ? ': the only good move (!), by ' + ptsOf(e.gap) + '.' : ': the coach’s choice.');
+    return mv + ' lost ' + ptsOf(e.loss) + (e.mark ? ': ' + FGA_WORDS[e.mark] + ' (' + e.mark + ')' : '') + '. The coach preferred ' + coord(e.best) + ' (' + pct(e.qBest) + ' against ' + pct(e.qPlayed) + ').';
   }
   function fgaLuckText(A, i) {
     var who = A.luck[i] === 1 ? 'Black' : 'White';
-    return 'Luck: the two moves met in ' + who + '’s favor. Black’s winning chance went from ' + Math.round(100 * A.P[i]) + '% to ' + Math.round(100 * A.P[i + 1]) + '%, ' + ptsOf(Math.abs(A.mv[i].luck)) + ' better for ' + who + ' than the moves foretold.';
+    return 'Luck: the moves met in ' + who + '’s favor, ' + ptsOf(Math.abs(A.mv[i].luck)) + ' better for ' + who + ' than they foretold (Black ' + Math.round(100 * A.P[i]) + '% → ' + Math.round(100 * A.P[i + 1]) + '%).';
   }
   function fgaSumText(o, c) {
     var parts = []; ['!!', '!', '?!', '?', '??'].forEach(function (k) { if (o[k]) parts.push(o[k] + ' ' + k); });
@@ -3338,7 +3444,7 @@ function sgoMain() {
     if (!A.swings.length) return '';
     var h = '<p class="sub">The biggest swings:</p><ol class="fgasw">';
     A.swings.forEach(function (i) {
-      var m = A.mv[i], b = -m[0].loss || 0, w = m[1].loss || 0, L = m.luck || 0, why;
+      var m = A.mv[i], b = -m[0].loss || 0, w = m[1].loss || 0, L = A.P[i + 1] - A.P[i] - b - w, why; // (L: what the moves' losses do not account for, how the two moves met; under the luck mark's 15 points too)
       var big = Math.max(Math.abs(b), Math.abs(w), Math.abs(L));
       why = big === Math.abs(L) && L ? 'the moves met in ' + (L > 0 ? 'Black' : 'White') + '’s favor' : big === Math.abs(b) ? 'Black’s ' + coord(m[0].played) + (m[0].mark ? ' ' + m[0].mark : '') + ', the coach preferred ' + coord(m[0].best) : 'White’s ' + coord(m[1].played) + (m[1].mark ? ' ' + m[1].mark : '') + ', the coach preferred ' + coord(m[1].best);
       h += '<li><button type="button" class="ghostbtn fgago" data-t="' + (i + 1) + '">Turn ' + (i + 1) + '</button> Black ' + Math.round(100 * A.P[i]) + '% → ' + Math.round(100 * A.P[i + 1]) + '%: ' + esc(why) + '.</li>';
@@ -3366,16 +3472,6 @@ function sgoMain() {
           body += '</ol>';
         }
       }
-    } else if (fgaOf(g) || (st.fga && st.fga.g === g)) { // the full-game analysis
-      var A = fgaCalc(g), f = st.fga && st.fga.g === g ? st.fga : null, i = st.rv ? st.rv - 1 : -1, here = A && i >= 0 && A.mv[i];
-      head = 'Game analysis' + (here ? ' · turn ' + st.rv : '');
-      body = A && A.P.length ? fgaGraph(g, A) : '';
-      if (f && f.state === 'busy') body += '<p class="sub">Analysing both players’ moves… ' + Math.round(100 * f.frac) + '%</p>';
-      else if (f && f.state === 'error') body += '<p>' + esc(f.err || 'The analysis failed.') + '</p>';
-      else if (A && !A.done) body += '<p class="sub">Stopped after turn ' + A.n + ' of ' + A.total + '.</p>';
-      if (here) body += '<p>' + esc(fgaMoveText(0, A.mv[i][0])) + '</p><p>' + esc(fgaMoveText(1, A.mv[i][1])) + '</p>' + (A.luck[i] ? '<p>' + esc(fgaLuckText(A, i)) + '</p>' : '') + (A.mv[i].some(function (e) { return e.loss > FGA.inacc; }) ? '<p class="sub">The coach’s moves are ringed on the board, where still empty.</p>' : '');
-      if (A && A.n) body += '<p class="sub">' + esc(fgaSumText(A.sum[0], 0)) + '<br>' + esc(fgaSumText(A.sum[1], 1)) + '</p>' + fgaSwings(A) +
-        '<p class="sub">!! brilliant · ! only good move · ?! inaccuracy · ? mistake · ?? blunder. A move is judged against the other side’s likely moves, not the move it then played. Click the graph to go to a turn.</p>';
     }
     el.hidden = !head || (st.zen && st.zenRules); // (in zen mode the coach's answer shows where the rules banner does, one at a time)
     if (head) { $('coach-head').textContent = head; $('coach-body').innerHTML = body; }
@@ -3386,8 +3482,38 @@ function sgoMain() {
     var za = $('zen-ask'), was = za.hidden; za.hidden = !show; za.disabled = !show || ask.disabled; // the same button, small, among zen mode's buttons, with its key
     za.innerHTML = st.askLeft > 0 ? 'Ask coach<span class="zk"> (' + esc(st.prefs.kAsk) + ')</span> · ' + st.askLeft + ' left' : 'No questions left';
     if (st.zen && was !== za.hidden) fitZen();
-    var rb = $('reviewbtn'), F = fgaOf(g); rb.hidden = !fgaOK(g) || !!(F && F.done && F.n === g.history.length);
-    rb.textContent = fgaBusy(g) ? 'Stop analysis' : 'Analyse game';
+  }
+  // the analysis on view (04-coach.js): the page's layout (body.fgaon), the button of the replay bar, and the two
+  // parts of its panel: above the turns the graph, how far the coach is, and the turn on view (its two moves, and
+  // the luck); under the turns the players, the swings and the key
+  function fgaTops(g, k) { // each side's top moves at the position after k turns: [Black's entry, White's], or null
+    var F = fgaOf(g); if (!F || overAt(k) || (g.ended && k === g.records.length)) return null; // (none where the game is over, however it ended: a count agreed, a clock, a resignation)
+    var x = k < F.turns.length ? F.turns[k] : k === F.n && F.end && F.end.B ? F.end : null;
+    return x && x.B.top && x.W.top ? [x.B, x.W] : null;
+  }
+  function renderFga() {
+    var g = st.game, on = fgaView(g), rb = $('reviewbtn'), pn = $('fgapanel'), sm = $('fgasum');
+    if (st.fgav && !on) st.fgav = null; // (another game is on view, or this one can no longer be analysed; a game under a sandbox keeps its own, 08s-sandbox.js CTX)
+    document.body.classList.toggle('fgaon', on);
+    rb.hidden = !fgaOK(g); rb.textContent = on ? 'Exit analysis' : 'Analyse game'; rb.setAttribute('aria-pressed', String(on));
+    pn.hidden = !on; if (!on) { sm.hidden = true; $('fgatip').hidden = true; return; }
+    if (fgaFollow(g)) fgaStart(g);
+    var A = fgaCalc(g), f = st.fga && st.fga.g === g ? st.fga : null, k = st.rv === null ? g.records.length : st.rv, i = k - 1, here = A && i >= 0 && A.mv[i], busy = !!(f && f.state === 'busy');
+    $('fga-head').textContent = 'Game analysis' + (k ? ' · turn ' + k : ' · start');
+    $('fga-stop').hidden = !busy; $('fga-more').hidden = busy || fgaWhole(g);
+    var body = fgaGraph(g, A);
+    if (busy) body += '<p class="sub">Analysing both players’ moves… ' + Math.round(100 * f.frac) + '%</p>';
+    else if (f && f.state === 'error') body += '<p>' + esc(f.err || 'The analysis failed.') + '</p>';
+    else if (A && !fgaWhole(g)) body += '<p class="sub">Analysed to turn ' + A.n + ' of ' + g.history.length + '. ' + (A.n < g.history.length ? 'Continue analyses the rest.' : 'Continue analyses the position after it.') + '</p>';
+    if (here) body += '<p>' + esc(fgaMoveText(0, A.mv[i][0])) + '</p><p>' + esc(fgaMoveText(1, A.mv[i][1])) + '</p>' + (A.luck[i] ? '<p>' + esc(fgaLuckText(A, i)) + '</p>' : '');
+    else if (k && A && i >= A.n) body += '<p class="sub">Turn ' + k + ' is not analysed yet.</p>';
+    var tp = fgaTops(g, k), pass = tp ? [0, 1].filter(function (c) { return tp[c].best < 0; }) : [];
+    if (pass.length) body += '<p class="sub">At this position ' + (pass.length === 2 ? 'both sides’' : pass[0] ? 'White’s' : 'Black’s') + ' first choice is to pass.</p>';
+    $('fga-body').innerHTML = body;
+    sm.hidden = !(A && A.n);
+    if (A && A.n) $('fgasum-body').innerHTML = '<p>' + esc(fgaSumText(A.sum[0], 0)) + '</p><p>' + esc(fgaSumText(A.sum[1], 1)) + '</p>' + fgaSwings(A) +
+      '<p class="sub">!! brilliant · ! only good move · ?! inaccuracy · ? mistake · ?? blunder. A move is judged against the other side’s likely moves, not the move it then played. Click the graph to go to a turn.</p>' +
+      '<p class="sub">The numbered stones on the board are each side’s top moves at the position on view. ' + (HOVER ? 'Point at one' : 'Tap one') + ' for its winning chance if the other side plays its own first choice.</p>';
   }
 
   // ---------- state ----------
@@ -3397,7 +3523,7 @@ function sgoMain() {
   // the keys of zen mode's buttons, as the options hold them (comboOf): what the page starts with, and their names
   var KEYS = { kRules: 'Alt+W', kAsk: 'Alt+A', kSand: 'Alt+B' }, KEY_NAMES = { kRules: 'What the rules did', kAsk: 'Ask coach', kSand: 'Sandbox' };
   var st = { prefs: { rule: 'D', opp: '', sims: 100, color: 'black', size: 11, stamps: false, area: false, train: false, rated: false, cyan: false, oneclick: true, anim: false, sound: false, banner: true, zen: false, kRules: 'Alt+W', kAsk: 'Alt+A', kSand: 'Alt+B', clock: 'none', pv: 3, puz: {}, tut: {} }, game: null, zen: false, zenRules: false, firedOpen: false, firedKey: '', resol: null, resolNext: null, vs: 'bot', pm: 'find', seq: 0, askLeft: 2, coach: null, review: null,
-    sel: -1, committed: null, aiReady: false, aiFrac: 0, animating: false, cursor: 40, kbd: false, hover: -1, rv: null, anim: 0 };
+    sel: -1, committed: null, aiReady: false, aiFrac: 0, animating: false, cursor: 40, kbd: false, hover: -1, rv: null, anim: 0, fga: null, fgav: null, tip: -1 }; // (fgav: the game whose analysis is on view, 04-coach.js; tip: the point whose top move a tap asked about)
   var EMPTY_VIEW = { k: new Array(N).fill(0), s: new Array(N).fill(0), next: 1, ended: false };
   function loadSaved() { try { var raw = localStorage.getItem(KEY); return raw ? JSON.parse(raw) : null; } catch (e) { return null; } }
   function snapGame() { var g = st.game; return g && !g.online && !g.puzzle && !g.over && !g.demo ? { rule: g.rule, opp: g.onl ? 'online' : g.agent.id, label: g.label || null, userColor: g.userColor, history: g.history.slice(), ended: g.ended, live: g.live, rv: st.rv, sid: g.sid || null, size: g.size, auto: g.auto ? 1 : 0, self: g.self ? 1 : 0, nm: g.nm ? 1 : 0, from: g.from || null,
@@ -3675,7 +3801,7 @@ function sgoMain() {
     return g;
   }
   function resetTurn() { if (((st.fga && st.fga.state === 'busy') || (st.coach && st.coach.state === 'busy')) && coach.w) coach.w.postMessage({ type: 'stop' }); // (the coach's search for a game or turn left: dropped)
-    st.sel = -1; st.committed = null; st.aiReady = false; st.aiFrac = 0; st.animating = false; st.hover = -1; st.anim++; st.askLeft = ASK_MAX; st.coach = null; st.fga = null; st.self0 = null; st.penHold = false; }
+    st.sel = -1; st.committed = null; st.aiReady = false; st.aiFrac = 0; st.animating = false; st.hover = -1; st.anim++; st.askLeft = ASK_MAX; st.coach = null; st.fga = null; st.tip = -1; st.self0 = null; st.penHold = false; }
   function startGame(rule, oppId, userColor, history, sid, size, ex) { // a live game against the opponent, continuing the given turns
     sandboxDrop(); // (a sandbox over a game: that game is the one left)
     if (net.g && net.g.ref && !net.g.ref.result && st.game && st.game.online && !st.game.ended) { net.g.rs = true; netPublish(); } // leaving a rated game gives it up
@@ -3781,7 +3907,7 @@ function sgoMain() {
   function goto(k, step) { // show the display after turn k; step: animate a single step forward
     var g = st.game, n = g.records.length, prev = st.rv === null ? n : st.rv;
     k = Math.max(0, Math.min(n, k));
-    st.anim++; st.animating = false; st.sel = -1; st.hover = -1;
+    st.anim++; st.animating = false; st.sel = -1; st.hover = -1; st.tip = -1;
     st.rv = g.live && k === n ? null : k; // the end of a live game is the live view
     if (step && k === prev + 1 && !noMotion()) { playAnim(g.records[k - 1], render); renderPanels(); }
     else render();
@@ -4042,7 +4168,7 @@ function sgoMain() {
     g.history = g.history.slice(0, k); g.records = r.recs; g.h = r.h; g.resumes = res;
     g.view = { k: Array.from(r.h.k), s: Array.from(r.h.s), next: r.h.next, ended: r.h.ended };
     g.ended = r.h.ended; g.reason = r.recs.length ? r.recs[r.recs.length - 1].reason : ''; g.scoring = null; g.agreed = null; g.mate = r.recs.length && r.recs[r.recs.length - 1].mate || null;
-    if (g.ana) Object.keys(g.ana).forEach(function (j) { if (+j > k) delete g.ana[j]; });
+    if (g.ana) Object.keys(g.ana).forEach(function (j) { if (+j > k) delete g.ana[j]; }); fgaCut(g, k);
     resetTurn(); ana.side = 0; st.rv = null;
     if (g.ended && g.reason === 'pass') sandboxPassOn(g); // (back to a double pass that was not resumed: play goes on after it)
     save(); render();
@@ -4106,7 +4232,7 @@ function sgoMain() {
   // as it is underneath (st.real: its context, the fields of st that belong to the game on view): its opponent's moves,
   // its clock and its count are handled there (withReal), and Back returns to it as it stands now. Nothing of the
   // sandbox is kept (Exit sandbox). A game against a bot takes the sandbox above instead, which Play from here continues. ----------
-  var CTX = ['game', 'committed', 'aiReady', 'aiFrac', 'animating', 'sel', 'hover', 'rv', 'self0', 'coach', 'fga', 'askLeft'];
+  var CTX = ['game', 'committed', 'aiReady', 'aiFrac', 'animating', 'sel', 'hover', 'rv', 'self0', 'coach', 'fga', 'fgav', 'askLeft']; // (fgav: the game analysis on view stays the game's: Exit sandbox comes back to it)
   function ctxSave() { var c = {}; CTX.forEach(function (f) { c[f] = st[f]; }); return c; }
   function ctxLoad(c) { CTX.forEach(function (f) { st[f] = c[f]; }); }
   function realGame() { return st.real ? st.real.ctx.game : st.game; } // the game underneath a sandbox, else the game on view
@@ -4143,6 +4269,7 @@ function sgoMain() {
     if (!sb) return null;
     sb.self = true; sb.over = true; sb.auto = true; sb.agent = { id: 'self', kind: 'self', elo: null };
     if (sb.ended && !extra) { sb.ended = false; sb.h.ended = false; sb.h.streak = 0; sb.h.passes = 0; sb.view = { k: sb.view.k, s: sb.view.s, next: sb.view.next, ended: false }; }
+    fgaStop(); // (an analysis under way stops: the coach is the sandbox's now; what it found stays, and Continue goes on)
     st.real = { ctx: ctxSave(), sb: sb, t: k, note: note || '', news: '', zen: st.zen, kind: g.puzzle ? 'puzzle' : g.watch ? 'watch' : g.online && g.live ? 'online' : 'record' };
     st.game = sb; resetTurn(); st.rv = null; ana.side = 0; $('record').hidden = true;
     render(); return sb;
@@ -4150,7 +4277,7 @@ function sgoMain() {
   function sandboxDrop() { // the sandbox goes, the game underneath is on view again (not drawn: the caller goes on)
     var r = st.real; if (!r) return;
     botsOff(r.sb, null, true);
-    if (st.game === r.sb) ctxLoad(r.ctx); // (inside withReal the game underneath is on view already)
+    if (st.game === r.sb) { fgaStop(); ctxLoad(r.ctx); } // (inside withReal the game underneath is on view already; an analysis of the sandbox under way stops with it)
     st.real = null; st.anim++; st.animating = false;
   }
   function sandboxKey() { // the options' key of the sandbox: out of the sandbox when Exit sandbox is offered, else into one
@@ -4672,11 +4799,57 @@ function sgoMain() {
       marks += '<g class="anaspot ' + (ana.side ? 'aw' : 'ab') + '" transform="translate(' + fx(X(x.a)) + ' ' + fx(Y(x.a)) + ')"><circle r="' + fx((6 + 16 * Math.sqrt(x.share)) * SC) + '" style="opacity:' + (0.25 + 0.6 * Math.sqrt(x.share)).toFixed(2) + '"/>' +
         (j < 3 ? '<text y="' + fx(4 * SC) + '" style="font-size:' + fx(11 * SC) + 'px">' + Math.round(100 * x.share) + '</text>' : '') + '</g>';
     });
-    var fa = still && st.rv && fx_.lastT === st.rv ? fgaCalc(g) : null, fm = fa && fa.mv[st.rv - 1]; // the game analysis: the coach's moves at a turn that lost (a ring of the player's color), where still empty
-    if (fm) fm.forEach(function (e, c) { if (e.loss > FGA.inacc && e.best >= 0 && e.best !== e.played && !k[e.best]) marks += '<circle class="bestring ' + (c ? 'bw' : 'bb') + '" cx="' + fx(X(e.best)) + '" cy="' + fx(Y(e.best)) + '" r="' + fx((c ? 17 : 21) * SC) + '"><title>' + (c ? 'White' : 'Black') + ': the coach’s move</title></circle>'; });
+    if (still && fgaView(g)) marks += fgaMarks(g, st.rv === null ? g.records.length : st.rv, k); // the game analysis on view
     if (still && g.puzzle) marks += puzzleMarks(k);
     $('area').innerHTML = area; $('stones').innerHTML = html; $('marks').innerHTML = marks;
     if (still) { $('lg-cy').hidden = !nCy; $('legend').hidden = !nCy; }
+  }
+  // ---------- the game analysis on the board (04-coach.js; the position after kk turns is on view, k its points) ----------
+  // each side's top moves there, by point: [Black's number or 0, White's]. The first choice always, the others from
+  // FGA.show of the visits; a pass has no point
+  function fgaSpots(g, kk, k) {
+    var tp = fgaTops(g, kk), out = {}; if (!tp) return out;
+    tp.forEach(function (e, c) { e.top.forEach(function (x, j) { if (x.a < 0 || k[x.a] || (j && x.share < FGA.show)) return; (out[x.a] = out[x.a] || [0, 0])[c] = j + 1; }); });
+    return out;
+  }
+  function fgaMarks(g, kk, k) {
+    var out = '', sp = fgaSpots(g, kk, k), R = 17.8 * SC, r = fx(R), f1 = fx(Math.max(14 * SC, 8.5)), f2 = fx(Math.max(12 * SC, 7)); // (the numbers stay readable on 19×19)
+    Object.keys(sp).forEach(function (p) {
+      var v = sp[p], h = '<g class="fgag" data-p="' + p + '" transform="translate(' + fx(X(+p)) + ' ' + fx(Y(+p)) + ')">';
+      if (v[0] && v[1]) h += '<path class="gs b" fill="url(#gB)" d="M0 -' + r + 'A' + r + ' ' + r + ' 0 0 0 0 ' + r + 'Z"/><path class="gs w" fill="url(#gW)" d="M0 -' + r + 'A' + r + ' ' + r + ' 0 0 1 0 ' + r + 'Z"/>' +
+        '<text class="b" x="' + fx(-R * 0.48) + '" y="' + fx(f2 * 0.35) + '" style="font-size:' + f2 + 'px">' + v[0] + '</text><text class="w" x="' + fx(R * 0.48) + '" y="' + fx(f2 * 0.35) + '" style="font-size:' + f2 + 'px">' + v[1] + '</text>';
+      else h += '<circle class="gs ' + (v[0] ? 'b' : 'w') + '" r="' + r + '" fill="url(#' + GRAD[v[0] ? 1 : 2] + ')"/><text class="' + (v[0] ? 'b' : 'w') + '" y="' + fx(f1 * 0.35) + '" style="font-size:' + f1 + 'px">' + (v[0] || v[1]) + '</text>';
+      out += h + '</g>';
+    });
+    var A = fgaCalc(g), m = kk >= 1 && A ? A.mv[kk - 1] : null; // the marks of the turn on view
+    if (m) { var same = m[0].played === m[1].played, br = 8.8 * Math.max(SC, 0.62), d = 12.6 * SC;
+      m.forEach(function (e, c) {
+        if (!e.mark || e.played < 0) return;
+        out += '<g class="fgab ' + fgaCls(e.mark) + '" transform="translate(' + fx(X(e.played) + (same && !c ? -d : d)) + ' ' + fx(Y(e.played) - d) + ')"><circle r="' + fx(br) + '"/><text y="' + fx(br * 0.4) + '" style="font-size:' + fx(br * (e.mark.length > 1 ? 1.12 : 1.4)) + 'px">' + e.mark + '</text><title>' + (c ? 'White' : 'Black') + '’s ' + coord(e.played) + ': ' + FGA_WORDS[e.mark] + '</title></g>';
+      }); }
+    return out;
+  }
+  // the top move under the pointer (st.hover), or the one tapped (st.tip): its winning chance when the other side
+  // plays its own first choice, in a small box next to the stone (no banner: the panel stays as it is)
+  function fgaTipLines(g, kk, p) {
+    var tp = fgaTops(g, kk), out = []; if (!tp) return out;
+    tp.forEach(function (e, c) { e.top.forEach(function (x, j) {
+      if (x.a !== p || (j && x.share < FGA.show)) return;
+      var who = c ? 'White' : 'Black', opp = c ? 'Black' : 'White', cond = x.qt !== null && x.qt !== undefined;
+      out.push('<div class="tl">' + stoneIcon(c + 1) + '<b>' + who + ' ' + (j + 1) + ' · ' + coord(p) + '</b>: wins <span class="pc">' + pct(cond ? x.qt : x.q) + '</span><span class="sub">' +
+        (cond ? 'if ' + opp + (e.vs < 0 ? ' passes' : ' plays ' + coord(e.vs)) + ', ' + opp + '’s 1' : 'against ' + opp + '’s likely moves') + '</span></div>'); }); });
+    return out;
+  }
+  function fgaTip() {
+    var g = st.game, tip = $('fgatip'), on = !!g && fgaView(g) && !st.animating && !resolShown();
+    var kk = on ? (st.rv === null ? g.records.length : st.rv) : 0, k = on ? (st.rv === null ? g.view.k : displayAt(st.rv).k) : null, sp = on ? fgaSpots(g, kk, k) : {};
+    var p = sp[st.hover] ? st.hover : sp[st.tip] ? st.tip : -1, lines = p >= 0 ? fgaTipLines(g, kk, p) : [];
+    if (!lines.length) { tip.hidden = true; return; }
+    var html = lines.join(''); if (tip.dataset.h !== html) { tip.innerHTML = html; tip.dataset.h = html; }
+    tip.hidden = false;
+    var w = tip.parentNode, W = w.clientWidth, H = w.clientHeight, px = X(p) / 420 * W, py = Y(p) / 420 * H, rr = 19 * SC / 420 * H + 5, tw = tip.offsetWidth, th = tip.offsetHeight;
+    tip.style.left = Math.round(Math.max(2, Math.min(W - tw - 2, px - tw / 2))) + 'px';
+    tip.style.top = Math.round(py - rr - th >= 2 ? py - rr - th : py + rr) + 'px'; // (above the stone; under it at the top of the board)
   }
   function drawCurrent() {
     var R = resolShown(); if (R) { var sp = R.steps[R.i], t = st.rv === null ? st.game.records.length : st.rv; // the replay of a turn's resolution
@@ -4690,6 +4863,7 @@ function sgoMain() {
       if (st.kbd) out += '<rect class="cursor" x="' + fx(X(st.cursor) - 19 * SC) + '" y="' + fx(Y(st.cursor) - 19 * SC) + '" width="' + fx(38 * SC) + '" height="' + fx(38 * SC) + '" rx="' + fx(5 * SC) + '"/>';
     }
     $('hover').innerHTML = out;
+    fgaTip();
   }
   function playAnim(rec, done) { // the placement, then the captures fading and the red stones turning
     var tok = ++st.anim; st.animating = true; st.hover = -1; drawHover();
@@ -4831,7 +5005,7 @@ function sgoMain() {
   }
   var logSig = '';
   function renderLog() {
-    var g = st.game, list = $('turns'), A = fgaCalc(g), sig = g.id + '|' + g.records.length + '|' + g.userColor + '|' + (A ? A.n + (A.done ? 'd' : '') : -1);
+    var g = st.game, list = $('turns'), A = fgaView(g) ? fgaCalc(g) : null, sig = g.id + '|' + g.records.length + '|' + g.userColor + '|' + (A ? A.n + (A.done ? 'd' : '') : -1); // (the marks: while the game analysis is on view)
     if (sig !== logSig) { // the rows: the game, its turns, the analysis's marks
       var rows = '';
       for (var u = g.records.length - 1; u >= 0; u--) {
@@ -4880,7 +5054,7 @@ function sgoMain() {
     $('t-train').setAttribute('aria-pressed', String(!!p.train)); $('t-train').textContent = p.train ? 'On' : 'Off';
     $('train-hint').textContent = p.size !== 9 ? 'Assisted mode is 9×9 only.'
       : p.train ? 'Select a point, then Ask coach: it rates your move and shows ' + 'what the opponent is likely to play. Two questions a turn. It never proposes a move.'
-      : 'A coach (net ' + TOP9_NAME + ') rates the move you are considering, without proposing one. After a 9×9 game against a bot, Review marks your mistakes.';
+      : 'A coach (net ' + TOP9_NAME + ') rates the move you are considering, without proposing one. After a game, Analyse game marks both players’ moves.';
     var cur = findAgent(p.rule, p.opp, p.size);
     var rpt = g && g.self ? 'Back to this turn' : 'Play from here'; if ($('rp-play').textContent !== rpt) $('rp-play').textContent = rpt; // (in a sandbox Play from here is the sandbox's own button: continue against the bot)
     $('rp-play').title = g && !g.live ? 'Continues the record against ' + (p.rule === g.rule && p.size === g.size ? cur.id : findAgent(g.rule, g.agent.id, g.size).id) : g && g.self ? 'Go back to this turn: the later turns can be played again with Redo' : '';
@@ -4905,7 +5079,7 @@ function sgoMain() {
   // keeps the board, the turns, the banner and Options (body.focus) until the game ends
   function focusOn() { var g = st.game; return !!g && !st.zen && g.live && !g.ended && !g.auto && !g.self && !g.puzzle && !g.watch && g.records.length > 0; }
   function renderFocus() { var f = focusOn(); document.body.classList.toggle('focus', f); $('zen-open').hidden = !f || !zenOk(); $('stamps-q').hidden = !f; } // (Zen mode under Options: in a game in progress, on view)
-  function renderPanels() { if (st.zen && (!st.game.live || st.game.auto || st.game.ended || st.game.scoring)) setZen(false); /* zen mode lasts while a game is in play; a count needs the page */ renderFocus(); renderTop(); renderAI(); renderMsg(); renderReplay(); renderLog(); renderSetup(); renderGames(); renderFired(); renderOnline(); renderCoach(); renderAna(); renderScore(); renderPuzzle(); renderLesson(); renderSandbox(); }
+  function renderPanels() { if (st.zen && (!st.game.live || st.game.auto || st.game.ended || st.game.scoring)) setZen(false); /* zen mode lasts while a game is in play; a count needs the page */ renderFocus(); renderFga(); renderTop(); renderAI(); renderMsg(); renderReplay(); renderLog(); renderSetup(); renderGames(); renderFired(); renderOnline(); renderCoach(); renderAna(); renderScore(); renderPuzzle(); renderLesson(); renderSandbox(); }
   function render() { if (!st.game) return; drawCurrent(); drawHover(); renderPanels(); }
 
   function recordText() {
@@ -6261,6 +6435,7 @@ function sgoMain() {
       if (drag && drag.moved) { drag = null; return; } // the drag drew its line
       drag = null;
       if (e.shiftKey && drawOK()) { drawStone(i, penColor()); drawHover(); return; } // one stone of the color being chosen, the other passing
+      if (fgaView(st.game) && e.pointerType && e.pointerType !== 'mouse' && !canAct()) st.tip = st.tip === i ? -1 : i; // the game analysis, by touch: a tap on a numbered stone shows its winning chance (a mouse points at it)
       if (st.zen) zenRules(false); else zenEnter(); clickPoint(i); drawHover(); }); // (the point is read before the board moves)
     board.addEventListener('pointerdown', function (e) {
       drag = null; if (e.button !== 0 || !drawOK()) return;
@@ -6331,14 +6506,16 @@ function sgoMain() {
     $('sc-resume').addEventListener('click', function () { resumePlay(); });
     $('ask').addEventListener('click', askCoach);
     $('reviewbtn').addEventListener('click', fgaToggle);
-    $('coach-body').addEventListener('click', function (e) { // the game analysis: a click on the graph, or on a swing, goes to that turn
+    $('fga-exit').addEventListener('click', fgaExit); $('fga-more').addEventListener('click', fgaMore);
+    $('fga-stop').addEventListener('click', function () { fgaStop(); render(); });
+    var fgaGo = function (e) { // the game analysis: a click on the graph, or on a swing, goes to that turn
       var g = st.game, gr = e.target.closest && e.target.closest('svg.fgagraph'), sw = e.target.closest && e.target.closest('.fgago'), A = g && fgaCalc(g);
       if (sw) { goto(+sw.getAttribute('data-t')); return; }
-      if (!gr || !A) return;
-      var r = gr.getBoundingClientRect(), t = Math.round((e.clientX - r.left) / Math.max(1, r.width) * A.total);
+      if (!gr) return;
+      var r = gr.getBoundingClientRect(), t = Math.round((e.clientX - r.left) / Math.max(1, r.width) * fgaSpan(g, A));
       goto(Math.max(0, Math.min(g.records.length, t)));
-    });
-    $('anabtn').addEventListener('click', function () { ana.on = !ana.on; renderAna(); drawCurrent(); });
+    };
+    $('fga-body').addEventListener('click', fgaGo); $('fgasum-body').addEventListener('click', fgaGo);
     $('ana-body').addEventListener('click', function (e) { var t = e.target.closest('[data-side]'); if (!t) return; ana.side = +t.getAttribute('data-side'); renderAna(); drawCurrent(); });
     $('t-rated').addEventListener('click', function () { st.prefs.rated = !st.prefs.rated; save(); renderSetup(); renderOnline(); });
     $('t-train').addEventListener('click', function () { st.prefs.train = !st.prefs.train; save(); if (st.prefs.train) coachReady(); renderSetup(); renderCoach(); });

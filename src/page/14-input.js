@@ -105,6 +105,7 @@
       if (drag && drag.moved) { drag = null; return; } // the drag drew its line
       drag = null;
       if (e.shiftKey && drawOK()) { drawStone(i, penColor()); drawHover(); return; } // one stone of the color being chosen, the other passing
+      if (fgaView(st.game) && e.pointerType && e.pointerType !== 'mouse' && !canAct()) st.tip = st.tip === i ? -1 : i; // the game analysis, by touch: a tap on a numbered stone shows its winning chance (a mouse points at it)
       if (st.zen) zenRules(false); else zenEnter(); clickPoint(i); drawHover(); }); // (the point is read before the board moves)
     board.addEventListener('pointerdown', function (e) {
       drag = null; if (e.button !== 0 || !drawOK()) return;
@@ -175,14 +176,16 @@
     $('sc-resume').addEventListener('click', function () { resumePlay(); });
     $('ask').addEventListener('click', askCoach);
     $('reviewbtn').addEventListener('click', fgaToggle);
-    $('coach-body').addEventListener('click', function (e) { // the game analysis: a click on the graph, or on a swing, goes to that turn
+    $('fga-exit').addEventListener('click', fgaExit); $('fga-more').addEventListener('click', fgaMore);
+    $('fga-stop').addEventListener('click', function () { fgaStop(); render(); });
+    var fgaGo = function (e) { // the game analysis: a click on the graph, or on a swing, goes to that turn
       var g = st.game, gr = e.target.closest && e.target.closest('svg.fgagraph'), sw = e.target.closest && e.target.closest('.fgago'), A = g && fgaCalc(g);
       if (sw) { goto(+sw.getAttribute('data-t')); return; }
-      if (!gr || !A) return;
-      var r = gr.getBoundingClientRect(), t = Math.round((e.clientX - r.left) / Math.max(1, r.width) * A.total);
+      if (!gr) return;
+      var r = gr.getBoundingClientRect(), t = Math.round((e.clientX - r.left) / Math.max(1, r.width) * fgaSpan(g, A));
       goto(Math.max(0, Math.min(g.records.length, t)));
-    });
-    $('anabtn').addEventListener('click', function () { ana.on = !ana.on; renderAna(); drawCurrent(); });
+    };
+    $('fga-body').addEventListener('click', fgaGo); $('fgasum-body').addEventListener('click', fgaGo);
     $('ana-body').addEventListener('click', function (e) { var t = e.target.closest('[data-side]'); if (!t) return; ana.side = +t.getAttribute('data-side'); renderAna(); drawCurrent(); });
     $('t-rated').addEventListener('click', function () { st.prefs.rated = !st.prefs.rated; save(); renderSetup(); renderOnline(); });
     $('t-train').addEventListener('click', function () { st.prefs.train = !st.prefs.train; save(); if (st.prefs.train) coachReady(); renderSetup(); renderCoach(); });

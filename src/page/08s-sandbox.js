@@ -44,7 +44,7 @@
     g.history = g.history.slice(0, k); g.records = r.recs; g.h = r.h; g.resumes = res;
     g.view = { k: Array.from(r.h.k), s: Array.from(r.h.s), next: r.h.next, ended: r.h.ended };
     g.ended = r.h.ended; g.reason = r.recs.length ? r.recs[r.recs.length - 1].reason : ''; g.scoring = null; g.agreed = null; g.mate = r.recs.length && r.recs[r.recs.length - 1].mate || null;
-    if (g.ana) Object.keys(g.ana).forEach(function (j) { if (+j > k) delete g.ana[j]; });
+    if (g.ana) Object.keys(g.ana).forEach(function (j) { if (+j > k) delete g.ana[j]; }); fgaCut(g, k);
     resetTurn(); ana.side = 0; st.rv = null;
     if (g.ended && g.reason === 'pass') sandboxPassOn(g); // (back to a double pass that was not resumed: play goes on after it)
     save(); render();
@@ -108,7 +108,7 @@
   // as it is underneath (st.real: its context, the fields of st that belong to the game on view): its opponent's moves,
   // its clock and its count are handled there (withReal), and Back returns to it as it stands now. Nothing of the
   // sandbox is kept (Exit sandbox). A game against a bot takes the sandbox above instead, which Play from here continues. ----------
-  var CTX = ['game', 'committed', 'aiReady', 'aiFrac', 'animating', 'sel', 'hover', 'rv', 'self0', 'coach', 'fga', 'askLeft'];
+  var CTX = ['game', 'committed', 'aiReady', 'aiFrac', 'animating', 'sel', 'hover', 'rv', 'self0', 'coach', 'fga', 'fgav', 'askLeft']; // (fgav: the game analysis on view stays the game's: Exit sandbox comes back to it)
   function ctxSave() { var c = {}; CTX.forEach(function (f) { c[f] = st[f]; }); return c; }
   function ctxLoad(c) { CTX.forEach(function (f) { st[f] = c[f]; }); }
   function realGame() { return st.real ? st.real.ctx.game : st.game; } // the game underneath a sandbox, else the game on view
@@ -145,6 +145,7 @@
     if (!sb) return null;
     sb.self = true; sb.over = true; sb.auto = true; sb.agent = { id: 'self', kind: 'self', elo: null };
     if (sb.ended && !extra) { sb.ended = false; sb.h.ended = false; sb.h.streak = 0; sb.h.passes = 0; sb.view = { k: sb.view.k, s: sb.view.s, next: sb.view.next, ended: false }; }
+    fgaStop(); // (an analysis under way stops: the coach is the sandbox's now; what it found stays, and Continue goes on)
     st.real = { ctx: ctxSave(), sb: sb, t: k, note: note || '', news: '', zen: st.zen, kind: g.puzzle ? 'puzzle' : g.watch ? 'watch' : g.online && g.live ? 'online' : 'record' };
     st.game = sb; resetTurn(); st.rv = null; ana.side = 0; $('record').hidden = true;
     render(); return sb;
@@ -152,7 +153,7 @@
   function sandboxDrop() { // the sandbox goes, the game underneath is on view again (not drawn: the caller goes on)
     var r = st.real; if (!r) return;
     botsOff(r.sb, null, true);
-    if (st.game === r.sb) ctxLoad(r.ctx); // (inside withReal the game underneath is on view already)
+    if (st.game === r.sb) { fgaStop(); ctxLoad(r.ctx); } // (inside withReal the game underneath is on view already; an analysis of the sandbox under way stops with it)
     st.real = null; st.anim++; st.animating = false;
   }
   function sandboxKey() { // the options' key of the sandbox: out of the sandbox when Exit sandbox is offered, else into one

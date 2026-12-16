@@ -89,6 +89,22 @@ button { font: inherit; color: inherit; }
   }
   .table { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 16px); }
 }
+/* the game analysis on view (body.fgaon, 05-count.js renderFga): its panel takes the place of Your games, at the right of
+   the board above the turns (under the board on a narrow window), the players and the swings under the turns, New game
+   under them. The right column is wider where the window has the room beside the board at its full size: the board
+   moves left for it */
+.fgapanel { grid-area: fga; } .fgasum { grid-area: fsum; }
+.fgapanel, .fgasum { min-width: 0; display: grid; gap: 8px; } .fgapanel[hidden], .fgasum[hidden] { display: none; }
+body.fgaon .games { display: none; }
+body.fgaon .arena { grid-template-areas: "head" "table" "fga" "log" "fsum" "play" "foot"; }
+@media (min-width: 920px) {
+  body.fgaon .arena {
+    grid-template-columns: minmax(0, max(300px, calc(100vh - 220px))) clamp(344px, calc(100vw - max(300px, 100vh - 220px) - 112px), 430px); grid-template-rows: auto auto auto auto 1fr auto;
+    grid-template-areas: "table head" "table fga" "table log" "table fsum" "table play" "table foot";
+  }
+  body.fgaon .turns { max-height: 236px; }
+  #fga-body { min-height: 172px; } /* (the graph and two moves of two lines: the turns under it stay where they are from turn to turn) */
+}
 
 /* zen mode (an option, off by default): a click on the board leaves the board alone, as large as the window allows, with the
    faded title and small buttons at the right: a column at mid height where there is room beside the board (.side), else a row under the board. The
@@ -165,7 +181,7 @@ body.zen #fired, body.zen #coach { position: fixed; top: var(--zx-top, auto); bo
 @supports (height: 100svh) { .table { --bw: max(300px, calc(100svh - 220px)); } }
 .bar { width: min(100%, var(--bw)); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
 .board-wrap { width: min(100%, var(--bw)); aspect-ratio: 1; max-width: 100%; position: relative; }
-/* the evaluation bar, at the left of the board in analysis mode (and AI assist), as on Lichess: Black's winning chance
+/* the evaluation bar, at the left of the board in the game analysis (and AI assist), as on Lichess: Black's winning chance
    in black from the user's side (the bottom, or the top when the user is White), the leading side's percentage at its end;
    faded while the position on view is searched, still showing the last one */
 .evalbar { position: absolute; top: 0; bottom: 0; right: calc(100% + 8px); width: 16px; border-radius: 4px; overflow: hidden; background: var(--stone-w); box-shadow: 0 0 0 1px var(--line); transition: opacity .2s; }
@@ -364,7 +380,8 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .rp:disabled { opacity: .4; cursor: default; }
 #rp-slider { flex: 1 1 0; width: 0; min-width: 40px; accent-color: var(--accent); } /* width 0: a range input's intrinsic width would widen the column on phones */
 .rp-label { flex: none; font-family: var(--font-mono); font-size: 13px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; min-width: 6.5em; text-align: right; }
-.rp-acts { display: flex; gap: 8px; }
+.rp-acts { display: flex; gap: 8px; } .rp-acts .btn { white-space: nowrap; }
+@media (max-width: 480px) { .rp-acts { gap: 6px; } .rp-acts .btn { padding-inline: 10px; } } /* (three buttons in a phone's row) */
 .record { width: 100%; font-family: var(--font-mono); font-size: 12px; color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px; resize: vertical; }
 
 /* the rules */
@@ -437,19 +454,35 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .rvb.dubious { color: #B7791F; } .rvb.bad { color: var(--accent); } .rvb.brill { color: #138A8A; } .rvb.fine { color: var(--good); }
 .mv .rvb { margin: 0 0 0 3px; } .rvb.luck { color: var(--muted); font-weight: 600; font-family: inherit; }
 /* the game analysis: Black's winning chance after every turn */
-.fgagraph { display: block; width: 100%; height: auto; margin: 4px 0 6px; cursor: pointer; }
-.fgagraph .gb { fill: var(--chip, #EEF1EF); } .fgagraph .ga { fill: var(--fg); opacity: .14; } .fgagraph .gm { stroke: var(--line); stroke-width: 1; stroke-dasharray: 3 3; }
-.fgagraph .gl { fill: none; stroke: var(--fg); stroke-width: 1.6; stroke-linejoin: round; } .fgagraph .gc { stroke: var(--accent); stroke-width: 1.2; }
+.fgagraph { display: block; width: 100%; height: auto; margin: 4px 0 6px; cursor: pointer; border-radius: 6px; }
+.fgagraph .gb { fill: var(--chip, #EEF1EF); } .fgagraph .ga { fill: var(--fg); opacity: .2; } .fgagraph .gm { stroke: var(--line); stroke-width: 1; stroke-dasharray: 3 3; }
+.fgagraph .gl { fill: none; stroke: var(--fg); stroke-width: 2; stroke-linejoin: round; } .fgagraph .gc { stroke: var(--accent); stroke-width: 1.6; }
 .fgagraph .gd { stroke: var(--surface); stroke-width: .8; } .fgagraph .gd.bad { fill: var(--accent); } .fgagraph .gd.dubious { fill: #B7791F; } .fgagraph .gd.brill { fill: #138A8A; } .fgagraph .gd.fine { fill: var(--good); }
 .fgasw { margin: 2px 0 6px; padding-left: 1.4em; font-size: 13.5px; line-height: 1.5; } .fgasw .ghostbtn { padding: 0 4px; font-size: 13px; }
-.bestring.bb { stroke: #1d1d1d; } .bestring.bw { stroke: #f4f4f4; }
+.fgabody p { margin: 4px 0; font-size: 14px; line-height: 1.45; } .fgabody .sub { color: var(--muted); font-size: 13px; }
+.fgapanel .fgagraph { margin: 0 0 4px; }
+.btn.smallbtn { min-height: 30px; padding: 3px 12px; font-size: 13px; }
+/* on the board: each side's top moves at the position on view, as numbered translucent stones (a point both sides want: a
+   stone in two halves, Black's number at the left); the marks of the turn on view, at the corner of its stones (at a point
+   both played: Black's at the left) */
+.fgag { pointer-events: none; }
+.fgag .gs { opacity: .56; } .fgag .gs.w { opacity: .66; stroke: #6b5a3e; stroke-width: .7; }
+.fgag text { font-family: var(--font-mono); font-weight: 700; text-anchor: middle; }
+.fgag text.b { fill: #fbf8f1; } .fgag text.w { fill: #1c1a17; }
+.fgab { pointer-events: none; } .fgab circle { stroke: var(--surface); stroke-width: 1.2; }
+.fgab.bad circle { fill: var(--accent); } .fgab.dubious circle { fill: #B7791F; } .fgab.brill circle { fill: #138A8A; } .fgab.fine circle { fill: var(--good); }
+.fgab text { font-family: var(--font-mono); font-weight: 700; text-anchor: middle; fill: #fff; }
+.fgatip { position: absolute; z-index: 5; pointer-events: none; max-width: min(260px, 92%); padding: 6px 10px; border-radius: 8px; background: var(--surface); color: var(--fg); border: 1px solid var(--line); box-shadow: 0 8px 22px -10px var(--shadow), 0 1px 3px -1px var(--shadow); font-size: 13px; line-height: 1.35; white-space: nowrap; }
+.fgatip[hidden] { display: none; } .fgatip .tl + .tl { margin-top: 5px; padding-top: 5px; border-top: 1px solid var(--line); }
+.fgatip b { font-weight: 600; } .fgatip .pc { font-family: var(--font-mono); font-weight: 600; } .fgatip .sub { display: block; color: var(--muted); font-size: 12px; }
+.fgatip .st { margin-right: 5px; }
 .coachmark circle { fill: var(--surface); stroke: var(--good); stroke-width: 1.6; opacity: .92; }
 .coachmark text { font-family: var(--font-mono); font-weight: 700; fill: var(--good); text-anchor: middle; }
 .anacols { display: flex; gap: 24px; flex-wrap: wrap; }
 .anacol ol { margin: 4px 0 0; padding-left: 22px; font-size: 13.5px; line-height: 1.5; }
 .anaside { font: inherit; font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; padding: 2px 10px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--muted); cursor: pointer; }
 .anaside.on { background: var(--fg); color: var(--bg); border-color: var(--fg); }
-#anabtn[aria-pressed="true"], #assist[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
+#reviewbtn[aria-pressed="true"], #assist[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
 .anaspot.ab circle { fill: #1c1a17; }
 .anaspot.aw circle { fill: #fbf8f1; stroke: #6b5a3e; stroke-width: .8; }
 .anaspot text { font-family: var(--font-mono); font-weight: 700; text-anchor: middle; }
@@ -470,7 +503,6 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .tutbox { margin: 0; }
 .newdlg #puz-list { max-height: 340px; }
 .glist .res .tick { color: var(--good); margin-left: 6px; }
-.bestring { fill: none; stroke: var(--good); stroke-width: 2.6; stroke-dasharray: 5 3; }
 .coachbtn { border-color: var(--good); }
 .fired { width: min(100%, var(--bw)); border: 1px solid var(--line); border-left: 3px solid var(--accent); background: var(--surface); border-radius: 8px; padding: 8px 12px; }
 .fired-head { margin: 0 0 4px; font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
@@ -602,6 +634,7 @@ body.zen .firedpop { position: static; border: 0; padding: 0; box-shadow: none; 
         <g class="grid" id="grid"></g><g class="hoshi" id="hoshi"></g><g class="coords" id="coords" aria-hidden="true"></g>
         <g id="area"></g><g id="stones"></g><g id="marks"></g><g id="hover"></g>
       </svg>
+      <div class="fgatip" id="fgatip" role="tooltip" hidden></div>
     </div>
     <div class="bar bottom">
       <div class="msgs"><div id="msg" class="msg" aria-live="polite">Loading the engine…</div><div id="last" class="last"></div></div>
@@ -630,13 +663,18 @@ body.zen .firedpop { position: static; border: 0; padding: 0; box-shadow: none; 
         <button type="button" class="rp" id="rp-last" aria-label="Last turn" title="Last turn">»</button>
         <span class="rp-label" id="rp-label">Live</span>
       </div>
-      <div class="rp-acts"><button type="button" id="rp-sandbox" class="btn" hidden>Sandbox</button><button type="button" id="anabtn" class="btn" aria-pressed="false" hidden>Analysis</button><button type="button" id="rp-play" class="btn" hidden>Play from here</button><button type="button" id="rp-live" class="btn" hidden>Back to game</button></div>
+      <div class="rp-acts"><button type="button" id="rp-sandbox" class="btn" hidden>Sandbox</button><button type="button" id="reviewbtn" class="btn" aria-pressed="false" hidden title="The coach analyses every turn of the game, both players: the winning chance after every turn, the marks of good and bad moves, the biggest swings, and each side’s top moves on the board">Analyse game</button><button type="button" id="rp-play" class="btn" hidden>Play from here</button><button type="button" id="rp-live" class="btn" hidden>Back to game</button></div>
     </div>
     <div class="bar legendbar" id="legend" hidden>
       <span id="lg-cy" hidden><i class="st cy"></i>a red stone that blocks a capture (section 4)</span>
     </div>
     <div class="zenclock" id="zenclock" role="timer" aria-label="Time left" hidden><div class="zrow op"><span class="zc" id="zc-op" hidden></span><span class="zn" id="zn-op"></span></div><div class="zrow my"><span class="zc" id="zc-my" hidden></span><span class="zn" id="zn-my"></span></div></div>
     <div class="zenbar" id="zenbar" hidden><button type="button" id="zen-title" class="titlebtn zentitle" aria-haspopup="dialog" title="Open the rules of SGo"><svg class="mark" viewBox="-20 -20 40 40" aria-hidden="true"><circle r="18.4" fill="url(#gQ)"/></svg><span>SGo</span><span class="tsub">Rules</span></button><span class="zbreak" aria-hidden="true"></span><button type="button" id="zen-ask" class="btn zenbtn coachbtn" title="Ask the coach about the point you selected" hidden disabled>Ask coach</button><button type="button" id="zen-sandbox" class="btn zenbtn" title="Explore the position in a sandbox (the sandbox is not zen mode; Exit sandbox comes back here)" hidden>Sandbox</button><button type="button" id="zen-rules" class="btn zenbtn" aria-pressed="false" title="What the rules did on the last turn">What the rules did</button><button type="button" id="zen-exit" class="btn zenbtn" title="Leave zen mode (Esc)">Exit zen mode<span class="zk"> (Esc)</span></button><button type="button" id="zen-stamps" class="btn zenbtn" aria-pressed="false" title="Stamps: show on each stone the turn it was placed">Stamps</button></div>
+  </section>
+
+  <section class="fgapanel" id="fgapanel" aria-label="Game analysis" hidden>
+    <div class="log-head"><span class="label" id="fga-head">Game analysis</span><span class="log-acts"><button type="button" id="fga-stop" class="ghostbtn" hidden title="Stop the analysis: what it found so far stays">Stop</button><button type="button" id="fga-more" class="ghostbtn" hidden title="Analyse the turns not analysed yet">Continue</button><button type="button" id="fga-exit" class="btn smallbtn" title="Back to the page as it was. The analysis is kept with the game.">Exit analysis</button></span></div>
+    <div id="fga-body" class="fgabody"></div>
   </section>
 
   <section class="play" aria-label="Play">
@@ -649,7 +687,7 @@ body.zen .firedpop { position: static; border: 0; padding: 0; box-shadow: none; 
   </section>
 
   <section class="log" aria-label="Turns">
-    <div class="log-head"><span class="label">Turns</span><span class="log-acts"><button type="button" id="reviewbtn" class="ghostbtn" hidden title="The coach analyses every turn of the game, both players: a graph of the winning chance, the marks of good and bad moves, the biggest swings">Analyse game</button><button type="button" id="loadbtn" class="ghostbtn" aria-expanded="false" aria-controls="loadpanel">Load record</button><button type="button" id="copy" class="ghostbtn">Copy record</button></span></div>
+    <div class="log-head"><span class="label">Turns</span><span class="log-acts"><button type="button" id="loadbtn" class="ghostbtn" aria-expanded="false" aria-controls="loadpanel">Load record</button><button type="button" id="copy" class="ghostbtn">Copy record</button></span></div>
     <div id="loadpanel" class="loadpanel" hidden>
       <label for="loadtext" class="hint">Paste a record in the Copy record format, or choose a text file. The header line names the board, the players and the rules. A record keeps the rules its header names; a header that names none of the game’s additions (checkmate and the rest) is played under the paper’s rules, and moves without a header line under the game’s current rules.</label>
       <textarea id="loadtext" rows="6" spellcheck="false" placeholder="SGo 9x9, with checkmate, decoherence, two pseudo passes to end, simplified captures, no suicide, one stage, new stones not blocking, the Ko clause and mutual capture. Black: you. White: g60PNash.&#10;1 C3 F5&#10;2 C7 H5"></textarea>
@@ -662,6 +700,11 @@ body.zen .firedpop { position: static; border: 0; padding: 0; box-shadow: none; 
     </div>
     <textarea id="record" class="record" rows="6" readonly hidden aria-label="Game record"></textarea>
     <ol class="turns" id="turns"></ol>
+  </section>
+
+  <section class="fgasum" id="fgasum" aria-label="Game analysis: the players and the swings" hidden>
+    <div class="log-head"><span class="label">Players and swings</span></div>
+    <div id="fgasum-body" class="fgabody"></div>
   </section>
 
   <section class="games" aria-label="Saved games">

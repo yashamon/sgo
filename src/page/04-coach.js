@@ -38,37 +38,62 @@
       coach.w.postMessage({ type: 'advise', id: id, place: placeOf(g.rule, g.cm) | (g.px || 0), color: g.userColor, history: g.history, resumes: g.resumes || [], move: move, sims: coachSims(800, 200), seed: seed32() });
     }, function () { coachFail('The coach could not load its net.'); });
   }
-  // ---------- the full-game analysis (Analyse game): every turn of a finished game, a record, an online game over or a
+  // ---------- the game analysis (Analyse game): every turn of a finished game, a record, an online game over or a
   // sandbox, both players' moves, by the coach of the board side (coach.js fullAnalysis). A move is judged against the
   // other side's likely moves (the search's spread), never against the move the other side then played: its loss is
   // the winning chance the best move kept less the chance of the move played. Marks: ?? a loss of more than 15 points,
   // ? more than 6, ?! more than 3; ! the best move, by 10 points or more over the next best (the only good move); !! such
   // a move that the net's policy alone gave less than 5% (found by reading, not by instinct). A turn is lucky for a
   // side when the board after it is better for that side, by 15 points or more, than the two moves' losses foretold:
-  // the two moves met in its favor. The graph: Black's winning chance after every turn ----------
-  var FGA = { blunder: 0.15, mistake: 0.06, inacc: 0.03, only: 0.10, instinct: 0.05, luck: 0.15, swing: 0.10 };
+  // the two moves met in its favor. The graph: Black's winning chance after every turn.
+  // The analysis is a view of the page (st.fgav: the game it is on; body.fgaon): its panel stands at the right of the
+  // board in the place of Your games (under the board on a narrow window), the turn list carries the marks, the board
+  // shows the marks on the stones of the turn on view and, as numbered translucent stones, each side's top moves at
+  // the position on view (10-drawing.js fgaMarks; the winning chance of one under the pointer: fgaTip), and the
+  // evaluation bar stands beside the board. Exit analysis brings the page back; what was analysed is kept with the
+  // game while the page is open, and an analysis stopped goes on from where it stopped ----------
+  var FGA = { blunder: 0.15, mistake: 0.06, inacc: 0.03, only: 0.10, instinct: 0.05, luck: 0.15, swing: 0.10, show: 0.08 }; // (show: a top move other than the first is drawn from this share of the visits)
+  var HOVER = false; try { HOVER = window.matchMedia('(hover: hover) and (pointer: fine)').matches; } catch (e) {} // (a pointer that can stand over a stone)
   var FGA_WORDS = { '!!': 'brilliant', '!': 'the only good move', '?!': 'an inaccuracy', '?': 'a mistake', '??': 'a blunder' };
   function fgaOK(g) { return !!g && !overLive() && !g.puzzle && !g.demo && !g.init && !g.watch && (g.size === 9 || !!NETS[g.size]) && g.rule === 'D' && g.records.length > 0 && (g.online ? g.ended : g.ended || !g.live || !!g.self); }
   function fgaKey(g, n) { return JSON.stringify([g.history.slice(0, n), (g.resumes || []).filter(function (r) { return r <= n; })]); }
   function fgaOf(g) { var F = g && g.fga; return F && g.history.length >= F.n && fgaKey(g, F.n) === F.key ? F : null; } // (a sandbox's Undo below the turns analysed: gone)
   function fgaBusy(g) { return !!(st.fga && st.fga.state === 'busy' && st.fga.g === g); }
-  function fgaToggle() {
-    var g = st.game; if (!fgaOK(g)) return;
-    if (fgaBusy(g)) { if (coach.w) coach.w.postMessage({ type: 'stop' }); st.fga = null; render(); return; } // stopped: what it found so far stays on view
-    var n = g.history.length, id = ++coach.seq;
-    g.fga = { n: n, key: fgaKey(g, n), turns: [], end: null, done: false };
-    st.fga = { id: id, state: 'busy', frac: 0, g: g, err: null }; render();
+  function fgaView(g) { return !!g && st.fgav === g && fgaOK(g) && (!!fgaOf(g) || !!(st.fga && st.fga.g === g)); } // the analysis is on view for game g
+  function fgaWhole(g) { var F = fgaOf(g); return !!(F && F.done && F.n === g.history.length); } // every turn of g is analysed
+  function fgaStop() { // stopped by the user: what it found so far stays, and it goes on only when asked (Continue; held)
+    if (st.fga && st.fga.state === 'busy' && coach.w) coach.w.postMessage({ type: 'stop' });
+    if (st.fga && st.fga.g.fga) st.fga.g.fga.held = true;
+    st.fga = null;
+  }
+  // a sandbox's line cut back to its first k turns (Undo, Back to this turn): their analysis stays
+  function fgaCut(g, k) { var F = g.fga; if (!F || F.n <= k) return; F.turns = F.turns.slice(0, k); F.n = k; F.key = fgaKey(g, k); F.end = null; F.done = false; F.calc = null; }
+  // in a sandbox in play the analysis on view follows the line: a turn played or taken back is analysed by itself
+  function fgaFollow(g) { return fgaView(g) && !!g.self && g.live && !st.fga && !fgaWhole(g) && !(g.fga && g.fga.held) && !st.animating; }
+  function fgaStart(g) { // the turns analysed already are kept: the coach goes on after them
+    var n = g.history.length, id = ++coach.seq, old = fgaOf(g), keep = old ? old.turns.slice(0, n) : [];
+    g.fga = { n: n, key: fgaKey(g, n), turns: keep, end: null, done: false, held: false };
+    st.fga = { id: id, state: 'busy', frac: n ? keep.length / n : 0, g: g, err: null };
     coachReady(g.size).then(function () { // (off 9×9 a search costs several times more: fewer simulations)
       if (!st.fga || st.fga.id !== id) return;
-      coach.w.postMessage({ type: 'fga', id: id, place: placeOf(g.rule, g.cm) | (g.px || 0), history: g.history.slice(0, n), resumes: g.resumes || [], sims: g.size === 9 ? coachSims(200, 64) : coachSims(100, 32), seed: seed32() });
+      coach.w.postMessage({ type: 'fga', id: id, place: placeOf(g.rule, g.cm) | (g.px || 0), history: g.history.slice(0, n), resumes: g.resumes || [], from: keep.length, sims: g.size === 9 ? coachSims(200, 64) : coachSims(100, 32), seed: seed32() });
     }, function () { coachFail('The coach could not load its net.'); });
   }
+  function fgaEnter() { // Analyse game
+    var g = st.game; if (!fgaOK(g)) return;
+    st.fgav = g; st.tip = -1;
+    if (!fgaWhole(g) && !fgaBusy(g)) fgaStart(g);
+    render();
+  }
+  function fgaExit() { fgaStop(); st.fgav = null; st.tip = -1; render(); } // Exit analysis: the page as it was
+  function fgaToggle() { if (fgaView(st.game)) fgaExit(); else fgaEnter(); }
+  function fgaMore() { var g = st.game; if (fgaView(g) && !fgaBusy(g) && !fgaWhole(g)) { fgaStart(g); render(); } } // an analysis stopped, or a line that grew: on from there
   function onFga(m) {
     var f = st.fga, F = f.g.fga;
     if (m.type === 'fgastep') { if (F && m.step.t === F.turns.length + 1) F.turns.push(m.step); f.frac = m.frac; }
     else if (m.type === 'fga') { if (F) { F.end = m.result.end; F.done = true; } st.fga = null; }
     else if (m.type === 'error') { f.state = 'error'; f.err = m.message; }
-    if (f.g === st.game) { renderCoach(); renderLog(); drawCurrent(); }
+    if (f.g === st.game) { renderFga(); renderAna(); renderLog(); drawCurrent(); drawHover(); } // (renderAna: the evaluation bar)
   }
   // Black's winning chance at the end of the turns analysed: by the coach's search, or the result of the game over there
   function fgaEnd(g, F) {
@@ -105,8 +130,8 @@
     return F.calc;
   }
   function coachFail(msg) { if (st.coach && st.coach.state === 'busy') { st.coach.state = 'error'; st.coach.err = msg; } if (st.fga && st.fga.state === 'busy') { st.fga.state = 'error'; st.fga.err = msg; }
-    if (ana.pend) { ana.bad = { g: ana.pend.g, k: ana.pend.k }; ana.pend = null; ana.err = msg; renderAna(); } // (an analysis under way: not left on "Searching…")
-    renderCoach(); }
+    if (ana.pend) { ana.bad = { g: ana.pend.g, k: ana.pend.k }; ana.pend = null; ana.err = msg; renderAna(); } // (an assist under way: not left on "Searching…")
+    renderCoach(); renderFga(); }
   function onCoach(m) {
     if (m.type === 'geval') { gpuEval(m, function (r) {
       if (r.err && GPU.ok) { GPU.ok = false; GPU.state = 'failed'; gpuDropAll(); coach.loaded = null; try { localStorage.removeItem(GPU_KEY); } catch (e) {} toast('The GPU stopped; the nets play on the CPU.'); renderSetup(); } // (as when a bot's search loses it, 07-server-sound.js: the coach loads its net again, on the CPU, at the next request)
@@ -122,55 +147,59 @@
     }
     if (st.fga && m.id === st.fga.id) onFga(m);
   }
-  // ---------- analysis mode: on a finished game or a loaded record (never in live play against an opponent), the
-  // coach's visit spread for both sides at the position on view; in a training game (self play, 08-games.js) it runs
-  // in live play too, as the AI assist: there it shows the side whose move is being chosen; in a simultaneous game good play is a mix of moves, so it shows the spread,
-  // not one best move ----------
+  // ---------- AI assist: in a sandbox (self play, 08-games.js), in live play, the coach's visit spread for both sides
+  // at the position on view; it shows the side whose move is being chosen. In a simultaneous game good play is a mix
+  // of moves, so it shows the spread, not one best move. (A game over or a record has Analyse game, above: while that
+  // is on view the assist stands aside) ----------
   var ana = { on: false, side: 0, pend: null, err: null, bad: null };
   function overLive() { var r = st.real; return !!(r && r.kind === 'online' && r.ctx.game && !r.ctx.game.ended); } // a sandbox over an online game in progress: no coach, no bots there
   function analysisOK(g) { return !!g && !g.online && !overLive() && !g.puzzle && !g.demo && !g.init && (g.size === 9 || !!NETS[g.size]) && g.rule === 'D' && (g.ended || !g.live || !!g.self) && (g.records.length > 0 || !!g.self); }
+  function assistOK(g) { return analysisOK(g) && !!g.self && g.live && !g.ended && !g.scoring; } // the sandbox in play
+  function assistOn(g) { return ana.on && assistOK(g) && !fgaView(g); }
   function anaK() { return st.rv === null ? st.game.records.length : st.rv; }
   function analyse() {
-    var g = st.game; if (!ana.on || !analysisOK(g) || ana.pend) return;
+    var g = st.game; if (!assistOn(g) || ana.pend) return;
     var k = anaK(); g.ana = g.ana || {};
     if (g.ana[k] || overAt(k) || (ana.bad && ana.bad.g === g && ana.bad.k === k)) return; // (a position whose analysis failed is not asked again and again)
     var id = ++coach.seq; ana.pend = { id: id, g: g, k: k, line: JSON.stringify([g.history.slice(0, k), g.resumes || []]) }; ana.err = null;
-    var ready; try { ready = coachReady(g.size); } catch (e) { ana.bad = { g: g, k: k }; ana.pend = null; ana.err = 'The analysis could not start in this browser.'; return; }
+    var ready; try { ready = coachReady(g.size); } catch (e) { ana.bad = { g: g, k: k }; ana.pend = null; ana.err = 'The assist could not start in this browser.'; return; }
     ready.then(function () { // (off 9×9 a search costs several times more: fewer simulations)
       coach.w.postMessage({ type: 'analyse', id: id, place: placeOf(g.rule, g.cm) | (g.px || 0), history: g.history, resumes: g.resumes || [], upto: k, sims: g.size === 9 ? coachSims(1600, 400) : coachSims(800, 100), seed: seed32() });
-    }, function () { ana.bad = { g: g, k: k }; ana.pend = null; ana.err = 'The analysis could not load its net.'; renderAna(); });
+    }, function () { ana.bad = { g: g, k: k }; ana.pend = null; ana.err = 'The assist could not load its net.'; renderAna(); });
   }
   function onAna(m) {
     var p = ana.pend; ana.pend = null;
     var same = p.g.history.length >= p.k && JSON.stringify([p.g.history.slice(0, p.k), p.g.resumes || []]) === p.line; // (a sandbox's Undo may have changed the line since it was asked)
-    if (!same) {} else if (m.type === 'analyse') { p.g.ana = p.g.ana || {}; p.g.ana[p.k] = m.result; } else { ana.err = m.message || 'The analysis failed.'; ana.bad = { g: p.g, k: p.k }; }
+    if (!same) {} else if (m.type === 'analyse') { p.g.ana = p.g.ana || {}; p.g.ana[p.k] = m.result; } else { ana.err = m.message || 'The assist failed.'; ana.bad = { g: p.g, k: p.k }; }
     renderAna(); drawCurrent(); analyse();
   }
-  // the evaluation bar beside the board (as on Lichess): Black's winning chance at the position on view; the result at the
-  // end of the game; while a position is searched, the last value, faded
+  // the evaluation bar beside the board (as on Lichess): Black's winning chance at the position on view, by the game
+  // analysis (the chance before the next turn) or by the assist; the result at the end of the game; while a position
+  // is searched, the last value, faded
   function renderEval(g, on) {
     var e = $('evalbar'); e.hidden = !on; if (!on) return;
-    var k = anaK(), r = anaRes(), end = g.ended && k === g.records.length, b = null, tip = '';
+    var k = anaK(), end = g.ended && k === g.records.length, b = null, tip = '', shown = false;
     // (the last position of a game over: its result, however it ended)
     if (end) { var m = g.reason === 'time' || g.reason === 'resign' ? (g.tloser === S.B ? -1 : 1) : marginOf(g); b = m > 0 ? 1 : m < 0 ? 0 : 0.5; tip = resultText(g); }
-    else if (r && !r.ended) { b = chance(r.value); tip = 'Black’s winning chance ' + pct(r.value); }
+    else if (fgaView(g)) { var A = fgaCalc(g); if (A && A.P[k] !== undefined) { b = A.P[k]; shown = true; } }
+    else { var r = anaRes(); if (r && !r.ended) { b = chance(r.value); shown = true; } }
+    if (shown) tip = 'Black’s winning chance ' + Math.round(100 * b) + '%';
     e.classList.toggle('wait', b === null); var top = g.userColor === S.W; e.classList.toggle('top', top); // (the user's side at the bottom)
     if (b === null && e.dataset.gid !== String(g.id)) b = 0.5; // (another game: no value of the one before; even, faded, while searched)
     if (b === null) return;
     e.dataset.gid = String(g.id);
     $('eb-fill').style.height = (100 * b).toFixed(1) + '%';
-    var lead = b >= 0.5, n = $('eb-n'); n.textContent = end || !r ? '' : String(Math.min(99, Math.round(100 * (lead ? b : 1 - b))));
+    var lead = b >= 0.5, n = $('eb-n'); n.textContent = shown ? String(Math.min(99, Math.round(100 * (lead ? b : 1 - b)))) : '';
     n.className = 'eb-n ' + (lead !== top ? 'lo' : 'hi') + (lead ? ' onb' : ' onw');
     e.setAttribute('aria-valuenow', String(Math.round(100 * b))); e.setAttribute('aria-valuetext', tip); e.title = tip;
   }
-  function anaRes() { var g = st.game; return ana.on && analysisOK(g) && g.ana ? g.ana[anaK()] || null : null; }
+  function anaRes() { var g = st.game; return assistOn(g) && g.ana ? g.ana[anaK()] || null : null; }
   function renderAna() {
-    var g = st.game, el = $('ana'), btn = $('anabtn'), ok = analysisOK(g), as = $('assist'), tr = !!g.self && !g.demo && g.live && !g.ended && !g.scoring;
+    var g = st.game, el = $('ana'), fv = fgaView(g), ok = analysisOK(g), as = $('assist'), tr = !!g.self && !g.demo && g.live && !g.ended && !g.scoring && !fv, on = assistOn(g);
     as.hidden = !tr; as.disabled = !ok; as.textContent = !ok ? 'AI assist: ' + netSides() : ana.on ? 'AI assist on' : 'AI assist'; as.setAttribute('aria-pressed', ok && ana.on ? 'true' : 'false');
-    btn.hidden = !ok; btn.textContent = ana.on ? 'Analysis on' : 'Analysis'; btn.setAttribute('aria-pressed', ana.on ? 'true' : 'false');
-    el.hidden = !(ok && ana.on); renderEval(g, !el.hidden); if (el.hidden) return;
+    el.hidden = !on; renderEval(g, on || fv); if (!on) return;
     var k = anaK(), r = anaRes(), body;
-    $('ana-head').textContent = (tr && st.rv === null ? 'AI assist' : 'Analysis') + ' · turn ' + (k + 1) + ', both sides to move';
+    $('ana-head').textContent = 'AI assist · turn ' + (k + 1) + ', both sides to move';
     if (overAt(k) || (r && r.ended)) body = '<p>The game is over at this position.</p>';
     else if (!r) body = ana.err ? '<p>' + esc(ana.err) + '</p>' : '<p>Searching…</p>';
     else {

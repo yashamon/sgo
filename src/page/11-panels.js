@@ -122,7 +122,7 @@
   }
   var logSig = '';
   function renderLog() {
-    var g = st.game, list = $('turns'), A = fgaCalc(g), sig = g.id + '|' + g.records.length + '|' + g.userColor + '|' + (A ? A.n + (A.done ? 'd' : '') : -1);
+    var g = st.game, list = $('turns'), A = fgaView(g) ? fgaCalc(g) : null, sig = g.id + '|' + g.records.length + '|' + g.userColor + '|' + (A ? A.n + (A.done ? 'd' : '') : -1); // (the marks: while the game analysis is on view)
     if (sig !== logSig) { // the rows: the game, its turns, the analysis's marks
       var rows = '';
       for (var u = g.records.length - 1; u >= 0; u--) {
@@ -171,7 +171,7 @@
     $('t-train').setAttribute('aria-pressed', String(!!p.train)); $('t-train').textContent = p.train ? 'On' : 'Off';
     $('train-hint').textContent = p.size !== 9 ? 'Assisted mode is 9×9 only.'
       : p.train ? 'Select a point, then Ask coach: it rates your move and shows ' + 'what the opponent is likely to play. Two questions a turn. It never proposes a move.'
-      : 'A coach (net ' + TOP9_NAME + ') rates the move you are considering, without proposing one. After a 9×9 game against a bot, Review marks your mistakes.';
+      : 'A coach (net ' + TOP9_NAME + ') rates the move you are considering, without proposing one. After a game, Analyse game marks both players’ moves.';
     var cur = findAgent(p.rule, p.opp, p.size);
     var rpt = g && g.self ? 'Back to this turn' : 'Play from here'; if ($('rp-play').textContent !== rpt) $('rp-play').textContent = rpt; // (in a sandbox Play from here is the sandbox's own button: continue against the bot)
     $('rp-play').title = g && !g.live ? 'Continues the record against ' + (p.rule === g.rule && p.size === g.size ? cur.id : findAgent(g.rule, g.agent.id, g.size).id) : g && g.self ? 'Go back to this turn: the later turns can be played again with Redo' : '';
@@ -196,7 +196,7 @@
   // keeps the board, the turns, the banner and Options (body.focus) until the game ends
   function focusOn() { var g = st.game; return !!g && !st.zen && g.live && !g.ended && !g.auto && !g.self && !g.puzzle && !g.watch && g.records.length > 0; }
   function renderFocus() { var f = focusOn(); document.body.classList.toggle('focus', f); $('zen-open').hidden = !f || !zenOk(); $('stamps-q').hidden = !f; } // (Zen mode under Options: in a game in progress, on view)
-  function renderPanels() { if (st.zen && (!st.game.live || st.game.auto || st.game.ended || st.game.scoring)) setZen(false); /* zen mode lasts while a game is in play; a count needs the page */ renderFocus(); renderTop(); renderAI(); renderMsg(); renderReplay(); renderLog(); renderSetup(); renderGames(); renderFired(); renderOnline(); renderCoach(); renderAna(); renderScore(); renderPuzzle(); renderLesson(); renderSandbox(); }
+  function renderPanels() { if (st.zen && (!st.game.live || st.game.auto || st.game.ended || st.game.scoring)) setZen(false); /* zen mode lasts while a game is in play; a count needs the page */ renderFocus(); renderFga(); renderTop(); renderAI(); renderMsg(); renderReplay(); renderLog(); renderSetup(); renderGames(); renderFired(); renderOnline(); renderCoach(); renderAna(); renderScore(); renderPuzzle(); renderLesson(); renderSandbox(); }
   function render() { if (!st.game) return; drawCurrent(); drawHover(); renderPanels(); }
 
   function recordText() {

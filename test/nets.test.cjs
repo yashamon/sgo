@@ -1,7 +1,7 @@
-// The nets (needs web/nets/): a game against g60 PNash, the coach of assisted mode, the review and the analysis; a 19×19 net.
+// The nets (needs web/nets/): a game against g60 PNash, the coach of assisted mode, Analyse game and AI assist; a 19×19 net.
 const { ok, has, until, sleep, open, msg, rows, click, free, play, newBot, sandbox, endGame, record } = require('./lib.cjs');
 module.exports = {
-  'a turn against g60; the coach rates a move; review and analysis after the game': async (t) => {
+  'a turn against g60; the coach rates a move; Analyse game after the game': async (t) => {
     const p = await open(t);
     await p.locator('#new-open').click(); await p.locator('#size-9').click(); await p.locator('#ladder button[data-id="g60 PNash"]').click();
     if ((await p.locator('#t-train').getAttribute('aria-pressed')) !== 'true') await p.locator('#t-train').click();
@@ -14,31 +14,64 @@ module.exports = {
     await p.locator('#endbtn').click(); await until(async () => /Click a group/.test(await p.locator('#sc-body').innerText()), 'the count', 120000);
     has(await p.locator('#sc-body').innerText(), /The net g60 played the position out \d+ times|marked as random playouts judge them/, 'the count says who judged (the net, or the playouts alone when the net took over forty seconds)');
     await p.locator('#sc-agree').click(); await until(async () => /Game over/.test(await msg(p)), 'the count as the site marked it is agreed: the game is over');
-    await p.locator('#reviewbtn').click(); has(await p.locator('#reviewbtn').innerText(), /^Stop analysis$/, 'Analyse game: the coach analyses every turn, both players; the button stops it');
-    await until(async () => { const tx = await p.locator('#coach-body').innerText(); return /Black: [\s\S]*White: /.test(tx) && !/Analysing/.test(tx); }, 'the full-game analysis', 300000);
-    ok((await p.locator('#coach svg.fgagraph').count()) === 1 && (await p.locator('#reviewbtn').isHidden()), 'its graph of Black\'s winning chance; the button is gone once the game is analysed');
-    await p.locator('#rp-prev').click(); await sleep(300);
-    ok(await p.locator('#anabtn').isVisible(), 'a finished 9×9 game offers the analysis');
-    await p.locator('#anabtn').click(); await until(async () => /%/.test(await p.locator('#ana').innerText()), 'the analysis', 240000);
-    const eb = p.locator('#evalbar'); ok(await eb.isVisible(), 'the evaluation bar'); await until(async () => !(await eb.getAttribute('class')).includes('wait'), 'its value');
-    { const e = await eb.boundingBox(), b = await p.locator('#board').boundingBox(), v = +(await eb.getAttribute('aria-valuenow')), pc = /Black’s winning chance (\d+)%/.exec(await p.locator('#ana').innerText());
+    // Analyse game: one button (there is no separate Analysis). The analysis is a view of the page: its panel at the right
+    // of the board in the place of Your games, the marks in the turn list, the evaluation bar, and on the board each
+    // side's top moves at the position on view as numbered stones
+    ok((await p.locator('#anabtn').count()) === 0 && (await p.locator('#reviewbtn').isVisible()), 'a finished game offers Analyse game, and no other analysis button');
+    has(await p.locator('#reviewbtn').innerText(), /^Analyse game$/, 'the button');
+    ok(await p.locator('.games').isVisible(), 'Your games on view before');
+    await p.locator('#reviewbtn').click(); has(await p.locator('#reviewbtn').innerText(), /^Exit analysis$/, 'pressed: the same button leaves the analysis');
+    ok((await p.locator('#fgapanel').isVisible()) && (await p.locator('#fga-stop').isVisible()), 'the panel, with Stop while the coach analyses');
+    ok(!(await p.locator('.games').isVisible()), 'Your games is gone while the analysis is on view');
+    await until(async () => (await p.locator('#fga-stop').isHidden()) && /Black: [\s\S]*White: /.test(await p.locator('#fgasum-body').innerText()), 'the full-game analysis', 300000);
+    ok((await p.locator('#fgapanel svg.fgagraph').count()) === 1 && (await p.locator('#fga-more').isHidden()), 'its graph of Black\'s winning chance; every turn is analysed: no Continue');
+    { const pn = await p.locator('#fgapanel').boundingBox(), b = await p.locator('#board').boundingBox(), lg = await p.locator('.log').boundingBox();
+      ok(pn.x >= b.x + b.width && pn.y < b.y + b.height && lg.y >= pn.y + pn.height, 'the panel at the right of the board, above the turns'); }
+    ok(!(await p.locator('#coach').isVisible()) && !(await p.locator('#ana').isVisible()), 'no banner under the board');
+    const eb = p.locator('#evalbar'); ok(await eb.isVisible(), 'the evaluation bar');
+    await until(async () => !(await eb.getAttribute('class')).includes('wait') && (await eb.getAttribute('title') || '').startsWith('Game over'), 'the end of the game: the result', 8000);
+    ok((await p.locator('#marks .fgag').count()) === 0, 'no top moves where the game is over');
+    await p.locator('#rp-prev').click(); await until(async () => (await p.locator('#marks .fgag').count()) > 0, 'the turn before: the numbered stones of both sides\' top moves', 8000);
+    await until(async () => !(await eb.getAttribute('class')).includes('wait') && /Black’s winning chance \d+%/.test(await eb.getAttribute('title') || ''), 'the bar\'s value there');
+    { const e = await eb.boundingBox(), b = await p.locator('#board').boundingBox(), v = +(await eb.getAttribute('aria-valuenow'));
       ok(e.x + e.width <= b.x && b.x - (e.x + e.width) < 12 && Math.abs(e.height - b.height) < 2, 'at the left of the board, as tall');
-      ok(pc && Math.abs(v - +pc[1]) <= 1, 'Black\'s winning chance: ' + v + ' / ' + (pc && pc[1]));
       await until(async () => { const f = await p.locator('#eb-fill').boundingBox(); return Math.abs(f.y + f.height - (e.y + e.height)) < 2 && Math.abs(f.height / e.height - v / 100) < 0.03; }, 'in black from the bottom', 3000); }
-    await p.locator('#rp-last').click(); await until(async () => !(await eb.getAttribute('class')).includes('wait') && (await eb.getAttribute('title') || '').startsWith('Game over'), 'the end of the game: the result', 8000);
-    await p.locator('#anabtn').click(); ok(!(await eb.isVisible()), 'Analysis off: no bar');
+    { const g = await p.evaluate(() => { const e = document.querySelector('#marks .fgag'), r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, n: e.textContent }; });
+      has(g.n, /^[1-3]{1,2}$/, 'a numbered stone');
+      ok(await p.locator('#fgatip').isHidden(), 'no winning chance shown before the pointer is on one');
+      await p.mouse.move(g.x, g.y); await until(async () => p.locator('#fgatip').isVisible(), 'the pointer on it: its winning chance', 3000);
+      has(await p.locator('#fgatip').innerText(), /(Black|White) [1-3] · [A-J]\d: wins \d+%\s*if (White|Black) (plays [A-J]\d|passes), (White|Black)’s 1/, 'the chance when the other side plays its first choice');
+      await p.mouse.move(2, 2); await until(async () => p.locator('#fgatip').isHidden(), 'gone with the pointer', 3000); }
+    await p.locator('#fga-exit').click();
+    ok(!(await p.locator('#fgapanel').isVisible()) && (await p.locator('.games').isVisible()) && !(await eb.isVisible()) && (await p.locator('#marks .fgag').count()) === 0 && (await p.locator('#turns .rvb').count()) === 0, 'Exit analysis: the page as it was');
+    has(await p.locator('#reviewbtn').innerText(), /^Analyse game$/, 'the button again');
+    await p.locator('#reviewbtn').click(); ok((await p.locator('#fga-stop').isHidden()) && (await p.locator('#fgapanel svg.fgagraph .gl').count()) === 1 && (await p.locator('#marks .fgag').count()) > 0, 'pressed again: the analysis is kept, on view at once');
   },
-  'the evaluation bar for a player who is White: Black\'s share from the top; analysis on 11×11 with its own net': async (t) => {
+  'the evaluation bar for a player who is White: Black\'s share from the top; Analyse game on 11×11 with its own net; a sandbox\'s analysis follows its line': async (t) => {
     const p = await open(t), load = async (rec) => { await p.locator('#loadbtn').click(); await p.locator('#loadtext').fill(rec); await p.locator('#loadgo').click(); };
+    const done = (ms) => until(async () => (await p.locator('#fgapanel').isVisible()) && (await p.locator('#fga-stop').isHidden()) && (await p.locator('#fga-more').isHidden()), 'the analysis', ms);
     await load('SGo 9x9, with checkmate, decoherence and two double passes to end. Black: g60. White: you.\n1 E5 C3\n2 D5 C4');
-    await p.locator('#anabtn').click(); const eb = p.locator('#evalbar');
-    await until(async () => (await eb.isVisible()) && !(await eb.getAttribute('class')).includes('wait'), 'the bar\'s value', 240000);
+    await p.locator('#reviewbtn').click(); const eb = p.locator('#evalbar'); await done(240000);
+    await until(async () => (await eb.isVisible()) && !(await eb.getAttribute('class')).includes('wait'), 'the bar\'s value');
     ok((await eb.getAttribute('class')).includes('top'), 'the user is White: White\'s side at the bottom, Black\'s at the top');
     await until(async () => { const e = await eb.boundingBox(), f = await p.locator('#eb-fill').boundingBox(); return Math.abs(f.y - e.y) < 2; }, 'Black\'s share drawn from the top', 3000);
-    await p.locator('#anabtn').click();
+    ok((await p.locator('#marks .fgag').count()) > 0, 'a record that stops in play: the top moves at its last position too');
     await load('SGo 11x11, with checkmate, decoherence and two double passes to end. Black: you. White: g60.\n1 F6 D4\n2 E6 D5');
-    await p.locator('#anabtn').click(); await until(async () => /winning chance \d+%/.test(await p.locator('#ana').innerText()), 'the analysis of an 11×11 game', 240000);
+    ok(!(await p.locator('#fgapanel').isVisible()) && (await p.locator('.games').isVisible()), 'another game on view: its page, not the analysis of the one before');
+    await p.locator('#reviewbtn').click(); await done(300000);
     ok(await p.evaluate(() => performance.getEntriesByType('resource').some((r) => /g40-11x/.test(r.name))), 'by the 11×11 net');
+    // a sandbox: Analyse game follows the line (a turn played, a turn taken back), and AI assist stands aside meanwhile
+    await sandbox(p, 9); const turn = async (a, b) => { const r = await rows(p); await click(p, a); await click(p, b); await until(async () => (await rows(p)) > r, 'a turn of the sandbox'); };
+    await turn(40, 30); await turn(22, 58);
+    ok(await p.locator('#assist').isVisible(), 'AI assist is offered in the sandbox');
+    await p.locator('#reviewbtn').click(); await done(240000);
+    ok(!(await p.locator('#assist').isVisible()), 'not while the game analysis is on view');
+    has(await p.locator('#fga-head').innerText(), /turn 2/i, 'the last turn on view'); const g2 = await p.locator('#marks .fgag').count(); ok(g2 > 0, 'the top moves at the position in play');
+    await turn(31, 50); await until(async () => /turn 3/i.test(await p.locator('#fga-head').innerText()), 'the new turn on view');
+    await done(240000); ok((await p.locator('#fgapanel svg.fgagraph .gl').count()) === 1 && (await p.locator('#marks .fgag').count()) > 0, 'a turn played: analysed by itself');
+    await p.locator('#sb-undo').click(); await done(240000);
+    ok((await p.locator('#fgapanel').isVisible()) && /turn 2/i.test(await p.locator('#fga-head').innerText()) && (await p.locator('#marks .fgag').count()) > 0, 'a turn taken back: the analysis of the turns before it stays');
+    await p.locator('#fga-exit').click(); ok((await p.locator('#assist').isVisible()) && !(await p.locator('#fgapanel').isVisible()), 'Exit analysis: AI assist again');
   },
   'training on 9×9: AI assist shows the coach\'s moves for the side being chosen, turn after turn': async (t) => {
     const p = await open(t); await sandbox(p, 9);

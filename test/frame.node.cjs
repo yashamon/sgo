@@ -7,6 +7,7 @@
 //   2. the bot: playing White in a game, it chooses the move it chooses playing Black in the exchanged game;
 //   3. the coach: its advice to White in a game is its advice to Black in the exchanged game; its analysis of a
 //      position mirrors its analysis of the exchanged one (the two sides' spreads exchanged, the value negated);
+//      3b. the game analysis: a step a turn, each side's top moves and their values against the other's first choice;
 //   4. the count's playouts: a position and its exchange end with the owners exchanged.
 const fs = require('fs'), path = require('path');
 const src = (f) => fs.readFileSync(path.join(__dirname, '..', 'src', f), 'utf8');
@@ -72,6 +73,24 @@ const sameRec = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     const y = await coach({ type: 'analyse', id: 40 + r, place: PLACE, history: swapH(h), resumes: [], upto: h.length, sims: 64, seed: 9 });
     ok(x.result && y.result && sameRec(x.result.B, y.result.W) && sameRec(x.result.W, y.result.B) && Math.abs(x.result.value + y.result.value) < 1e-9,
       'position ' + r + ': the analysis of the exchanged position is mirrored: the spreads exchanged, the value negated (' + (x.result && x.result.value) + ', ' + (y.result && y.result.value) + ')');
+  }
+  // 3b. the game analysis (the page's Analyse game): a step a turn; each side's top moves, the first its best, each with
+  // its value when the other side plays its own first choice; the two first choices against each other have one
+  // value; an analysis taken up again (from) goes on after the turns it has
+  {
+    const got = [], c = COACH.makeCoach((m) => got.push(m)); c.handle({ type: 'init', wasm: NETWASM }); c.handle({ type: 'load', name: 'made-up', bytes: NET, side: 9 });
+    const fga = async (msg) => { const n0 = got.length; c.handle(msg); const t0 = Date.now(); while (!got.slice(n0).some((m) => m.id === msg.id && (m.type === 'fga' || m.type === 'error')) && Date.now() - t0 < 120000) await new Promise((r) => setTimeout(r, 5)); return got.slice(n0).filter((m) => m.id === msg.id); };
+    const h = randomGame(9), live = (() => { const g = S.newGame(); let n = 0; for (const [b, w] of h) { if (g.ended) break; S.turn(g, b, w, PLACE); n++; } return { n: g.ended ? n - 1 : n, ended: g.ended }; })(); // (the turns with a position before them that is not over)
+    const all = await fga({ type: 'fga', id: 71, place: PLACE, history: h, resumes: [], sims: 48, seed: 3 });
+    const steps = all.filter((m) => m.type === 'fgastep').map((m) => m.step), end = all[all.length - 1];
+    ok(end && end.type === 'fga' && steps.length >= Math.min(h.length, live.n) && steps.every((x, i) => x.t === i + 1), 'the game analysis: a step a turn, in order (' + steps.length + ' of ' + h.length + ')');
+    const sides = steps.flatMap((x) => [[x.B, x.W], [x.W, x.B]]).concat(end && end.result.end && end.result.end.B ? [[end.result.end.B, end.result.end.W], [end.result.end.W, end.result.end.B]] : []);
+    ok(sides.length > 0 && sides.every(([e, o]) => e.top.length >= 1 && e.top.length <= 3 && e.top[0].a === e.best && e.vs === o.best && e.top.every((x, j) => x.share > 0 && x.share <= 1 && (!j || x.share <= e.top[j - 1].share) && typeof x.qt === 'number' && x.qt >= -1.0001 && x.qt <= 1.0001)),
+      'each side\'s top moves: the first its best, by their visits, each with a value against the other side\'s first choice');
+    ok(sides.every(([e, o]) => Math.abs(e.top[0].qt + o.top[0].qt) < 1e-9), 'the two first choices against each other: one value, a side\'s the negative of the other\'s');
+    ok(live.ended || !!(end && end.result.end && end.result.end.B && typeof end.result.end.vB === 'number'), 'the position after the last turn: both sides too');
+    const more = await fga({ type: 'fga', id: 72, place: PLACE, history: h, resumes: [], from: 6, sims: 48, seed: 3 }), ms = more.filter((m) => m.type === 'fgastep');
+    ok(more.length && more[more.length - 1].type === 'fga' && (steps.length <= 6 ? !ms.length : ms[0].step.t === 7 && ms.length === steps.length - 6), 'taken up again after six turns: it goes on from the seventh');
   }
   // 4. the count's playouts by the policy (the net's moves alone), a position and its exchange
   const z = await ZNet.create(NETWASM, NET, 16, 9), evaluate = (x, k) => { const L = new Float32Array(k * 2 * S.NA), V = new Float32Array(k);

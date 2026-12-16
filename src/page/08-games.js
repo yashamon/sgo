@@ -45,7 +45,7 @@
     return g;
   }
   function resetTurn() { if (((st.fga && st.fga.state === 'busy') || (st.coach && st.coach.state === 'busy')) && coach.w) coach.w.postMessage({ type: 'stop' }); // (the coach's search for a game or turn left: dropped)
-    st.sel = -1; st.committed = null; st.aiReady = false; st.aiFrac = 0; st.animating = false; st.hover = -1; st.anim++; st.askLeft = ASK_MAX; st.coach = null; st.fga = null; st.self0 = null; st.penHold = false; }
+    st.sel = -1; st.committed = null; st.aiReady = false; st.aiFrac = 0; st.animating = false; st.hover = -1; st.anim++; st.askLeft = ASK_MAX; st.coach = null; st.fga = null; st.tip = -1; st.self0 = null; st.penHold = false; }
   function startGame(rule, oppId, userColor, history, sid, size, ex) { // a live game against the opponent, continuing the given turns
     sandboxDrop(); // (a sandbox over a game: that game is the one left)
     if (net.g && net.g.ref && !net.g.ref.result && st.game && st.game.online && !st.game.ended) { net.g.rs = true; netPublish(); } // leaving a rated game gives it up
@@ -151,7 +151,7 @@
   function goto(k, step) { // show the display after turn k; step: animate a single step forward
     var g = st.game, n = g.records.length, prev = st.rv === null ? n : st.rv;
     k = Math.max(0, Math.min(n, k));
-    st.anim++; st.animating = false; st.sel = -1; st.hover = -1;
+    st.anim++; st.animating = false; st.sel = -1; st.hover = -1; st.tip = -1;
     st.rv = g.live && k === n ? null : k; // the end of a live game is the live view
     if (step && k === prev + 1 && !noMotion()) { playAnim(g.records[k - 1], render); renderPanels(); }
     else render();

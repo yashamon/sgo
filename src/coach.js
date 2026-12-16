@@ -159,7 +159,13 @@ function makeCoach(post) {
   // the next best move (of those visited 8 times or more), the value of the move it played (moveValue: against the
   // other side's likely moves, as the search spreads them), and the share the net's policy alone gave the move it
   // played (its first instinct, without search). One message a turn ('fgastep'), so that the page fills in as it goes;
-  // at the end the root values of the position after the last turn, unless the game ended there.
+  // at the end the two sides at the position after the last turn, unless the game ended there. msg.from: the turns
+  // the page holds already (an analysis stopped and taken up again, a sandbox's line that grew).
+  // The page's numbered stones: each side's top moves (the three most visited: a, its share of the visits, q its value
+  // against the other side's likely moves) and, of each, qt: its value when the other side plays its first choice (vs).
+  // That is a second search of the side's, with the other side's move fixed at the root (half the simulations); a
+  // top move it visited less than twice has the net's value of the position after the two moves. The two first choices
+  // against each other are one pair of moves, with one value: the mean of the two sides' own.
   async function prior(g, a, place) {
     var x = new Float32Array(F); ZS.features(S, g, x, 0);
     var L = (await evaluate(x, 1)).logits, ban = (place & 1024) !== 0, mx = -Infinity, tot = 0, p;
@@ -168,24 +174,51 @@ function makeCoach(post) {
     for (p = 0; p <= N; p++) if (ok(p)) tot += Math.exp(L[p] - mx);
     var i = a < 0 ? N : a; return ok(i) && tot > 0 ? Math.exp(L[i] - mx) / tot : 0;
   }
+  var FGA_TOP = 3;
+  async function bothSides(g, sims, place, rng, alive) {
+    var out = [], c;
+    for (c = 0; c < 2; c++) {
+      var gv = viewOf(g, c), r = await search(gv, sims, place, rng); if (!r || (alive && !alive())) return null;
+      var list = stats(r, 0), best = bestOf(list), q2 = null, tot = 0;
+      list.forEach(function (x) { tot += x.n; if (x.a !== best.a && x.n >= 8 && (q2 === null || x.q > q2)) q2 = x.q; });
+      var top = list.filter(function (x) { return x.n > 0; }).sort(function (x, y) { return y.n - x.n; }).slice(0, FGA_TOP)
+        .map(function (x) { return { a: x.a, share: x.n / tot, q: x.q, qt: null }; });
+      out.push({ gv: gv, r: r, e: { v: r.value, best: best.a, qBest: best.q, q2: q2, top: top, vs: null } });
+    }
+    for (c = 0; c < 2; c++) { // each side's top moves against the other side's first choice
+      var me = out[c], o = out[1 - c].e.best, rf = await search(me.gv, Math.max(24, sims >> 1), place, rng, { c: 1, a: o }); if (!rf || (alive && !alive())) return null;
+      var lf = stats(rf, 0), miss = []; me.e.vs = o;
+      me.e.top.forEach(function (x) { var z = byA(lf, x.a); if (z && z.n >= 2) x.qt = z.q; else miss.push(x); });
+      if (miss.length) { // (the search with the other's move fixed left the move aside: the position after the two moves, by the net)
+        var xs = new Float32Array(miss.length * F), hs = miss.map(function (x, j) {
+          var h = S.copyGame(g); S.turn(h, c === 0 ? x.a : o, c === 0 ? o : x.a, place); ZS.features(S, viewOf(h, c), xs, j * F); return h; });
+        var ev = await evaluate(xs, miss.length);
+        miss.forEach(function (x, j) { x.qt = hs[j].ended ? (c === 0 ? 1 : -1) * Math.sign(S.margin(hs[j].k)) : ev.value[j]; });
+      }
+    }
+    // the two first choices against each other are one pair of moves: one value for it, the mean of the two sides' own
+    var b1 = out[0].e.top[0], w1 = out[1].e.top[0];
+    if (b1 && w1 && b1.qt !== null && w1.qt !== null) { var v = (b1.qt - w1.qt) / 2; b1.qt = v; w1.qt = -v; }
+    return out;
+  }
   async function fullAnalysis(msg) {
     var place = msg.place, rng = new S.Rng(msg.seed >>> 0), H = msg.history, n = H.length, c;
-    for (var t = 0; t < n; t++) {
+    for (var t = Math.max(0, Math.min(n, msg.from | 0)); t < n; t++) {
       if (msg.alive && !msg.alive()) return null;
       var g = stateAt(H, t, place, msg.resumes); if (g.ended) break;
+      var sd = await bothSides(g, msg.sims, place, rng, msg.alive); if (!sd) return null;
       var step = { t: t + 1 };
       for (c = 0; c < 2; c++) {
-        var gv = viewOf(g, c), r = await search(gv, msg.sims, place, rng); if (!r) return null;
-        var list = stats(r, 0), best = bestOf(list), played = H[t][c], q2 = null;
-        list.forEach(function (x) { if (x.a !== best.a && x.n >= 8 && (q2 === null || x.q > q2)) q2 = x.q; });
-        var q = played === best.a ? best.q : await moveValue(gv, r, 0, played, msg.sims, place, rng);
-        step[c ? 'W' : 'B'] = { v: r.value, best: best.a, qBest: best.q, q2: q2, qPlayed: q, prior: await prior(gv, played, place) };
+        var e = sd[c].e, played = H[t][c];
+        e.qPlayed = played === e.best ? e.qBest : await moveValue(sd[c].gv, sd[c].r, 0, played, msg.sims, place, rng);
+        e.prior = await prior(sd[c].gv, played, place);
+        step[c ? 'W' : 'B'] = e;
       }
       if (msg.alive && !msg.alive()) return null;
       post({ type: 'fgastep', id: msg.id, step: step, frac: (t + 1) / n });
     }
     var ge = stateAt(H, n, place, msg.resumes), end = null;
-    if (!ge.ended) { end = {}; for (c = 0; c < 2; c++) { var re = await search(viewOf(ge, c), msg.sims, place, rng); if (!re) return null; end[c ? 'vW' : 'vB'] = re.value; } }
+    if (!ge.ended) { var se = await bothSides(ge, msg.sims, place, rng, msg.alive); if (!se) return null; end = { vB: se[0].e.v, vW: se[1].e.v, B: se[0].e, W: se[1].e }; }
     return { end: end };
   }
   // analysis mode (finished games and records only): both sides' visit spreads at one position, each move with its

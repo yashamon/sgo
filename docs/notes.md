@@ -61,7 +61,7 @@ rule is read under D.
 - `src/`: the page. `page.html` (layout, styles, rules sheet), `page/*.js` (the page code: one function, cut into
   files by section and joined by the build in the order of their names), `engine_wasm.js` and
   `wasm/engine.wasm` (the engine, built from `engine/`), `znet.js`, `zgpu.js` and `wasm/net.wasm` (the nets' forward
-  pass on the CPU and the GPU; `net.wasm` is built from `engine/net`, in Rust), `server.js` (the bots), `coach.js` (assisted and analysis modes), `life.js`, `puzzles.js` and `puzsolve.js` (life and death: the alive sets, the puzzles and White's answers in them
+  pass on the CPU and the GPU; `net.wasm` is built from `engine/net`, in Rust), `server.js` (the bots), `coach.js` (assisted mode, AI assist and Analyse game), `life.js`, `puzzles.js` and `puzsolve.js` (life and death: the alive sets, the puzzles and White's answers in them
   of Training). For the website:
   `standalone.js` (the link to the game server, identity, offline cache of the nets; the build puts it into the
   site's page, so a page and its script are always of one build), `sw.js` (the service worker), `privacy.html`,
@@ -304,25 +304,43 @@ Training is a button under New game with three sub-buttons, Tutorial, Sandbox an
 
 The sandbox is self play on the board last chosen in New game: the user chooses both moves of every turn, Black's first, and the
 turn is played in the page (`selfCommit`, 08-games.js); no bot is asked, there is no clock and nothing to resign. The
-AI assist button turns the analysis of `coach.js` on in live play: the coach's moves for both sides and Black's
-winning chance, with the board showing the side whose move is being chosen. The coach follows the board side: on 9×9
-its net is g60 (`TOP9`), on 11×11 and 19×19 the last net of that side's line (`coachNet`), with fewer simulations; the
-analysis of a finished game on those sides uses it too, and so does Analyse game (below). Assisted mode stays on 9×9.
+AI assist button turns the coach's search of the position in play on (`coach.js` `analyse`): the coach's moves for both
+sides and Black's winning chance, in a box under the board, with the board showing the side whose move is being
+chosen. It is the sandbox's alone (`assistOK`, 04-coach.js); a game over or a record has Analyse game. The coach
+follows the board side: on 9×9 its net is g60 (`TOP9`), on 11×11 and 19×19 the last net of that side's line
+(`coachNet`), with fewer simulations; Analyse game uses it too. Assisted mode stays on 9×9.
 
-Analyse game (the full-game analysis: coach.js `fullAnalysis`, 04-coach.js `fgaCalc`, 05-count.js) takes every turn of a
-finished game, a record, an online game over or a sandbox, on a board with a net (9, 11, 13, 19), and searches the
-position before it once from each side (as that side sees it). A move is judged against the other side's likely moves
+Analyse game (the game analysis: coach.js `fullAnalysis`, 04-coach.js `fgaCalc`, 05-count.js `renderFga`, 10-drawing.js
+`fgaMarks`) is the one analysis button, in the replay bar. It takes every turn of a finished game, a record, an online
+game over or a sandbox, on a board with a net (9, 11, 13, 19), and searches the position before it once from each
+side (as that side sees it). A move is judged against the other side's likely moves
 (the search's spread), never against the move the other side then played: its loss is the winning chance the best
 move kept less the chance of the move played (`moveValue`). Marks: ?? a loss of more than 15 points, ? more than 6, ?!
 more than 3; ! the best move by 10 points or more over the next best visited 8 times or more (the only good move); !!
 such a move that the net's policy alone gave less than 5% (found by reading, not by instinct). Luck: when Black's
 winning chance after the turn differs by 15 points or more from the chance before it less Black's loss plus White's,
-the two moves met in one side's favor; the turn list says "luck". The coach's panel shows Black's winning chance after
-every turn as a graph (a click goes to that turn), the turn on view (both moves, the coach's moves ringed on the board
-where a move lost more than 3 points), each player's marks and mean loss, and the five biggest swings (10 points or
-more), each with the move or the luck that did most of it. The analysis fills in turn by turn; Stop analysis keeps what
-it found. It is kept with the game while the page is open (not saved). Simulations a search: 200 on the GPU and 64 on
-the CPU on 9×9, 100 and 32 off it. With the analysis on (Analysis, or AI assist) an
+the two moves met in one side's favor; the turn list says "luck".
+
+The analysis is a view of the page (`st.fgav`, `body.fgaon`), which Exit analysis leaves (the button itself, pressed, and
+a button of the panel). Its panel stands at the right of the board in the place of Your games, above the turns (under
+the board on a narrow window): Black's winning chance after every turn as a graph (a click goes to that turn) and the
+turn on view (both moves, the luck). Under the turns: each player's marks and mean loss, and the five biggest swings
+(10 points or more), each with the move or the luck that did most of it. New game and the rest come under them. The
+right column is wider there when the window has the room beside the board at its full size, so the board moves left.
+The turn list carries the marks. Nothing is added under the board. On the board, at the position on view: the marks
+of the turn just played at the corner of its stones (at a point both played, Black's at the left), and each side's
+top moves as numbered translucent stones (`FGA_TOP` 3 in coach.js: the most visited; the second and third from 8% of
+the visits; a point both sides want is one stone in two halves, Black's number at the left). The pointer on a
+numbered stone (a tap, by touch) shows its winning chance when the other side plays its own first choice: a second
+search of the side's, with the other side's move fixed at the root (half the simulations; a top move that search
+visits less than twice takes the net's value of the position after the two moves). The two first choices against each
+other are one pair of moves, with one value, the mean of the two sides' own. The numbers of the stones are by the
+visits, so a second choice can show a higher chance than the first: the first is the best against all of the other
+side's likely moves, the chance shown is against one of them. The analysis fills in turn by turn; Stop keeps what it
+found, and Continue goes on from there (`from`). In a sandbox in play it follows the line: a turn played is analysed
+by itself, and after Undo the turns before stay (`fgaFollow`, `fgaCut`); AI assist stands aside meanwhile. It is kept
+with the game while the page is open (not saved), so Analyse game pressed again shows it at once. Simulations a
+search: 200 on the GPU and 64 on the CPU on 9×9, 100 and 32 off it. With the analysis on view (or AI assist on) an
 evaluation bar stands at the left of the board, as on Lichess (`renderEval`, 04-coach.js): Black's winning chance at the
 position on view, in black from the user's side (the bottom; the top when the user is White), the leading side's
 percentage at its end. While a position is searched it keeps the last value, faded; at the last position of a game over
@@ -510,7 +528,7 @@ seconds a move and play far weaker. A saved 19×19 game against one of them resu
 19×19 by the 9×9 recipe; its training stopped at generation 31 and goes on later. The nets are unrated: there is no
 19×19 ladder yet. On the CPU a 19×19 net takes about six seconds a move on one core (100 simulations), less with
 the helper workers of more cores. The count of a 19×19 game is by random playouts, as on the other sides off 9×9;
-assisted mode stays 9×9; the analysis, Analyse game and AI assist use the 19×19 line's last net.
+assisted mode stays 9×9; Analyse game and AI assist use the 19×19 line's last net.
 
 `python3 tools/znet_pack.py models/g31.pt web/nets/g31-19.txt` makes a net file from the training's `.pt` file;
 it needs numpy only (the `.pt` file is read without torch). Then `tools/znet_q8.py` makes its 8-bit file. The 13×13
@@ -650,7 +668,7 @@ away 0.09. The theory, the Nash bots and the references: [nash.md](nash.md).
 The nets' agents see the board from their own side (12-11). The rules treat the colors alike, and a net needs no colors:
 only its own stones and the other side's. So a bot is shown the board as Black, the colors exchanged when it plays White
 (`SGO.swapped`), and its Black move is its move (src/server.js `netMove`). The coach does the same for the user's
-color (advice); its analysis, and Analyse game, search the board once from each side, half the simulations each, and its value
+color (advice); AI assist searches the board once from each side, half the simulations each (Analyse game: once from each side, at its own simulations), and its value
 is the mean of the two sides' own; the count's playouts give each side's move from its own view. A net trained with
 colors swapped at random (the trainer's `train.py`) still leans one way or the other by generation: the sum of its
 values for a position and for the same position with the colors exchanged, over the openings of g60's self-play, is
